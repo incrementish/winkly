@@ -517,7 +517,10 @@ describe("the page the providers send the browser back to", () => {
 
     it.each([
       ["reserved_username", "That username is taken or reserved"],
-      ["reserved_nickname", "That display name is taken or reserved"],
+      [
+        "reserved_nickname",
+        "That display name is reserved for staff or system use",
+      ],
       ["invalid_username", "That username isn't allowed"],
       ["invalid_nickname", "That display name isn't allowed"],
     ])(
@@ -578,13 +581,13 @@ describe("the page the providers send the browser back to", () => {
       await user.click(await screen.findByRole("checkbox"));
       await user.click(screen.getByRole("button", { name: "Create account" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(
-        "That display name is taken or reserved",
+        "That display name is reserved for staff or system use",
       );
       const username = screen.getByLabelText(/Username/);
       await user.clear(username);
       await user.type(username, "alice123");
       expect(screen.getByRole("alert")).toHaveTextContent(
-        "That display name is taken or reserved",
+        "That display name is reserved for staff or system use",
       );
       const displayName = screen.getByLabelText(/Display name/);
       await user.clear(displayName);
