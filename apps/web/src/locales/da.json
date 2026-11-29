@@ -466,7 +466,15 @@
   "picture": {
     "legend": "Avatar",
     "option": "Avatar {number}",
-    "shuffle": "Vis andre avatarer"
+    "shuffle": "Vis andre avatarer",
+    "upload": "Upload profilbillede",
+    "uploadHint": "JPEG, PNG eller WebP, op til 10 MB. Beskær til et kvadrat; gemmes som 300×300. Uploades, når du gemmer din profil.",
+    "cropTitle": "Beskær profilbillede",
+    "zoom": "Zoom",
+    "resetCrop": "Nulstil",
+    "applyCrop": "Anvend beskæring",
+    "photoPreview": "Forhåndsvisning af nyt profilbillede",
+    "unavailable": "Profilbilledet er ikke tilgængeligt"
   },
   "dm": {
     "left": "{name} er offline.",
@@ -602,6 +610,9 @@
     "reserved_username": "Det brugernavn er optaget eller reserveret. Vælg et andet.",
     "nickname_taken": "Der er allerede en i dette rum med det kaldenavn. Vælg et andet.",
     "invalid_profile": "Den profil er ikke tilladt. Alderen skal være mellem {min} og {max}.",
+    "invalid_image": "Billedet kunne ikke behandles. Vælg et stillbillede i JPEG, PNG eller WebP på højst 10 MB.",
+    "photo_storage_full": "Lageret til profilbilleder er fuldt. Nye uploads er sat på pause; dit nuværende billede er uændret.",
+    "photo_upload_disabled": "Upload af profilbilleder er endnu ikke konfigureret. Kontakt en administrator.",
     "profile_rate_limited": "Du har ændret din profil for ofte. Du kan ændre den igen om {seconds} s.",
     "invalid_token": "Din session er udløbet. Log ind igen.",
     "denied": "Du gav ikke lov til at logge ind.",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { profilePhotoKey } from "../../../shared/profilePhotos.mjs";
 
 // How a person chooses to be shown next to their messages. Self-declared and optional, so the plain one is what
 // anybody gets who does not say; moderators have none to choose until accounts have a profile.
@@ -27,7 +28,12 @@ export const PICTURE_STYLES = [
 export const PICTURE_PATTERN =
   /^(lorelei|pixel-art|critters|thumbs):[a-z0-9]{6,16}$/;
 
-export const pictureSchema = z.string().regex(PICTURE_PATTERN);
+export const pictureSchema = z
+  .string()
+  .refine(
+    (value) =>
+      PICTURE_PATTERN.test(value) || profilePhotoKey(value) !== undefined,
+  );
 
 // Undefined for anything that is not a picture, so it is shown without one rather than turning somebody away.
 export function parsePicture(value: unknown): string | undefined {

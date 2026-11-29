@@ -466,7 +466,15 @@
   "picture": {
     "legend": "Avatar",
     "option": "Avatar {number}",
-    "shuffle": "Andere Avatare zeigen"
+    "shuffle": "Andere Avatare zeigen",
+    "upload": "Profilfoto hochladen",
+    "uploadHint": "JPEG, PNG oder WebP, bis zu 10 MB. Quadratisch zuschneiden; gespeichert als 300×300. Wird beim Speichern des Profils hochgeladen.",
+    "cropTitle": "Profilfoto zuschneiden",
+    "zoom": "Zoom",
+    "resetCrop": "Zurücksetzen",
+    "applyCrop": "Zuschnitt übernehmen",
+    "photoPreview": "Vorschau des neuen Profilfotos",
+    "unavailable": "Profilfoto nicht verfügbar"
   },
   "dm": {
     "left": "{name} ist offline gegangen.",
@@ -602,6 +610,9 @@
     "reserved_username": "Dieser Benutzername ist vergeben oder reserviert. Wähle einen anderen.",
     "nickname_taken": "Jemand in diesem Raum hat diesen Spitznamen schon. Wähle einen anderen.",
     "invalid_profile": "Dieses Profil ist nicht erlaubt. Das Alter muss zwischen {min} und {max} liegen.",
+    "invalid_image": "Das Bild konnte nicht verarbeitet werden. Wähle ein Standbild als JPEG, PNG oder WebP mit höchstens 10 MB.",
+    "photo_storage_full": "Der Speicher für Profilfotos ist voll. Neue Uploads sind pausiert; dein aktuelles Bild bleibt unverändert.",
+    "photo_upload_disabled": "Profilfoto-Uploads sind noch nicht eingerichtet. Kontaktiere einen Administrator.",
     "profile_rate_limited": "Du hast dein Profil zu oft geändert. Du kannst es in {seconds} s wieder ändern.",
     "invalid_token": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
     "denied": "Du hast die Anmeldung nicht erlaubt.",

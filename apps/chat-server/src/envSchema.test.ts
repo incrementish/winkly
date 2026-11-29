@@ -10,6 +10,21 @@ const REQUIRED = {
 const parse = (extra: Record<string, string | undefined> = {}) =>
   parseEnv({ ...REQUIRED, ...extra });
 
+describe("profile-photo configuration", () => {
+  it("requires the complete R2 configuration and member authentication", () => {
+    expect(() => parse({ PROFILE_PHOTOS_R2_BUCKET: "photos" })).toThrow(
+      /PROFILE_PHOTOS_R2_ENDPOINT/,
+    );
+    expect(() =>
+      parse({
+        PROFILE_PHOTOS_R2_BUCKET: "photos",
+        PROFILE_PHOTOS_R2_ENDPOINT: "https://test.eu.r2.cloudflarestorage.com",
+        PROFILE_PHOTOS_R2_ACCESS_KEY_ID: "test-key",
+        PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY: "test-secret",
+      }),
+    ).toThrow(/AUTH_TOKEN_SECRET/);
+  });
+});
 describe("Turnstile settings", () => {
   it("skips local verification only when explicitly enabled, without changing the source settings", () => {
     const source = {

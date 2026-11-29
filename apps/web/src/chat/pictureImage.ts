@@ -3,6 +3,8 @@ import { useEffect, useState } from "react";
 import type { StyleDefinition } from "@dicebear/core";
 
 import { parsePicture, type PictureStyle } from "./picture";
+import { profilePhotoKey } from "../../../../shared/profilePhotos.mjs";
+import { CHAT_SERVER_URL } from "../config";
 
 // Drawing a picture takes the DiceBear library and the file of its style, which are fetched the first time they are
 // needed, so a page that shows no account's picture never loads them. No `with { type: "json" }` on the imports: the
@@ -47,7 +49,8 @@ function remember(picture: string, uri: string): void {
 export function drawPicture(picture: string): Promise<void> {
   const parsed = parsePicture(picture);
 
-  if (!parsed || drawn.has(parsed)) return Promise.resolve();
+  if (!parsed || profilePhotoKey(parsed) || drawn.has(parsed))
+    return Promise.resolve();
 
   let pending = drawing.get(parsed);
 
@@ -74,6 +77,8 @@ export function drawPicture(picture: string): Promise<void> {
 
 // The picture as an image address, or undefined while it is being drawn (and for anything that is not a picture).
 export function pictureUri(picture: string | undefined): string | undefined {
+  const key = profilePhotoKey(picture);
+  if (key) return new URL(`/profile-photos/${key}`, CHAT_SERVER_URL).href;
   return picture ? drawn.get(picture) : undefined;
 }
 
@@ -82,7 +87,7 @@ export function usePictureUri(picture: string | undefined): string | undefined {
   const [, redraw] = useState(0);
 
   useEffect(() => {
-    if (!picture || drawn.has(picture)) return;
+    if (!picture || profilePhotoKey(picture) || drawn.has(picture)) return;
 
     let current = true;
 

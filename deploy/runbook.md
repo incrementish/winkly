@@ -53,7 +53,7 @@ Notes per secret:
   (it makes a new one and writes the key into `chat-server.env` without printing it), then `COMPOSE up -d chat-server`.
 - Database password: change it in `stack.env`/`admin.env` and with `ALTER USER` in Postgres, then recreate `admin`.
 - DuckDNS token and R2 keys live outside the repo (the provider dashboards and the vault); rotate there, then update
-  `deploy/backup.env` for R2.
+  `deploy/backup.env` for backup R2 keys, or both service env files for profile-photo R2 keys.
 
 ## Reports
 
@@ -112,6 +112,27 @@ The terms and the privacy policy mention accounts (what is kept, at the services
 before that needs the same words added in the admin under **Terms and privacy**, in all three languages, and a new
 **Terms version** so everybody accepts again; the text is in `apps/admin/src/seed/legal/` (the sections "Accounts" and
 the lines about accounts in the privacy policy).
+
+## Profile photos
+
+Registered members can upload still JPEG, PNG or WebP images (source up to 10 MB), pan/zoom a square crop, and save a 300x300 WebP profile photo. Guests and staff profiles retain generated avatars. There is no gallery in this feature.
+
+1. Use a **dedicated private R2 Standard bucket**: `winkly-profile-photos`, EU jurisdiction. Keep public access off. Browser uploads and reads go through the chat API, so R2 browser CORS is unnecessary.
+2. Create a bucket-scoped **Object Read & Write** token and save its **Access Key ID** and **Secret Access Key** privately. These are S3 credentials, not the Cloudflare bearer API token.
+3. Configure these settings in **both** `deploy/chat-server.env` and `deploy/admin.env` (or both apps' `.env` files locally):
+   - `PROFILE_PHOTOS_R2_ENDPOINT=https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`
+   - `PROFILE_PHOTOS_R2_BUCKET=winkly-profile-photos`
+   - `PROFILE_PHOTOS_R2_ACCESS_KEY_ID` and `PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY` from the vault.
+   - Chat server also needs its existing `AUTH_TOKEN_SECRET`. Admin also needs `PROFILE_PHOTOS_API_URL` set to the public chat API origin (`http://localhost:4000` locally).
+4. Recreate both services after configuring them. Apply the committed profile-photo migration through the normal production startup migrations. Do not run historical migrations against a populated schema-pushed local development database.
+
+The server accepts at most 1 MB of processed input, rejects animated/unsupported images and excessive decoded dimensions, and always re-encodes to 300x300 WebP without source metadata. A successful upload creates a pending photo; saving the profile verifies ownership before selecting it. Cancel before Save makes no upload. A failed profile save leaves the uploaded key retryable; the next upload removes abandoned candidates while retaining the currently selected photo.
+
+**Storage budget:** uploads list every page of actual objects in this dedicated bucket and refuse any write that would exceed **5,000,000,000 bytes**, counting orphan objects and old/new overlap. This assumes **one chat-server writer**, matching the existing process-local account lock; do not scale upload writers without a distributed reservation mechanism. Do not write unrelated files into the bucket. Listing costs Class A operations and grows with the number of photos. This application cap is not a billing guarantee: R2's account-wide free allowance is shared with backups/other buckets, and request usage can exceed free operation allowances.
+
+Super-admins can browse every photo under **Profile Photos** and delete unwanted images. Deletion clears a matching selected picture; deleting an account removes its photos. These actions require working R2 credentials in the admin too. External object storage and database updates are not atomic; failed deletion surfaces an error and can be retried (R2 deletion is idempotent). Public images may remain in browser caches for up to five minutes. Already-connected clients do not receive an immediate admin-triggered profile update, but missing images fall back to an avatar icon.
+
+Before enabling uploads publicly, review and publish suitable photo content/privacy terms in **Terms and privacy**, including public visibility, moderation, storage and deletion. Updating seed text alone does not publish changes.
 
 ## Terms and privacy
 

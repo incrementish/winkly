@@ -47,6 +47,7 @@ import {
 } from "./identity.js";
 import { MAX_MESSAGE_LENGTH, slidingWindow } from "./limits.js";
 import { handleProfileUpdate } from "./socketProfile.js";
+import { profilePhotoKey } from "../../../shared/profilePhotos.mjs";
 import { claimGuestAccount, PasswordAccountError } from "./passwordAccounts.js";
 import { withProfileLock } from "./profileLock.js";
 import {
@@ -755,6 +756,7 @@ export function createSocketServer(
 
       avatar = parseAvatar(auth.avatar);
       picture = parsePicture(auth.picture);
+      if (profilePhotoKey(picture)) return next(new Error("invalid_profile"));
       if (auth.birthDate !== undefined) {
         age = ageFromBirthDate(auth.birthDate);
         if (age === undefined) return next(new Error("invalid_profile"));

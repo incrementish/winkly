@@ -22,6 +22,11 @@ export const Users: CollectionConfig = {
     beforeDelete: [
       async ({ id, req }) => {
         await req.payload.delete({
+          collection: 'profile-photos',
+          where: { owner: { equals: id } },
+          req,
+        })
+        await req.payload.delete({
           collection: 'member-provider-links',
           where: { member: { equals: id } },
           req,
@@ -183,7 +188,7 @@ export const Users: CollectionConfig = {
       admin: {
         readOnly: true,
         description:
-          'The picture the account is shown by: a style and a seed, like lorelei:k3j9x2ab. Drawn by the web client.',
+          'Generated avatar identifier, or photo:<key> for an uploaded image. Browse uploaded images in Profile Photos.',
       },
     },
     {

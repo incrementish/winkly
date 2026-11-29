@@ -7,6 +7,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useState } from "react";
 
 import { parseAvatar, type Avatar } from "../chat/avatar";
 import { parsePicture } from "../chat/picture";
@@ -69,6 +70,7 @@ export function AvatarIcon({
   const { t } = useTranslation();
   const known = moderator ? undefined : parsePicture(picture);
   const uri = usePictureUri(known);
+  const [failedPicture, setFailedPicture] = useState<string>();
   // Live messages and the list of people reach here as the server sent them, so an unknown value must not break it.
   const kind = parseAvatar(avatar);
   const look = LOOKS[kind];
@@ -99,9 +101,20 @@ export function AvatarIcon({
         data-picture={known}
         className={`inline-flex shrink-0 select-none overflow-hidden rounded-full bg-neutral-800 ring-1 ring-neutral-600 ${size} ${fade}`}
       >
-        {uri && (
-          <img src={uri} alt="" draggable={false} className="h-full w-full" />
-        )}
+        {uri && failedPicture !== known ? (
+          <img
+            src={uri}
+            alt=""
+            draggable={false}
+            className="h-full w-full object-cover"
+            onError={() => setFailedPicture(known)}
+          />
+        ) : failedPicture === known ? (
+          <Icon
+            className="m-auto h-3/5 w-3/5"
+            aria-label={t("picture.unavailable")}
+          />
+        ) : null}
       </span>
     );
   }

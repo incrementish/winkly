@@ -10,6 +10,11 @@ import {
   normalizeName,
 } from "./names.js";
 import { fetchUser, isTaken, updateUser } from "./payloadClient.js";
+import {
+  deleteOtherProfilePhotos,
+  fetchProfilePhoto,
+} from "./payloadClient.js";
+import { profilePhotoKey } from "../../../shared/profilePhotos.mjs";
 
 const DISPLAY_NAME_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 export type ProfileSaveFailure =
@@ -74,6 +79,9 @@ export async function validateProfileUpdate(
   if ("picture" in fields) {
     const picture = parsePicture(fields.picture);
     if (!picture) return { ok: false, error: "invalid_profile" };
+    const photoKey = profilePhotoKey(picture);
+    if (photoKey && memberId === undefined)
+      return { ok: false, error: "forbidden" };
     profile.picture = picture;
   }
 
@@ -109,6 +117,9 @@ export async function saveMemberProfile(
     try {
       const current = await fetchUser(memberId);
       if (!current) return "invalid_token";
+      const photoKey = profilePhotoKey(profile.picture);
+      if (photoKey && (await fetchProfilePhoto(photoKey))?.owner !== memberId)
+        return "invalid_profile";
       previousUsername = current.nickname;
       nextUsername = profile.username ?? previousUsername;
       if (nextUsername !== previousUsername) {
@@ -144,6 +155,19 @@ export async function saveMemberProfile(
         age: profile.age ?? null,
         birthDate: profile.birthDate ?? null,
       });
+      if (
+        profile.picture !== current.picture &&
+        (photoKey || profilePhotoKey(current.picture))
+      ) {
+        try {
+          await deleteOtherProfilePhotos(memberId, photoKey);
+        } catch (error) {
+          log.error(
+            "Profile saved, but old photo cleanup failed; retry on the next upload",
+            error,
+          );
+        }
+      }
     } catch (error) {
       if (isTaken(error, "nicknameKey")) return "reserved_username";
       log.error(

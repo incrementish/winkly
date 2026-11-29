@@ -74,6 +74,7 @@ export interface Config {
     users: User;
     'staff-provider-links': StaffProviderLink;
     'member-provider-links': MemberProviderLink;
+    'profile-photos': ProfilePhoto;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -88,6 +89,7 @@ export interface Config {
     users: UsersSelect<false> | UsersSelect<true>;
     'staff-provider-links': StaffProviderLinksSelect<false> | StaffProviderLinksSelect<true>;
     'member-provider-links': MemberProviderLinksSelect<false> | MemberProviderLinksSelect<true>;
+    'profile-photos': ProfilePhotosSelect<false> | ProfilePhotosSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -300,7 +302,7 @@ export interface User {
       }[]
     | null;
   /**
-   * The picture the account is shown by: a style and a seed, like lorelei:k3j9x2ab. Drawn by the web client.
+   * Generated avatar identifier, or photo:<key> for an uploaded image. Browse uploaded images in Profile Photos.
    */
   picture?: string | null;
   avatar: 'male' | 'female' | 'trans' | 'other';
@@ -331,6 +333,20 @@ export interface MemberProviderLink {
   identity: string;
   provider: string;
   member: number | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its R2 object.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "profile-photos".
+ */
+export interface ProfilePhoto {
+  id: number;
+  key: string;
+  owner: number | User;
+  bytes: number;
   updatedAt: string;
   createdAt: string;
 }
@@ -385,6 +401,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'member-provider-links';
         value: number | MemberProviderLink;
+      } | null)
+    | ({
+        relationTo: 'profile-photos';
+        value: number | ProfilePhoto;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -554,6 +574,17 @@ export interface MemberProviderLinksSelect<T extends boolean = true> {
   identity?: T;
   provider?: T;
   member?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "profile-photos_select".
+ */
+export interface ProfilePhotosSelect<T extends boolean = true> {
+  key?: T;
+  owner?: T;
+  bytes?: T;
   updatedAt?: T;
   createdAt?: T;
 }

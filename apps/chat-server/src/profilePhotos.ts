@@ -1,0 +1,236 @@
+import crypto from "node:crypto";
+import express from "express";
+import { rateLimit } from "express-rate-limit";
+import {
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+} from "@aws-sdk/client-s3";
+import sharp from "sharp";
+import {
+  PROFILE_PHOTO_BUDGET_BYTES,
+  PROFILE_PHOTO_KEY_PATTERN,
+  PROFILE_PHOTO_MAX_UPLOAD_BYTES,
+  PROFILE_PHOTO_SIZE,
+  profilePhotoKey,
+} from "../../../shared/profilePhotos.mjs";
+import {
+  deleteProfilePhotoObject,
+  profilePhotoStorage,
+  type ProfilePhotoStorage,
+} from "../../../shared/profilePhotoStorage.mjs";
+import { env } from "./env.js";
+import { log } from "./log.js";
+import { withMemberNamesLock } from "./memberNamesLock.js";
+import { withProfileLock } from "./profileLock.js";
+import {
+  createProfilePhoto,
+  deleteOtherProfilePhotos,
+  fetchProfilePhoto,
+  fetchUser,
+  type UserRecord,
+} from "./payloadClient.js";
+
+const storage = profilePhotoStorage(env);
+
+export class ProfilePhotoError extends Error {
+  constructor(readonly code: "invalid_image" | "photo_storage_full") {
+    super(code);
+  }
+}
+
+export async function prepareProfilePhoto(input: Buffer): Promise<Buffer> {
+  if (!input.length || input.length > PROFILE_PHOTO_MAX_UPLOAD_BYTES)
+    throw new ProfilePhotoError("invalid_image");
+  let output: Buffer;
+  try {
+    const image = sharp(input, {
+      limitInputPixels: 16_000_000,
+      failOn: "warning",
+    });
+    const metadata = await image.metadata();
+    if (
+      !["jpeg", "png", "webp"].includes(metadata.format ?? "") ||
+      (metadata.pages ?? 1) !== 1
+    )
+      throw new ProfilePhotoError("invalid_image");
+    output = await image
+      .rotate()
+      .resize(PROFILE_PHOTO_SIZE, PROFILE_PHOTO_SIZE, { fit: "cover" })
+      .webp({ quality: 85 })
+      .toBuffer();
+  } catch (error) {
+    if (error instanceof ProfilePhotoError) throw error;
+    throw new ProfilePhotoError("invalid_image");
+  }
+  if (output.length > PROFILE_PHOTO_MAX_UPLOAD_BYTES)
+    throw new ProfilePhotoError("invalid_image");
+  return output;
+}
+
+// Check actual R2 objects, not a Redis counter that could be lost or miss a failed upload.
+// Uploads and profile/account writes are serialized by the single-server account write lock.
+export async function assertPhotoBudget(
+  store: ProfilePhotoStorage,
+  addedBytes: number,
+): Promise<void> {
+  let total = addedBytes;
+  let cursor: string | undefined;
+  const cursors = new Set<string>();
+  do {
+    const page = await store.client.send(
+      new ListObjectsV2Command({
+        Bucket: store.bucket,
+        MaxKeys: 1000,
+        ContinuationToken: cursor,
+      }),
+    );
+    for (const object of page.Contents ?? []) {
+      if (
+        typeof object.Size !== "number" ||
+        !Number.isSafeInteger(object.Size) ||
+        object.Size < 0
+      )
+        throw new Error("R2 returned an invalid photo object size");
+      total += object.Size;
+      if (total > PROFILE_PHOTO_BUDGET_BYTES)
+        throw new ProfilePhotoError("photo_storage_full");
+    }
+    cursor = page.IsTruncated ? page.NextContinuationToken : undefined;
+    if (page.IsTruncated && (!cursor || cursors.has(cursor)))
+      throw new Error("R2 returned an invalid photo listing cursor");
+    if (cursor) cursors.add(cursor);
+  } while (cursor);
+  if (total > PROFILE_PHOTO_BUDGET_BYTES)
+    throw new ProfilePhotoError("photo_storage_full");
+}
+
+export function createProfilePhotosRouter(
+  memberOf: (
+    req: express.Request,
+    res: express.Response,
+  ) => Promise<UserRecord | undefined>,
+) {
+  const router = express.Router();
+  const uploadLimit = rateLimit({
+    limit: 5,
+    windowMs: 60_000,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "rate_limited" }),
+  });
+  router.post(
+    "/me/photo",
+    uploadLimit,
+    async (req, res, next) => {
+      const user = await memberOf(req, res);
+      if (!user) return;
+      if (!storage)
+        return res.status(503).json({ error: "photo_upload_disabled" });
+      res.locals.memberId = user.id;
+      next();
+    },
+    express.raw({
+      type: ["image/jpeg", "image/png", "image/webp"],
+      limit: PROFILE_PHOTO_MAX_UPLOAD_BYTES,
+    }),
+    async (req, res) => {
+      if (!storage)
+        return res.status(503).json({ error: "photo_upload_disabled" });
+      try {
+        if (!Buffer.isBuffer(req.body))
+          throw new ProfilePhotoError("invalid_image");
+        const photo = await prepareProfilePhoto(req.body);
+        const memberId: number = res.locals.memberId;
+        await withProfileLock(`member:${memberId}`, () =>
+          withMemberNamesLock(async () => {
+            const user = await fetchUser(memberId);
+            if (!user) {
+              res.status(401).json({ error: "invalid_token" });
+              return;
+            }
+            // Keep the current photo; discard abandoned pending uploads before making another.
+            await deleteOtherProfilePhotos(
+              memberId,
+              profilePhotoKey(user.picture),
+            );
+            await assertPhotoBudget(storage, photo.length);
+            const key = `${crypto.randomBytes(16).toString("hex")}.webp`;
+            await storage.client.send(
+              new PutObjectCommand({
+                Bucket: storage.bucket,
+                Key: key,
+                Body: photo,
+                ContentType: "image/webp",
+                CacheControl: "public, max-age=300",
+              }),
+            );
+            try {
+              await createProfilePhoto({
+                key,
+                owner: memberId,
+                bytes: photo.length,
+              });
+            } catch (error) {
+              try {
+                await deleteProfilePhotoObject(storage, key);
+              } catch (cleanupError) {
+                log.error(
+                  "Failed to remove an unregistered profile photo from R2",
+                  cleanupError,
+                );
+              }
+              throw error;
+            }
+            res
+              .set("Cache-Control", "no-store")
+              .json({ picture: `photo:${key}` });
+          }),
+        );
+      } catch (error) {
+        if (error instanceof ProfilePhotoError)
+          return res
+            .status(error.code === "photo_storage_full" ? 409 : 400)
+            .json({ error: error.code });
+        log.error("Profile-photo upload failed", error);
+        res.status(503).json({ error: "unavailable" });
+      }
+    },
+  );
+
+  router.get("/profile-photos/:key", async (req, res) => {
+    if (!PROFILE_PHOTO_KEY_PATTERN.test(req.params.key))
+      return res.status(404).json({ error: "not_available" });
+    if (!storage)
+      return res.status(503).json({ error: "photo_upload_disabled" });
+    try {
+      const photo = await fetchProfilePhoto(req.params.key);
+      if (!photo || !(await fetchUser(photo.owner)))
+        return res.status(404).json({ error: "not_available" });
+      const object = await storage.client.send(
+        new GetObjectCommand({
+          Bucket: storage.bucket,
+          Key: photo.key,
+        }),
+      );
+      if (
+        !object.Body ||
+        !object.ContentLength ||
+        object.ContentLength > PROFILE_PHOTO_MAX_UPLOAD_BYTES
+      )
+        throw new Error("R2 returned an invalid profile photo");
+      const bytes = await object.Body.transformToByteArray();
+      res
+        .set("Cross-Origin-Resource-Policy", "cross-origin")
+        .set("Cache-Control", "public, max-age=300")
+        .type("image/webp")
+        .send(Buffer.from(bytes));
+    } catch (error) {
+      if (error instanceof Error && error.name === "NoSuchKey")
+        return res.status(404).json({ error: "not_available" });
+      log.error("Failed to read a profile photo", error);
+      res.status(503).json({ error: "unavailable" });
+    }
+  });
+  return router;
+}

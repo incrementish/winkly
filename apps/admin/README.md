@@ -8,7 +8,7 @@ It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a st
 
 - [Payload CMS](https://payloadcms.com) 3 + Next.js (App Router)
 - **Postgres** adapter (`@payloadcms/db-postgres`) — not MongoDB, despite what the default Payload template docs say
-- No uploads/media collection — this app has no file-upload use case
+- Profile-photo metadata and moderation; image bytes are processed by the chat server and kept in private R2 storage.
 
 ## Collections
 
@@ -17,6 +17,7 @@ It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a st
 - **`Bans`** — hashed-identifier ban list. Readable only by `service`/`super-admin` roles; writes are `super-admin`-only.
 - **`Reports`** — reported public messages, sender hashes, reasons, counts and review status; retained for the configured report-retention period (90 days by default).
 - **`Users`** — member accounts, including private unique usernames, shared public display names, profile data, optional password hashes and saved preferences. Members are not Payload admin users. Credential and preference fields have narrower service-only access.
+- **`ProfilePhotos`** — all uploaded member photos, including pending profile changes, with thumbnails, owner and byte size. Only super-admins can browse/delete them in the panel; the service account creates metadata. Deleting a photo removes its R2 object and clears the owner's selected picture if it matches. Deleting a user removes their photos too. Configure the matching `PROFILE_PHOTOS_R2_*` settings and `PROFILE_PHOTOS_API_URL` in `.env` (local API: `http://localhost:4000`). Missing storage configuration makes deletion fail explicitly. See [profile-photo setup](../../deploy/runbook.md#profile-photos).
 - **`StaffProviderLinks` / `MemberProviderLinks`** — provider identities explicitly linked to staff or member accounts; accounts are never merged solely because email addresses match.
 
 ## Legal publishing

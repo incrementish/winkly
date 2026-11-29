@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Account } from "../account";
-import { fetchStaffSession } from "../api";
+import { AccountError, fetchStaffSession, uploadProfilePhoto } from "../api";
 import { AVATARS, PLAIN_AVATAR } from "../chat/avatar";
 import { randomPicture } from "../chat/picture";
 import type { ActionResult, Session } from "../chat/types";
@@ -26,6 +26,7 @@ import { AvatarPicker, NameAndBirthDate, PicturePicker } from "./ProfileFields";
 import { useReloadUiContext } from "../reloadUi";
 import { useKept } from "../useKept";
 import { useTabText, writeTabDraft } from "../tabDraft";
+import { ProfilePhotoCrop } from "./ProfilePhotoCrop";
 
 // Who somebody is shown as: a guest or an account in a room, or an account in the lobby.
 export type ProfileSubject = Pick<
@@ -158,6 +159,7 @@ function ProfileBody({
       <ProfileForm
         profile={profile}
         username={profile.role === "member" ? account?.username : undefined}
+        uploadToken={profile.role === "member" ? account?.token : undefined}
         onSave={onSave}
         onDone={() => setEditing(false)}
       />
@@ -308,11 +310,13 @@ function ProfileSummary({
 function ProfileForm({
   profile,
   username,
+  uploadToken,
   onSave,
   onDone,
 }: {
   profile: ProfileSubject;
   username?: string;
+  uploadToken?: string;
   onSave: (changes: ProfileChanges) => Promise<ActionResult>;
   onDone: () => void;
 }) {
@@ -342,6 +346,17 @@ function ProfileForm({
   const [touched, setTouched] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<ActionResult & { ok: false }>();
+  const [photo, setPhoto] = useState<Blob>();
+  const [photoPreview, setPhotoPreview] = useState<string>();
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreview(undefined);
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
   useRetryCountdown(failure, setFailure);
 
   const nickname = normalizeNickname(name);
@@ -372,12 +387,28 @@ function ProfileForm({
     }
     if (!nickname || !birthDate.ok) return;
 
+    let nextPicture = picture;
+    if (photo && uploadToken) {
+      setSaving(true);
+      try {
+        nextPicture = await uploadProfilePhoto(uploadToken, photo);
+        setPicture(nextPicture);
+        setPhoto(undefined);
+      } catch (error) {
+        setSaving(false);
+        setFailure({
+          ok: false,
+          error: error instanceof AccountError ? error.code : "connection",
+        });
+        return;
+      }
+    }
     const changes: ProfileChanges = {
       ...(username && nextUsername && nextUsername !== username
         ? { username: nextUsername }
         : {}),
       ...(nickname === profile.nickname ? {} : { nickname }),
-      ...(picture !== profile.picture ? { picture } : {}),
+      ...(nextPicture !== profile.picture ? { picture: nextPicture } : {}),
       ...(avatar === (profile.avatar ?? PLAIN_AVATAR) ? {} : { avatar }),
       ...(birthDate.birthDate === profile.birthDate
         ? {}
@@ -484,9 +515,26 @@ function ProfileForm({
         autoComplete="off"
       />
 
+      {uploadToken && (
+        <div className="space-y-2">
+          <ProfilePhotoCrop onApply={setPhoto} disabled={saving} />
+          {photoPreview && (
+            <img
+              src={photoPreview}
+              alt={t("picture.photoPreview")}
+              width={300}
+              height={300}
+              className="mx-auto aspect-square max-w-full rounded"
+            />
+          )}
+        </div>
+      )}
       <PicturePicker
         value={picture}
-        onChange={setPicture}
+        onChange={(value) => {
+          setPicture(value);
+          setPhoto(undefined);
+        }}
         name="profile-picture"
       />
       <AvatarPicker value={avatar} onChange={setAvatar} name="profile-avatar" />
@@ -519,7 +567,7 @@ function ProfileForm({
       />
 
       <div className="modal-actions flex justify-end gap-2">
-        <Button variant="ghost" icon={X} onClick={finish}>
+        <Button variant="ghost" icon={X} onClick={finish} disabled={saving}>
           {t("nickname.cancel")}
         </Button>
         <Button type="submit" variant="primary" icon={Save} loading={saving}>

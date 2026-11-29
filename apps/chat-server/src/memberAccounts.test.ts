@@ -1682,6 +1682,22 @@ describe("the account's own data", () => {
     return ((await res.json()) as { token: string }).token;
   }
 
+  it("mounts photo endpoints before the first profile read", async () => {
+    await start();
+    const unauthorized = await post("/me/photo", {});
+    expect(unauthorized.status).toBe(401);
+    const token = await signedIn();
+    const upload = await post(
+      "/me/photo",
+      {},
+      { Authorization: `Bearer ${token}` },
+    );
+    expect(upload.status).toBe(503);
+    expect(await upload.json()).toEqual({ error: "photo_upload_disabled" });
+    const photo = await get(`/profile-photos/${"a".repeat(32)}.webp`);
+    expect(photo.status).toBe(503);
+  });
+
   it("is read with the session token, which comes back renewed", async () => {
     await start();
     const token = await signedIn();

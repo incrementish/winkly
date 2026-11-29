@@ -140,6 +140,12 @@ export const envSchema = z
     DISCORD_CLIENT_SECRET: setting(z.string().optional()),
     TURNSTILE_SITE_KEY: setting(z.string().optional()),
     TURNSTILE_SECRET_KEY: setting(z.string().optional()),
+    PROFILE_PHOTOS_R2_ENDPOINT: setting(
+      z.url({ protocol: /^https$/ }).optional(),
+    ),
+    PROFILE_PHOTOS_R2_BUCKET: setting(z.string().min(3).optional()),
+    PROFILE_PHOTOS_R2_ACCESS_KEY_ID: setting(z.string().optional()),
+    PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY: setting(z.string().optional()),
     TURNSTILE_TEST_MODE: setting(
       z
         .enum(["true", "false"], { error: 'must be "true" or "false"' })
@@ -156,6 +162,28 @@ export const envSchema = z
     NODE_ENV: setting(z.string().optional()),
   })
   .superRefine((value, ctx) => {
+    const photoKeys = [
+      "PROFILE_PHOTOS_R2_ENDPOINT",
+      "PROFILE_PHOTOS_R2_BUCKET",
+      "PROFILE_PHOTOS_R2_ACCESS_KEY_ID",
+      "PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY",
+    ] as const;
+    if (photoKeys.some((key) => value[key])) {
+      for (const key of photoKeys) {
+        if (!value[key])
+          ctx.addIssue({
+            code: "custom",
+            path: [key],
+            message: "is required when profile-photo storage is configured",
+          });
+      }
+      if (!value.AUTH_TOKEN_SECRET)
+        ctx.addIssue({
+          code: "custom",
+          path: ["AUTH_TOKEN_SECRET"],
+          message: "is required for profile-photo uploads",
+        });
+    }
     const pairs = [
       ["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"],
       ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"],

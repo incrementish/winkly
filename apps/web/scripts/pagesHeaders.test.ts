@@ -29,7 +29,7 @@ describe("headers for Cloudflare Pages", () => {
 
   it("says what the nginx config says", () => {
     const fromNginx = nginxHeader("Content-Security-Policy")?.replace(
-      "${CHAT_SERVER_SOURCES}",
+      /\$\{CHAT_SERVER_SOURCES\}/g,
       "https://api.example.org wss://api.example.org",
     );
 

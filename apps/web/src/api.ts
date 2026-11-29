@@ -226,6 +226,9 @@ const ACCOUNT_ERRORS = new Set([
   "reserved_username",
   "invalid_profile",
   "display_name_cooldown",
+  "invalid_image",
+  "photo_storage_full",
+  "photo_upload_disabled",
   "invalid_credentials",
   "invalid_password",
   "password_mismatch",
@@ -322,6 +325,25 @@ async function accountRequest(
   }
 
   return body;
+}
+
+export async function uploadProfilePhoto(
+  token: string,
+  photo: Blob,
+): Promise<string> {
+  const body = await accountRequest("/me/photo", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": photo.type },
+    body: photo,
+  });
+  const picture = (body as { picture?: unknown } | null)?.picture;
+  if (
+    typeof picture !== "string" ||
+    !picture.startsWith("photo:") ||
+    !parsePicture(picture)
+  )
+    throw new AccountError("connection");
+  return picture;
 }
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });

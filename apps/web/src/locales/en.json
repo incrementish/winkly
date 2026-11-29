@@ -466,7 +466,15 @@
   "picture": {
     "legend": "Avatar",
     "option": "Avatar {number}",
-    "shuffle": "Show other avatars"
+    "shuffle": "Show other avatars",
+    "upload": "Upload profile photo",
+    "uploadHint": "JPEG, PNG or WebP, up to 10 MB. Crop to a square; saved as 300×300. Uploads when you save your profile.",
+    "cropTitle": "Crop profile photo",
+    "zoom": "Zoom",
+    "resetCrop": "Reset",
+    "applyCrop": "Apply crop",
+    "photoPreview": "New profile photo preview",
+    "unavailable": "Profile photo unavailable"
   },
   "dm": {
     "left": "{name} went offline.",
@@ -602,6 +610,9 @@
     "reserved_username": "That username is taken or reserved. Pick another one.",
     "nickname_taken": "Somebody in this room already has that nickname. Pick another one.",
     "invalid_profile": "That profile isn't allowed. The age must be between {min} and {max}.",
+    "invalid_image": "That image could not be processed. Choose a still JPEG, PNG or WebP image up to 10 MB.",
+    "photo_storage_full": "Profile-photo storage is full. New uploads are paused; your current picture is unchanged.",
+    "photo_upload_disabled": "Profile-photo uploads are not configured yet. Contact an administrator.",
     "profile_rate_limited": "You have changed your profile too often. You can change it again in {seconds} s.",
     "invalid_token": "Your session has expired. Sign in again.",
     "denied": "You did not allow the sign-in.",

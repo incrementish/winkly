@@ -11,6 +11,9 @@ vi.mock("./members.js", () => ({
 }));
 vi.mock("./payloadClient.js", () => ({
   updateUser: vi.fn(),
+  fetchUser: vi.fn(),
+  fetchProfilePhoto: vi.fn(),
+  deleteOtherProfilePhotos: vi.fn(),
   isTaken: vi.fn(),
 }));
 vi.mock("./names.js", async (importOriginal) => ({
@@ -18,10 +21,12 @@ vi.mock("./names.js", async (importOriginal) => ({
   getModeratorNames: vi.fn(),
 }));
 
-const { validateProfileUpdate } = await import("./memberProfile.js");
+const { validateProfileUpdate, saveMemberProfile } =
+  await import("./memberProfile.js");
 const { isMemberName, cacheMemberNames } = await import("./members.js");
 const { getModeratorNames } = await import("./names.js");
-const { updateUser } = await import("./payloadClient.js");
+const { updateUser, fetchUser, fetchProfilePhoto } =
+  await import("./payloadClient.js");
 
 const current = Object.freeze<Profile>({
   nickname: "Alice",
@@ -37,6 +42,40 @@ beforeEach(() => {
 });
 
 describe("shared profile validation", () => {
+  const uploaded = `photo:${"a".repeat(32)}.webp`;
+  it("does not allow guests or staff to assign uploaded member pictures", async () => {
+    expect(await validateProfileUpdate(current, { picture: uploaded })).toEqual(
+      { ok: false, error: "forbidden" },
+    );
+  });
+  it("refuses another member's photo before persisting any profile changes", async () => {
+    vi.mocked(fetchUser).mockResolvedValue({
+      id: 5,
+      provider: "password",
+      providerUserId: "5",
+      nickname: "alice",
+      nicknameKey: "alice",
+      displayName: "Alice",
+      displayNameKey: "alice",
+      picture: current.picture,
+      avatar: "female",
+      age: 30,
+      birthDate: undefined,
+    });
+    vi.mocked(fetchProfilePhoto).mockResolvedValue({
+      id: 1,
+      key: `${"a".repeat(32)}.webp`,
+      owner: 9,
+      bytes: 100,
+    });
+    expect(
+      await saveMemberProfile(5, "alice", "Alice", {
+        ...current,
+        picture: uploaded,
+      }),
+    ).toBe("invalid_profile");
+    expect(updateUser).not.toHaveBeenCalled();
+  });
   const birthDate = `${new Date().getUTCFullYear() - 35}-01-01`;
 
   it("derives age from the birth date instead of a supplied age", async () => {

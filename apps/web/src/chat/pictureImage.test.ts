@@ -7,6 +7,11 @@ const { drawPicture, pictureUri } =
   await vi.importActual<typeof import("./pictureImage")>("./pictureImage");
 
 describe("drawing a picture", () => {
+  it("resolves uploaded photos only through the chat API instead of drawing them", async () => {
+    const photo = `photo:${"a".repeat(32)}.webp`;
+    await drawPicture(photo);
+    expect(pictureUri(photo)).toMatch(/\/profile-photos\/a{32}\.webp$/);
+  });
   it.each(PICTURE_STYLES)("makes an image of the style %s", async (style) => {
     const picture = `${style}:abc12345`;
 

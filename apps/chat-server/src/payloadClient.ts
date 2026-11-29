@@ -834,6 +834,49 @@ export async function deleteUser(id: number): Promise<void> {
   await payloadSend("DELETE", `/api/users/${id}`);
 }
 
+const profilePhotoSchema = z.object({
+  id: z.number().int(),
+  key: z.string().regex(/^[a-f0-9]{32}\.webp$/),
+  owner: z.number().int(),
+  bytes: z.number().int().positive(),
+});
+export type ProfilePhoto = z.infer<typeof profilePhotoSchema>;
+
+export async function fetchProfilePhoto(
+  key: string,
+): Promise<ProfilePhoto | undefined> {
+  const data = await payloadFetch(
+    `/api/profile-photos?depth=0&limit=1&where[key][equals]=${encodeURIComponent(key)}`,
+    z.object({ docs: z.array(profilePhotoSchema) }),
+  );
+  return data.docs[0];
+}
+
+export async function createProfilePhoto(
+  photo: Omit<ProfilePhoto, "id">,
+): Promise<void> {
+  const result = z
+    .object({ doc: profilePhotoSchema })
+    .safeParse(await payloadSend("POST", "/api/profile-photos", photo));
+  if (!result.success)
+    throw new Error("Payload returned an invalid profile-photo record");
+}
+
+export async function deleteOtherProfilePhotos(
+  owner: number,
+  keepKey?: string,
+): Promise<void> {
+  const result = await payloadSend(
+    "DELETE",
+    `/api/profile-photos?where[owner][equals]=${owner}${keepKey ? `&where[key][not_equals]=${encodeURIComponent(keepKey)}` : ""}`,
+  );
+  const parsed = z
+    .object({ docs: z.array(z.unknown()), errors: z.array(z.unknown()) })
+    .safeParse(result);
+  if (!parsed.success || parsed.data.errors.length)
+    throw new Error("Failed to delete old profile photos");
+}
+
 // Every account's id and normalized names (the username's and the display name's), for the list of names nobody else
 // may take.
 export async function fetchUserNames(): Promise<

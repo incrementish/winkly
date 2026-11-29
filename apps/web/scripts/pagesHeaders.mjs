@@ -17,7 +17,7 @@ export function contentSecurityPolicy(chatServerUrl) {
     "default-src 'none'",
     "script-src 'self' https://challenges.cloudflare.com",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: https://*.giphy.com https://i.ytimg.com",
+    `img-src 'self' data: blob: https://*.giphy.com https://i.ytimg.com ${chatServerSources(chatServerUrl)}`,
     "media-src https://*.giphy.com",
     "frame-src https://www.youtube-nocookie.com https://challenges.cloudflare.com",
     `connect-src 'self' https://api.giphy.com ${chatServerSources(chatServerUrl)}`,

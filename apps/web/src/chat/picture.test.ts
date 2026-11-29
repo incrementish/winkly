@@ -9,6 +9,17 @@ import {
 } from "./picture";
 
 describe("parsePicture", () => {
+  it("accepts only server-issued photo key shapes, not arbitrary URLs or paths", () => {
+    expect(parsePicture(`photo:${"a".repeat(32)}.webp`)).toBe(
+      `photo:${"a".repeat(32)}.webp`,
+    );
+    for (const picture of [
+      "photo:../../secret",
+      "photo:https://evil.example/photo.webp",
+      "https://evil.example/photo.webp",
+    ])
+      expect(parsePicture(picture)).toBeUndefined();
+  });
   it.each(PICTURE_STYLES)("accepts a picture of the style %s", (style) => {
     expect(parsePicture(`${style}:abc12345`)).toBe(`${style}:abc12345`);
   });

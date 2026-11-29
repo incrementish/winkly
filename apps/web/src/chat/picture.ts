@@ -1,6 +1,8 @@
 // What an account is shown by: a DiceBear style and the seed it draws from ("lorelei:k3j9x2ab"). Only these two words
 // are kept and sent; the picture is drawn here (see pictureImage.ts). Must match apps/chat-server/src/avatars.ts (a
 // test checks it).
+import { profilePhotoKey } from "../../../../shared/profilePhotos.mjs";
+
 export const PICTURE_STYLES = [
   "lorelei",
   "pixel-art",
@@ -15,7 +17,8 @@ export const PICTURE_PATTERN =
 
 // The picture, or undefined for anything that is not one: what arrives from the network or storage is not trusted.
 export function parsePicture(value: unknown): string | undefined {
-  return typeof value === "string" && PICTURE_PATTERN.test(value)
+  return typeof value === "string" &&
+    (PICTURE_PATTERN.test(value) || profilePhotoKey(value) !== undefined)
     ? value
     : undefined;
 }

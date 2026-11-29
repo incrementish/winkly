@@ -53,6 +53,8 @@ import {
 import { signTicket, verifyTicket } from "./tickets.js";
 import { signToken, verifyToken } from "./tokens.js";
 import { verifyHuman } from "./turnstile.js";
+import { createProfilePhotosRouter } from "./profilePhotos.js";
+import { profilePhotoKey } from "../../../shared/profilePhotos.mjs";
 
 // How long an account stays signed in on a browser; /me hands out a fresh token each time the page opens, so somebody who
 // keeps coming back stays in.
@@ -699,7 +701,7 @@ export function createAccountsRouter(options: {
 
           const picture = parsePicture(body.data.picture);
 
-          if (!picture)
+          if (!picture || profilePhotoKey(picture))
             return res.status(400).json({ error: "invalid_profile" });
 
           const identity = `${ticket.provider}:${ticket.providerUserId}`;
@@ -889,6 +891,8 @@ export function createAccountsRouter(options: {
       expiresAt: Date.now() + MEMBER_TOKEN_TTL_MS,
     });
   });
+
+  router.use(createProfilePhotosRouter(memberOf));
 
   // Changes who the account is shown as, from the page of the lobby where there is no chat connection to do it with: the
   // display name, the picture, the avatar and the age, each only when it is in the body (an age of null takes it back).
