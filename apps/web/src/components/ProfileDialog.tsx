@@ -27,6 +27,8 @@ import { useReloadUiContext } from "../reloadUi";
 import { useKept } from "../useKept";
 import { useTabText, writeTabDraft } from "../tabDraft";
 import { ProfilePhotoCrop } from "./ProfilePhotoCrop";
+import { pictureUri } from "../chat/pictureImage";
+import { profilePhotoKey } from "../../../../shared/profilePhotos.mjs";
 
 // Who somebody is shown as: a guest or an account in a room, or an account in the lobby.
 export type ProfileSubject = Pick<
@@ -347,6 +349,15 @@ function ProfileForm({
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<ActionResult & { ok: false }>();
   const [photo, setPhoto] = useState<Blob>();
+  const [photoSelected, setPhotoSelected] = useState(false);
+  const [photoError, setPhotoError] = useState<string>();
+  const [uploadedPicture, setUploadedPicture] = useState(() =>
+    profilePhotoKey(picture)
+      ? picture
+      : profilePhotoKey(profile.picture)
+        ? profile.picture
+        : undefined,
+  );
   const [photoPreview, setPhotoPreview] = useState<string>();
   useEffect(() => {
     if (!photo) {
@@ -388,12 +399,14 @@ function ProfileForm({
     if (!nickname || !birthDate.ok) return;
 
     let nextPicture = picture;
-    if (photo && uploadToken) {
+    if (photo && photoSelected && uploadToken) {
       setSaving(true);
       try {
         nextPicture = await uploadProfilePhoto(uploadToken, photo);
         setPicture(nextPicture);
+        setUploadedPicture(nextPicture);
         setPhoto(undefined);
+        setPhotoSelected(false);
       } catch (error) {
         setSaving(false);
         setFailure({
@@ -515,33 +528,40 @@ function ProfileForm({
         autoComplete="off"
       />
 
-      {uploadToken && (
-        <div className="space-y-2">
-          <ProfilePhotoCrop onApply={setPhoto} disabled={saving} />
-          {photoPreview && (
-            <img
-              src={photoPreview}
-              alt={t("picture.photoPreview")}
-              width={300}
-              height={300}
-              className="mx-auto aspect-square max-w-full rounded"
-            />
-          )}
-        </div>
-      )}
       <PicturePicker
-        value={picture}
+        value={photo && photoSelected ? undefined : picture}
         onChange={(value) => {
           setPicture(value);
-          setPhoto(undefined);
+          setPhotoSelected(false);
+          setPhotoError(undefined);
         }}
         name="profile-picture"
+        firstOption={
+          uploadToken && (
+            <ProfilePhotoCrop
+              onApply={(value) => {
+                setPhoto(value);
+                setPhotoSelected(true);
+              }}
+              disabled={saving}
+              preview={photoPreview ?? pictureUri(uploadedPicture)}
+              selected={photo ? photoSelected : picture === uploadedPicture}
+              onSelect={() => {
+                if (photo) setPhotoSelected(true);
+                else if (uploadedPicture) setPicture(uploadedPicture);
+              }}
+              onError={setPhotoError}
+              name="profile-picture"
+            />
+          )
+        }
       />
       <AvatarPicker value={avatar} onChange={setAvatar} name="profile-avatar" />
 
       <ErrorAlert
         code={
-          failure &&
+          photoError ??
+          (failure &&
           ![
             "reserved_username",
             "invalid_username",
@@ -552,7 +572,7 @@ function ProfileForm({
             ? failure.error === "rate_limited"
               ? "profile_rate_limited"
               : failure.error
-            : null
+            : null)
         }
         values={{
           seconds:

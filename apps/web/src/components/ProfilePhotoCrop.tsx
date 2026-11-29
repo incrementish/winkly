@@ -5,14 +5,25 @@ import { useTranslation } from "react-i18next";
 import { cropProfilePhoto } from "../profilePhotoCrop";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
+import { ErrorAlert } from "./ErrorAlert";
 
 // Adapted from incrementish/grids: square pan/zoom crop, reset, Apply and Cancel.
 export function ProfilePhotoCrop({
   onApply,
   disabled,
+  preview,
+  selected,
+  onSelect,
+  onError,
+  name,
 }: {
   onApply: (photo: Blob) => void;
   disabled: boolean;
+  preview?: string;
+  selected: boolean;
+  onSelect: () => void;
+  onError: (code: string | undefined) => void;
+  name: string;
 }) {
   const { t } = useTranslation();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -21,7 +32,7 @@ export function ProfilePhotoCrop({
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [area, setArea] = useState<Area>();
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!file) return;
@@ -34,50 +45,87 @@ export function ProfilePhotoCrop({
     setFile(undefined);
     setSource(undefined);
   };
+  const reportError = (code: string | undefined) => {
+    setError(code);
+    onError(code);
+  };
 
   return (
-    <div className="space-y-2">
-      <Button
-        icon={Upload}
+    <div className="relative aspect-square">
+      {preview && (
+        <label className="block aspect-square cursor-pointer rounded-full">
+          <input
+            type="radio"
+            name={name}
+            value="uploaded-photo"
+            checked={selected}
+            disabled={disabled}
+            onChange={onSelect}
+            aria-label={t("picture.option", { number: 1 })}
+            className="peer sr-only"
+          />
+          <span className="flex aspect-square w-full items-center justify-center rounded-full border border-transparent p-1 peer-checked:border-indigo-400 peer-checked:bg-indigo-500/10 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400">
+            <span className="aspect-square w-full overflow-hidden rounded-full bg-neutral-800 ring-1 ring-neutral-600">
+              <img
+                src={preview}
+                alt={t("picture.photoPreview")}
+                draggable={false}
+                className="h-full w-full object-cover"
+              />
+            </span>
+          </span>
+        </label>
+      )}
+      <button
+        type="button"
+        aria-label={t("picture.upload")}
         disabled={disabled}
         onClick={() => fileInput.current?.click()}
+        className={
+          preview
+            ? "absolute bottom-1 right-1 flex size-7 items-center justify-center rounded-full bg-neutral-800 text-neutral-200 ring-1 ring-neutral-600 hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:opacity-50"
+            : "flex aspect-square w-full items-center justify-center rounded-full border border-transparent p-1 focus-visible:outline-2 focus-visible:outline-indigo-400 disabled:opacity-50"
+        }
       >
-        {t("picture.upload")}
-      </Button>
-      <p className="text-xs text-neutral-400">{t("picture.uploadHint")}</p>
+        {preview ? (
+          <Upload aria-hidden="true" className="size-4" />
+        ) : (
+          <span className="flex aspect-square w-full items-center justify-center rounded-full bg-neutral-800 text-neutral-200 ring-1 ring-neutral-600 hover:bg-neutral-700">
+            <Upload aria-hidden="true" className="size-6" />
+          </span>
+        )}
+      </button>
       <input
         ref={fileInput}
         type="file"
         accept="image/jpeg,image/png,image/webp"
         aria-label={t("picture.upload")}
-        className="sr-only"
+        className="hidden"
         disabled={disabled}
         onChange={(event) => {
           const selected = event.target.files?.[0];
           event.target.value = "";
           if (!selected) return;
+          if (selected.size > 10_000_000) {
+            reportError("profile_photo_too_large");
+            return;
+          }
           if (
             !["image/jpeg", "image/png", "image/webp"].includes(
               selected.type,
             ) ||
-            selected.size > 10_000_000 ||
             !selected.size
           ) {
-            setError(true);
+            reportError("invalid_image");
             return;
           }
-          setError(false);
+          reportError(undefined);
           setPosition({ x: 0, y: 0 });
           setZoom(1);
           setArea(undefined);
           setFile(selected);
         }}
       />
-      {error && !file && (
-        <p role="alert" className="text-sm text-red-300">
-          {t("errors.invalid_image")}
-        </p>
-      )}
       {file && source && (
         <Modal title={t("picture.cropTitle")} onClose={close}>
           <div className="space-y-4">
@@ -91,7 +139,7 @@ export function ProfilePhotoCrop({
                 onCropChange={setPosition}
                 onZoomChange={setZoom}
                 onCropComplete={(_percentage, pixels) => setArea(pixels)}
-                mediaProps={{ onError: () => setError(true) }}
+                mediaProps={{ onError: () => reportError("invalid_image") }}
                 cropperProps={{
                   "aria-label": t("picture.cropTitle"),
                   tabIndex: 0,
@@ -111,11 +159,7 @@ export function ProfilePhotoCrop({
                 className="min-w-0 flex-1"
               />
             </label>
-            {error && (
-              <p role="alert" className="text-sm text-red-300">
-                {t("errors.invalid_image")}
-              </p>
-            )}
+            <ErrorAlert code={error ?? null} />
             <div className="flex flex-wrap justify-end gap-2">
               <Button
                 icon={RotateCcw}
@@ -133,7 +177,7 @@ export function ProfilePhotoCrop({
               <Button
                 variant="primary"
                 loading={busy}
-                disabled={!area || error}
+                disabled={!area || Boolean(error)}
                 onClick={async () => {
                   if (!area || busy) return;
                   setBusy(true);
@@ -143,7 +187,7 @@ export function ProfilePhotoCrop({
                     setFile(undefined);
                     setSource(undefined);
                   } catch {
-                    setError(true);
+                    reportError("invalid_image");
                   } finally {
                     setBusy(false);
                   }

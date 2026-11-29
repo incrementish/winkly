@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   Listbox,
   ListboxButton,
@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 
 import { AVATARS, type Avatar } from "../chat/avatar";
 import { randomPictures } from "../chat/picture";
+import { profilePhotoKey } from "../../../../shared/profilePhotos.mjs";
 import { ageFromBirthDate, MAX_AGE, MIN_AGE } from "../profile";
 import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
@@ -18,30 +19,41 @@ import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 
 const PICTURE_CHOICES = 8;
 
-// The picture to be shown by, as one choice among a few made at random; the one now chosen stays first, and the button
-// brings new ones. There is always one chosen, so what is asked for here is never left out. `name` keeps two groups on
-// a page apart.
+// Shuffling keeps the current generated choice. The optional first slot holds the member's upload/photo control.
 export function PicturePicker({
   value,
   onChange,
   name = "picture",
+  firstOption,
 }: {
-  value: string;
+  value: string | undefined;
   onChange: (picture: string) => void;
   name?: string;
+  firstOption?: ReactNode;
 }) {
   const { t } = useTranslation();
   const [options, setOptions] = useState(() => [
-    value,
-    ...randomPictures(PICTURE_CHOICES - 1),
+    ...(value ? [value] : []),
+    ...randomPictures(PICTURE_CHOICES - (value ? 1 : 0)),
   ]);
-  const shown = options.includes(value) ? options : [value, ...options];
+  const generatedValue =
+    value && (!firstOption || !profilePhotoKey(value)) ? value : undefined;
+  const shown =
+    generatedValue && !options.includes(generatedValue)
+      ? [generatedValue, ...options]
+      : options;
+  const choices = firstOption
+    ? shown
+        .filter((option) => !profilePhotoKey(option))
+        .slice(0, PICTURE_CHOICES - 1)
+    : shown;
 
   return (
     <fieldset className="space-y-2">
       <legend className="text-sm font-medium">{t("picture.legend")}</legend>
       <div className="grid grid-cols-4 gap-1">
-        {shown.map((option, index) => (
+        {firstOption}
+        {choices.map((option, index) => (
           <label
             key={option}
             className="relative block aspect-square cursor-pointer rounded-full"
@@ -52,7 +64,9 @@ export function PicturePicker({
               value={option}
               checked={value === option}
               onChange={() => onChange(option)}
-              aria-label={t("picture.option", { number: index + 1 })}
+              aria-label={t("picture.option", {
+                number: index + (firstOption ? 2 : 1),
+              })}
               className="peer sr-only"
             />
             <span className="flex aspect-square w-full items-center justify-center rounded-full border border-transparent p-1 peer-checked:border-indigo-400 peer-checked:bg-indigo-500/10 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400">
@@ -64,7 +78,10 @@ export function PicturePicker({
       <Button
         variant="inline"
         onClick={() =>
-          setOptions([value, ...randomPictures(PICTURE_CHOICES - 1)])
+          setOptions([
+            ...(generatedValue ? [generatedValue] : []),
+            ...randomPictures(PICTURE_CHOICES - (generatedValue ? 1 : 0)),
+          ])
         }
       >
         <Shuffle aria-hidden="true" className="mr-1 inline h-4 w-4" />

@@ -1,17 +1,26 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfileDialog } from "./components/ProfileDialog";
 import type { ActionResult } from "./chat/types";
+import type { Area } from "react-easy-crop";
 
 const photo = new Blob(["cropped photo"], { type: "image/webp" });
-vi.mock("./components/ProfilePhotoCrop", () => ({
-  ProfilePhotoCrop: ({ onApply }: { onApply: (photo: Blob) => void }) => (
-    <button type="button" onClick={() => onApply(photo)}>
-      Stage cropped photo
-    </button>
-  ),
-}));
+const area = vi.hoisted(() => ({ x: 0, y: 0, width: 300, height: 300 }));
+vi.mock("./profilePhotoCrop", () => ({ cropProfilePhoto: async () => photo }));
+vi.mock("react-easy-crop", async () => {
+  const { useEffect } = await import("react");
+  return {
+    default: function Cropper({
+      onCropComplete,
+    }: {
+      onCropComplete: (percentage: Area, pixels: Area) => void;
+    }) {
+      useEffect(() => onCropComplete(area, area), [onCropComplete]);
+      return null;
+    },
+  };
+});
 
 const picture = `photo:${"a".repeat(32)}.webp`;
 const account = {
@@ -41,6 +50,7 @@ beforeEach(() => {
 async function edit(
   save: (changes: object) => Promise<ActionResult>,
   member = true,
+  initialPicture = "lorelei:abc12345",
 ) {
   render(
     <ProfileDialog
@@ -53,7 +63,7 @@ async function edit(
         nickname: "Alice",
         role: member ? "member" : "guest",
         avatar: "other",
-        picture: "lorelei:abc12345",
+        picture: initialPicture,
       }}
     />,
   );
@@ -62,17 +72,52 @@ async function edit(
 const uploads = () =>
   request.mock.calls.filter(([url]) => String(url).endsWith("/me/photo"));
 
+async function stagePhoto() {
+  await userEvent.upload(
+    screen.getByLabelText("Upload profile photo", { selector: "input" }),
+    new File(["source image"], "photo.png", { type: "image/png" }),
+  );
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Apply crop" }),
+  );
+  await screen.findByAltText("New profile photo preview");
+}
+
 describe("member photo saving", () => {
+  it("puts a same-sized upload control first, without format instructions", async () => {
+    await edit(async () => ({ ok: true }));
+    const group = screen.getByRole("group", { name: "Avatar" });
+    const upload = within(group).getByRole("button", {
+      name: "Upload profile photo",
+    });
+    expect(group.querySelector(".grid")?.firstElementChild).toContainElement(
+      upload,
+    );
+    expect(upload).toHaveClass("aspect-square", "w-full");
+    expect(within(group).getAllByRole("radio")).toHaveLength(7);
+    expect(screen.queryByText(/JPEG, PNG or WebP/)).toBeNull();
+  });
+
   it("stages locally and uploads only on Save, then retries profile saving without another upload", async () => {
     const save = vi
       .fn<(changes: object) => Promise<ActionResult>>()
       .mockResolvedValueOnce({ ok: false, error: "unavailable" })
       .mockResolvedValueOnce({ ok: true });
     await edit(save);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Stage cropped photo" }),
+    await stagePhoto();
+    const group = screen.getByRole("group", { name: "Avatar" });
+    const selected = within(group).getByRole("radio", { name: "Avatar 1" });
+    expect(selected).toBeChecked();
+    expect(
+      within(group)
+        .getAllByRole("radio")
+        .filter((radio) => radio !== selected),
+    ).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ checked: true })]),
     );
-    await screen.findByAltText("New profile photo preview");
+    expect(group.querySelector(".grid")?.firstElementChild).toContainElement(
+      screen.getByAltText("New profile photo preview"),
+    );
     expect(uploads()).toHaveLength(0);
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByRole("alert");
@@ -103,9 +148,7 @@ describe("member photo saving", () => {
     );
     const save = vi.fn(async () => ({ ok: true as const }));
     await edit(save);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Stage cropped photo" }),
-    );
+    await stagePhoto();
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Profile-photo storage is full",
@@ -117,9 +160,7 @@ describe("member photo saving", () => {
   it("does not upload a cancelled crop", async () => {
     const save = vi.fn(async () => ({ ok: true as const }));
     await edit(save);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Stage cropped photo" }),
-    );
+    await stagePhoto();
     await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(uploads()).toHaveLength(0);
     expect(save).not.toHaveBeenCalled();
@@ -128,7 +169,65 @@ describe("member photo saving", () => {
   it("does not offer uploads to guests", async () => {
     await edit(async () => ({ ok: true }), false);
     expect(
-      screen.queryByRole("button", { name: "Stage cropped photo" }),
+      screen.queryByRole("button", { name: "Upload profile photo" }),
     ).toBeNull();
+  });
+
+  it("keeps a crop available for reselection and only uploads if that tile is selected", async () => {
+    const save = vi.fn(async () => ({ ok: true as const }));
+    await edit(save);
+    await stagePhoto();
+    const generated = screen.getByRole("radio", { name: "Avatar 3" });
+    await userEvent.click(generated);
+    expect(screen.getByRole("radio", { name: "Avatar 1" })).not.toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Avatar 1" }));
+    expect(generated).not.toBeChecked();
+    await userEvent.click(generated);
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(uploads()).toHaveLength(0);
+    expect(save).toHaveBeenCalledWith({
+      picture: generated.getAttribute("value"),
+    });
+  });
+
+  it("retains an existing uploaded photo in the first slot when choosing other avatars", async () => {
+    await edit(async () => ({ ok: true }), true, picture);
+    const uploaded = screen.getByRole("radio", { name: "Avatar 1" });
+    expect(uploaded).toBeChecked();
+    await userEvent.click(screen.getByRole("radio", { name: "Avatar 2" }));
+    expect(uploaded).not.toBeChecked();
+    await userEvent.click(uploaded);
+    expect(uploaded).toBeChecked();
+  });
+
+  it("shows the standard size error above 10 MB and accepts the exact limit", async () => {
+    await edit(async () => ({ ok: true }));
+    const input = screen.getByLabelText("Upload profile photo", {
+      selector: "input",
+    });
+    await userEvent.upload(
+      input,
+      new File([new Uint8Array(10_000_001)], "large.png", {
+        type: "image/png",
+      }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "no larger than 10 MB",
+    );
+    expect(
+      screen.queryByRole("dialog", { name: "Crop profile photo" }),
+    ).toBeNull();
+    expect(screen.getByRole("radio", { name: "Avatar 2" })).toBeChecked();
+    await userEvent.upload(
+      input,
+      new File([new Uint8Array(10_000_000)], "allowed.png", {
+        type: "image/png",
+      }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Crop profile photo" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(uploads()).toHaveLength(0);
   });
 });
