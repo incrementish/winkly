@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  createProfilePhoto,
   createUser,
   deleteReportsBefore,
   deleteUser,
@@ -43,6 +44,28 @@ const ban = {
   reason: "spam",
   expiresAt: "2026-12-01T10:00:00.000Z",
 };
+
+describe("profile photo metadata", () => {
+  it("creates metadata without expanding the owner relationship in the response", async () => {
+    const photo = { key: `${"a".repeat(32)}.webp`, owner: 5, bytes: 100 };
+    const request = vi.fn<typeof fetch>(async (url) => {
+      const depth = new URL(String(url)).searchParams.get("depth");
+      return Response.json(
+        {
+          doc: {
+            id: 1,
+            ...photo,
+            owner: depth === "0" ? photo.owner : { id: photo.owner },
+          },
+        },
+        { status: 201 },
+      );
+    });
+    vi.stubGlobal("fetch", request);
+    await expect(createProfilePhoto(photo)).resolves.toBeUndefined();
+    expect(request).toHaveBeenCalledOnce();
+  });
+});
 
 describe("findPasswordUser", () => {
   it("looks up accounts with a local password by their current normalized username", async () => {

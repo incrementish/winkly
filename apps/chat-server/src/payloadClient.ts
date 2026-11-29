@@ -857,7 +857,7 @@ export async function createProfilePhoto(
 ): Promise<void> {
   const result = z
     .object({ doc: profilePhotoSchema })
-    .safeParse(await payloadSend("POST", "/api/profile-photos", photo));
+    .safeParse(await payloadSend("POST", "/api/profile-photos?depth=0", photo));
   if (!result.success)
     throw new Error("Payload returned an invalid profile-photo record");
 }
