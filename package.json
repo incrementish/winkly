@@ -45,10 +45,10 @@
   },
   "devDependencies": {
     "audit-ci": "^7.1.0",
-    "concurrently": "^10.0.6",
+    "concurrently": "^10.0.7",
     "husky": "^9.1.7",
-    "lint-staged": "16.2.7",
-    "prettier": "^3.4.2",
+    "lint-staged": "16.4.0",
+    "prettier": "^3.10.1",
     "wait-on": "^9.5.1"
   },
   "lint-staged": {

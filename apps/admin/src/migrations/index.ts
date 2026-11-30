@@ -19,6 +19,7 @@ import * as migration_20261025_091035_add_staff_profiles_and_providers from './2
 import * as migration_20261025_100413_add_member_provider_links from './20261025_100413_add_member_provider_links'
 import * as migration_20261129_223550_add_profile_photos from './20261129_223550_add_profile_photos'
 import * as migration_20261130_215157_add_staff_profile_photos from './20261130_215157_add_staff_profile_photos'
+import * as migration_20261130_232046_dependency_upgrade from './20261130_232046_dependency_upgrade'
 
 export const migrations = [
   {
@@ -125,5 +126,10 @@ export const migrations = [
     up: migration_20261130_215157_add_staff_profile_photos.up,
     down: migration_20261130_215157_add_staff_profile_photos.down,
     name: '20261130_215157_add_staff_profile_photos',
+  },
+  {
+    up: migration_20261130_232046_dependency_upgrade.up,
+    down: migration_20261130_232046_dependency_upgrade.down,
+    name: '20261130_232046_dependency_upgrade',
   },
 ]
