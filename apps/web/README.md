@@ -5,7 +5,7 @@ The end-user chat client: public rooms, private messages, guest entry, member/st
 ## Local setup
 
 1. Start the backend: Postgres/Redis (`docker compose up -d`), `apps/admin` and `apps/chat-server` (see their READMEs).
-2. Optional: `cp .env.example .env` if chat-server isn't at `http://localhost:4000`.
+2. Configure `LOCAL_WEB_VITE_CHAT_SERVER_URL` in the root `.env` if needed, then run `npm run env:generate` from the root.
 3. From the repo root: `npm run dev:web`, then open http://localhost:5173. The port is fixed because chat-server only allows that origin through CORS (`WEB_ORIGIN`).
 
 ## How it works

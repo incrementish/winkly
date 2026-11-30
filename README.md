@@ -17,6 +17,21 @@ npm run setup    # first time only: dependencies, .env files, Postgres and Redis
 npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to stop)
 ```
 
+The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
+checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,
+`npm run setup` creates it from the example. Edit the root `.env` and run `npm run env:generate` after changes; generated
+files are overwritten. Local and production settings have separate prefixes, with shared photo settings per environment.
+Conflicting existing photo settings stop migration without changing files. `npm install` is needed before running
+`env:generate` directly. Import reads files on this computer only: secrets that exist only on the server must be added
+to the root `.env` separately if needed. Values must be single-line and representable safely across dotenv and Docker
+Compose: a value containing an apostrophe cannot also contain a double quote, backslash or dollar sign. The generator
+reports the setting name rather than silently changing such a value.
+
+The private SSH key remains a separate file, not an env value. Optional `DEPLOY_HOST`, `DEPLOY_USER` and
+`DEPLOY_SSH_KEY_FILE` select how production scripts connect. Generating files never changes the live server;
+`npm run env:push` separately updates the production chat server only, as described in the runbook. Do not copy production
+secrets to an untrusted computer or put them in the web build.
+
 `npm run setup` is for local development only. It creates the `.env` files with generated secrets, starts Postgres and
 Redis, and seeds the first super-admin (`SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` in `apps/admin/.env`), the sample rooms
 and the chat-server's API key. It can be run again: it keeps what is already filled in. If the database already has the
@@ -64,8 +79,8 @@ Things to know:
 - The admin migrates its database when it starts (`prodMigrations`). Change a collection, add a migration
   (`npm run migrate:create --workspace apps/admin -- <name>`); CI fails if one is missing. Production never pushes schema
   changes by itself, so do not run the seed in dev mode against it.
-- Seeding a new, empty database: put the first super-admin's email and password in `deploy/seed.env` (see
-  `seed.env.example`), then `bash deploy/seed.sh`. It also makes the chat-server's API key and writes it to
+- Seeding a new, empty database: configure the first super-admin's email and password in the root `.env` and generate
+  `deploy/seed.env`, then `bash deploy/seed.sh` on the server. It also makes the chat-server's API key and writes it to
   `chat-server.env`. Existing accounts are not replaced. Only the one-off
   `admin-tools` service reads it.
 - Postgres 16 is pinned. A newer major version needs a dump and restore ([deploy/restore.md](deploy/restore.md)).

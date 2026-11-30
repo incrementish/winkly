@@ -17,7 +17,7 @@ The realtime backend end-users connect to. Built with Express + Socket.IO, backe
 ## Local setup
 
 1. From the repo root, make sure Postgres + Redis are up (`docker compose up -d`) and `apps/admin` is running with its database seeded (`npm run seed --workspace apps/admin`) — the seed script creates this service's API key and prints it to the console.
-2. `cp .env.example .env`, paste in the `PAYLOAD_SERVICE_API_KEY` printed by the seed script, and set `BAN_HASH_SALT` to a long random string (at least 16 characters; changing it later invalidates existing bans).
+2. Prefer `npm run setup` from the root: it generates secrets and saves the seed's API key in the root `.env`. For manual setup, configure `LOCAL_CHAT_PAYLOAD_SERVICE_API_KEY` and `LOCAL_CHAT_BAN_HASH_SALT` there and run `npm run env:generate`.
 3. From the repo root: `npm run dev --workspace apps/chat-server` (or `npm run dev:chat-server`).
 
 ## Socket protocol
@@ -57,7 +57,7 @@ Bans and the per-IP connection cap both use the client's IP address. By default 
 
 Behind a reverse proxy or load balancer every connection comes from the proxy, so set `TRUST_PROXY_HOPS` to the number of proxies **you control** in front of the server. The address is then taken that many entries from the right of `X-Forwarded-For`, which is what your own proxies appended; entries further left were supplied by the client and are ignored. A missing or too-short header falls back to the socket address. Setting it higher than the real number of proxies lets clients forge their address, and leaving it at `0` behind a proxy makes all guests look like one IP, so the cap would lock everyone out after `MAX_CONNECTIONS_PER_IP` users.
 
-`MAX_CONNECTIONS_PER_IP` is the number of live connections one IP may have. When it is unset (or empty) there is no cap, so production should set it; `.env.example` ships with `10`. It must be a positive whole number: any other value, including `0`, stops the server at startup instead of quietly switching the protection off. It is counted per server process, so with several instances each one enforces it separately.
+`MAX_CONNECTIONS_PER_IP` is the number of live connections one IP may have. When it is unset (or empty) there is no cap, so production should set it; the root `.env.example` ships with `10` locally. It must be a positive whole number: any other value, including `0`, stops the server at startup instead of quietly switching the protection off. It is counted per server process, so with several instances each one enforces it separately.
 
 | Direction        | Event              | Payload                                                                  | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | ---------------- | ------------------ | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -299,7 +299,7 @@ docker build -f apps/chat-server/Dockerfile -t chatter-chat-server .
 docker run -p 4000:4000 --env-file apps/chat-server/.env -e REDIS_URL=redis://host.docker.internal:6379 -e PAYLOAD_URL=http://host.docker.internal:3000 chatter-chat-server
 ```
 
-The settings are the environment variables from `.env.example`; inside a container `localhost` is the container itself, so Redis and Payload need their real addresses. The image starts `node` directly (not through `npm`), so `docker stop` reaches the server as `SIGTERM` and it shuts down gracefully.
+The settings are generated from the root `.env.example`; inside a container `localhost` is the container itself, so Redis and Payload need their real addresses. The image starts `node` directly (not through `npm`), so `docker stop` reaches the server as `SIGTERM` and it shuts down gracefully.
 
 ## Tests
 

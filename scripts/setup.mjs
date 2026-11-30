@@ -3,9 +3,10 @@
 // every setting that is already filled in and the seed skips what exists. Development only, never use it for a server.
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const secret = () => randomBytes(32).toString("hex");
@@ -23,47 +24,6 @@ function run(command, args, { capture = false } = {}) {
     encoding: "utf8",
     stdio: capture ? "pipe" : "inherit",
   });
-}
-
-function valueOf(text, key) {
-  return text.match(new RegExp(`^${key}=(.*)$`, "m"))?.[1].trim() ?? "";
-}
-
-function withValue(text, key, value) {
-  const line = new RegExp(`^${key}=.*$`, "m");
-
-  return line.test(text)
-    ? text.replace(line, () => `${key}=${value}`)
-    : `${text.trimEnd()}\n${key}=${value}\n`;
-}
-
-// Reads the .env file (or the example it is copied from), fills the keys that are empty or still hold a placeholder
-// and writes it back when something changed. Returns the text.
-function prepareEnv(dir, fill = {}) {
-  const target = join(root, dir, ".env");
-  const created = !existsSync(target);
-  const original = readFileSync(
-    created ? join(root, dir, ".env.example") : target,
-    "utf8",
-  );
-  let text = original;
-
-  for (const [key, make] of Object.entries(fill)) {
-    const current = valueOf(text, key);
-
-    if (current === "" || current === "YOUR_SECRET_HERE") {
-      text = withValue(text, key, make());
-    }
-  }
-
-  if (created || text !== original) {
-    writeFileSync(target, text);
-    console.log(`${created ? "Created" : "Updated"} ${dir}/.env`);
-  } else {
-    console.log(`${dir}/.env is already set up.`);
-  }
-
-  return text;
 }
 
 const major = Number(process.versions.node.split(".")[0]);
@@ -84,14 +44,27 @@ if (run("npm", ["install"]).status !== 0) {
   fail("npm install failed.");
 }
 
+const { parse } = createRequire(
+  new URL("../apps/chat-server/package.json", import.meta.url),
+)("dotenv");
+const { generateEnv, readSettings, updateConfig } =
+  await import("./envConfig.mjs");
+
 step("Creating the .env files");
-prepareEnv(".");
-prepareEnv("apps/web");
-const admin = prepareEnv("apps/admin", { PAYLOAD_SECRET: secret });
-let chatServer = prepareEnv("apps/chat-server", {
-  BAN_HASH_SALT: secret,
-  AUTH_TOKEN_SECRET: secret,
-});
+generateEnv(root);
+const source = readSettings(root);
+const generated = {};
+for (const key of [
+  "LOCAL_ADMIN_PAYLOAD_SECRET",
+  "LOCAL_CHAT_BAN_HASH_SALT",
+  "LOCAL_CHAT_AUTH_TOKEN_SECRET",
+]) {
+  const value = source[key];
+  if (!value || value === "YOUR_SECRET_HERE") generated[key] = secret();
+}
+updateConfig(root, generated);
+generateEnv(root);
+let chatServer = parse(readFileSync(join(root, "apps/chat-server/.env")));
 
 step("Starting Postgres and Redis");
 
@@ -130,10 +103,11 @@ const printedKey = seedOutput.match(
 )?.[1];
 
 if (printedKey) {
-  chatServer = withValue(chatServer, "PAYLOAD_SERVICE_API_KEY", printedKey);
-  writeFileSync(join(root, "apps/chat-server/.env"), chatServer);
-  console.log("Saved the chat-server's API key in apps/chat-server/.env.");
-} else if (valueOf(chatServer, "PAYLOAD_SERVICE_API_KEY") === "") {
+  updateConfig(root, { LOCAL_CHAT_PAYLOAD_SERVICE_API_KEY: printedKey });
+  generateEnv(root);
+  chatServer = parse(readFileSync(join(root, "apps/chat-server/.env")));
+  console.log("Saved the chat-server's API key in the root .env.");
+} else if (!chatServer.PAYLOAD_SERVICE_API_KEY) {
   fail(
     "the database already has the chat-server's account, but its API key is not in apps/chat-server/.env and cannot be shown again.\n" +
       "Reset the local database and run this again: docker compose down -v",
@@ -143,5 +117,5 @@ if (printedKey) {
 console.log(`
 Done. Start everything with: npm start
   Chat      http://localhost:5173
-  Admin     http://localhost:3000/admin   (${valueOf(admin, "SEED_ADMIN_EMAIL")} / ${valueOf(admin, "SEED_ADMIN_PASSWORD")})
+  Admin     http://localhost:3000/admin   (credentials are in the root .env)
 Stop with: npm run stop`);

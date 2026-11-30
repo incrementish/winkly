@@ -2,7 +2,7 @@ name: chatter-prod
 
 # The production stack, for a single always-on machine. See the README for the plan and deploy/ for the settings.
 #
-#   cp deploy/stack.env.example deploy/stack.env   (and the two service files; fill them in)
+#   Generate deploy/*.env from the root .env (see README), and copy them securely to the server.
 #   docker compose --env-file deploy/stack.env -f docker-compose.prod.yml up -d
 #
 # Nothing but Caddy is published: the apps and the databases talk to each other on the stack's own network.

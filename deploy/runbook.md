@@ -37,11 +37,14 @@ the last backup instead (`deploy/restore.md`) after rolling the images back.
 2. `COMPOSE up -d --force-recreate <service>` recreates the service with the new value (plain `up -d` leaves a running
    container alone when only the env file changed).
 
-For `chat-server.env` there is a shortcut from your own machine: edit the copy in `deploy/` there (not committed), then
-`npm run env:push`. It adds or replaces each setting that has a value in your copy, backs the old file up as
-`chat-server.env.bak`, recreates the chat-server and prints `/auth/providers`. It never prints values, refuses an
-`.example.` value, and never wipes `PAYLOAD_SERVICE_API_KEY`, `BAN_HASH_SALT` or `AUTH_TOKEN_SECRET` with an empty one.
-Settings missing from your copy are left alone; `-- --restart` recreates even when nothing changed.
+For `chat-server.env` there is a shortcut from your own machine: edit the `PROD_CHAT_` and shared
+`PROD_PROFILE_PHOTOS_` settings in the root `.env`, run `npm run env:generate`, then `npm run env:push`. It adds or
+replaces nonempty settings, backs the old file up as `chat-server.env.bak`, recreates the chat-server and prints
+`/auth/providers`. It refuses `.example.` values and ignores empty settings unless `-- --allow-empty` is supplied.
+Even then it never wipes `PAYLOAD_SERVICE_API_KEY`, `BAN_HASH_SALT` or `AUTH_TOKEN_SECRET` with an empty one.
+`--allow-empty` clears every other empty setting present in the generated chat-server file, so review them all first.
+`-- --restart` recreates even when nothing changed. This command updates only the chat server, not admin or other files.
+The optional deployment connection settings in the root `.env` apply to this command and `npm run seed:prod`.
 
 Notes per secret:
 
@@ -119,7 +122,9 @@ Registered members can upload still JPEG, PNG or WebP images (source up to 10 MB
 
 1. Use a **dedicated private R2 Standard bucket**: `winkly-profile-photos`, EU jurisdiction. Keep public access off. Browser uploads and reads go through the chat API, so R2 browser CORS is unnecessary.
 2. Create a bucket-scoped **Object Read & Write** token and save its **Access Key ID** and **Secret Access Key** privately. These are S3 credentials, not the Cloudflare bearer API token.
-3. Configure these settings in **both** `deploy/chat-server.env` and `deploy/admin.env` (or both apps' `.env` files locally):
+3. Configure the `LOCAL_PROFILE_PHOTOS_R2_*` and/or `PROD_PROFILE_PHOTOS_R2_*` settings in the root `.env`, and run
+   `npm run env:generate`. For production, securely apply the generated settings to **both** server env files and
+   recreate both services; generation does not update the server:
    - `PROFILE_PHOTOS_R2_ENDPOINT=https://<ACCOUNT_ID>.eu.r2.cloudflarestorage.com`
    - `PROFILE_PHOTOS_R2_BUCKET=winkly-profile-photos`
    - `PROFILE_PHOTOS_R2_ACCESS_KEY_ID` and `PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY` from the vault.
@@ -195,9 +200,10 @@ For a replacement machine, or the very first setup:
    header). It makes the `deploy` user, Docker, rclone, swap and the firewall, and is safe to run again. Open ports 22, 80
    and 443 in the provider's own firewall too.
 2. Point the two DuckDNS names (`API_HOST`, `ADMIN_HOST`) at the new public IP.
-3. As `deploy`: clone the repository to `/opt/chatter` and make the `deploy/*.env` files from their `.example` files
-   (`stack.env`, `chat-server.env`, `admin.env`, `seed.env`, `backup.env`; generate the secrets, `chmod 600`; the old ones
-   are in the password manager).
+3. Prepare the root `.env` privately from the single `.env.example`, restore or generate the production secrets, and run
+   `npm run env:generate`. As `deploy`, securely copy the generated `deploy/*.env` files to `/opt/chatter/deploy/`
+   (`stack.env`, `chat-server.env`, `admin.env`, `seed.env`, `backup.env`) with permissions `600`. The old secrets are
+   in the password manager. Generation alone does not copy files to the server.
 4. A new, empty database: `COMPOSE up -d postgres redis admin`, then `bash deploy/seed.sh` (it creates the first
    super-admin from `seed.env` and writes the service key into `chat-server.env`). From a backup instead: restore it and
    do not seed (`deploy/restore.md`, "A new machine").

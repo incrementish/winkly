@@ -12,10 +12,12 @@ out/
 .env
 .env.local
 .env.*.local
+.env.*.tmp
 !.env.example
 
 # Production settings and secrets (the .example files are committed)
 deploy/*.env
+deploy/*.env.*.tmp
 
 # Logs
 npm-debug.log*

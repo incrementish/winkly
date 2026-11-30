@@ -5,11 +5,18 @@
 import { spawnSync } from "node:child_process";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { readSettings } from "./envConfig.mjs";
 
-const host = process.env.DEPLOY_HOST ?? "chatter-drexx-api.duckdns.org";
-const user = process.env.DEPLOY_USER ?? "deploy";
+const settings = readSettings(process.cwd());
+const host =
+  process.env.DEPLOY_HOST ||
+  settings.DEPLOY_HOST ||
+  "chatter-drexx-api.duckdns.org";
+const user = process.env.DEPLOY_USER || settings.DEPLOY_USER || "deploy";
 const key =
-  process.env.DEPLOY_SSH_KEY_FILE ?? join(homedir(), ".ssh", "chatter_deploy");
+  process.env.DEPLOY_SSH_KEY_FILE ||
+  settings.DEPLOY_SSH_KEY_FILE ||
+  join(homedir(), ".ssh", "chatter_deploy");
 
 // The deploy workflow updates the images but not this checkout, and the seed is built from it. Its tracked files are only
 // copies of the repository's (the workflow copies the stack files over them), so they are reset; the settings are not tracked.

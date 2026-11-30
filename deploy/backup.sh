@@ -2,7 +2,7 @@
 # Backs up the Postgres database to Cloudflare R2 (any rclone remote works): a compressed dump, checked before it is
 # uploaded, with old dumps removed. Run it from cron on the machine that runs the stack:
 #   17 3 * * * bash /opt/chatter/deploy/backup.sh >> /home/deploy/chatter-backup.log 2>&1
-# The settings are in deploy/backup.env (see backup.env.example). Restoring is in deploy/restore.md.
+# The settings are in deploy/backup.env, generated from the root .env. Restoring is in deploy/restore.md.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
