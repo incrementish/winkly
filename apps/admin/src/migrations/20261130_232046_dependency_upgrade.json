@@ -74,12 +74,8 @@
           "name": "admins_sessions_parent_id_fk",
           "tableFrom": "admins_sessions",
           "tableTo": "admins",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -474,12 +470,8 @@
           "name": "public_rooms_locales_parent_id_fk",
           "tableFrom": "public_rooms_locales",
           "tableTo": "public_rooms",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -654,12 +646,8 @@
           "name": "reports_reasons_parent_fk",
           "tableFrom": "reports_reasons",
           "tableTo": "reports",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -881,12 +869,8 @@
           "name": "users_name_claims_parent_id_fk",
           "tableFrom": "users_name_claims",
           "tableTo": "users",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -1228,12 +1212,8 @@
           "name": "staff_provider_links_staff_id_admins_id_fk",
           "tableFrom": "staff_provider_links",
           "tableTo": "admins",
-          "columnsFrom": [
-            "staff_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["staff_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1354,12 +1334,8 @@
           "name": "member_provider_links_member_id_users_id_fk",
           "tableFrom": "member_provider_links",
           "tableTo": "users",
-          "columnsFrom": [
-            "member_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["member_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1501,12 +1477,8 @@
           "name": "profile_photos_owner_id_users_id_fk",
           "tableFrom": "profile_photos",
           "tableTo": "users",
-          "columnsFrom": [
-            "owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         },
@@ -1514,12 +1486,8 @@
           "name": "profile_photos_staff_owner_id_admins_id_fk",
           "tableFrom": "profile_photos",
           "tableTo": "admins",
-          "columnsFrom": [
-            "staff_owner_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["staff_owner_id"],
+          "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
         }
@@ -1911,12 +1879,8 @@
           "name": "payload_locked_documents_rels_parent_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "payload_locked_documents",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1924,12 +1888,8 @@
           "name": "payload_locked_documents_rels_admins_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "admins",
-          "columnsFrom": [
-            "admins_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["admins_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1937,12 +1897,8 @@
           "name": "payload_locked_documents_rels_public_rooms_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "public_rooms",
-          "columnsFrom": [
-            "public_rooms_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["public_rooms_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1950,12 +1906,8 @@
           "name": "payload_locked_documents_rels_bans_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "bans",
-          "columnsFrom": [
-            "bans_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["bans_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1963,12 +1915,8 @@
           "name": "payload_locked_documents_rels_reports_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "reports",
-          "columnsFrom": [
-            "reports_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["reports_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1976,12 +1924,8 @@
           "name": "payload_locked_documents_rels_users_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "users",
-          "columnsFrom": [
-            "users_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["users_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -1989,12 +1933,8 @@
           "name": "payload_locked_documents_rels_staff_provider_links_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "staff_provider_links",
-          "columnsFrom": [
-            "staff_provider_links_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["staff_provider_links_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2002,12 +1942,8 @@
           "name": "payload_locked_documents_rels_member_provider_links_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "member_provider_links",
-          "columnsFrom": [
-            "member_provider_links_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["member_provider_links_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2015,12 +1951,8 @@
           "name": "payload_locked_documents_rels_profile_photos_fk",
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "profile_photos",
-          "columnsFrom": [
-            "profile_photos_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["profile_photos_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2224,12 +2156,8 @@
           "name": "payload_preferences_rels_parent_fk",
           "tableFrom": "payload_preferences_rels",
           "tableTo": "payload_preferences",
-          "columnsFrom": [
-            "parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
@@ -2237,12 +2165,8 @@
           "name": "payload_preferences_rels_admins_fk",
           "tableFrom": "payload_preferences_rels",
           "tableTo": "admins",
-          "columnsFrom": [
-            "admins_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["admins_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2429,12 +2353,8 @@
           "name": "legal_terms_sections_parent_id_fk",
           "tableFrom": "legal_terms_sections",
           "tableTo": "legal",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2545,12 +2465,8 @@
           "name": "legal_privacy_sections_parent_id_fk",
           "tableFrom": "legal_privacy_sections",
           "tableTo": "legal",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2719,12 +2635,8 @@
           "name": "legal_locales_parent_id_fk",
           "tableFrom": "legal_locales",
           "tableTo": "legal",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2841,12 +2753,8 @@
           "name": "_legal_v_version_terms_sections_parent_id_fk",
           "tableFrom": "_legal_v_version_terms_sections",
           "tableTo": "_legal_v",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -2963,12 +2871,8 @@
           "name": "_legal_v_version_privacy_sections_parent_id_fk",
           "tableFrom": "_legal_v_version_privacy_sections",
           "tableTo": "_legal_v",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3245,12 +3149,8 @@
           "name": "_legal_v_locales_parent_id_fk",
           "tableFrom": "_legal_v_locales",
           "tableTo": "_legal_v",
-          "columnsFrom": [
-            "_parent_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
+          "columnsFrom": ["_parent_id"],
+          "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         }
@@ -3266,76 +3166,42 @@
     "public._locales": {
       "name": "_locales",
       "schema": "public",
-      "values": [
-        "en",
-        "da",
-        "de"
-      ]
+      "values": ["en", "da", "de"]
     },
     "public.enum_admins_role": {
       "name": "enum_admins_role",
       "schema": "public",
-      "values": [
-        "super-admin",
-        "moderator",
-        "service"
-      ]
+      "values": ["super-admin", "moderator", "service"]
     },
     "public.enum_reports_reasons": {
       "name": "enum_reports_reasons",
       "schema": "public",
-      "values": [
-        "spam",
-        "harassment",
-        "sexual",
-        "illegal",
-        "other"
-      ]
+      "values": ["spam", "harassment", "sexual", "illegal", "other"]
     },
     "public.enum_reports_status": {
       "name": "enum_reports_status",
       "schema": "public",
-      "values": [
-        "open",
-        "hidden",
-        "dismissed",
-        "actioned"
-      ]
+      "values": ["open", "hidden", "dismissed", "actioned"]
     },
     "public.enum_users_avatar": {
       "name": "enum_users_avatar",
       "schema": "public",
-      "values": [
-        "male",
-        "female",
-        "trans",
-        "other"
-      ]
+      "values": ["male", "female", "trans", "other"]
     },
     "public.enum_legal_status": {
       "name": "enum_legal_status",
       "schema": "public",
-      "values": [
-        "draft",
-        "published"
-      ]
+      "values": ["draft", "published"]
     },
     "public.enum__legal_v_version_status": {
       "name": "enum__legal_v_version_status",
       "schema": "public",
-      "values": [
-        "draft",
-        "published"
-      ]
+      "values": ["draft", "published"]
     },
     "public.enum__legal_v_published_locale": {
       "name": "enum__legal_v_published_locale",
       "schema": "public",
-      "values": [
-        "en",
-        "da",
-        "de"
-      ]
+      "values": ["en", "da", "de"]
     }
   },
   "schemas": {},
