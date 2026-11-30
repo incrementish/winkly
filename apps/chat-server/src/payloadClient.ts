@@ -45,7 +45,7 @@ const publicRoomSchema = z
   .refine(
     (room) =>
       Object.values(textsByLanguage(room.name)).some((name) => name?.trim()),
-    { path: ["name"], message: "The room has no name in any language" },
+    { path: ["name"], error: "The room has no name in any language" },
   )
   .transform(({ name, description, ...room }) => {
     const names = textsByLanguage(name);

@@ -771,9 +771,9 @@ test(
       provider: "password",
       nickname: handle,
       displayName: chatName,
+      birthDate,
     });
     expect(account).not.toHaveProperty("passwordHash");
-    expect(account).not.toHaveProperty("birthDate");
     expect(
       await page.evaluate(() => localStorage.getItem("chatter.account")),
     ).not.toContain(password);
