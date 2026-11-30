@@ -834,12 +834,15 @@ export async function deleteUser(id: number): Promise<void> {
   await payloadSend("DELETE", `/api/users/${id}`);
 }
 
-const profilePhotoSchema = z.object({
-  id: z.number().int(),
-  key: z.string().regex(/^[a-f0-9]{32}\.webp$/),
-  owner: z.number().int(),
-  bytes: z.number().int().positive(),
-});
+const profilePhotoSchema = z
+  .object({
+    id: z.number().int(),
+    key: z.string().regex(/^[a-f0-9]{32}\.webp$/),
+    owner: z.number().int().nullish(),
+    staffOwner: z.number().int().nullish(),
+    bytes: z.number().int().positive(),
+  })
+  .refine((photo) => (photo.owner != null) !== (photo.staffOwner != null));
 export type ProfilePhoto = z.infer<typeof profilePhotoSchema>;
 
 export async function fetchProfilePhoto(
@@ -853,7 +856,9 @@ export async function fetchProfilePhoto(
 }
 
 export async function createProfilePhoto(
-  photo: Omit<ProfilePhoto, "id">,
+  photo: { key: string; bytes: number } & (
+    { owner: number } | { staffOwner: number }
+  ),
 ): Promise<void> {
   const result = z
     .object({ doc: profilePhotoSchema })
@@ -865,10 +870,12 @@ export async function createProfilePhoto(
 export async function deleteOtherProfilePhotos(
   owner: number,
   keepKey?: string,
+  kind: "member" | "staff" = "member",
 ): Promise<void> {
+  const field = kind === "staff" ? "staffOwner" : "owner";
   const result = await payloadSend(
     "DELETE",
-    `/api/profile-photos?where[owner][equals]=${owner}${keepKey ? `&where[key][not_equals]=${encodeURIComponent(keepKey)}` : ""}`,
+    `/api/profile-photos?where[${field}][equals]=${owner}${keepKey ? `&where[key][not_equals]=${encodeURIComponent(keepKey)}` : ""}`,
   );
   const parsed = z
     .object({ docs: z.array(z.unknown()), errors: z.array(z.unknown()) })

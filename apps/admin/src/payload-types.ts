@@ -301,11 +301,11 @@ export interface User {
         id?: string | null;
       }[]
     | null;
-  /**
-   * Generated avatar identifier, or photo:<key> for an uploaded image. Browse uploaded images in Profile Photos.
-   */
   picture?: string | null;
   avatar: 'male' | 'female' | 'trans' | 'other';
+  /**
+   * Private; visible to super-admins and the account owner.
+   */
   birthDate?: string | null;
   age?: number | null;
   lastLoginAt?: string | null;
@@ -345,7 +345,8 @@ export interface MemberProviderLink {
 export interface ProfilePhoto {
   id: number;
   key: string;
-  owner: number | User;
+  owner?: (number | null) | User;
+  staffOwner?: (number | null) | Admin;
   bytes: number;
   updatedAt: string;
   createdAt: string;
@@ -584,6 +585,7 @@ export interface MemberProviderLinksSelect<T extends boolean = true> {
 export interface ProfilePhotosSelect<T extends boolean = true> {
   key?: T;
   owner?: T;
+  staffOwner?: T;
   bytes?: T;
   updatedAt?: T;
   createdAt?: T;

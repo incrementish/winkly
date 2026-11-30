@@ -32,8 +32,11 @@ const photoKeys = new Set([
   "PROFILE_PHOTOS_R2_ACCESS_KEY_ID",
   "PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY",
 ]);
+const seedKeys = ["SEED_ADMIN_EMAIL", "SEED_ADMIN_PASSWORD"];
 
 export function configKey(prefix, key) {
+  if (seedKeys.includes(key) && ["LOCAL_ADMIN_", "PROD_SEED_"].includes(prefix))
+    return key;
   if (photoKeys.has(key) && /^(LOCAL|PROD)_(ADMIN|CHAT)_$/.test(prefix))
     return `${prefix.startsWith("LOCAL") ? "LOCAL" : "PROD"}_${key}`;
   return `${prefix}${key}`;
@@ -143,7 +146,7 @@ export function generateEnv(root) {
   const example = readFileSync(join(root, ".env.example"), "utf8");
   const current = readEnv(file);
   let text = existsSync(file) ? readFileSync(file, "utf8") : example;
-  const migrated = current.WINKLY_ENV_VERSION !== "1";
+  let migrated = current.WINKLY_ENV_VERSION !== "1";
   if (migrated) {
     text = example;
     const values = {};
@@ -153,6 +156,7 @@ export function generateEnv(root) {
     for (const [path, prefix] of targets) {
       for (const [key, value] of Object.entries(readEnv(join(root, path)))) {
         const name = configKey(prefix, key);
+        if (seedKeys.includes(name) && current[name]) continue;
         if (values[name] && value && values[name] !== value)
           throw new Error(
             `Conflicting existing values for ${name}; resolve them before importing.`,
@@ -163,9 +167,29 @@ export function generateEnv(root) {
     for (const [key, value] of Object.entries(values))
       text = setLine(text, key, value);
   }
-  const settings = parse(text);
+  let settings = parse(text);
   if (settings.WINKLY_ENV_VERSION !== "1")
     throw new Error("Unsupported root .env version.");
+
+  for (const key of seedKeys) {
+    const oldKeys = [`LOCAL_ADMIN_${key}`, `PROD_SEED_${key}`];
+    const present = oldKeys.filter((name) => name in settings);
+    if (!present.length) continue;
+    if (!settings[key]) {
+      const values = [
+        ...new Set(present.map((name) => settings[name]).filter(Boolean)),
+      ];
+      if (values.length > 1)
+        throw new Error(
+          `Conflicting ${key} values; set ${key} in the root .env to the chosen value before generating.`,
+        );
+      text = setLine(text, key, values[0] ?? "");
+    }
+    for (const name of oldKeys)
+      text = text.replace(new RegExp(`^${name}=.*(?:\\r?\\n|$)`, "gm"), "");
+    migrated = true;
+  }
+  settings = parse(text);
 
   const outputs = targets.map(([path, prefix]) => {
     const entries = Object.entries(settings)
@@ -176,6 +200,11 @@ export function generateEnv(root) {
       for (const key of photoKeys) {
         const value = settings[photoPrefix + key];
         if (value !== undefined) entries.push([key, value]);
+      }
+    }
+    if (prefix === "LOCAL_ADMIN_" || prefix === "PROD_SEED_") {
+      for (const key of seedKeys) {
+        if (settings[key] !== undefined) entries.push([key, settings[key]]);
       }
     }
     const encode = path === "deploy/backup.env" ? shellQuote : quoteEnvValue;

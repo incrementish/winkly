@@ -6,6 +6,7 @@ import { cropProfilePhoto } from "../profilePhotoCrop";
 import { Button } from "./Button";
 import { Modal } from "./Modal";
 import { ErrorAlert } from "./ErrorAlert";
+import { PROFILE_PHOTO_MAX_SOURCE_BYTES } from "../../../../shared/profilePhotos.mjs";
 
 // Adapted from incrementish/grids: square pan/zoom crop, reset, Apply and Cancel.
 export function ProfilePhotoCrop({
@@ -106,7 +107,7 @@ export function ProfilePhotoCrop({
           const selected = event.target.files?.[0];
           event.target.value = "";
           if (!selected) return;
-          if (selected.size > 10_000_000) {
+          if (selected.size > PROFILE_PHOTO_MAX_SOURCE_BYTES) {
             reportError("profile_photo_too_large");
             return;
           }

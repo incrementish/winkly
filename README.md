@@ -20,7 +20,8 @@ npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to st
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,
 `npm run setup` creates it from the example. Edit the root `.env` and run `npm run env:generate` after changes; generated
-files are overwritten. Local and production settings have separate prefixes, with shared photo settings per environment.
+files are overwritten. Local and production settings have separate prefixes, with shared photo settings per environment
+and one shared `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` pair for both initial admin accounts.
 Conflicting existing photo settings stop migration without changing files. `npm install` is needed before running
 `env:generate` directly. Import reads files on this computer only: secrets that exist only on the server must be added
 to the root `.env` separately if needed. Values must be single-line and representable safely across dotenv and Docker
@@ -34,7 +35,10 @@ secrets to an untrusted computer or put them in the web build.
 
 `npm run setup` is for local development only. It creates the `.env` files with generated secrets, starts Postgres and
 Redis, and seeds the first super-admin (`SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` in `apps/admin/.env`), the sample rooms
-and the chat-server's API key. It can be run again: it keeps what is already filled in. If the database already has the
+and the chat-server's API key. If the shared seed credentials are blank, setup fills them with a local email and a
+random password in the root `.env`. Changing the seed credentials later does **not** change an existing admin account.
+When importing conflicting old local/production credentials, set the shared values explicitly before generating.
+It can be run again: it keeps what is already filled in. If the database already has the
 chat-server's account but the key is missing from `apps/chat-server/.env`, reset the local database with
 `docker compose down -v` and run it again. Checks: `npm run format:check`, `lint`, `typecheck`,
 `test:chat-server`, `test:web` and `test:web:e2e`. CI runs the same.

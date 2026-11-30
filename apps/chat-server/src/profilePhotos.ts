@@ -27,6 +27,7 @@ import {
   createProfilePhoto,
   deleteOtherProfilePhotos,
   fetchProfilePhoto,
+  fetchStaffAccount,
   fetchUser,
   type UserRecord,
 } from "./payloadClient.js";
@@ -105,6 +106,44 @@ export async function assertPhotoBudget(
     throw new ProfilePhotoError("photo_storage_full");
 }
 
+async function storePhoto(
+  store: ProfilePhotoStorage,
+  user: { id: number; picture?: string | null },
+  photo: Buffer,
+  kind: "member" | "staff" = "member",
+): Promise<string> {
+  await deleteOtherProfilePhotos(user.id, profilePhotoKey(user.picture), kind);
+  await assertPhotoBudget(store, photo.length);
+  const key = `${crypto.randomBytes(16).toString("hex")}.webp`;
+  await store.client.send(
+    new PutObjectCommand({
+      Bucket: store.bucket,
+      Key: key,
+      Body: photo,
+      ContentType: "image/webp",
+      CacheControl: "public, max-age=300",
+    }),
+  );
+  try {
+    await createProfilePhoto({
+      key,
+      bytes: photo.length,
+      ...(kind === "member" ? { owner: user.id } : { staffOwner: user.id }),
+    });
+  } catch (error) {
+    try {
+      await deleteProfilePhotoObject(store, key);
+    } catch (cleanupError) {
+      log.error(
+        "Failed to remove an unregistered profile photo from R2",
+        cleanupError,
+      );
+    }
+    throw error;
+  }
+  return key;
+}
+
 export function createProfilePhotosRouter(
   memberOf: (
     req: express.Request,
@@ -149,39 +188,7 @@ export function createProfilePhotosRouter(
               res.status(401).json({ error: "invalid_token" });
               return;
             }
-            // Keep the current photo; discard abandoned pending uploads before making another.
-            await deleteOtherProfilePhotos(
-              memberId,
-              profilePhotoKey(user.picture),
-            );
-            await assertPhotoBudget(storage, photo.length);
-            const key = `${crypto.randomBytes(16).toString("hex")}.webp`;
-            await storage.client.send(
-              new PutObjectCommand({
-                Bucket: storage.bucket,
-                Key: key,
-                Body: photo,
-                ContentType: "image/webp",
-                CacheControl: "public, max-age=300",
-              }),
-            );
-            try {
-              await createProfilePhoto({
-                key,
-                owner: memberId,
-                bytes: photo.length,
-              });
-            } catch (error) {
-              try {
-                await deleteProfilePhotoObject(storage, key);
-              } catch (cleanupError) {
-                log.error(
-                  "Failed to remove an unregistered profile photo from R2",
-                  cleanupError,
-                );
-              }
-              throw error;
-            }
+            const key = await storePhoto(storage, user, photo);
             res
               .set("Cache-Control", "no-store")
               .json({ picture: `photo:${key}` });
@@ -198,6 +205,91 @@ export function createProfilePhotosRouter(
     },
   );
 
+  router.post(
+    "/admin/:collection/:id/photo",
+    uploadLimit,
+    async (req, res, next) => {
+      const authorization = req.get("authorization");
+      if (!authorization?.startsWith("JWT "))
+        return res.status(401).json({ error: "invalid_token" });
+      try {
+        const response = await fetch(`${env.PAYLOAD_URL}/api/admins/me`, {
+          headers: { Authorization: authorization },
+          signal: AbortSignal.timeout(10_000),
+          redirect: "error",
+        });
+        if (!response.ok) {
+          if (response.status === 401 || response.status === 403)
+            return res.status(401).json({ error: "invalid_token" });
+          throw new Error(`Payload authentication failed: ${response.status}`);
+        }
+        const result: unknown = await response.json();
+        if (
+          !result ||
+          typeof result !== "object" ||
+          !("user" in result) ||
+          !result.user ||
+          typeof result.user !== "object" ||
+          !("role" in result.user) ||
+          result.user.role !== "super-admin"
+        )
+          return res.status(403).json({ error: "forbidden" });
+        next();
+      } catch (error) {
+        log.error("Failed to authenticate photo moderation", error);
+        res.status(503).json({ error: "unavailable" });
+      }
+    },
+    express.raw({
+      type: ["image/jpeg", "image/png", "image/webp"],
+      limit: PROFILE_PHOTO_MAX_UPLOAD_BYTES,
+    }),
+    async (req, res) => {
+      const id = Number(req.params.id);
+      const kind =
+        req.params.collection === "users"
+          ? "member"
+          : req.params.collection === "admins"
+            ? "staff"
+            : undefined;
+      if (
+        !kind ||
+        !Number.isSafeInteger(id) ||
+        id < 1 ||
+        !Buffer.isBuffer(req.body)
+      )
+        return res.status(400).json({ error: "invalid_request" });
+      if (!storage)
+        return res.status(503).json({ error: "photo_upload_disabled" });
+      try {
+        const photo = await prepareProfilePhoto(req.body);
+        await withProfileLock(`${kind}:${id}`, () =>
+          withMemberNamesLock(async () => {
+            const user =
+              kind === "member"
+                ? await fetchUser(id)
+                : await fetchStaffAccount(id);
+            if (!user) {
+              res.status(404).json({ error: "not_available" });
+              return;
+            }
+            const key = await storePhoto(storage, user, photo, kind);
+            res
+              .set("Cache-Control", "no-store")
+              .json({ picture: `photo:${key}` });
+          }),
+        );
+      } catch (error) {
+        if (error instanceof ProfilePhotoError)
+          return res
+            .status(error.code === "photo_storage_full" ? 409 : 400)
+            .json({ error: error.code });
+        log.error("Failed to stage member photo", error);
+        res.status(503).json({ error: "unavailable" });
+      }
+    },
+  );
+
   router.get("/profile-photos/:key", async (req, res) => {
     if (!PROFILE_PHOTO_KEY_PATTERN.test(req.params.key))
       return res.status(404).json({ error: "not_available" });
@@ -205,7 +297,13 @@ export function createProfilePhotosRouter(
       return res.status(503).json({ error: "photo_upload_disabled" });
     try {
       const photo = await fetchProfilePhoto(req.params.key);
-      if (!photo || !(await fetchUser(photo.owner)))
+      if (
+        !photo ||
+        !(photo.owner != null
+          ? await fetchUser(photo.owner)
+          : photo.staffOwner != null &&
+            (await fetchStaffAccount(photo.staffOwner)))
+      )
         return res.status(404).json({ error: "not_available" });
       const object = await storage.client.send(
         new GetObjectCommand({

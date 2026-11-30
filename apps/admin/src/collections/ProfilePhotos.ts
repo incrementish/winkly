@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 import { PROFILE_PHOTO_KEY_PATTERN } from '../../../../shared/profilePhotos.mjs'
 import {
   deleteProfilePhotoObject,
@@ -10,7 +10,7 @@ export const ProfilePhotos: CollectionConfig = {
   slug: 'profile-photos',
   admin: {
     useAsTitle: 'key',
-    defaultColumns: ['key', 'owner', 'bytes', 'createdAt'],
+    defaultColumns: ['key', 'owner', 'staffOwner', 'bytes', 'createdAt'],
     description:
       'Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its R2 object.',
   },
@@ -21,6 +21,16 @@ export const ProfilePhotos: CollectionConfig = {
     delete: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
   },
   hooks: {
+    beforeValidate: [
+      ({ data, originalDoc }) => {
+        const owner = data?.owner === undefined ? originalDoc?.owner : data.owner
+        const staffOwner =
+          data?.staffOwner === undefined ? originalDoc?.staffOwner : data.staffOwner
+        if ((owner == null) === (staffOwner == null))
+          throw new APIError('A profile photo must have exactly one owner.', 400)
+        return data
+      },
+    ],
     beforeDelete: [
       async ({ id, req }) => {
         const photo = await req.payload.findByID({
@@ -29,22 +39,26 @@ export const ProfilePhotos: CollectionConfig = {
           req,
           depth: 0,
         })
+        const collection = photo.staffOwner ? 'admins' : 'users'
+        const relation = photo.staffOwner ?? photo.owner
+        if (!relation) throw new Error('Profile photo has no owner.')
+        const ownerId = typeof relation === 'number' ? relation : relation.id
         const storage = profilePhotoStorage(env)
         if (!storage)
           throw new Error('Profile-photo storage is not configured; the photo was not deleted.')
         await deleteProfilePhotoObject(storage, photo.key)
-        const ownerId = typeof photo.owner === 'number' ? photo.owner : photo.owner.id
         const owner = await req.payload.findByID({
-          collection: 'users',
+          collection,
           id: ownerId,
           req,
           depth: 0,
         })
         if (owner.picture === `photo:${photo.key}`)
           await req.payload.update({
-            collection: 'users',
+            collection,
             id: ownerId,
             data: { picture: null },
+            context: { skipProfilePhotoCleanup: true },
             req,
           })
       },
@@ -75,7 +89,13 @@ export const ProfilePhotos: CollectionConfig = {
       name: 'owner',
       type: 'relationship',
       relationTo: 'users',
-      required: true,
+      index: true,
+      admin: { readOnly: true },
+    },
+    {
+      name: 'staffOwner',
+      type: 'relationship',
+      relationTo: 'admins',
       index: true,
       admin: { readOnly: true },
     },

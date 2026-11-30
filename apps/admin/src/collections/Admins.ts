@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { parseNotificationPreferences } from '../../../../shared/notificationPreferences.mjs'
+import { removePreviousPhoto, stagePicture } from './userPictureHooks'
+import { genderOptions } from './genderOptions'
 
 // Same shape as the nickname rule in chat-server, so a moderator's name looks like any other name in the chat.
 const DISPLAY_NAME_PATTERN = /^[\p{L}\p{N} _.-]{2,24}$/u
@@ -50,8 +52,16 @@ export const Admins: CollectionConfig = {
     delete: ({ req }) => req.user?.role === 'super-admin',
   },
   hooks: {
+    beforeChange: [stagePicture('admins')],
+    afterChange: [removePreviousPhoto('admins')],
     beforeDelete: [
       async ({ id, req }) => {
+        const photos = await req.payload.delete({
+          collection: 'profile-photos',
+          where: { staffOwner: { equals: id } },
+          req,
+        })
+        if (photos.errors.length) throw new Error('Could not delete the admin profile photos.')
         await req.payload.delete({
           collection: 'staff-provider-links',
           where: { staff: { equals: id } },
@@ -64,11 +74,19 @@ export const Admins: CollectionConfig = {
     {
       name: 'avatar',
       type: 'text',
+      label: 'Gender',
       defaultValue: 'other',
+      admin: { components: { Field: '/components/AdminGender#AdminGender' } },
       validate: (value: string | null | undefined) =>
-        value == null || ['male', 'female', 'trans', 'other'].includes(value) || 'Invalid gender.',
+        value == null ||
+        genderOptions.some((option) => option.value === value) ||
+        'Invalid gender.',
     },
-    { name: 'picture', type: 'text' },
+    {
+      name: 'picture',
+      type: 'text',
+      admin: { components: { Field: '/components/UserPicture#UserPicture' } },
+    },
     {
       name: 'birthDate',
       type: 'text',

@@ -80,7 +80,7 @@ export async function validateProfileUpdate(
     const picture = parsePicture(fields.picture);
     if (!picture) return { ok: false, error: "invalid_profile" };
     const photoKey = profilePhotoKey(picture);
-    if (photoKey && memberId === undefined)
+    if (photoKey && memberId === undefined && picture !== current.picture)
       return { ok: false, error: "forbidden" };
     profile.picture = picture;
   }

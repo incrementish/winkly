@@ -1,5 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { parseNotificationPreferences } from '../../../../shared/notificationPreferences.mjs'
+import { removePreviousUserPhoto, stageUserPicture } from './userPictureHooks'
+import { genderOptions } from './genderOptions'
 
 // The people who made an account by connecting Google, Facebook or Discord. Not a Payload login: they never sign in to
 // this admin, and the chat-server (service API key) is the only one that creates and updates them. Super-admins can read
@@ -19,6 +21,8 @@ export const Users: CollectionConfig = {
     delete: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
   },
   hooks: {
+    beforeChange: [stageUserPicture],
+    afterChange: [removePreviousUserPhoto],
     beforeDelete: [
       async ({ id, req }) => {
         await req.payload.delete({
@@ -186,31 +190,29 @@ export const Users: CollectionConfig = {
       name: 'picture',
       type: 'text',
       admin: {
-        readOnly: true,
-        description:
-          'Generated avatar identifier, or photo:<key> for an uploaded image. Browse uploaded images in Profile Photos.',
+        components: { Field: '/components/UserPicture#UserPicture' },
       },
     },
     {
       name: 'avatar',
       type: 'select',
+      label: 'Gender',
       required: true,
       defaultValue: 'other',
-      options: [
-        { label: 'Male', value: 'male' },
-        { label: 'Female', value: 'female' },
-        { label: 'Transgender', value: 'trans' },
-        { label: 'Not specified', value: 'other' },
-      ],
+      options: genderOptions,
     },
     {
       name: 'birthDate',
       type: 'text',
       minLength: 10,
       maxLength: 10,
-      admin: { hidden: true },
+      admin: {
+        readOnly: true,
+        placeholder: 'Not provided',
+        description: 'Private; visible to super-admins and the account owner.',
+      },
       access: {
-        read: ({ req }) => req.user?.role === 'service',
+        read: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
         create: ({ req }) => req.user?.role === 'service',
         update: ({ req }) => req.user?.role === 'service',
       },
@@ -225,7 +227,13 @@ export const Users: CollectionConfig = {
         )
       },
     },
-    { name: 'age', type: 'number', min: 18, max: 99, admin: { readOnly: true } },
+    {
+      name: 'age',
+      type: 'number',
+      min: 18,
+      max: 99,
+      admin: { hidden: true },
+    },
     { name: 'lastLoginAt', type: 'date', admin: { readOnly: true } },
   ],
 }

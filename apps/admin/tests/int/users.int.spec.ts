@@ -1,9 +1,25 @@
+// @vitest-environment node
 import { randomUUID } from 'node:crypto'
 import type { Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 
 import { Users } from '@/collections/Users'
 import { Admins } from '@/collections/Admins'
+
+describe('member birth-date access', () => {
+  const field = Users.fields.find((item) => 'name' in item && item.name === 'birthDate')
+  if (!field || !('access' in field) || !field.access?.read || !field.access.update)
+    throw new Error('Birth-date access configuration is missing')
+  const { read, update } = field.access
+  const args = (role: string) => ({ req: { user: { role } } })
+
+  it('allows super-admins to read but not change a birth date', async () => {
+    expect(await read(args('super-admin') as Parameters<typeof read>[0])).toBe(true)
+    expect(await update(args('super-admin') as Parameters<typeof update>[0])).toBe(false)
+    expect(await read(args('moderator') as Parameters<typeof read>[0])).toBe(false)
+    expect(await update(args('service') as Parameters<typeof update>[0])).toBe(true)
+  })
+})
 
 const hook = Users.hooks!.beforeValidate![0]!
 const derive = (data: Record<string, unknown>, originalDoc?: Record<string, unknown>) =>

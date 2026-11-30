@@ -17,6 +17,7 @@ const settings = vi.hoisted(() => ({
   PROFILE_PHOTOS_R2_BUCKET: "test-photos",
   PROFILE_PHOTOS_R2_ACCESS_KEY_ID: "test-key",
   PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY: "test-secret",
+  PAYLOAD_URL: "http://payload.test",
 }));
 const send = vi.hoisted(() =>
   vi.fn<
@@ -35,6 +36,7 @@ vi.mock("./env.js", () => ({ env: settings }));
 vi.mock("./log.js", () => ({ log: { error: vi.fn() } }));
 vi.mock("./payloadClient.js", () => ({
   fetchUser: vi.fn(),
+  fetchStaffAccount: vi.fn(),
   createProfilePhoto: vi.fn(),
   fetchProfilePhoto: vi.fn(),
   deleteOtherProfilePhotos: vi.fn(),
@@ -44,6 +46,7 @@ import {
   deleteOtherProfilePhotos,
   fetchProfilePhoto,
   fetchUser,
+  fetchStaffAccount,
 } from "./payloadClient.js";
 import {
   assertPhotoBudget,
@@ -69,10 +72,17 @@ const servers: http.Server[] = [];
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(fetchUser).mockResolvedValue(user);
+  vi.mocked(fetchStaffAccount).mockResolvedValue({
+    id: 1,
+    role: "moderator",
+    displayName: "Staff",
+    picture: "lorelei:abc12345",
+  });
   vi.mocked(deleteOtherProfilePhotos).mockResolvedValue(undefined);
   vi.mocked(createProfilePhoto).mockResolvedValue(undefined);
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await Promise.all(
     servers.splice(0).map(
       (server) =>
@@ -82,6 +92,74 @@ afterEach(async () => {
         }),
     ),
   );
+});
+
+describe("admin picture moderation", () => {
+  function authAs(role: string | null) {
+    const realFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+      if (String(input) === "http://payload.test/api/admins/me")
+        return Promise.resolve(Response.json({ user: role ? { role } : null }));
+      return realFetch(input, init);
+    });
+  }
+
+  it("rejects missing credentials and non-super-admins before touching photos", async () => {
+    authAs("moderator");
+    const origin = await serve();
+    const request = (authorization?: string) =>
+      fetch(`${origin}/admin/users/1/photo`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "image/png",
+          ...(authorization ? { Authorization: authorization } : {}),
+        },
+        body: "invalid image",
+      });
+    expect((await request()).status).toBe(401);
+    expect((await request("JWT test")).status).toBe(403);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("stages an upload for the owner without changing their selected picture", async () => {
+    authAs("super-admin");
+    send.mockResolvedValue({});
+    const origin = await serve();
+    const response = await fetch(`${origin}/admin/users/1/photo`, {
+      method: "POST",
+      headers: { Authorization: "JWT test", "Content-Type": "image/png" },
+      body: new Uint8Array(await image()),
+    });
+
+    expect(response.status).toBe(200);
+    const result = (await response.json()) as { picture: string };
+    const { picture } = result;
+    expect(picture).toMatch(/^photo:[a-f0-9]{32}\.webp$/);
+    expect(createProfilePhoto).toHaveBeenCalledWith(
+      expect.objectContaining({ owner: 1, key: picture.slice(6) }),
+    );
+  });
+
+  it("stages staff uploads under staff ownership, not a member with the same id", async () => {
+    authAs("super-admin");
+    send.mockResolvedValue({});
+    const origin = await serve();
+    const response = await fetch(`${origin}/admin/admins/1/photo`, {
+      method: "POST",
+      headers: { Authorization: "JWT test", "Content-Type": "image/png" },
+      body: new Uint8Array(await image()),
+    });
+    expect(response.status).toBe(200);
+    expect(createProfilePhoto).toHaveBeenCalledWith(
+      expect.objectContaining({ staffOwner: 1 }),
+    );
+    expect(deleteOtherProfilePhotos).toHaveBeenCalledWith(
+      1,
+      undefined,
+      "staff",
+    );
+    expect(fetchUser).not.toHaveBeenCalled();
+  });
 });
 
 const image = () =>
@@ -220,8 +298,24 @@ describe("profile photo upload", () => {
         owner: 1,
         bytes: 100,
       });
+
       vi.mocked(fetchUser).mockResolvedValue(undefined);
       expect((await fetch(`${origin}/profile-photos/${key}`)).status).toBe(404);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("requires the staff owner, not a member with the same id", async () => {
+      const origin = await serve();
+      const key = `${"b".repeat(32)}.webp`;
+      vi.mocked(fetchProfilePhoto).mockResolvedValue({
+        id: 2,
+        key,
+        staffOwner: 1,
+        bytes: 100,
+      });
+      vi.mocked(fetchStaffAccount).mockResolvedValue(undefined);
+      expect((await fetch(`${origin}/profile-photos/${key}`)).status).toBe(404);
+      expect(fetchUser).not.toHaveBeenCalled();
       expect(send).not.toHaveBeenCalled();
     });
   });

@@ -48,6 +48,18 @@ describe("shared profile validation", () => {
       { ok: false, error: "forbidden" },
     );
   });
+
+  it("allows staff to keep their existing uploaded picture while editing", async () => {
+    expect(
+      await validateProfileUpdate(
+        { ...current, picture: uploaded },
+        { picture: uploaded },
+      ),
+    ).toEqual({
+      ok: true,
+      profile: { ...current, picture: uploaded },
+    });
+  });
   it("refuses another member's photo before persisting any profile changes", async () => {
     vi.mocked(fetchUser).mockResolvedValue({
       id: 5,

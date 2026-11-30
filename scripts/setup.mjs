@@ -54,6 +54,8 @@ step("Creating the .env files");
 generateEnv(root);
 const source = readSettings(root);
 const generated = {};
+if (!source.SEED_ADMIN_EMAIL) generated.SEED_ADMIN_EMAIL = "admin@example.com";
+if (!source.SEED_ADMIN_PASSWORD) generated.SEED_ADMIN_PASSWORD = secret();
 for (const key of [
   "LOCAL_ADMIN_PAYLOAD_SECRET",
   "LOCAL_CHAT_BAN_HASH_SALT",
