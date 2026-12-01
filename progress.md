@@ -17,7 +17,7 @@ Status legend: `[ ]` to do, `[~]` in progress, `[x]` done. Priorities are sugges
 - [~] Accounts: password signup/sign-in, provider linking/unlinking, self-service profile/password changes, deletion and saved preferences are implemented. Verify each desired production provider's configuration and approval before launch (see the runbook). Blocks and private conversations remain browser-held; email-based password recovery is not implemented.
 - [~] Terms and privacy text, a contact address for reports, and a rule for how reports are handled: drafted in English,
   Danish and German, managed in the admin panel (**Terms and privacy**, localized, with drafts; seeded from
-  `apps/admin/src/seed/legal/`), shown at `/terms` and `/privacy`, contact `draxxdk@gmail.com` (changeable in the same
+  `apps/admin/src/seed/legal/`), shown at `/terms` and `/privacy`, contact `incrementish@gmail.com` (changeable in the same
   place), report handling in `deploy/runbook.md`. Revised legal version `2026-10-25` is published locally and live, covering current accounts, drafts, YouTube and Turnstile. Still to do: have somebody who knows the law review it; this is plain-language operational disclosure, not legal advice.
 - [x] Age rule: 18 or older, said in the terms and asked for in the nickname dialog (a browser that has not accepted the
       current terms must tick the box). There is no way to verify an age.

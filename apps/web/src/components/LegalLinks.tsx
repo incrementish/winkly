@@ -66,8 +66,13 @@ export function LegalLinks() {
 
 export function SiteFooter() {
   return (
-    <footer>
-      <LegalLinks />
+    <footer className="site-footer">
+      <div className="site-footer-content">
+        <span className="site-copyright text-sm text-neutral-400">
+          © 2026 Winkly
+        </span>
+        <LegalLinks />
+      </div>
     </footer>
   );
 }

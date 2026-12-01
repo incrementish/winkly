@@ -53,6 +53,7 @@ export function PageFrame({
   header,
   roomSlug,
   surfaceRoomSlug = roomSlug,
+  lobby = false,
   flush = false,
   wide = false,
   children,
@@ -60,6 +61,7 @@ export function PageFrame({
   header?: ReactNode;
   roomSlug?: string;
   surfaceRoomSlug?: string;
+  lobby?: boolean;
   // As wide as the window, for the room: its people and conversations on the left edge, and the chat (which keeps a width of its own) in what is left.
   wide?: boolean;
   // Without room under the content, for a page that fills the window to its bottom edge (the chat).
@@ -106,9 +108,13 @@ export function PageFrame({
       </HeaderFrame>
 
       <main
-        className={`relative mx-auto flex w-full flex-1 flex-col gap-4 overflow-x-clip px-(--page-gutter) pt-4 ${wide ? "max-w-none" : "max-w-4xl"} ${flush ? "" : "pb-8"}`}
+        className={`relative flex w-full flex-1 flex-col overflow-x-clip ${flush ? "" : "pb-8"}`}
       >
-        {children}
+        <div
+          className={`relative mx-auto flex w-full flex-1 flex-col gap-4 px-(--page-gutter) ${lobby ? "pt-0" : "pt-4"} ${wide || lobby ? "max-w-none" : "max-w-5xl"}`}
+        >
+          {children}
+        </div>
       </main>
     </div>
   );

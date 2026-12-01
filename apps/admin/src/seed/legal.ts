@@ -10,7 +10,7 @@ const TEXTS: Record<(typeof LOCALES)[number], LegalTexts> = { en, da, de }
 
 // The version the first terms carry; people who accepted another one are asked again.
 export const SEED_TERMS_VERSION = '2026-10-25'
-export const SEED_CONTACT_EMAIL = 'draxxdk@gmail.com'
+export const SEED_CONTACT_EMAIL = 'incrementish@gmail.com'
 
 // The admin edits paragraphs as one text with blank lines between them, and a list as one item to a line.
 export const legalDocumentFields = (document: LegalDocument, updated: string) => ({

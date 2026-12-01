@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Heart, MessagesSquare } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -162,87 +162,119 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
   return (
     <section
       aria-labelledby="lobby-heading"
-      className="flex flex-1 flex-col gap-4"
+      className="flex flex-1 flex-col gap-12"
     >
-      <div>
-        <h2 id="lobby-heading" className="text-xl font-semibold">
-          {t("lobby.heading")}
-        </h2>
-        <p className="text-neutral-400">{t("lobby.intro")}</p>
+      <header className="lobby-hero site-overlay">
+        <div className="lobby-hero-content">
+          <div className="relative z-10 flex max-w-3xl flex-col gap-2">
+            <h2 className="lobby-hero-title text-white">
+              {t("lobby.heroTagline")}
+            </h2>
+            <p className="max-w-xl text-base leading-7 text-neutral-400 sm:text-xl">
+              {t("lobby.intro")}
+            </p>
+          </div>
+          <div
+            aria-hidden="true"
+            className="relative mx-auto hidden aspect-square w-full max-w-64 md:block"
+          >
+            <div className="absolute inset-3 rounded-full border border-white/10" />
+            <div className="absolute inset-9 rounded-full border border-rose-100/10" />
+            <div className="absolute inset-0 grid place-items-center">
+              <div className="grid size-32 place-items-center rounded-[2rem] border border-white/20 bg-white/8 text-rose-100 shadow-[0_18px_50px_#00000066] backdrop-blur-xl">
+                <Heart className="size-14 fill-rose-300/20 stroke-[1.4]" />
+              </div>
+            </div>
+            <div className="absolute left-2 top-10 grid size-14 place-items-center rounded-2xl border border-white/15 bg-neutral-950/45 text-amber-100 shadow-lg backdrop-blur-xl">
+              <MessagesSquare className="size-6" />
+            </div>
+            <div className="absolute bottom-8 right-1 grid size-10 place-items-center rounded-xl border border-white/15 bg-neutral-950/45 shadow-lg backdrop-blur-xl">
+              <span className="size-2.5 rounded-full bg-amber-200 shadow-[0_0_16px_#fde68a]" />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="lobby-rooms mx-auto flex w-full flex-col gap-4">
+        <div className="space-y-3">
+          <h2 id="lobby-heading" className="text-xl font-semibold">
+            {t("lobby.heading")}
+          </h2>
+        </div>
+
+        {state.status === "loading" && <Loading>{t("lobby.loading")}</Loading>}
+
+        {state.status === "error" && (
+          <LoadError
+            message={t("lobby.loadError")}
+            retryLabel={t("lobby.retry")}
+            onRetry={onRetry}
+          />
+        )}
+
+        {state.status === "ready" && state.rooms.length === 0 && (
+          <p>{t("lobby.empty")}</p>
+        )}
+
+        {state.status === "ready" && state.rooms.length > 0 && (
+          <ul className="grid gap-3 sm:grid-cols-2">
+            {sortRooms(state.rooms, i18n.language).map((room) => {
+              return (
+                <li
+                  key={room.id}
+                  style={roomVars(room.slug)}
+                  className="group relative flex items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--room-accent)_40%,var(--color-neutral-700))] bg-(--room-card)/55 p-4 shadow-[0_12px_30px_#00000022] backdrop-blur-xl transition duration-200 focus-within:-translate-y-0.5 focus-within:border-(--room-accent) focus-within:shadow-[0_18px_40px_#00000050] hover:-translate-y-0.5 hover:border-(--room-accent) hover:shadow-[0_18px_40px_#00000050]"
+                >
+                  <div>
+                    <h3 className="flex items-center gap-2 font-medium">
+                      <RoomIcon slug={room.slug} />
+                      {room.name}
+                    </h3>
+                    {room.description && (
+                      <p className="text-sm text-neutral-400">
+                        {room.description}
+                      </p>
+                    )}
+                    {(typeof room.memberCount === "number" ||
+                      typeof room.maxMembers === "number") && (
+                      <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-neutral-500">
+                        {typeof room.memberCount === "number" && (
+                          <span
+                            className={
+                              room.memberCount > 0 ? "text-(--room-accent)" : ""
+                            }
+                          >
+                            {t("lobby.inRoom", { count: room.memberCount })}
+                          </span>
+                        )}
+                        {typeof room.maxMembers === "number" && (
+                          <span>
+                            {t("lobby.capacity", { count: room.maxMembers })}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="h-5 w-5 shrink-0 text-neutral-500 transition group-hover:translate-x-0.5 group-hover:text-(--room-accent)"
+                  />
+                  {/* Over the whole card, so that all of it is the way in. */}
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      pulseCard(event.currentTarget);
+                      onSelect(room);
+                    }}
+                    aria-label={t("lobby.join", { name: room.name })}
+                    className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-indigo-400"
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </div>
-
-      {state.status === "loading" && <Loading>{t("lobby.loading")}</Loading>}
-
-      {state.status === "error" && (
-        <LoadError
-          message={t("lobby.loadError")}
-          retryLabel={t("lobby.retry")}
-          onRetry={onRetry}
-        />
-      )}
-
-      {state.status === "ready" && state.rooms.length === 0 && (
-        <p>{t("lobby.empty")}</p>
-      )}
-
-      {state.status === "ready" && state.rooms.length > 0 && (
-        <ul className="grid gap-3 sm:grid-cols-2">
-          {sortRooms(state.rooms, i18n.language).map((room) => {
-            return (
-              <li
-                key={room.id}
-                style={roomVars(room.slug)}
-                className="group relative flex items-center justify-between gap-3 rounded-lg border border-[color-mix(in_srgb,var(--room-accent)_40%,var(--color-neutral-700))] bg-(--room-card)/75 p-4 backdrop-blur-md transition-colors focus-within:border-(--room-accent) hover:border-(--room-accent) hover:shadow-[inset_0_0_0_1px_var(--room-accent)]"
-              >
-                <div>
-                  <h3 className="flex items-center gap-2 font-medium">
-                    <RoomIcon slug={room.slug} />
-                    {room.name}
-                  </h3>
-                  {room.description && (
-                    <p className="text-sm text-neutral-400">
-                      {room.description}
-                    </p>
-                  )}
-                  {(typeof room.memberCount === "number" ||
-                    typeof room.maxMembers === "number") && (
-                    <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-neutral-500">
-                      {typeof room.memberCount === "number" && (
-                        <span
-                          className={
-                            room.memberCount > 0 ? "text-(--room-accent)" : ""
-                          }
-                        >
-                          {t("lobby.inRoom", { count: room.memberCount })}
-                        </span>
-                      )}
-                      {typeof room.maxMembers === "number" && (
-                        <span>
-                          {t("lobby.capacity", { count: room.maxMembers })}
-                        </span>
-                      )}
-                    </p>
-                  )}
-                </div>
-                <ChevronRight
-                  aria-hidden="true"
-                  className="h-5 w-5 shrink-0 text-neutral-500 transition group-hover:translate-x-0.5 group-hover:text-(--room-accent)"
-                />
-                {/* Over the whole card, so that all of it is the way in. */}
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    pulseCard(event.currentTarget);
-                    onSelect(room);
-                  }}
-                  aria-label={t("lobby.join", { name: room.name })}
-                  className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-indigo-400"
-                />
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </section>
   );
 }

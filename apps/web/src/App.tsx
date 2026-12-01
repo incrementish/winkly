@@ -1055,6 +1055,7 @@ export function App({
       <ReloadUiContext value={{ ...reloadUi, ready: settled }}>
         <PageFrame
           roomSlug={chat.roomSlug && chat.session ? chat.roomSlug : undefined}
+          lobby={!inRoom && !page}
           surfaceRoomSlug={
             pendingRoom?.slug ??
             signInRoom.current?.slug ??
@@ -1269,7 +1270,7 @@ export function App({
             ) : page === "about" ? (
               <AboutPage />
             ) : (
-              <div className="flex flex-1 flex-col gap-6">
+              <div className="flex flex-1 flex-col gap-12">
                 <div className="flex flex-1 flex-col gap-4">
                   {!pendingRoom && !moderatorOpen && (
                     <ErrorAlert code={chat.error} onDismiss={chat.clearError} />
