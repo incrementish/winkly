@@ -1,4 +1,4 @@
-import { ChevronRight, Heart, MessagesSquare } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -178,18 +178,46 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
             aria-hidden="true"
             className="relative mx-auto hidden aspect-square w-full max-w-64 md:block"
           >
-            <div className="absolute inset-3 rounded-full border border-white/10" />
-            <div className="absolute inset-9 rounded-full border border-rose-100/10" />
-            <div className="absolute inset-0 grid place-items-center">
-              <div className="grid size-32 place-items-center rounded-[2rem] border border-white/20 bg-white/8 text-rose-100 shadow-[0_18px_50px_#00000066] backdrop-blur-xl">
-                <Heart className="size-14 fill-rose-300/20 stroke-[1.4]" />
+            <div
+              className="lobby-decor-icon lobby-decor-dating grid size-10 place-items-center"
+              style={roomVars("dating")}
+            >
+              <RoomIcon slug="dating" className="size-5" />
+            </div>
+            <div
+              className="lobby-decor-icon lobby-decor-gaming grid size-10 place-items-center"
+              style={roomVars("gaming")}
+            >
+              <RoomIcon slug="gaming" className="size-5" />
+            </div>
+            <div
+              className="lobby-decor-icon lobby-decor-music grid size-10 place-items-center"
+              style={roomVars("music")}
+            >
+              <RoomIcon slug="music" className="size-5" />
+            </div>
+            <div
+              className="lobby-decor-icon lobby-decor-tech grid size-10 place-items-center"
+              style={roomVars("tech-talk")}
+            >
+              <RoomIcon slug="tech-talk" className="size-5" />
+            </div>
+            <div
+              className="lobby-decor-icon lobby-decor-general grid size-10 place-items-center"
+              style={roomVars("general")}
+            >
+              <RoomIcon slug="general" className="size-5" />
+            </div>
+            <div
+              className="lobby-decor-icon lobby-decor-random grid size-10 place-items-center"
+              style={roomVars("random")}
+            >
+              <RoomIcon slug="random" className="size-5" />
+            </div>
+            <div className="absolute inset-0 z-10 grid place-items-center">
+              <div className="lobby-brand-mark grid size-16 place-items-center">
+                <img src="/favicon.svg" alt="" className="size-12" />
               </div>
-            </div>
-            <div className="absolute left-2 top-10 grid size-14 place-items-center rounded-2xl border border-white/15 bg-neutral-950/45 text-amber-100 shadow-lg backdrop-blur-xl">
-              <MessagesSquare className="size-6" />
-            </div>
-            <div className="absolute bottom-8 right-1 grid size-10 place-items-center rounded-xl border border-white/15 bg-neutral-950/45 shadow-lg backdrop-blur-xl">
-              <span className="size-2.5 rounded-full bg-amber-200 shadow-[0_0_16px_#fde68a]" />
             </div>
           </div>
         </div>
@@ -223,7 +251,7 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
                 <li
                   key={room.id}
                   style={roomVars(room.slug)}
-                  className="group relative flex items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--room-accent)_40%,var(--color-neutral-700))] bg-(--room-card)/55 p-4 shadow-[0_12px_30px_#00000022] backdrop-blur-xl transition duration-200 focus-within:-translate-y-0.5 focus-within:border-(--room-accent) focus-within:shadow-[0_18px_40px_#00000050] hover:-translate-y-0.5 hover:border-(--room-accent) hover:shadow-[0_18px_40px_#00000050]"
+                  className="lobby-room-card group relative flex items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--room-accent)_40%,var(--color-neutral-700))] bg-(--room-card)/85 p-4 shadow-[0_12px_30px_#00000022] backdrop-blur-xl transition duration-200 focus-within:-translate-y-0.5 focus-within:border-(--room-accent) focus-within:shadow-[0_18px_40px_#00000050] hover:-translate-y-0.5 hover:border-(--room-accent) hover:shadow-[0_18px_40px_#00000050]"
                 >
                   <div>
                     <h3 className="flex items-center gap-2 font-medium">

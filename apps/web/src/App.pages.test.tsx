@@ -20,6 +20,40 @@ beforeEach(() => {
 const header = () => within(screen.getByRole("banner"));
 
 describe("the pages of the site", () => {
+  it("shows six same-sized room icons around the site mark", async () => {
+    setup();
+    await screen.findByRole("heading", { name: "Public rooms" });
+
+    const hero = document.querySelector(".lobby-hero");
+    if (!hero) throw new Error("The lobby hero should be visible");
+
+    const decorations = [...hero.querySelectorAll(".lobby-decor-icon")];
+    expect(decorations).toHaveLength(6);
+    expect(hero.querySelector(".lobby-orbit")).toBeNull();
+
+    const sizes = decorations.map(
+      (decoration) => decoration.className.match(/\bsize-\d+\b/)?.[0],
+    );
+    expect(new Set(sizes).size).toBe(1);
+
+    const icons = decorations
+      .map(
+        (decoration) =>
+          decoration.querySelector("svg")?.getAttribute("class") ?? "",
+      )
+      .join(" ");
+    expect(icons).toContain("lucide-heart");
+    expect(icons).toContain("lucide-gamepad-2");
+    expect(icons).toContain("lucide-music");
+    expect(icons).toContain("lucide-cpu");
+    expect(icons).toContain("lucide-message-circle");
+    expect(icons).toContain("lucide-dices");
+    expect(hero.querySelector(".z-10 img")).toHaveAttribute(
+      "src",
+      "/favicon.svg",
+    );
+  });
+
   it("keeps development progress out of the public navigation", async () => {
     setup();
     expect(

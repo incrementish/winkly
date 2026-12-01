@@ -202,8 +202,10 @@ async function expectPickerAligned(page: Page) {
         .getAnimations()
         .filter((animation) => {
           const target = (animation.effect as KeyframeEffect | null)?.target;
-          return !(
-            target instanceof Element && target.closest(".os-scrollbar")
+          const iterations = animation.effect?.getComputedTiming().iterations;
+          return (
+            iterations !== Infinity &&
+            !(target instanceof Element && target.closest(".os-scrollbar"))
           );
         })
         .map((animation) => animation.finished),

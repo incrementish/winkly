@@ -571,6 +571,83 @@ html:has([data-room-search] input:focus) {
   text-wrap: balance;
 }
 
+.lobby-decor-icon {
+  position: absolute;
+  z-index: 20;
+  border: 1px solid
+    color-mix(in srgb, var(--room-accent) 38%, rgb(255 255 255 / 14%));
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--room-card) 84%, transparent);
+  box-shadow:
+    0 4px 12px rgb(0 0 0 / 24%),
+    0 0 12px color-mix(in srgb, var(--room-accent) 10%, transparent);
+  backdrop-filter: blur(12px);
+}
+
+.lobby-decor-dating {
+  top: 6%;
+  right: 14%;
+}
+
+.lobby-decor-gaming {
+  bottom: 17%;
+  left: 18%;
+}
+
+.lobby-decor-music {
+  top: 20%;
+  left: 25%;
+}
+
+.lobby-decor-tech {
+  right: 15%;
+  bottom: 15%;
+}
+
+.lobby-decor-general {
+  top: 48%;
+  left: 10%;
+}
+
+.lobby-decor-random {
+  top: 32%;
+  right: 10%;
+}
+
+.lobby-brand-mark {
+  position: relative;
+  isolation: isolate;
+}
+
+.lobby-brand-mark::before {
+  position: absolute;
+  z-index: -1;
+  inset: -0.75rem;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(255 255 255 / 14%),
+    rgb(165 180 252 / 8%) 42%,
+    transparent 76%
+  );
+  content: "";
+  filter: blur(8px);
+}
+
+.lobby-brand-mark img {
+  filter: brightness(0) invert(1) drop-shadow(0 1px 5px rgb(33 24 43 / 90%));
+}
+
+.lobby-room-card {
+  background-image:
+    radial-gradient(
+      ellipse 85% 140% at 100% 0%,
+      color-mix(in srgb, var(--room-accent) 8%, transparent),
+      transparent 66%
+    ),
+    linear-gradient(135deg, rgb(255 255 255 / 2%), transparent 58%);
+}
+
 .site-background[data-room] {
   opacity: 0.4;
 }
