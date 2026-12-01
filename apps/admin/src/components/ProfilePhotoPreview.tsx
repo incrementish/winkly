@@ -1,7 +1,6 @@
 import type { FieldServerComponent, DefaultServerCellComponentProps } from 'payload'
 import Link from 'next/link'
-import Image from 'next/image'
-import { PROFILE_PHOTO_KEY_PATTERN } from '../../../../shared/profilePhotos.mjs'
+import { PROFILE_PHOTO_KEY_PATTERN, profilePhotoSrcSet } from '../../../../shared/profilePhotos.mjs'
 import { env } from '../env'
 
 function Preview({ photoKey, small = false }: { photoKey: unknown; small?: boolean }) {
@@ -10,13 +9,15 @@ function Preview({ photoKey, small = false }: { photoKey: unknown; small?: boole
     return <p>Configure PROFILE_PHOTOS_API_URL to preview uploaded photos.</p>
   const src = new URL(`/profile-photos/${photoKey}`, env.PROFILE_PHOTOS_API_URL).href
   return (
-    <Image
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
       src={src}
+      srcSet={profilePhotoSrcSet(src)}
+      sizes={small ? '64px' : '(max-width: 300px) 100vw, 300px'}
       alt="Uploaded profile photo"
       width={small ? 64 : 300}
       height={small ? 64 : 300}
       loading="lazy"
-      unoptimized
       style={{ objectFit: 'cover', maxWidth: '100%' }}
     />
   )

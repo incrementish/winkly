@@ -12,6 +12,7 @@ import {
   PROFILE_PHOTO_KEY_PATTERN,
   PROFILE_PHOTO_MAX_UPLOAD_BYTES,
   PROFILE_PHOTO_SIZE,
+  PROFILE_PHOTO_VARIANT_SIZES,
   profilePhotoKey,
 } from "../../../shared/profilePhotos.mjs";
 import {
@@ -293,6 +294,15 @@ export function createProfilePhotosRouter(
   router.get("/profile-photos/:key", async (req, res) => {
     if (!PROFILE_PHOTO_KEY_PATTERN.test(req.params.key))
       return res.status(404).json({ error: "not_available" });
+    const requestedSize = req.query.size;
+    if (
+      requestedSize !== undefined &&
+      (typeof requestedSize !== "string" ||
+        !PROFILE_PHOTO_VARIANT_SIZES.some(
+          (size) => String(size) === requestedSize,
+        ))
+    )
+      return res.status(400).json({ error: "invalid_request" });
     if (!storage)
       return res.status(503).json({ error: "photo_upload_disabled" });
     try {
@@ -318,11 +328,20 @@ export function createProfilePhotosRouter(
       )
         throw new Error("R2 returned an invalid profile photo");
       const bytes = await object.Body.transformToByteArray();
+      const output =
+        requestedSize && Number(requestedSize) !== PROFILE_PHOTO_SIZE
+          ? await sharp(bytes)
+              .resize(Number(requestedSize), Number(requestedSize), {
+                fit: "cover",
+              })
+              .webp({ quality: 85 })
+              .toBuffer()
+          : Buffer.from(bytes);
       res
         .set("Cross-Origin-Resource-Policy", "cross-origin")
         .set("Cache-Control", "public, max-age=300")
         .type("image/webp")
-        .send(Buffer.from(bytes));
+        .send(output);
     } catch (error) {
       if (error instanceof Error && error.name === "NoSuchKey")
         return res.status(404).json({ error: "not_available" });

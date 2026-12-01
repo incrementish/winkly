@@ -6,6 +6,7 @@ import { Shuffle, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   profilePhotoKey,
+  profilePhotoSrcSet,
   PROFILE_PHOTO_MAX_SOURCE_BYTES,
 } from '../../../../shared/profilePhotos.mjs'
 import { pictureChoices, type PictureStyle } from './pictureChoices'
@@ -129,6 +130,14 @@ export function UserPictureControl({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={images[uploadedPhoto]}
+                  srcSet={
+                    profilePhotoKey(uploadedPhoto)
+                      ? profilePhotoSrcSet(images[uploadedPhoto])
+                      : undefined
+                  }
+                  sizes={
+                    profilePhotoKey(uploadedPhoto) ? '(max-width: 24rem) 25vw, 86px' : undefined
+                  }
                   alt="Current profile picture"
                   onError={() => setError('Could not load the current profile picture.')}
                 />

@@ -5,7 +5,7 @@ import {
   ListObjectsV2Command,
   PutObjectCommand,
   DeleteObjectCommand,
-  type ListObjectsV2CommandOutput,
+  GetObjectCommand,
 } from "@aws-sdk/client-s3";
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,8 +22,12 @@ const settings = vi.hoisted(() => ({
 const send = vi.hoisted(() =>
   vi.fn<
     (
-      command: ListObjectsV2Command | PutObjectCommand | DeleteObjectCommand,
-    ) => Promise<Partial<ListObjectsV2CommandOutput>>
+      command:
+        | ListObjectsV2Command
+        | PutObjectCommand
+        | DeleteObjectCommand
+        | GetObjectCommand,
+    ) => Promise<object>
   >(),
 );
 vi.mock("@aws-sdk/client-s3", async (importOriginal) => ({
@@ -288,10 +292,61 @@ describe("profile photo upload", () => {
   });
 
   describe("public photo reads", () => {
+    it("serves the requested size or the original, including for existing photos", async () => {
+      const origin = await serve();
+      const key = `${"c".repeat(32)}.webp`;
+      const original = await prepareProfilePhoto(await image());
+      vi.mocked(fetchProfilePhoto).mockResolvedValue({
+        id: 3,
+        key,
+        owner: 1,
+        bytes: original.length,
+      });
+      send.mockResolvedValue({
+        ContentLength: original.length,
+        Body: { transformToByteArray: async () => original },
+      });
+
+      for (const [query, size] of [
+        ["?size=24", 24],
+        ["?size=48", 48],
+        ["?size=300", 300],
+        ["", 300],
+      ] as const) {
+        const response = await fetch(`${origin}/profile-photos/${key}${query}`);
+        expect(response.status).toBe(200);
+        expect(response.headers.get("cache-control")).toBe(
+          "public, max-age=300",
+        );
+        const bytes = Buffer.from(await response.arrayBuffer());
+        expect(await sharp(bytes).metadata()).toMatchObject({
+          format: "webp",
+          width: size,
+          height: size,
+        });
+        if (size === 300) expect(bytes).toEqual(original);
+      }
+    });
+
+    it.each(["1", "25", "301", "24.0", "24&size=48", ""])(
+      "rejects an unsupported size %s without accessing storage",
+      async (size) => {
+        const origin = await serve();
+        const response = await fetch(
+          `${origin}/profile-photos/${"c".repeat(32)}.webp?size=${size}`,
+        );
+        expect(response.status).toBe(400);
+        expect(fetchProfilePhoto).not.toHaveBeenCalled();
+        expect(send).not.toHaveBeenCalled();
+      },
+    );
+
     it("does not read R2 for deleted metadata or a deleted owner", async () => {
       const origin = await serve();
       const key = `${"a".repeat(32)}.webp`;
-      expect((await fetch(`${origin}/profile-photos/${key}`)).status).toBe(404);
+      expect(
+        (await fetch(`${origin}/profile-photos/${key}?size=24`)).status,
+      ).toBe(404);
       vi.mocked(fetchProfilePhoto).mockResolvedValue({
         id: 1,
         key,
@@ -300,7 +355,9 @@ describe("profile photo upload", () => {
       });
 
       vi.mocked(fetchUser).mockResolvedValue(undefined);
-      expect((await fetch(`${origin}/profile-photos/${key}`)).status).toBe(404);
+      expect(
+        (await fetch(`${origin}/profile-photos/${key}?size=48`)).status,
+      ).toBe(404);
       expect(send).not.toHaveBeenCalled();
     });
 

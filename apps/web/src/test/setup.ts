@@ -194,7 +194,11 @@ vi.mock("emoji-picker-react/primitives", async () => {
 // stood in for by an address that names it, at once.
 vi.mock("../chat/pictureImage", () => {
   const uriOf = (picture: string | undefined) =>
-    picture ? `data:image/svg+xml,${encodeURIComponent(picture)}` : undefined;
+    picture?.startsWith("photo:")
+      ? `http://localhost:4000/profile-photos/${picture.slice(6)}`
+      : picture
+        ? `data:image/svg+xml,${encodeURIComponent(picture)}`
+        : undefined;
 
   return {
     drawPicture: vi.fn(async () => {}),

@@ -28,7 +28,10 @@ import { useKept } from "../useKept";
 import { useTabText, writeTabDraft } from "../tabDraft";
 import { ProfilePhotoCrop } from "./ProfilePhotoCrop";
 import { pictureUri } from "../chat/pictureImage";
-import { profilePhotoKey } from "../../../../shared/profilePhotos.mjs";
+import {
+  profilePhotoKey,
+  profilePhotoSrcSet,
+} from "../../../../shared/profilePhotos.mjs";
 
 // Who somebody is shown as: a guest or an account in a room, or an account in the lobby.
 export type ProfileSubject = Pick<
@@ -359,6 +362,7 @@ function ProfileForm({
         : undefined,
   );
   const [photoPreview, setPhotoPreview] = useState<string>();
+  const uploadedPhotoUri = pictureUri(uploadedPicture);
   useEffect(() => {
     if (!photo) {
       setPhotoPreview(undefined);
@@ -544,7 +548,12 @@ function ProfileForm({
                 setPhotoSelected(true);
               }}
               disabled={saving}
-              preview={photoPreview ?? pictureUri(uploadedPicture)}
+              preview={photoPreview ?? uploadedPhotoUri}
+              previewSrcSet={
+                !photoPreview && uploadedPhotoUri
+                  ? profilePhotoSrcSet(uploadedPhotoUri)
+                  : undefined
+              }
               selected={photo ? photoSelected : picture === uploadedPicture}
               onSelect={() => {
                 if (photo) setPhotoSelected(true);

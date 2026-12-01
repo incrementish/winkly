@@ -13,6 +13,7 @@ export function ProfilePhotoCrop({
   onApply,
   disabled,
   preview,
+  previewSrcSet,
   selected,
   onSelect,
   onError,
@@ -21,6 +22,7 @@ export function ProfilePhotoCrop({
   onApply: (photo: Blob) => void;
   disabled: boolean;
   preview?: string;
+  previewSrcSet?: string;
   selected: boolean;
   onSelect: () => void;
   onError: (code: string | undefined) => void;
@@ -69,6 +71,12 @@ export function ProfilePhotoCrop({
             <span className="aspect-square w-full overflow-hidden rounded-full bg-neutral-800 ring-1 ring-neutral-600">
               <img
                 src={preview}
+                srcSet={previewSrcSet}
+                sizes={
+                  previewSrcSet
+                    ? "(max-width: 416px) calc(25vw - 20.75px), 83px"
+                    : undefined
+                }
                 alt={t("picture.photoPreview")}
                 draggable={false}
                 className="h-full w-full object-cover"

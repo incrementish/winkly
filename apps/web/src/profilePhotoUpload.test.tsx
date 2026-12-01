@@ -84,6 +84,17 @@ async function stagePhoto() {
 }
 
 describe("member photo saving", () => {
+  it("uses responsive photo variants for the saved preview, not a local crop", async () => {
+    await edit(async () => ({ ok: true }), true, picture);
+    const preview = screen.getByAltText("New profile photo preview");
+    expect(preview.getAttribute("srcset")).toContain("?size=96 96w");
+    expect(preview.getAttribute("sizes")).toContain("83px");
+    await stagePhoto();
+    expect(
+      screen.getByAltText("New profile photo preview"),
+    ).not.toHaveAttribute("srcset");
+  });
+
   it("puts a same-sized upload control first, without format instructions", async () => {
     await edit(async () => ({ ok: true }));
     const group = screen.getByRole("group", { name: "Avatar" });

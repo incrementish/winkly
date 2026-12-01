@@ -12,6 +12,10 @@ import { useState } from "react";
 import { parseAvatar, type Avatar } from "../chat/avatar";
 import { parsePicture } from "../chat/picture";
 import { usePictureUri } from "../chat/pictureImage";
+import {
+  profilePhotoKey,
+  profilePhotoSrcSet,
+} from "../../../../shared/profilePhotos.mjs";
 
 // Male and female have their usual symbol and colour; trans has its symbol in the colours of its flag, as a tint that
 // runs from blue through pink and back like the others' tints; anybody else (or nobody who said) gets a plain
@@ -104,6 +108,20 @@ export function AvatarIcon({
         {uri && failedPicture !== known ? (
           <img
             src={uri}
+            srcSet={
+              profilePhotoKey(known) ? profilePhotoSrcSet(uri) : undefined
+            }
+            sizes={
+              profilePhotoKey(known)
+                ? fill
+                  ? "(max-width: 416px) calc(25vw - 20.75px), 83px"
+                  : large
+                    ? "56px"
+                    : small
+                      ? "24px"
+                      : "36px"
+                : undefined
+            }
             alt=""
             draggable={false}
             className="h-full w-full object-cover"
