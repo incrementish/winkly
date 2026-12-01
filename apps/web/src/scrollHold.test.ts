@@ -33,6 +33,7 @@ async function scrollTo(top: number) {
 async function openDialog(lock = true) {
   const dialog = document.createElement("div");
   dialog.setAttribute("role", "dialog");
+  if (lock) dialog.setAttribute("aria-modal", "true");
   document.body.appendChild(dialog);
   if (lock) page.style.overflow = "hidden";
   await settle();

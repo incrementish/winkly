@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "overlayscrollbars/overlayscrollbars.css";
 @import "@fontsource-variable/roboto";
 @import "@fontsource-variable/roboto/wght-italic.css";
 @import "@fontsource/bebas-neue/400.css";
@@ -68,7 +69,6 @@ h1 {
    must land clear of them. */
 html {
   scroll-padding-block: 8rem;
-  scrollbar-gutter: stable;
 }
 
 html:has([data-room-search] input:focus) {
@@ -870,9 +870,19 @@ html:not([data-pointer])
   padding-right: 12px;
 }
 
-/* Scrollbars in the theme, as in Teams: no arrows and no track, just a slim rounded thumb. The width includes a 2px
-   margin round the thumb (a transparent border it is clipped inside). Where WebKit's own pieces are not there (Firefox),
-   the standard properties give a thin one; Chrome would let those override the pieces, so they are not set for it. */
+/* OverlayScrollbars' page thumb follows the slim, rounded native scrollbar style. */
+.os-theme-winkly {
+  --os-size: 12px;
+  --os-padding-perpendicular: 2px;
+  --os-padding-axis: 2px;
+  --os-track-bg: transparent;
+  --os-handle-bg: var(--color-neutral-600);
+  --os-handle-bg-hover: var(--color-neutral-500);
+  --os-handle-bg-active: var(--color-neutral-500);
+  --os-handle-border-radius: 9999px;
+}
+
+/* Native scrollbars remain styled for nested scroll areas which do not use OverlayScrollbars. */
 ::-webkit-scrollbar {
   width: 12px;
   height: 12px;

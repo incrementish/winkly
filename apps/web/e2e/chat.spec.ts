@@ -198,7 +198,15 @@ async function openMessageSearch(page: Page) {
 async function expectPickerAligned(page: Page) {
   await page.evaluate(() =>
     Promise.allSettled(
-      document.getAnimations().map((animation) => animation.finished),
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return !(
+            target instanceof Element && target.closest(".os-scrollbar")
+          );
+        })
+        .map((animation) => animation.finished),
     ),
   );
   const toggle = page.getByRole("button", {
@@ -1371,10 +1379,12 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   const guest = await context.newPage();
   await enterRoom(guest, LOUNGE.name, "Resize Guest");
   await expect(guest.getByRole("dialog")).toHaveCount(0);
-  await guest.addStyleTag({ content: "::-webkit-scrollbar { width: 12px; }" });
   await guest.setViewportSize({ width: 390, height: 800 });
   const root = guest.locator("html");
-  await expect(root).toHaveCSS("--scrollbar-width", "12px");
+  await expect(
+    guest.locator(".os-theme-winkly.os-scrollbar-vertical"),
+  ).toHaveCount(1);
+  await expect(root).toHaveCSS("--scrollbar-width", "0px");
 
   const toggle = guest.getByRole("button", {
     name: /^(Show|Hide) sidebar/,
@@ -1389,15 +1399,17 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   await search.click();
   await expect(search).toBeFocused();
   await expect(root).toHaveCSS("padding-right", "0px");
-  await expect(root).toHaveCSS("scrollbar-gutter", "stable");
-  await expect(root).not.toHaveCSS("overflow", "hidden");
+  await expect(root).toHaveCSS("scrollbar-gutter", "auto");
+  await expect(guest.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(
+    0,
+  );
 
   for (const width of [400, 410, 240, 390]) {
     await guest.setViewportSize({ width, height: 800 });
     await guest.evaluate(() => window.dispatchEvent(new Event("resize")));
-    await expect(root).toHaveCSS("--scrollbar-width", "12px");
+    await expect(root).toHaveCSS("--scrollbar-width", "0px");
     await expect(root).toHaveCSS("padding-right", "0px");
-    await expect(root).toHaveCSS("scrollbar-gutter", "stable");
+    await expect(root).toHaveCSS("scrollbar-gutter", "auto");
     await expect(panel).toBeVisible();
     const bounds = await panel.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -1437,9 +1449,63 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   await expect(search).not.toBeFocused();
   await guest.setViewportSize({ width: 1280, height: 800 });
   await expect(panel).toBeVisible();
-  await expect(root).toHaveCSS("scrollbar-gutter", "stable");
-  await expect(root).not.toHaveCSS("overflow", "hidden");
+  await expect(root).toHaveCSS("scrollbar-gutter", "auto");
+  await expect(guest.locator('[role="dialog"][aria-modal="true"]')).toHaveCount(
+    0,
+  );
   await expect(root).toHaveCSS("padding-right", "0px");
+});
+
+test("page scrollbars overlay without reserving viewport width", async ({
+  browser,
+}) => {
+  const guest = await newGuest(browser);
+  await guest.goto("/");
+  await guest.addStyleTag({
+    content: "#root { min-height: calc(100dvh + 400px); }",
+  });
+  await expect
+    .poll(() =>
+      guest.evaluate(
+        () =>
+          document.documentElement.scrollHeight >
+          document.documentElement.clientHeight,
+      ),
+    )
+    .toBe(true);
+  const scrollbar = guest.locator(".os-theme-winkly.os-scrollbar-vertical");
+  await expect(scrollbar).toBeVisible();
+  await expect(scrollbar.locator(".os-scrollbar-track")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(scrollbar.locator(".os-scrollbar-handle")).toHaveCSS(
+    "background-color",
+    "rgb(92, 92, 92)",
+  );
+  await guest.mouse.move(640, 360);
+  await guest.mouse.wheel(0, 100);
+  await expect
+    .poll(() => guest.evaluate(() => window.scrollY))
+    .toBeGreaterThan(0);
+
+  const trackBounds = await scrollbar
+    .locator(".os-scrollbar-track")
+    .boundingBox();
+  expect(trackBounds).not.toBeNull();
+  await guest.mouse.click(
+    trackBounds!.x + trackBounds!.width / 2,
+    trackBounds!.y + trackBounds!.height * 0.85,
+  );
+  await expect
+    .poll(() => guest.evaluate(() => window.scrollY))
+    .toBeGreaterThan(100);
+
+  const widths = await guest.evaluate(() => ({
+    page: document.documentElement.clientWidth,
+    viewport: window.innerWidth,
+  }));
+  expect(widths.page).toBe(widths.viewport);
 });
 
 for (const viewport of [
@@ -1676,18 +1742,38 @@ test("only modal dialogs lock page scrolling, not composer pickers", async ({
   const guest = await newGuest(browser);
   const root = guest.locator("html");
   await guest.goto("/");
+  await guest.addStyleTag({
+    content: "#root { min-height: calc(100dvh + 400px); }",
+  });
+  await expect
+    .poll(() =>
+      guest.evaluate(
+        () =>
+          document.documentElement.scrollHeight >
+          document.documentElement.clientHeight,
+      ),
+    )
+    .toBe(true);
   await guest.getByRole("button", { name: `Join ${LOUNGE.name}` }).click();
   const join = guest.getByRole("dialog");
   await expect(join).toHaveAttribute("aria-modal", "true");
-  await expect(root).toHaveCSS("overflow", "hidden");
+  const lockedScrollTop = await guest.evaluate(() => window.scrollY);
+  await guest.evaluate(() => window.scrollTo(0, window.scrollY + 100));
+  await expect
+    .poll(() => guest.evaluate(() => window.scrollY))
+    .toBe(lockedScrollTop);
   await guest.getByRole("textbox", { name: "Nickname" }).fill("Scroll Guest");
   await acceptTerms(guest);
   await guest.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(join).toHaveCount(0);
 
+  await guest.evaluate(() => window.scrollTo(0, 100));
+  await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(100);
+  await guest.evaluate(() => window.scrollTo(0, 0));
+
   for (const width of [1280, 390]) {
     await guest.setViewportSize({ width, height: 800 });
-    await expect(root).toHaveCSS("scrollbar-gutter", "stable");
+    await expect(root).toHaveCSS("scrollbar-gutter", "auto");
     await guest
       .getByRole("button", { name: "Add attachments", exact: true })
       .click();
@@ -1697,11 +1783,13 @@ test("only modal dialogs lock page scrolling, not composer pickers", async ({
     });
     await expect(picker).toBeVisible();
     await expect(picker).not.toHaveAttribute("aria-modal", "true");
-    await expect(root).not.toHaveCSS("overflow", "hidden");
-    await expect(root).toHaveCSS("scrollbar-gutter", "stable");
+    await expect(root).toHaveCSS("scrollbar-gutter", "auto");
+    await guest.evaluate(() => window.scrollTo(0, 100));
+    await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(100);
+    await guest.evaluate(() => window.scrollTo(0, 0));
     await picker.press("Escape");
     await expect(picker).toHaveCount(0);
-    await expect(root).toHaveCSS("scrollbar-gutter", "stable");
+    await expect(root).toHaveCSS("scrollbar-gutter", "auto");
   }
 });
 

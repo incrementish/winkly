@@ -1,9 +1,7 @@
-// While a dialog or menu is on the page, Headless UI locks the page's scrolling, and each of its changes to the page
-// (hiding the scrollbar, padding to match, bringing it back) can move the scroll position: the page is briefly a
-// different width, so a different height, and the position is clamped to it. Nothing the guest did moved it, so this
-// puts it back: while the page is locked its position is held where it was, and once the popup is gone it is
-// restored, to the end if that is where the guest was.
+// While a popup is on the page, changes to the page's scroll lock can clamp its position. Nothing the guest did moved
+// it, so this puts it back: while locked its position is held where it was, and once the popup is gone it is restored.
 const POPUP = '[role="dialog"], [role="menu"], [role="listbox"]';
+const MODAL = '[role="dialog"][aria-modal="true"]';
 
 // Layout settles over a few frames after the scrollbar returns.
 const SETTLE_FRAMES = 8;
@@ -20,7 +18,9 @@ export function holdScrollWhilePopups() {
   const page = document.documentElement;
   const distance = () => page.scrollHeight - page.scrollTop - page.clientHeight;
   const popupOpen = () => document.querySelector(POPUP) !== null;
-  const locked = () => getComputedStyle(page).overflow === "hidden";
+  // OverlayScrollbars keeps computed overflow hidden to suppress native bars, so it cannot identify a page lock.
+  const locked = () =>
+    page.style.overflow === "hidden" || document.querySelector(MODAL) !== null;
 
   // Where the page was before any popup, kept from its scroll events: by the time a popup is seen, whatever opened it
   // may already have moved the page.

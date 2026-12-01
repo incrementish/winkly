@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router";
+import { OverlayScrollbars } from "overlayscrollbars";
 
 import { App } from "./App";
 import { AppToaster } from "./components/AppToaster";
@@ -19,6 +20,15 @@ document.fonts.forEach((font) => {
 
 trackInputMode();
 publishScrollbarWidth();
+OverlayScrollbars(document.body, {
+  overflow: { x: "hidden", y: "scroll" },
+  scrollbars: {
+    theme: "os-theme-winkly",
+    autoHide: "never",
+    clickScroll: "instant",
+    pointers: ["mouse", "pen"],
+  },
+});
 holdScrollWhilePopups();
 keepStickyInView();
 
