@@ -29,7 +29,7 @@ describe("the pages of the site", () => {
 
     const decorations = [...hero.querySelectorAll(".lobby-decor-icon")];
     expect(decorations).toHaveLength(6);
-    expect(hero.querySelector(".lobby-orbit")).toBeNull();
+    expect(hero.querySelector(".lobby-decor-orbit")).toBeNull();
 
     const sizes = decorations.map(
       (decoration) => decoration.className.match(/\bsize-\d+\b/)?.[0],

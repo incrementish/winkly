@@ -98,6 +98,7 @@ html:has([data-room-search] input:focus) {
   --site-background-image:
     linear-gradient(to bottom, transparent 0 65%, var(--color-neutral-950)),
     var(--site-color-gradient);
+  --site-overlay-color: rgb(0 0 0 / 32%);
 }
 
 @supports (color: oklch(from red l c h)) {
@@ -494,13 +495,13 @@ html:has([data-room-search] input:focus) {
 }
 
 .site-overlay {
-  background: rgb(0 0 0 / 22%);
+  background: var(--site-overlay-color);
 }
 
 .site-header-surface {
   background-color: var(--color-neutral-950);
   background-image:
-    linear-gradient(rgb(0 0 0 / 22%), rgb(0 0 0 / 22%)),
+    linear-gradient(var(--site-overlay-color), var(--site-overlay-color)),
     var(--site-background-image);
   background-attachment: fixed, fixed, fixed;
   background-position:
@@ -574,6 +575,9 @@ html:has([data-room-search] input:focus) {
 .lobby-decor-icon {
   position: absolute;
   z-index: 20;
+  top: calc(50% + var(--lobby-y) - 1.25rem);
+  left: calc(50% + var(--lobby-x) - 1.25rem);
+  animation: lobby-icon-pulse 8s ease-in-out infinite;
   border: 1px solid
     color-mix(in srgb, var(--room-accent) 38%, rgb(255 255 255 / 14%));
   border-radius: 1rem;
@@ -585,33 +589,61 @@ html:has([data-room-search] input:focus) {
 }
 
 .lobby-decor-dating {
-  top: 6%;
-  right: 14%;
+  --lobby-x: 0px;
+  --lobby-y: -96px;
+  --lobby-pulse-x: 0px;
+  --lobby-pulse-y: 4px;
 }
 
 .lobby-decor-gaming {
-  bottom: 17%;
-  left: 18%;
+  --lobby-x: 83px;
+  --lobby-y: -48px;
+  --lobby-pulse-x: -3.5px;
+  --lobby-pulse-y: 2px;
 }
 
 .lobby-decor-music {
-  top: 20%;
-  left: 25%;
+  --lobby-x: 83px;
+  --lobby-y: 48px;
+  --lobby-pulse-x: -3.5px;
+  --lobby-pulse-y: -2px;
 }
 
 .lobby-decor-tech {
-  right: 15%;
-  bottom: 15%;
+  --lobby-x: 0px;
+  --lobby-y: 96px;
+  --lobby-pulse-x: 0px;
+  --lobby-pulse-y: -4px;
 }
 
 .lobby-decor-general {
-  top: 48%;
-  left: 10%;
+  --lobby-x: -83px;
+  --lobby-y: 48px;
+  --lobby-pulse-x: 3.5px;
+  --lobby-pulse-y: -2px;
 }
 
 .lobby-decor-random {
-  top: 32%;
-  right: 10%;
+  --lobby-x: -83px;
+  --lobby-y: -48px;
+  --lobby-pulse-x: 3.5px;
+  --lobby-pulse-y: 2px;
+}
+
+@keyframes lobby-icon-pulse {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: var(--lobby-pulse-x) var(--lobby-pulse-y);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lobby-decor-icon {
+    animation: none;
+  }
 }
 
 .lobby-brand-mark {
