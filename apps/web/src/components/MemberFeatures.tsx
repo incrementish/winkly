@@ -26,6 +26,7 @@ import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Modal } from "./Modal";
 import { ReportDialog } from "./ReportDialog";
+import { ProfileListField } from "./ProfileListField";
 
 type View =
   | { kind: "inbox" }
@@ -977,14 +978,9 @@ function ProfileEditor({
 }) {
   const { t } = useTranslation();
   const [bio, setBio] = useState(profile.bio);
-  const [interests, setInterests] = useState(profile.interests.join(", "));
-  const [languages, setLanguages] = useState(profile.languages.join(", "));
+  const [interests, setInterests] = useState(profile.interests);
+  const [languages, setLanguages] = useState(profile.languages);
   const [cityRegion, setCityRegion] = useState(profile.cityRegion);
-  const list = (value: string) =>
-    value
-      .split(",")
-      .map((item) => item.trim())
-      .filter(Boolean);
   return (
     <form
       className="space-y-3"
@@ -993,8 +989,8 @@ function ProfileEditor({
         void onSave({
           action: "save-profile",
           bio,
-          interests: list(interests),
-          languages: list(languages),
+          interests,
+          languages,
           cityRegion,
         });
       }}
@@ -1013,41 +1009,37 @@ function ProfileEditor({
         />
       </label>
       <p className="text-xs text-neutral-400">{bio.length}/500</p>
-      {[
-        {
-          field: "interests",
-          value: interests,
-          change: setInterests,
-          maximum: 409,
-        },
-        {
-          field: "languages",
-          value: languages,
-          change: setLanguages,
-          maximum: 409,
-        },
-        {
-          field: "cityRegion",
-          value: cityRegion,
-          change: setCityRegion,
-          maximum: 80,
-        },
-      ].map(({ field, value, change, maximum }) => (
-        <label key={field} className="block text-sm">
-          {t(`members.${field}`)}
-          <input
-            className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2"
-            disabled={busy}
-            maxLength={maximum}
-            value={value}
-            onChange={(event) => {
-              change(event.target.value);
-              onChange?.();
-            }}
-          />
-        </label>
-      ))}
-      <p className="text-xs text-neutral-400">{t("members.listHelp")}</p>
+      <ProfileListField
+        field="interests"
+        value={interests}
+        disabled={busy}
+        onChange={(next) => {
+          setInterests(next);
+          onChange?.();
+        }}
+      />
+      <ProfileListField
+        field="languages"
+        value={languages}
+        disabled={busy}
+        onChange={(next) => {
+          setLanguages(next);
+          onChange?.();
+        }}
+      />
+      <label className="block text-sm">
+        {t("members.cityRegion")}
+        <input
+          className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2"
+          disabled={busy}
+          maxLength={80}
+          value={cityRegion}
+          onChange={(event) => {
+            setCityRegion(event.target.value);
+            onChange?.();
+          }}
+        />
+      </label>
       <div className="flex gap-2">
         <Button type="submit" variant="primary" loading={busy}>
           {t("members.save")}

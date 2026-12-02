@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { StrictMode, useState } from "react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
@@ -100,6 +101,7 @@ beforeEach(async () => {
 
 describe("member overlays", () => {
   it("keeps profile info and owner-only settings in one modal, with inbox access only outside it", async () => {
+    const user = userEvent.setup();
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Response.json({ providers: [], canDisconnect: false })),
@@ -185,6 +187,20 @@ describe("member overlays", () => {
     fireEvent.change(await screen.findByLabelText("About me"), {
       target: { value: "Hiking and cooking." },
     });
+    await user.type(
+      screen.getByRole("combobox", { name: "Interests" }),
+      "Astrophotography",
+    );
+    await user.click(
+      await screen.findByRole("option", { name: "Add “Astrophotography”" }),
+    );
+    await user.keyboard("{Escape}");
+    await user.type(
+      screen.getByRole("combobox", { name: "Languages" }),
+      "French",
+    );
+    await user.click(await screen.findByRole("option", { name: "French" }));
+    await user.keyboard("{Escape}");
     fireEvent.click(screen.getByRole("tab", { name: "Info" }));
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
     expect(screen.getByLabelText("About me")).toHaveValue(
@@ -193,6 +209,17 @@ describe("member overlays", () => {
     expect(screen.getByRole("dialog")).toBe(dialog);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await screen.findByText("Saved", { exact: true });
+    expect(api).toHaveBeenCalledWith(
+      "member-token",
+      {
+        action: "save-profile",
+        bio: "Hiking and cooking.",
+        interests: ["Nature", "Astrophotography"],
+        languages: ["Danish", "French"],
+        cityRegion: "",
+      },
+      undefined,
+    );
     fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
     await screen.findByLabelText("Display name");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
