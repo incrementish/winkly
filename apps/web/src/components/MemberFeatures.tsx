@@ -3,12 +3,14 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { Mail, MapPin, Pencil } from "lucide-react";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Ban, Ellipsis, Mail, MapPin, Pencil, UserCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   MEMBER_INTRODUCTION_LIMIT,
@@ -27,15 +29,18 @@ import { ErrorAlert } from "./ErrorAlert";
 import { Modal } from "./Modal";
 import { ReportDialog } from "./ReportDialog";
 import { ProfileListField } from "./ProfileListField";
+import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
+import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 
 type View =
-  | { kind: "inbox" }
-  | { kind: "profile" | "conversation"; target: string }
-  | { kind: "list"; direction: "following" | "followers" };
+  { kind: "inbox" } | { kind: "profile" | "conversation"; target: string };
 type Draft = { text: string; key: string };
 type Features = {
   openProfile: (target: string) => void;
+  openConversation: (target: string) => void;
   openInbox: () => void;
+  request: MemberRequest;
+  revision: number;
   unread: number;
   error: string | null;
   canOpenProfile: (target: string) => boolean;
@@ -77,7 +82,18 @@ export function MemberFeaturesProvider({
   const enabled = Boolean(token || simulation);
   const request = useCallback<MemberRequest>(
     async (command, signal) => {
-      if (simulation) return simulation.request(command, signal);
+      if (simulation)
+        return simulation.request(
+          "target" in command
+            ? {
+                ...command,
+                target:
+                  simulation.targetFor(String(command.target)) ??
+                  command.target,
+              }
+            : command,
+          signal,
+        );
       if (!token) throw new Error("invalid_token");
       return memberAction(token, command, signal);
     },
@@ -134,6 +150,13 @@ export function MemberFeaturesProvider({
     if (simulation) setSimulationActive(true);
     setView({ kind: "inbox" });
   }, [simulation]);
+  const openConversation = (target: string) => {
+    if (simulation) setSimulationActive(true);
+    setView({
+      kind: "conversation",
+      target: simulation?.targetFor(target) ?? target,
+    });
+  };
   useEffect(() => {
     if (!enabled) {
       setView(null);
@@ -176,7 +199,10 @@ export function MemberFeaturesProvider({
         enabled
           ? {
               openProfile,
+              openConversation,
               openInbox,
+              request,
+              revision,
               unread,
               error,
               simulation,
@@ -262,8 +288,6 @@ export function MemberInboxButton() {
 
 function commandFor(view: View, page = 1): MemberCommand {
   if (view.kind === "inbox") return { action: "inbox", page };
-  if (view.kind === "list")
-    return { action: "list", direction: view.direction, page };
   if (view.kind === "conversation")
     return { action: "conversation", target: view.target, page };
   return { action: "profile", target: view.target };
@@ -288,17 +312,10 @@ function MemberOverlay({
   const title =
     view.kind === "inbox"
       ? t("members.inbox")
-      : view.kind === "list"
-        ? t(`members.${view.direction}`)
-        : view.kind === "conversation"
-          ? t("members.messages")
-          : t("members.profile");
-  const key =
-    view.kind === "list"
-      ? view.direction
-      : "target" in view
-        ? `${view.kind}:${view.target}`
-        : view.kind;
+      : view.kind === "conversation"
+        ? t("members.messages")
+        : t("members.profile");
+  const key = "target" in view ? `${view.kind}:${view.target}` : view.kind;
   return (
     <Modal
       title={simulation ? t("admin.members.title", { title }) : title}
@@ -341,6 +358,8 @@ function MemberOverlayContent({
   editorOnly?: boolean;
 }) {
   const { t } = useTranslation();
+  const [profileMenuButton, setProfileMenuButton] =
+    useSharedRef<HTMLButtonElement>();
   const [reply, setReply] = useState<MemberReply | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -416,13 +435,10 @@ function MemberOverlayContent({
       }
     };
     void load();
-    const interval =
-      view.kind === "list"
-        ? undefined
-        : setInterval(
-            () => void load(),
-            view.kind === "profile" ? 15000 : 3000,
-          );
+    const interval = setInterval(
+      () => void load(),
+      view.kind === "profile" ? 15000 : 3000,
+    );
     return () => {
       active.current = false;
       controller.abort();
@@ -561,7 +577,7 @@ function MemberOverlayContent({
                 picture={reply.profile.picture ?? undefined}
                 large
               />
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h2 className="text-2xl font-semibold wrap-anywhere">
                   {reply.profile.nickname}
                 </h2>
@@ -569,44 +585,50 @@ function MemberOverlayContent({
                   {t("identity.member")}
                 </p>
               </div>
+              {!reply.profile.owner && (
+                <Menu>
+                  <MenuButton
+                    ref={setProfileMenuButton}
+                    aria-label={t("person.actions", {
+                      name: reply.profile.nickname,
+                    })}
+                    className="grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-800 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-800"
+                  >
+                    <Ellipsis aria-hidden="true" className="size-4" />
+                  </MenuButton>
+                  <MenuItems
+                    modal={false}
+                    anchor={{ to: "bottom end", gap: 3, padding: 8 }}
+                    className={`z-50 w-48 max-w-[calc(100vw-1rem)] ${MENU_SURFACE}`}
+                  >
+                    <ReturnFocus to={profileMenuButton} />
+                    <MenuItem disabled={busy}>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void act({
+                            action: reply.profile.blocked ? "unblock" : "block",
+                            target: reply.profile.id,
+                          })
+                        }
+                        className={`${MENU_ITEM} gap-2 px-3 py-2`}
+                      >
+                        {reply.profile.blocked ? (
+                          <UserCheck aria-hidden="true" className="size-4" />
+                        ) : (
+                          <Ban aria-hidden="true" className="size-4" />
+                        )}
+                        {t(
+                          reply.profile.blocked
+                            ? "members.unblock"
+                            : "members.block",
+                        )}
+                      </button>
+                    </MenuItem>
+                  </MenuItems>
+                </Menu>
+              )}
             </div>
-          )}
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            {(["following", "followers"] as const).map((direction) =>
-              reply.profile.owner ? (
-                <Button
-                  key={direction}
-                  variant="ghost"
-                  className="flex-col rounded-xl border border-neutral-700/60 bg-neutral-800/40 py-3"
-                  aria-label={`${t(`members.${direction}`)}: ${reply.profile[direction]}`}
-                  onClick={() => setView({ kind: "list", direction })}
-                >
-                  <span className="text-2xl font-semibold tabular-nums">
-                    {reply.profile[direction]}
-                  </span>
-                  <span className="text-xs text-neutral-400">
-                    {t(`members.${direction}`)}
-                  </span>
-                </Button>
-              ) : (
-                <span
-                  key={direction}
-                  className="flex flex-col items-center gap-2 rounded-xl border border-neutral-700/60 bg-neutral-800/40 py-3"
-                >
-                  <span className="text-2xl font-semibold tabular-nums">
-                    {reply.profile[direction]}
-                  </span>
-                  <span className="text-xs text-neutral-400">
-                    {t(`members.${direction}`)}
-                  </span>
-                </span>
-              ),
-            )}
-          </div>
-          {reply.profile.owner && (
-            <p className="text-xs text-neutral-400">
-              {t("members.privateLists")}
-            </p>
           )}
           {reply.profile.owner && editing ? (
             <ProfileEditor
@@ -679,68 +701,43 @@ function MemberOverlayContent({
                   </span>
                 </p>
               )}
-              {!reply.profile.owner && (
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    disabled={busy}
-                    onClick={() =>
-                      void act({
-                        action: reply.profile.followed ? "unfollow" : "follow",
-                        target: reply.profile.id,
-                      })
-                    }
-                  >
-                    {t(
-                      reply.profile.followed
-                        ? "members.unfollow"
-                        : "members.follow",
+              {!reply.profile.owner &&
+                (reply.profile.canReopen ||
+                  reply.profile.contact === "accepted" ||
+                  reply.profile.contact === "incoming") && (
+                  <div className="flex flex-wrap gap-2">
+                    {reply.profile.canReopen && (
+                      <Button
+                        disabled={busy}
+                        onClick={() =>
+                          void act({
+                            action: "reopen",
+                            target: reply.profile.id,
+                          })
+                        }
+                      >
+                        {t("members.reopen")}
+                      </Button>
                     )}
-                  </Button>
-                  <Button
-                    disabled={busy}
-                    variant="ghost"
-                    onClick={() =>
-                      void act({
-                        action: reply.profile.blocked ? "unblock" : "block",
-                        target: reply.profile.id,
-                      })
-                    }
-                  >
-                    {t(
-                      reply.profile.blocked
-                        ? "members.unblock"
-                        : "members.block",
+                    {reply.profile.contact === "accepted" && (
+                      <Button
+                        onClick={() =>
+                          setView({
+                            kind: "conversation",
+                            target: reply.profile.id,
+                          })
+                        }
+                      >
+                        {t("members.messages")}
+                      </Button>
                     )}
-                  </Button>
-                  {reply.profile.canReopen && (
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        void act({ action: "reopen", target: reply.profile.id })
-                      }
-                    >
-                      {t("members.reopen")}
-                    </Button>
-                  )}
-                  {reply.profile.contact === "accepted" && (
-                    <Button
-                      onClick={() =>
-                        setView({
-                          kind: "conversation",
-                          target: reply.profile.id,
-                        })
-                      }
-                    >
-                      {t("members.messages")}
-                    </Button>
-                  )}
-                  {reply.profile.contact === "incoming" && (
-                    <Button onClick={() => setView({ kind: "inbox" })}>
-                      {t("members.requests")}
-                    </Button>
-                  )}
-                </div>
-              )}
+                    {reply.profile.contact === "incoming" && (
+                      <Button onClick={() => setView({ kind: "inbox" })}>
+                        {t("members.requests")}
+                      </Button>
+                    )}
+                  </div>
+                )}
               {!reply.profile.owner && reply.profile.contact === "none" && (
                 <MemberComposer
                   target={reply.profile.id}
@@ -751,7 +748,21 @@ function MemberOverlayContent({
                 />
               )}
               {!reply.profile.owner &&
-                reply.profile.contact === "unavailable" && (
+                reply.profile.pendingIntroduction !== null && (
+                  <section className="space-y-2 border-t border-neutral-700 pt-4">
+                    <p className="whitespace-pre-wrap rounded-lg bg-indigo-500/10 p-3 text-sm text-neutral-200 wrap-anywhere">
+                      {reply.profile.pendingIntroduction}
+                    </p>
+                    <p role="status" className="text-sm text-neutral-400">
+                      {t("members.awaitingResponse", {
+                        name: reply.profile.nickname,
+                      })}
+                    </p>
+                  </section>
+                )}
+              {!reply.profile.owner &&
+                reply.profile.contact === "unavailable" &&
+                reply.profile.pendingIntroduction === null && (
                   <p className="text-sm text-neutral-400">
                     {t("members.contactUnavailable")}
                   </p>
@@ -759,17 +770,6 @@ function MemberOverlayContent({
             </>
           )}
         </>
-      )}
-      {reply?.kind === "list" && (
-        <div className="space-y-2">
-          {reply.profiles.length ? (
-            reply.profiles.map((profile) => (
-              <div key={profile.id}>{person(profile)}</div>
-            ))
-          ) : (
-            <p>{t("members.emptyList")}</p>
-          )}
-        </div>
       )}
       {reply?.kind === "inbox" && (
         <>
@@ -902,6 +902,7 @@ function MemberComposer({
   onSend: (command: MemberCommand) => Promise<boolean>;
 }) {
   const { t } = useTranslation();
+  const id = useId();
   const draftId = `${introduction ? "intro" : "message"}:${target}`;
   const [draft, setDraft] = useState<Draft>(
     () => drafts.get(draftId) ?? { text: "", key: crypto.randomUUID() },
@@ -931,9 +932,12 @@ function MemberComposer({
       }}
     >
       <label className="block text-sm">
-        {t(introduction ? "members.introduction" : "members.message")}
+        <span className={introduction ? "sr-only" : undefined}>
+          {t(introduction ? "members.introduction" : "members.message")}
+        </span>
         <textarea
-          className="mt-1 min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 p-2 text-sm"
+          className={`${introduction ? "block p-3" : "mt-1 p-2"} min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 text-sm`}
+          aria-describedby={introduction ? `${id}-hint ${id}-count` : undefined}
           maxLength={maximum}
           value={draft.text}
           onChange={(event) => change(event.target.value)}
@@ -943,22 +947,33 @@ function MemberComposer({
           disabled={busy}
         />
       </label>
-      <p className="text-xs text-neutral-400" aria-live="polite">
-        {draft.text.length}/{maximum}
-      </p>
       {introduction && (
-        <p className="text-xs text-neutral-400">
+        <p id={`${id}-hint`} className="text-xs text-neutral-400">
           {t("members.introductionExplanation")}
         </p>
       )}
-      <Button
-        type="submit"
-        variant="primary"
-        loading={busy}
-        disabled={!draft.text.trim()}
+      <div
+        className={
+          introduction ? "flex items-center justify-between gap-3" : "space-y-2"
+        }
       >
-        {t(introduction ? "members.sendIntroduction" : "members.send")}
-      </Button>
+        <p
+          id={`${id}-count`}
+          className="text-xs text-neutral-400 tabular-nums"
+          aria-live={introduction ? undefined : "polite"}
+        >
+          {draft.text.length}/{maximum}
+        </p>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={busy}
+          disabled={!draft.text.trim()}
+          aria-label={introduction ? t("members.sendIntroduction") : undefined}
+        >
+          {t("members.send")}
+        </Button>
+      </div>
     </form>
   );
 }

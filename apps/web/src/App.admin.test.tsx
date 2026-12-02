@@ -4,7 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { saveModerator, saveSession } from "./session";
-import { ROOMS, setup, stubRooms } from "./test/app";
+import {
+  ROOMS,
+  setup,
+  stubRooms,
+  message,
+  fillBox,
+  selectText,
+} from "./test/app";
 import { FakeSocket, makeFakeServer } from "./test/fakeSocket";
 import type { MemberScenario } from "./memberSimulation";
 
@@ -247,7 +254,115 @@ describe("reloading in a room", () => {
 });
 
 describe("the admin's tools", () => {
-  it("selects member crowd accounts, automatically enables profiles, and simulates both following directions", async () => {
+  it("selects member names in the room composer while avatars open profiles and sends obey consent", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const fake = {
+      guestId: "fake-inline-member",
+      nickname: "Test Person",
+      role: "member",
+      avatar: "other",
+    };
+    const server = makeFakeServer({ others: [fake] });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await openTools(user);
+    await user.click(
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    );
+    await user.keyboard("{Escape}");
+    const people = within(
+      await screen.findByRole("list", { name: "People in this room" }),
+    );
+    await user.click(people.getByRole("button", { name: /^Test Person/ }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(
+      await screen.findByRole("textbox", { name: "Message to Test Person" }),
+    ).toHaveAttribute("contenteditable", "true");
+    expect(screen.getByText("0/500")).toBeVisible();
+    await user.click(
+      people.getByRole("button", { name: "Profile: Test Person" }),
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await user.click(within(profile).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(
+      screen.getByRole("button", { name: "Stop writing privately" }),
+    );
+    act(() =>
+      server.latest.serverEmit(
+        "message:new",
+        message({
+          ...fake,
+          roomSlug: "admin-lab",
+          text: "Hello from the room",
+        }),
+      ),
+    );
+    const author = within(screen.getByRole("log")).getByText("Test Person");
+    await user.click(author);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    let box = screen.getByRole("textbox", { name: "Message to Test Person" });
+    const introduction = "Hello! What do you like about hiking?";
+    await user.type(box, introduction);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await screen.findByText("Awaiting a response from Test Person.");
+    expect(screen.getByText(introduction)).toBeVisible();
+    expect(box).toHaveTextContent(/^$/);
+    expect(box).toHaveAttribute("contenteditable", "false");
+    await simulateMemberAction(user, "accept");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(box).toHaveAttribute("contenteditable", "true"));
+    expect(screen.getByText("0/2000")).toBeVisible();
+    const followUp = "A".repeat(2000);
+    fillBox(box, followUp);
+    expect(box).toHaveTextContent(followUp);
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(box).toHaveTextContent(/^$/));
+    await user.click(screen.getByRole("button", { name: "Open private chat" }));
+    const conversation = await screen.findByRole("dialog", {
+      name: "Simulation: Messages",
+    });
+    await within(conversation).findByText(followUp);
+    await user.click(
+      within(conversation).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    box = screen.getByRole("textbox", { name: "Message to Test Person" });
+    fillBox(box, "Keep this longer draft".repeat(40));
+    await simulateMemberAction(user, "block");
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(box).toHaveAttribute("contenteditable", "false"),
+    );
+    expect(box).toHaveTextContent("Keep this longer draft".repeat(40));
+    await user.click(
+      screen.getByRole("button", { name: "Stop writing privately" }),
+    );
+    box = screen.getByRole("textbox", { name: "Message" });
+    expect(box).toHaveTextContent("Keep this longer draft".repeat(40));
+    expect(box).toHaveAttribute("contenteditable", "true");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await user.click(box);
+    selectText(box, 0, "Keep this longer draft".repeat(40).length);
+    await user.keyboard("{Backspace}");
+    await user.type(box, "Back in the room");
+    expect(box).toHaveTextContent(/^Back in the room$/);
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    expect(server.latest.emittedEvents("dm:send")).toEqual([]);
+    expect(server.latest.emittedEvents("message:send")).toEqual([]);
+    expect(server.latest.emittedEvents("chat:typing")).not.toContainEqual(
+      expect.objectContaining({ toGuestId: fake.guestId }),
+    );
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith("/members")),
+    ).toBe(false);
+  });
+
+  it("selects member crowd accounts and opens profiles without follow features", async () => {
     stubLogin("admin-token", "Ada Admin");
     const fake = {
       guestId: "fake-crowd-profile",
@@ -291,25 +406,32 @@ describe("the admin's tools", () => {
     const profile = await screen.findByRole("dialog", {
       name: "Simulation: Member profile",
     });
-    await user.click(
-      await within(profile).findByRole("button", { name: "Follow" }),
-    );
-    await within(profile).findByRole("button", { name: "Unfollow" });
+    await within(profile).findByRole("button", {
+      name: "Actions for Crowd Person",
+    });
+    expect(within(profile).queryByRole("button", { name: "Block" })).toBeNull();
+    expect(
+      within(profile).queryByRole("button", { name: /^(follow|unfollow)$/i }),
+    ).toBeNull();
     expect(
       within(profile).queryByRole("button", { name: "Test controls" }),
     ).toBeNull();
+    expect(within(profile).queryByRole("button", { name: "Inbox" })).toBeNull();
+    await user.click(within(profile).getByRole("button", { name: "Close" }));
+    await openTools(user);
+    await user.click(screen.getByRole("button", { name: "Test controls" }));
+    const scenario = screen.getByRole("combobox", { name: "Simulated action" });
     expect(
-      within(profile).queryByRole("button", { name: "Member inbox" }),
+      within(scenario).queryByRole("option", { name: /follow/i }),
     ).toBeNull();
-    await simulateMemberAction(user, "follow");
     await user.click(
       screen.getByRole("menuitem", { name: "My member profile" }),
     );
     const own = await screen.findByRole("dialog", {
       name: "Your profile",
     });
-    await within(own).findByRole("button", { name: "Following: 1" });
-    await within(own).findByRole("button", { name: "Followers: 1" });
+    await within(own).findByRole("heading", { name: "About me" });
+    expect(within(own).queryByText(/following|followers/i)).toBeNull();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(within(own).getAllByRole("tab")).toHaveLength(2);
     expect(
@@ -319,13 +441,9 @@ describe("the admin's tools", () => {
       within(own).queryByRole("button", { name: "Test controls" }),
     ).toBeNull();
     expect(
-      within(own).queryByText(
-        /Member details, follows and inbox are simulated/,
-      ),
+      within(own).queryByText(/Member details.*inbox are simulated/),
     ).toBeNull();
-    expect(
-      within(own).queryByRole("button", { name: "Member inbox" }),
-    ).toBeNull();
+    expect(within(own).queryByRole("button", { name: "Inbox" })).toBeNull();
     await user.click(within(own).getByRole("tab", { name: "Settings" }));
     expect(
       within(own).getByRole("button", { name: "Edit profile" }),
@@ -364,9 +482,9 @@ describe("the admin's tools", () => {
     );
     await openTools(user);
     await simulateMemberAction(user, "receive-introduction");
-    await user.click(screen.getByRole("menuitem", { name: "Member inbox" }));
+    await user.click(screen.getByRole("menuitem", { name: "Inbox" }));
     const inbox = await screen.findByRole("dialog", {
-      name: "Simulation: Member inbox",
+      name: "Simulation: Inbox",
     });
     await within(inbox).findByText(
       "I noticed we share an interest in hiking. What is your favorite trail?",
@@ -393,7 +511,7 @@ describe("the admin's tools", () => {
     );
     await within(conversation).findByText("An accepted follow-up.");
     await simulateMemberAction(user, "receive-message");
-    await user.click(screen.getByRole("menuitem", { name: "Member inbox" }));
+    await user.click(screen.getByRole("menuitem", { name: "Inbox" }));
     await user.click(
       await screen.findByRole("button", { name: "Test Person" }),
     );
@@ -405,10 +523,10 @@ describe("the admin's tools", () => {
       { selector: "p" },
     );
     await simulateMemberAction(user, "block");
-    await user.click(screen.getByRole("menuitem", { name: "Member inbox" }));
+    await user.click(screen.getByRole("menuitem", { name: "Inbox" }));
     await screen.findByText("No accepted conversations yet.");
     await simulateMemberAction(user, "unblock");
-    await user.click(screen.getByRole("menuitem", { name: "Member inbox" }));
+    await user.click(screen.getByRole("menuitem", { name: "Inbox" }));
     await user.click(
       await screen.findByRole("button", { name: "Test Person" }),
     );
@@ -446,15 +564,15 @@ describe("the admin's tools", () => {
       await screen.findByRole("button", { name: "Join General" }),
     );
     await screen.findByRole("heading", { name: "General", level: 2 });
-    expect(screen.queryByRole("button", { name: "Member inbox" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Show rooms" }));
     await user.click(
       await screen.findByRole("button", { name: "Join Test lab" }),
     );
     await screen.findByRole("heading", { name: "Test lab", level: 2 });
-    await user.click(screen.getByRole("button", { name: "Member inbox" }));
+    await user.click(screen.getByRole("button", { name: "Inbox" }));
     const fresh = await screen.findByRole("dialog", {
-      name: "Simulation: Member inbox",
+      name: "Simulation: Inbox",
     });
     await within(fresh).findByText("No message requests right now.");
     await within(fresh).findByText("No accepted conversations yet.");
@@ -468,10 +586,11 @@ describe("the admin's tools", () => {
     expect(
       screen.getByRole("checkbox", { name: "Simulate member profiles" }),
     ).toBeDisabled();
-    expect(
-      screen.getByRole("menuitem", { name: "Member inbox" }),
-    ).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByRole("button", { name: "Member inbox" })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Inbox" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
   });
 
   it.each([

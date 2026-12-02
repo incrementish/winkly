@@ -13,7 +13,6 @@ import { Reports } from './collections/Reports'
 import { Users } from './collections/Users'
 import { ProfilePhotos } from './collections/ProfilePhotos'
 import {
-  MemberFollows,
   MemberIntroductions,
   MemberContacts,
   MemberMessages,
@@ -43,7 +42,6 @@ export default buildConfig({
     StaffProviderLinks,
     MemberProviderLinks,
     ProfilePhotos,
-    MemberFollows,
     MemberIntroductions,
     MemberContacts,
     MemberMessages,

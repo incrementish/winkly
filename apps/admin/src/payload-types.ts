@@ -75,7 +75,6 @@ export interface Config {
     'staff-provider-links': StaffProviderLink;
     'member-provider-links': MemberProviderLink;
     'profile-photos': ProfilePhoto;
-    'member-follows': MemberFollow;
     'member-introductions': MemberIntroduction;
     'member-contacts': MemberContact;
     'member-messages': MemberMessage;
@@ -95,7 +94,6 @@ export interface Config {
     'staff-provider-links': StaffProviderLinksSelect<false> | StaffProviderLinksSelect<true>;
     'member-provider-links': MemberProviderLinksSelect<false> | MemberProviderLinksSelect<true>;
     'profile-photos': ProfilePhotosSelect<false> | ProfilePhotosSelect<true>;
-    'member-follows': MemberFollowsSelect<false> | MemberFollowsSelect<true>;
     'member-introductions': MemberIntroductionsSelect<false> | MemberIntroductionsSelect<true>;
     'member-contacts': MemberContactsSelect<false> | MemberContactsSelect<true>;
     'member-messages': MemberMessagesSelect<false> | MemberMessagesSelect<true>;
@@ -367,18 +365,6 @@ export interface ProfilePhoto {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-follows".
- */
-export interface MemberFollow {
-  id: number;
-  key: string;
-  owner: number | User;
-  target: number | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "member-introductions".
  */
 export interface MemberIntroduction {
@@ -497,10 +483,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'profile-photos';
         value: number | ProfilePhoto;
-      } | null)
-    | ({
-        relationTo: 'member-follows';
-        value: number | MemberFollow;
       } | null)
     | ({
         relationTo: 'member-introductions';
@@ -702,17 +684,6 @@ export interface ProfilePhotosSelect<T extends boolean = true> {
   owner?: T;
   staffOwner?: T;
   bytes?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-follows_select".
- */
-export interface MemberFollowsSelect<T extends boolean = true> {
-  key?: T;
-  owner?: T;
-  target?: T;
   updatedAt?: T;
   createdAt?: T;
 }

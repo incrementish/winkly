@@ -69,6 +69,7 @@ import { RoomPanel } from "./RoomPanel";
 import { ReloadPopover } from "./ReloadMenu";
 import { IdentityProfile, useIdentityNames } from "./Identity";
 import { useMemberFeatures } from "./MemberFeatures";
+import { useMemberContact } from "../useMemberContact";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -192,7 +193,17 @@ export function ChatRoom({
       null
     );
   });
-  const composer = useComposer(draftKey, replyTo?.guestId);
+  const memberContact = useMemberContact(replyTo?.guestId ?? null);
+  const composer = useComposer(
+    draftKey,
+    replyTo?.guestId,
+    memberContact.active ? memberContact.maximum : undefined,
+  );
+  const currentDraft = useRef({
+    target: replyTo?.guestId,
+    text: composer.message,
+  });
+  currentDraft.current = { target: replyTo?.guestId, text: composer.message };
   // The message the guest is reporting, and who wrote it, while the dialog asks why.
   const [reporting, setReporting] = useState<{
     id: string;
@@ -221,12 +232,20 @@ export function ChatRoom({
     announceFailure.retryAfterSeconds;
   const replyPresent = !replyTo || direct.isPresent(replyTo.guestId);
   // Somebody who has been blocked is not written to until they are unblocked.
-  const replyBlocked = !!replyTo && direct.blockedIds.includes(replyTo.guestId);
+  const replyBlocked =
+    !memberContact.active &&
+    !!replyTo &&
+    direct.blockedIds.includes(replyTo.guestId);
   // Nothing gets through to somebody who has blocked the guest either.
   const replyBlockedBy =
-    !!replyTo && direct.blockedByIds.includes(replyTo.guestId);
+    !memberContact.active &&
+    !!replyTo &&
+    direct.blockedByIds.includes(replyTo.guestId);
   const canWrite =
-    connected && replyPresent && !replyBlocked && !replyBlockedBy;
+    connected &&
+    (memberContact.active
+      ? memberContact.allowed && !memberContact.sending
+      : replyPresent && !replyBlocked && !replyBlockedBy);
   const [blockFailure, setBlockFailure] = useState<
     ActionResult & { ok: false }
   >();
@@ -332,6 +351,7 @@ export function ChatRoom({
     atBottom.current = true;
 
     if (replyTo) {
+      if (memberContact.active) return memberContact.send(value);
       const result = await direct.send(replyTo.guestId, value);
       setReplyFailure(result.ok ? undefined : result);
       return result.ok;
@@ -359,9 +379,14 @@ export function ChatRoom({
     }
 
     const value = composer.message;
-    if (!value || replyBlocked || replyBlockedBy) return;
-
-    if (await deliver(value)) composer.clear();
+    if (!value || !canWrite) return;
+    const target = replyTo?.guestId;
+    if (
+      (await deliver(value)) &&
+      currentDraft.current.target === target &&
+      currentDraft.current.text === value
+    )
+      composer.clear();
   }
 
   function chooseSendMode(active: boolean) {
@@ -372,10 +397,6 @@ export function ChatRoom({
   }
 
   function startReply(partner: Partner | null) {
-    if (partner && memberFeatures?.canOpenProfile(partner.guestId)) {
-      memberFeatures.openProfile(partner.guestId);
-      return;
-    }
     setReplyTo(partner);
     setReplyFailure(undefined);
     // Writing to one person is not an announcement to everybody.
@@ -399,17 +420,19 @@ export function ChatRoom({
   function chooseRecipient(guestId: string | null) {
     const partner =
       recipients.find((person) => person.guestId === guestId) ?? null;
-    if (partner && memberFeatures?.canOpenProfile(partner.guestId)) {
-      memberFeatures.openProfile(partner.guestId);
-      return;
-    }
     startReply(partner);
     focusMessageBox();
   }
 
   function openConversation(partner: Partner) {
     if (memberFeatures?.canOpenProfile(partner.guestId)) {
-      memberFeatures.openProfile(partner.guestId);
+      if (
+        replyTo?.guestId === partner.guestId &&
+        memberContact.profile?.contact === "accepted"
+      )
+        memberFeatures.openConversation(partner.guestId);
+      else startReply(partner);
+      focusMessageBox();
       return;
     }
     direct.open(partner);
@@ -423,9 +446,10 @@ export function ChatRoom({
 
   // A click on somebody's message chooses them to write to privately, if they can be written to now.
   const canWriteTo = (guestId: string) =>
-    direct.isPresent(guestId) &&
-    !direct.blockedIds.includes(guestId) &&
-    !direct.blockedByIds.includes(guestId);
+    memberFeatures?.canOpenProfile(guestId) ||
+    (direct.isPresent(guestId) &&
+      !direct.blockedIds.includes(guestId) &&
+      !direct.blockedByIds.includes(guestId));
 
   function selectPerson(partner: Partner) {
     // Choosing them to write to means that what they wrote has been seen.
@@ -871,8 +895,9 @@ export function ChatRoom({
               typing={{
                 update: typing.update,
                 toGuestId: replyTo?.guestId,
-                enabled: !direct.active && !announce,
+                enabled: !direct.active && !announce && !memberContact.active,
               }}
+              textOnly={memberContact.active}
               label={
                 announce
                   ? t("announcement.label")
@@ -908,7 +933,8 @@ export function ChatRoom({
               alert={
                 <ErrorAlert
                   code={
-                    announceFailure
+                    memberContact.error ??
+                    (announceFailure
                       ? announceWaiting
                         ? "announce_wait"
                         : announceFailure.error
@@ -918,7 +944,7 @@ export function ChatRoom({
                           : replyFailure.error
                         : error === "rate_limited" && retryAfterSeconds
                           ? "rate_limited_wait"
-                          : error
+                          : error)
                   }
                   values={{
                     seconds: announceFailure
@@ -929,6 +955,7 @@ export function ChatRoom({
                     name: replyTo ? names.label(replyTo) : undefined,
                   }}
                   onDismiss={() => {
+                    memberContact.dismissError();
                     setReplyFailure(undefined);
                     setAnnounceFailure(undefined);
                     onClearError();
@@ -942,10 +969,48 @@ export function ChatRoom({
               }
               above={
                 <>
-                  {replyTo && !replyPresent && (
+                  {replyTo && !memberContact.active && !replyPresent && (
                     <Notice role="status">
                       {t("dm.away", { name: names.label(replyTo) })}
                     </Notice>
+                  )}
+
+                  {memberContact.active && (
+                    <div className="space-y-1 text-xs text-neutral-400">
+                      {memberContact.loading ? (
+                        <p role="status">{t("members.loading")}</p>
+                      ) : memberContact.profile?.pendingIntroduction ? (
+                        <>
+                          <p className="whitespace-pre-wrap wrap-anywhere">
+                            {memberContact.profile.pendingIntroduction}
+                          </p>
+                          <p role="status">
+                            {t("members.awaitingResponse", {
+                              name: replyTo?.nickname,
+                            })}
+                          </p>
+                        </>
+                      ) : memberContact.profile?.contact === "unavailable" ? (
+                        <p>{t("members.contactUnavailable")}</p>
+                      ) : memberContact.profile?.contact === "incoming" ? (
+                        <button
+                          type="button"
+                          className="underline"
+                          onClick={memberFeatures?.openInbox}
+                        >
+                          {t("members.requests")}
+                        </button>
+                      ) : (
+                        memberContact.profile?.contact === "none" && (
+                          <p>{t("members.introductionExplanation")}</p>
+                        )
+                      )}
+                      {memberContact.allowed && (
+                        <p className="tabular-nums">
+                          {composer.message.length}/{memberContact.maximum}
+                        </p>
+                      )}
+                    </div>
                   )}
 
                   {replyTo && replyBlockedBy && (

@@ -27,6 +27,7 @@ interface ComposerBarProps {
   placeholder: string;
   // Turns off the box, the picker and the send button.
   disabled: boolean;
+  textOnly?: boolean;
   onSubmit: (event: SubmitEvent) => void;
   // When the guest is disconnected for doing nothing, once they have been warned; shown right above the box.
   idleDeadline?: number | null;
@@ -56,6 +57,7 @@ export function ComposerBar({
   label,
   placeholder,
   disabled,
+  textOnly = false,
   onSubmit,
   idleDeadline,
   mentionable,
@@ -165,7 +167,7 @@ export function ComposerBar({
             <label id={`${id}-label`} className="sr-only">
               {label}
             </label>
-            {!actions && (
+            {!actions && !textOnly && (
               <div
                 data-controls
                 className="sticky bottom-0 flex shrink-0 cursor-default items-center self-end overflow-hidden rounded-l-[5px] bg-neutral-900"
@@ -203,6 +205,7 @@ export function ComposerBar({
                     type="submit"
                     disabled={
                       disabled ||
+                      composer.message.length > composer.max ||
                       !(announce?.active
                         ? composer.text.trim()
                         : composer.message)

@@ -31,12 +31,10 @@ const profile = {
   interests: [],
   languages: [],
   cityRegion: "",
-  followers: 0,
-  following: 0,
   owner: false,
-  followed: false,
   blocked: false,
   canReopen: false,
+  pendingIntroduction: null,
   contact: "none",
 };
 const app = () => express().use(createMemberFeaturesRouter(secret));
@@ -111,6 +109,18 @@ describe("member HTTP identity and privacy", () => {
       actor: 7,
       command: { action: "profile", target: 8 },
     });
+  });
+  it("rejects retired follow commands before contacting storage", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    for (const command of [
+      { action: "follow", target: memberGuestId(8) },
+      { action: "unfollow", target: memberGuestId(8) },
+      { action: "list", direction: "followers", page: 1 },
+      { action: "list", direction: "following", page: 1 },
+    ]) {
+      expect((await request(command, token())).status).toBe(400);
+    }
+    expect(fetch).not.toHaveBeenCalled();
   });
   it("rejects banned sending and surfaces invalid upstream responses", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(

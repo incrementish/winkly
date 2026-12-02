@@ -14,8 +14,6 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.enum([
       "profile",
-      "follow",
-      "unfollow",
       "accept",
       "decline",
       "reopen",
@@ -28,11 +26,6 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     action: z.literal("read"),
     target,
     keys: z.array(z.string().min(1).max(100)).max(51),
-  }),
-  z.object({
-    action: z.literal("list"),
-    direction: z.enum(["following", "followers"]),
-    page,
   }),
   z.object({ action: z.literal("conversation"), target, page }),
   z.object({
@@ -73,12 +66,10 @@ export const memberProfileSchema = z.object({
   interests: z.array(z.string()),
   languages: z.array(z.string()),
   cityRegion: z.string(),
-  following: z.number().int().nonnegative(),
-  followers: z.number().int().nonnegative(),
   owner: z.boolean(),
-  followed: z.boolean(),
   blocked: z.boolean(),
   canReopen: z.boolean(),
+  pendingIntroduction: z.string().nullable(),
   contact: z.enum(["none", "incoming", "accepted", "unavailable"]),
 });
 const message = z.object({
@@ -98,12 +89,6 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("profile"),
     profile: memberProfileSchema,
-    now: z.number(),
-  }),
-  z.object({
-    kind: z.literal("list"),
-    profiles: z.array(memberProfileSchema),
-    nextPage: z.boolean(),
     now: z.number(),
   }),
   z.object({

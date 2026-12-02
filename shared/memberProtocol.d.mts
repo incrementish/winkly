@@ -5,18 +5,9 @@ export const MEMBER_DAY_MS: number;
 type Target = { target: string | number };
 export type MemberCommand =
   | ({
-      action:
-        | "profile"
-        | "follow"
-        | "unfollow"
-        | "accept"
-        | "decline"
-        | "reopen"
-        | "block"
-        | "unblock";
+      action: "profile" | "accept" | "decline" | "reopen" | "block" | "unblock";
     } & Target)
   | ({ action: "read"; keys: string[] } & Target)
-  | { action: "list"; direction: "following" | "followers"; page: number }
   | ({ action: "conversation"; page: number } & Target)
   | ({ action: "introduction"; text: string } & Target)
   | ({ action: "send"; text: string; key: string } & Target)
@@ -45,12 +36,10 @@ export interface MemberProfile {
   interests: string[];
   languages: string[];
   cityRegion: string;
-  following: number;
-  followers: number;
   owner: boolean;
-  followed: boolean;
   blocked: boolean;
   canReopen: boolean;
+  pendingIntroduction: string | null;
   contact: "none" | "incoming" | "accepted" | "unavailable";
 }
 export interface MemberMessage {
@@ -64,7 +53,6 @@ export type MemberReply =
   | { kind: "ok"; now: number }
   | { kind: "unread"; count: number; now: number }
   | { kind: "profile"; profile: MemberProfile; now: number }
-  | { kind: "list"; profiles: MemberProfile[]; nextPage: boolean; now: number }
   | {
       kind: "inbox";
       requests: { profile: MemberProfile; message: MemberMessage }[];

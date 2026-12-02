@@ -35,12 +35,10 @@ const profile: MemberProfile = {
   interests: ["Nature"],
   languages: ["Danish"],
   cityRegion: "",
-  following: 2,
-  followers: 3,
   owner: false,
-  followed: false,
   blocked: false,
   canReopen: false,
+  pendingIntroduction: null,
   contact: "none",
 };
 let mounts = 0;
@@ -172,9 +170,7 @@ describe("member overlays", () => {
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
     ).toEqual(["Info", "Settings"]);
-    expect(
-      within(dialog).queryByRole("button", { name: "Member inbox" }),
-    ).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Inbox" })).toBeNull();
     expect(screen.queryByText("ada", { exact: true })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Change password" }),
@@ -228,8 +224,8 @@ describe("member overlays", () => {
     expect(screen.getByRole("dialog")).toBe(dialog);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Member inbox" }));
-    await screen.findByRole("dialog", { name: "Member inbox" });
+    fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
+    await screen.findByRole("dialog", { name: "Inbox" });
     await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
     expect(
       screen.queryByRole("button", { name: "My member profile" }),
@@ -272,13 +268,13 @@ describe("member overlays", () => {
     fireEvent.change(screen.getByLabelText("Room draft"), {
       target: { value: "Keep the chat draft." },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Member inbox" }));
+    fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
     fireEvent.click(await screen.findByRole("button", { name: "Demo member" }));
     fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), {
       target: { value: "Clear the simulated draft." },
     });
     act(() => simulation.reset());
-    await screen.findByRole("dialog", { name: "Simulation: Member inbox" });
+    await screen.findByRole("dialog", { name: "Simulation: Inbox" });
     await screen.findByText("No accepted conversations yet.");
     await act(async () => {
       await simulation.request({
@@ -352,6 +348,23 @@ describe("member overlays", () => {
   });
 
   it("keeps chat mounted and both chat and introduction drafts when closing and reopening", async () => {
+    let sent: string | null = null;
+    api.mockImplementation(async (_token: string, command: MemberCommand) => {
+      if (command.action === "unread")
+        return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "profile")
+        return {
+          kind: "profile",
+          profile: {
+            ...profile,
+            pendingIntroduction: sent,
+            contact: sent === null ? "none" : "unavailable",
+          },
+          now: Date.now(),
+        };
+      if (command.action === "introduction") sent = command.text;
+      return { kind: "ok", now: Date.now() };
+    });
     setup();
     fireEvent.change(screen.getByLabelText("Room draft"), {
       target: { value: "A room draft." },
@@ -397,23 +410,110 @@ describe("member overlays", () => {
         undefined,
       ),
     );
+    expect(
+      await screen.findByText("x".repeat(500), { selector: "p" }),
+    ).toBeVisible();
+    expect(screen.getByText("Awaiting a response from Ada.")).toBeVisible();
+    expect(
+      screen.queryByRole("textbox", { name: "Introduce yourself" }),
+    ).toBeNull();
+    expect(
+      screen.queryByText(/You cannot send another message request/),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByText("Open member"));
+    expect(
+      await screen.findByText("x".repeat(500), { selector: "p" }),
+    ).toBeVisible();
+    expect(screen.getByText("Awaiting a response from Ada.")).toBeVisible();
   });
 
-  it("exposes follow lists only on the owner profile and keeps guest UI unchanged", async () => {
+  it("shows owner and peer profiles without follow controls and keeps guest UI unchanged", async () => {
     const guest = setup(null);
     expect(
-      screen.queryByRole("button", { name: "Member inbox" }),
+      screen.queryByRole("button", { name: "Inbox" }),
     ).not.toBeInTheDocument();
     expect(api).not.toHaveBeenCalled();
     guest.unmount();
     setup();
     fireEvent.click(screen.getByText("Open own profile"));
     expect(
-      await screen.findByRole("button", { name: "Following: 2" }),
+      await screen.findByRole("heading", { name: "About me" }),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/following|followers/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByText("Open member"));
+    expect(await screen.findByText("Ada")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Followers: 3" }),
-    ).toBeInTheDocument();
+      screen.queryByRole("button", { name: /^(follow|unfollow)$/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Actions for Ada" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Send message request" }),
+    ).toBeVisible();
+  });
+
+  it("keeps blocking in the profile actions menu, separate from sending a request", async () => {
+    const user = userEvent.setup();
+    let blocked = false;
+    let contacted = false;
+    api.mockImplementation(async (_token: string, command: MemberCommand) => {
+      if (command.action === "unread")
+        return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "profile")
+        return {
+          kind: "profile",
+          profile: {
+            ...profile,
+            blocked,
+            contact: contacted ? "unavailable" : "none",
+          },
+          now: Date.now(),
+        };
+      if (command.action === "block" || command.action === "unblock") {
+        blocked = command.action === "block";
+        contacted = true;
+      }
+      return { kind: "ok", now: Date.now() };
+    });
+    setup();
+    await user.click(screen.getByText("Open member"));
+    const composer = await screen.findByRole("textbox", {
+      name: "Introduce yourself",
+    });
+    await user.type(composer, "We both enjoy hiking.");
+    const actions = screen.getByRole("button", { name: "Actions for Ada" });
+    expect(composer.closest("form")).not.toContainElement(actions);
+    await user.click(actions);
+    expect(composer).toHaveValue("We both enjoy hiking.");
+    await user.click(await screen.findByRole("menuitem", { name: "Block" }));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        "member-token",
+        { action: "block", target: tag },
+        undefined,
+      ),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("textbox", { name: "Introduce yourself" }),
+      ).toBeNull(),
+    );
+    await user.click(actions);
+    await user.click(await screen.findByRole("menuitem", { name: "Unblock" }));
+    await waitFor(() =>
+      expect(api).toHaveBeenCalledWith(
+        "member-token",
+        { action: "unblock", target: tag },
+        undefined,
+      ),
+    );
+    expect(
+      api.mock.calls.some(([, command]) => command.action === "introduction"),
+    ).toBe(false);
   });
 
   it("uses a 2000-character composer and hides messages at their deadline without waiting for a poll", async () => {

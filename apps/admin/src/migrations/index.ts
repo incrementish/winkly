@@ -21,6 +21,7 @@ import * as migration_20261129_223550_add_profile_photos from './20261129_223550
 import * as migration_20261130_215157_add_staff_profile_photos from './20261130_215157_add_staff_profile_photos'
 import * as migration_20261201_200000_update_legal_contact_email from './20261201_200000_update_legal_contact_email'
 import * as migration_20261202_174309_member_features from './20261202_174309_member_features'
+import * as migration_20261202_211019_remove_member_follows from './20261202_211019_remove_member_follows'
 
 export const migrations = [
   {
@@ -137,5 +138,10 @@ export const migrations = [
     up: migration_20261202_174309_member_features.up,
     down: migration_20261202_174309_member_features.down,
     name: '20261202_174309_member_features',
+  },
+  {
+    up: migration_20261202_211019_remove_member_follows.up,
+    down: migration_20261202_211019_remove_member_follows.down,
+    name: '20261202_211019_remove_member_follows',
   },
 ]

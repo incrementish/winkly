@@ -60,8 +60,6 @@ function publicReply(reply: MemberReply): MemberReply {
   switch (reply.kind) {
     case "profile":
       return { ...reply, profile: profile(reply.profile) };
-    case "list":
-      return { ...reply, profiles: reply.profiles.map(profile) };
     case "conversation":
       return { ...reply, profile: profile(reply.profile) };
     case "inbox":

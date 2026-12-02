@@ -6,9 +6,11 @@ The realtime backend end-users connect to. Built with Express + Socket.IO, backe
 
 ### Member profiles and inbox
 
-`POST /members` requires a valid member bearer token and an existing account. The command protocol lives in `shared/memberProtocol.mjs`; callers never supply an actor ID. Profile targets use opaque chat tags, not login usernames or database IDs. Follow lists always belong to the authenticated owner. Expanded profiles have no public directory or guest endpoint.
+`POST /members` requires a valid member bearer token and an existing account. The command protocol lives in `shared/memberProtocol.mjs`; callers never supply an actor ID. Profile targets use opaque chat tags, not login usernames or database IDs. Expanded profiles have no public directory or guest endpoint. Following/followers are not supported; contact requires an accepted message request.
 
 Introductions are 500 characters, limited to five new recipients per rolling 24 hours across devices and nodes, with no unanswered-request cap. Pending text does not expire. Only the recipient can accept, decline, block or reopen a declined contact. Accepted introductions expire 24 hours after acceptance; subsequent messages allow 2,000 characters and expire 24 hours after sending, regardless of reads. Account-wide flood protection allows five messages per five seconds, without room slow mode. Duplicate delivery keys are idempotent.
+
+Profile replies include `pendingIntroduction` only as the authenticated sender's own pending, unblocked request text to that profile; otherwise it is `null`. This supports a persistent sent-request preview without exposing requests to unrelated members or adding an outgoing inbox list.
 
 Member-to-member `dm:send` is refused with `member_inbox_required`; the web client opens the consent-based overlay instead. Guest-involving live DMs and room limits remain unchanged. Inbox reads hide expired content before maintenance runs. Maintenance prunes every five minutes and preserves contact permissions; selected reported evidence is retained separately for 30 days. Ordinary inbox content is not exposed to moderators. Publish the updated privacy revision before deployment; see the admin README.
 

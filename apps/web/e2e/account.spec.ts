@@ -192,7 +192,7 @@ test("member profile and consent inbox overlays preserve the connected chat", as
     await page.getByRole("button", { name: `Join ${ROOM.name}` }).click();
     await inRoom(page);
   }
-  await bob.getByRole("button", { name: "Member inbox", exact: true }).click();
+  await bob.getByRole("button", { name: "Inbox", exact: true }).click();
   await bob
     .getByRole("button", { name: "My member profile", exact: true })
     .click();
@@ -270,8 +270,8 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   ).toBeCloseTo(scroll, 0);
   expect(new URL(alice.url()).pathname).toBe(`/rooms/${ROOM.slug}`);
 
-  await bob.getByRole("button", { name: "Member inbox", exact: true }).click();
-  const inbox = bob.getByRole("dialog", { name: "Member inbox", exact: true });
+  await bob.getByRole("button", { name: "Inbox", exact: true }).click();
+  const inbox = bob.getByRole("dialog", { name: "Inbox", exact: true });
   await expect(
     inbox.getByText("I enjoy hiking too. What languages are you learning?", {
       exact: true,
@@ -293,9 +293,7 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   await bob.getByRole("button", { name: "Close", exact: true }).click();
 
   await alice.setViewportSize({ width: 375, height: 700 });
-  await alice
-    .getByRole("button", { name: "Member inbox", exact: true })
-    .click();
+  await alice.getByRole("button", { name: "Inbox", exact: true }).click();
   await alice
     .getByRole("dialog")
     .getByRole("button", { name: bobName, exact: true })
@@ -321,7 +319,7 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   await alice.keyboard.press("Escape");
   await expect(messages).not.toBeVisible();
   await expect(
-    alice.getByRole("button", { name: "Member inbox", exact: true }),
+    alice.getByRole("button", { name: "Inbox", exact: true }),
   ).toBeFocused();
   await expect(composer).toHaveText("Unsent room draft.");
   expect(new URL(alice.url()).pathname).toBe(`/rooms/${ROOM.slug}`);

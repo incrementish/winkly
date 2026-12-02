@@ -88,7 +88,7 @@ export const da: LegalTexts = {
           'Dit kaldenavn, avatarbillede, køn og eventuel fødselsdato eller alder. Din offentlige profil og alder vises for andre; din fulde fødselsdato og dit loginbrugernavn gør ikke. En fødselsdato bruges til at beregne din alder.',
           'Beskeder i offentlige rum og deres reaktioner. En begrænset, nyere historik gemmes i Redis, så nye deltagere kan følge med. Ældre beskeder fjernes, og historikken udløber som standard en time efter rummets seneste besked. Anmeldte beskeder kan gemmes særskilt som beskrevet nedenfor.',
           'Private livebeskeder med gæster videresendes uden serverlagring og bliver i browserfanen, til du lukker den.',
-          'Medlemsprofiler har valgfri beskrivelse, interesser, sprog og by eller region og er kun synlige for medlemmer med login. Antal følgere vises for andre medlemmer. Kun ejeren ser listerne. Følgerrelationer, blokeringer og kontakttilladelser gemmes med konti.',
+          'Medlemsprofiler har valgfri beskrivelse, interesser, sprog og by eller region og er kun synlige for medlemmer med login. Blokeringer og kontakttilladelser gemmes med konti.',
           'Introduktioner gemmes indtil accept eller afvisning. Efter accept udløber de om 24 timer. Opfølgende beskeder udløber 24 timer efter afsendelse, læst eller ulæst. Udløb fjerner ikke tilladelser. En minimal afvisningspost forhindrer gentagne introduktioner. Kvoteposter gemmes i højst 48 timer.',
           'Anmeldte medlemsbeskeder: kun den valgte besked, afsenderens og anmelderens konto-id, afsendelsestid og begrundelse gemmes særskilt i 30 dage til autoriseret moderation, også efter udløb eller kontosletning. Ikke-anmeldt indbaksindhold er ikke tilgængeligt for moderatorer.',
           'En hashværdi af din IP-adresse: en forvansket værdi lavet med en hemmelig nøgle, som vi bruger til at begrænse forbindelser, håndhæve udelukkelser og tælle anmeldelser. Den gemmes sammen med dine beskeder i cirka en time og i en udelukkelse, så længe den varer. Vi kan ikke omdanne den tilbage til din adresse.',
@@ -121,7 +121,7 @@ export const da: LegalTexts = {
       {
         heading: 'Hvem andre behandler oplysninger',
         paragraphs: [
-          'Vi bruger Cloudflare til hjemmesidehosting, databasesikkerhedskopier i R2 og Turnstile, når det er aktiveret, samt Oracle Cloud til serveren i Frankfurt i Tyskland. Kopier indeholder konti, medlemsprofiler, følgerrelationer, blokeringer, gemt indbaksindhold, rum, udelukkelser, anmeldelser og juridiske tekster, men ikke Redis-rumhistorik eller videresendte gæstebeskeder. Kopier udløber efter 30 dage. Udløb i produktet sletter ikke straks kopierne. Gendannet indbaksindhold filtreres stadig efter det oprindelige udløb. GIPHY og YouTube er beskrevet ovenfor.',
+          'Vi bruger Cloudflare til hjemmesidehosting, databasesikkerhedskopier i R2 og Turnstile, når det er aktiveret, samt Oracle Cloud til serveren i Frankfurt i Tyskland. Kopier indeholder konti, medlemsprofiler, blokeringer, gemt indbaksindhold, rum, udelukkelser, anmeldelser og juridiske tekster, men ikke Redis-rumhistorik eller videresendte gæstebeskeder. Kopier udløber efter 30 dage. Udløb i produktet sletter ikke straks kopierne. Ældre kopier kan indeholde udfasede følgerrelationer indtil dette udløb. Gendannet indbaksindhold filtreres stadig efter det oprindelige udløb. GIPHY og YouTube er beskrevet ovenfor.',
           'Forbinder du en konto, ser Google, Facebook eller Discord, at du bruger Chatter, og det, de fortæller os om dig, er beskrevet ovenfor. Se deres egne privatlivspolitikker.',
           'Vi sælger ikke oplysninger og bruger dem ikke til reklamer. Vi videregiver oplysninger til myndighederne, når loven kræver det.',
         ],
@@ -139,7 +139,7 @@ export const da: LegalTexts = {
           'En udelukkelse: til den udløber eller ophæves.',
           'En anmeldelse: højst 90 dage.',
           'En konto: til du sletter den i din profil eller beder os om det.',
-          'Indbaksindhold: introduktioner indtil en beslutning, accepterede introduktioner 24 timer efter accept og opfølgende beskeder 24 timer efter afsendelse. Udløbet indhold skjules straks, og databasen ryddes hvert femte minut. Følgerrelationer, blokeringer og minimale tilladelser gemmes indtil kontosletning. Anmeldt medlemsindhold gemmes særskilt i højst 30 dage.',
+          'Indbaksindhold: introduktioner indtil en beslutning, accepterede introduktioner 24 timer efter accept og opfølgende beskeder 24 timer efter afsendelse. Udløbet indhold skjules straks, og databasen ryddes hvert femte minut. Blokeringer og minimale tilladelser gemmes indtil kontosletning. Anmeldt medlemsindhold gemmes særskilt i højst 30 dage.',
           'Sikkerhedskopier af databasen: 30 dage.',
           'Tekniske logfiler: til de roteres væk.',
           'Browserens lokale lager: til det fjernes eller ryddes af appen. Sessionslager: til fanen lukkes, og kladder udløber desuden efter otte timer.',

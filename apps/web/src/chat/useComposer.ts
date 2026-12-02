@@ -8,12 +8,15 @@ import { youtubeEmbedUrl } from "./youtube";
 import { plainText } from "./plainText";
 import { readTabDraft, writeTabDraft } from "../tabDraft";
 
-export function useComposer(draftKey?: string, draftRecipient?: string) {
+export function useComposer(
+  draftKey?: string,
+  draftRecipient?: string,
+  max: number = MAX_MESSAGE_LENGTH,
+) {
   const [draft, setDraft] = useState({ text: "", message: "" });
   // The message box's editor, once it is there.
   const editor = useRef<Editor | null>(null);
   const restored = useRef<Editor | null>(null);
-  const max = MAX_MESSAGE_LENGTH;
 
   const attach = useCallback(
     (attached: Editor | null) => {
@@ -31,8 +34,7 @@ export function useComposer(draftKey?: string, draftRecipient?: string) {
       try {
         const document = attached.schema.nodeFromJSON(saved.document);
         document.check();
-        if (plainText(document).length > MAX_MESSAGE_LENGTH)
-          throw new Error("Draft too long");
+        if (plainText(document).length > max) throw new Error("Draft too long");
         attached.commands.setContent(document.toJSON(), {
           errorOnInvalidContent: true,
         });
@@ -40,7 +42,7 @@ export function useComposer(draftKey?: string, draftRecipient?: string) {
         writeTabDraft(draftKey, undefined);
       }
     },
-    [draftKey, draftRecipient],
+    [draftKey, draftRecipient, max],
   );
 
   useEffect(() => {

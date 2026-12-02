@@ -29,6 +29,9 @@ describe("isolated member simulation", () => {
       target,
       text: "We both enjoy hiking.",
     });
+    expect(await request({ action: "profile", target })).toMatchObject({
+      profile: { pendingIntroduction: "We both enjoy hiking." },
+    });
     await expect(
       request({
         action: "introduction",
@@ -47,6 +50,9 @@ describe("isolated member simulation", () => {
       }),
     ).rejects.toThrow("member_contact_unavailable");
     simulation.trigger("accept", target, "");
+    expect(await request({ action: "profile", target })).toMatchObject({
+      profile: { pendingIntroduction: null, contact: "accepted" },
+    });
     const accepted = await request({ action: "conversation", target, page: 1 });
     expect(accepted.kind).toBe("conversation");
     if (accepted.kind !== "conversation")
@@ -102,13 +108,35 @@ describe("isolated member simulation", () => {
     });
   });
 
-  it("supports incoming requests, private follow lists, declined-contact reopening, and a clean reset", async () => {
+  it.each(["decline", "block"] as const)(
+    "removes the pending preview when the recipient chooses %s",
+    async (scenario) => {
+      await simulation.request({
+        action: "introduction",
+        target,
+        text: "A pending request.",
+      });
+      simulation.trigger(scenario, target, "");
+      expect(
+        await simulation.request({ action: "profile", target }),
+      ).toMatchObject({
+        profile: { pendingIntroduction: null, contact: "unavailable" },
+      });
+    },
+  );
+
+  it("supports incoming requests, declined-contact reopening, and a clean reset", async () => {
     simulation.trigger(
       "receive-introduction",
       target,
       "What is your favorite trail?",
     );
     simulation.trigger("expire", target, "");
+    expect(
+      await simulation.request({ action: "profile", target }),
+    ).toMatchObject({
+      profile: { pendingIntroduction: null, contact: "incoming" },
+    });
     expect(await simulation.request({ action: "unread" })).toMatchObject({
       count: 1,
     });
@@ -134,22 +162,6 @@ describe("isolated member simulation", () => {
       }),
     ).rejects.toThrow("member_contact_unavailable");
     await simulation.request({ action: "unblock", target });
-    await simulation.request({ action: "follow", target });
-    simulation.trigger("follow", target, "");
-    expect(
-      await simulation.request({ action: "profile", target: "self" }),
-    ).toMatchObject({
-      profile: { following: 1, followers: 1 },
-    });
-    expect(
-      await simulation.request({
-        action: "list",
-        direction: "followers",
-        page: 1,
-      }),
-    ).toMatchObject({
-      profiles: [{ nickname: "Ada", owner: false }],
-    });
     await simulation.request({
       action: "save-profile",
       bio: "Edited simulation",
@@ -161,7 +173,7 @@ describe("isolated member simulation", () => {
     expect(
       await simulation.request({ action: "profile", target: "self" }),
     ).toMatchObject({
-      profile: { following: 0, followers: 0, bio: "Test bio" },
+      profile: { bio: "Test bio" },
     });
     expect(
       await simulation.request({ action: "profile", target }),

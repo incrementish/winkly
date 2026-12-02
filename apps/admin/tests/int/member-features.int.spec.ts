@@ -92,7 +92,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
   }
 
-  it('keeps profile output whitelisted and lists owner-only', async () => {
+  it('keeps profile output whitelisted without follow metadata', async () => {
     const a = member(0),
       b = member(1)
     await call(a, {
@@ -102,22 +102,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       languages: ['Danish'],
       cityRegion: '',
     })
-    await call(a, { action: 'follow', target: b })
-    const reply = memberReplySchema.parse((await call(b, { action: 'profile', target: a })).body)
+    const response = await call(b, { action: 'profile', target: a })
+    const reply = memberReplySchema.parse(response.body)
     expect(reply.kind).toBe('profile')
     if (reply.kind !== 'profile') throw new Error('Expected profile')
-    expect(reply.profile).toMatchObject({ bio: 'Hiking', following: 1, owner: false })
+    expect(reply.profile).toMatchObject({ bio: 'Hiking', owner: false })
+    expect(response.body.profile).not.toHaveProperty('following')
+    expect(response.body.profile).not.toHaveProperty('followers')
+    expect(response.body.profile).not.toHaveProperty('followed')
     expect(reply.profile).not.toHaveProperty('username')
     expect(reply.profile).not.toHaveProperty('birthDate')
     expect(reply.profile).not.toHaveProperty('passwordHash')
-    const own = memberReplySchema.parse(
-      (await call(a, { action: 'list', direction: 'following', page: 1 })).body,
-    )
-    const notOwn = memberReplySchema.parse(
-      (await call(b, { action: 'list', direction: 'following', page: 1 })).body,
-    )
-    expect(own.kind === 'list' && own.profiles).toHaveLength(1)
-    expect(notOwn.kind === 'list' && notOwn.profiles).toHaveLength(0)
     expect((await call(a, { action: 'profile', target: b }, 'moderator')).status).toBe(403)
     const req = await createLocalReq(
       {
@@ -137,14 +132,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     ).rejects.toThrow('not allowed')
   })
 
-  it('serializes duplicate introductions and follows', async () => {
+  it('serializes duplicate introductions', async () => {
     const a = member(0),
       b = member(1)
-    const follows = await Promise.all([
-      call(a, { action: 'follow', target: b }),
-      call(a, { action: 'follow', target: b }),
-    ])
-    expect(follows.map((value) => value.status)).toEqual([200, 200])
     const introductions = await Promise.all([
       call(a, { action: 'introduction', target: b, text: 'One introduction.' }),
       call(a, { action: 'introduction', target: b, text: 'A replacement.' }),
@@ -157,10 +147,6 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
           where: { sender: { equals: a } },
         })
       ).totalDocs,
-    ).toBe(1)
-    expect(
-      (await payload.count({ collection: 'member-follows', where: { owner: { equals: a } } }))
-        .totalDocs,
     ).toBe(1)
   })
 
@@ -192,11 +178,23 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     vi.setSystemTime(now + 3 * MEMBER_DAY_MS)
     const pending = memberReplySchema.parse((await call(b, { action: 'inbox', page: 1 })).body)
     expect(pending.kind === 'inbox' && pending.requests).toHaveLength(1)
+    expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
+      pendingIntroduction: 'Pending introduction.',
+    })
+    expect((await call(b, { action: 'profile', target: a })).body.profile).toMatchObject({
+      pendingIntroduction: null,
+    })
+    expect((await call(member(2), { action: 'profile', target: b })).body.profile).toMatchObject({
+      pendingIntroduction: null,
+    })
     expect(
       (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Not accepted.' }))
         .status,
     ).toBe(409)
     expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
+    expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
+      pendingIntroduction: null,
+    })
     const acceptedAt = Date.now()
     vi.setSystemTime(acceptedAt + 3600000)
     expect(
@@ -221,11 +219,25 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     ).toBe(200)
   })
 
+  it('removes the pending preview when the recipient blocks the request', async () => {
+    const a = member(0),
+      b = member(1)
+    await call(a, { action: 'introduction', target: b, text: 'Pending request.' })
+    await call(b, { action: 'block', target: a })
+    expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
+      pendingIntroduction: null,
+      contact: 'unavailable',
+    })
+  })
+
   it('prevents decline and block bypasses, and only the recipient can reopen', async () => {
     const a = member(0),
       b = member(1)
     await call(a, { action: 'introduction', target: b, text: 'Introduction.' })
     await call(b, { action: 'decline', target: a })
+    expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
+      pendingIntroduction: null,
+    })
     expect((await call(a, { action: 'introduction', target: b, text: 'Retry.' })).status).toBe(409)
     expect((await call(a, { action: 'reopen', target: b })).status).toBe(409)
     expect((await call(b, { action: 'reopen', target: a })).status).toBe(200)

@@ -64,16 +64,7 @@ async function perform(
           ? user
           : await payload.findByID({ collection: 'users', id, depth: 0, req, disableErrors: true })
       if (!member) throw new APIError('member_not_found', 404)
-      const [following, followers, edge, contact] = await Promise.all([
-        payload.count({ collection: 'member-follows', where: { owner: { equals: id } }, req }),
-        payload.count({ collection: 'member-follows', where: { target: { equals: id } }, req }),
-        payload.count({
-          collection: 'member-follows',
-          where: { and: [{ owner: { equals: actor } }, { target: { equals: id } }] },
-          req,
-        }),
-        id === actor ? undefined : findContact(actor, id),
-      ])
+      const contact = id === actor ? undefined : await findContact(actor, id)
       return {
         id: String(id),
         nickname: member.displayName || member.nickname,
@@ -84,14 +75,15 @@ async function perform(
         interests: member.interests ?? [],
         languages: member.languages ?? [],
         cityRegion: member.cityRegion ?? '',
-        following: following.totalDocs,
-        followers: followers.totalDocs,
         owner: id === actor,
-        followed: edge.totalDocs > 0,
         blocked: Boolean(contact?.blockedBy?.some((value) => idOf(value) === actor)),
         canReopen: Boolean(
           contact?.state === 'declined' && idOf(contact.initiator) !== actor && !blocked(contact),
         ),
+        pendingIntroduction:
+          contact?.state === 'pending' && idOf(contact.initiator) === actor && !blocked(contact)
+            ? (contact.introduction ?? null)
+            : null,
         contact: !contact
           ? 'none'
           : blocked(contact)
@@ -175,51 +167,6 @@ async function perform(
           now,
         }
         break
-      case 'list': {
-        const following = command.direction === 'following'
-        const edges = await payload.find({
-          collection: 'member-follows',
-          where: { [following ? 'owner' : 'target']: { equals: actor } },
-          depth: 0,
-          limit: 25,
-          page: command.page,
-          req,
-        })
-        reply = {
-          kind: 'list',
-          profiles: await Promise.all(
-            edges.docs.map((edge) => profile(idOf(following ? edge.target : edge.owner))),
-          ),
-          nextPage: edges.hasNextPage,
-          now,
-        }
-        break
-      }
-      case 'follow':
-      case 'unfollow': {
-        if (target === actor) throw new APIError('invalid_member_target', 400)
-        await profile(target)
-        const edgeKey = `${actor}:${target}`
-        const edge = (
-          await payload.find({
-            collection: 'member-follows',
-            where: { key: { equals: edgeKey } },
-            limit: 1,
-            depth: 0,
-            req,
-          })
-        ).docs[0]
-        if (command.action === 'follow' && !edge)
-          await payload.create({
-            collection: 'member-follows',
-            data: { key: edgeKey, owner: actor, target },
-            req,
-          })
-        if (command.action === 'unfollow' && edge)
-          await payload.delete({ collection: 'member-follows', id: edge.id, req })
-        reply = { kind: 'profile', profile: await profile(target), now }
-        break
-      }
       case 'introduction': {
         if (actor === target || contact) throw unavailable()
         await profile(target)

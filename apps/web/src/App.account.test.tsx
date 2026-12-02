@@ -80,12 +80,10 @@ function stubBackend(
             interests: [],
             languages: [],
             cityRegion: "",
-            following: 0,
-            followers: 0,
             owner: true,
-            followed: false,
             blocked: false,
             canReopen: false,
+            pendingIntroduction: null,
             contact: "none",
           },
         });

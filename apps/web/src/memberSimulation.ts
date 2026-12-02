@@ -18,8 +18,6 @@ export const MEMBER_SCENARIOS = [
   "block",
   "unblock",
   "receive-message",
-  "follow",
-  "unfollow",
   "expire",
 ] as const;
 export type MemberScenario = (typeof MEMBER_SCENARIOS)[number];
@@ -32,8 +30,6 @@ type Contact = {
 type Peer = {
   person: Member;
   id: string;
-  followed: boolean;
-  followsSelf: boolean;
   blocked: boolean;
   blockedBy: boolean;
   contact: Contact | null;
@@ -78,14 +74,7 @@ export function createMemberSimulation(self: Member, bio: string) {
     ...(peer
       ? { bio, interests: [], languages: [], cityRegion: "" }
       : ownFields),
-    following: peer
-      ? Number(peer.followsSelf)
-      : [...peers.values()].filter((value) => value.followed).length,
-    followers: peer
-      ? Number(peer.followed)
-      : [...peers.values()].filter((value) => value.followsSelf).length,
     owner: !peer,
-    followed: peer?.followed ?? false,
     blocked: peer?.blocked ?? false,
     canReopen: Boolean(
       peer &&
@@ -93,6 +82,13 @@ export function createMemberSimulation(self: Member, bio: string) {
       peer.contact?.state === "declined" &&
       peer.contact.incoming,
     ),
+    pendingIntroduction:
+      peer &&
+      visible(peer) &&
+      peer.contact?.state === "pending" &&
+      !peer.contact.incoming
+        ? (peer.contact.introduction?.text ?? null)
+        : null,
     contact: !peer?.contact
       ? "none"
       : !visible(peer)
@@ -191,22 +187,6 @@ export function createMemberSimulation(self: Member, bio: string) {
         };
         changed();
         return { kind: "profile", profile: profile(), now };
-      case "list": {
-        const page = paginate(
-          all.filter((peer) =>
-            command.direction === "following"
-              ? peer.followed
-              : peer.followsSelf,
-          ),
-          command.page,
-        );
-        return {
-          kind: "list",
-          profiles: page.values.map((peer) => profile(peer)),
-          nextPage: page.nextPage,
-          now,
-        };
-      }
       case "inbox": {
         const page = paginate(
           all.filter(
@@ -253,10 +233,6 @@ export function createMemberSimulation(self: Member, bio: string) {
           now,
         };
       }
-      case "follow":
-      case "unfollow":
-        peerFor(command.target).followed = command.action === "follow";
-        break;
       case "introduction": {
         const peer = peerFor(command.target);
         if (peer.contact) throw unavailable();
@@ -392,8 +368,6 @@ export function createMemberSimulation(self: Member, bio: string) {
             peers.set(person.guestId, {
               person: { ...person },
               id: `m-${crypto.randomUUID().replaceAll("-", "")}`,
-              followed: false,
-              followsSelf: false,
               blocked: false,
               blockedBy: false,
               contact: null,
@@ -443,10 +417,6 @@ export function createMemberSimulation(self: Member, bio: string) {
         case "unblock":
           block(peer, false, scenario === "block");
           break;
-        case "follow":
-        case "unfollow":
-          peer.followsSelf = scenario === "follow";
-          break;
         case "expire": {
           const expired = new Date(Date.now() - 1).toISOString();
           peer.messages.forEach((value) => {
@@ -465,11 +435,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       peers.forEach((peer) => {
         peer.contact = null;
         peer.messages = [];
-        peer.followed =
-          peer.followsSelf =
-          peer.blocked =
-          peer.blockedBy =
-            false;
+        peer.blocked = peer.blockedBy = false;
       });
       ownFields = { bio, interests: [], languages: [], cityRegion: "" };
       introductionTimes = [];

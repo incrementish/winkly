@@ -17,12 +17,6 @@ const privateCollection = (slug: string, fields: Field[]): CollectionConfig => (
   fields,
 })
 
-export const MemberFollows = privateCollection('member-follows', [
-  { name: 'key', type: 'text', required: true, unique: true },
-  member('owner'),
-  member('target'),
-])
-
 export const MemberIntroductions = privateCollection('member-introductions', [
   member('sender'),
   { name: 'sentAt', type: 'date', required: true, index: true },
