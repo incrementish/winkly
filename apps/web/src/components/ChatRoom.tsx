@@ -114,7 +114,11 @@ interface ChatRoomProps {
   onClearError: () => void;
   onSend: (text: string) => Promise<boolean>;
   onReact: (messageId: string, emoji: string) => void;
-  onReport: (messageId: string, reason: ReportReason) => Promise<ActionResult>;
+  onReport: (
+    messageId: string,
+    reason: ReportReason,
+    note?: string,
+  ) => Promise<ActionResult>;
   onAnnounce: (text: string) => Promise<AnnounceResult>;
   direct: DirectApi;
   typing: TypingApi;
@@ -1184,8 +1188,8 @@ export function ChatRoom({
           open={reporting !== null}
           nickname={shownReport.nickname}
           onCancel={() => setReporting(null)}
-          onSubmit={async (reason) => {
-            const result = await onReport(shownReport.id, reason);
+          onSubmit={async (reason, note) => {
+            const result = await onReport(shownReport.id, reason, note);
             if (result.ok) setReporting(null);
             return result;
           }}

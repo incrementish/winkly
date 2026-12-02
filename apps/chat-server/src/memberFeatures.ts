@@ -71,6 +71,14 @@ function publicReply(reply: MemberReply): MemberReply {
         })),
         conversations: reply.conversations.map(profile),
       };
+    case "blocked":
+      return {
+        ...reply,
+        people: reply.people.map((person) => ({
+          ...person,
+          profile: profile(person.profile),
+        })),
+      };
     case "ok":
       return reply;
     case "unread":

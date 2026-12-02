@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
 import { ProfileDialog } from "./ProfileDialog";
+import { MainMenu } from "./MainMenu";
 import {
   MemberFeaturesProvider,
   MemberInboxButton,
@@ -60,6 +61,14 @@ function Chat() {
         Open own profile
       </button>
       <MemberInboxButton />
+      <MainMenu
+        profile={{
+          nickname: "Me",
+          onProfile: () => features?.openProfile("self"),
+          onSignOut: () => {},
+        }}
+        onSettings={() => {}}
+      />
     </>
   );
 }
@@ -98,6 +107,134 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it.each(["request", "conversation"] as const)(
+    "reports and blocks a received %s, then shows its reason and explanation in blocked people",
+    async (kind) => {
+      const simulation = createMemberSimulation(
+        { guestId: "admin", nickname: "Admin" },
+        "Demo",
+      );
+      simulation.setPeople([
+        { guestId: "fake-report", nickname: "Reported person" },
+      ]);
+      const target = simulation.people[0].id;
+      simulation.trigger(
+        "receive-introduction",
+        target,
+        "The original received message.",
+      );
+      if (kind === "conversation")
+        await simulation.request({ action: "accept", target });
+      const dispatch = simulation.request;
+      let failReport = true;
+      const request = vi
+        .spyOn(simulation, "request")
+        .mockImplementation(async (command, signal) => {
+          if (command.action === "report" && failReport)
+            throw new Error("unavailable");
+          return dispatch(command, signal);
+        });
+      render(
+        <MemberFeaturesProvider token={null} simulation={simulation}>
+          <Chat />
+        </MemberFeaturesProvider>,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Inbox" }));
+      if (kind === "conversation")
+        await user.click(
+          await screen.findByRole("button", { name: "Reported person" }),
+        );
+      await user.click(
+        await screen.findByRole("button", { name: "Report this message" }),
+      );
+      let report = await screen.findByRole("dialog", {
+        name: "Report this message",
+      });
+      expect(report).toHaveTextContent(
+        "They will also be blocked and removed from your inbox.",
+      );
+      expect(report).not.toHaveTextContent("once enough people");
+      await user.click(within(report).getByRole("button", { name: "Cancel" }));
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("dialog", { name: "Report this message" }),
+        ).toBeNull(),
+      );
+      expect(
+        await simulation.request({ action: "profile", target }),
+      ).toMatchObject({ profile: { blocked: false } });
+      await user.click(
+        screen.getByRole("button", { name: "Report this message" }),
+      );
+      report = await screen.findByRole("dialog", {
+        name: "Report this message",
+      });
+      await user.click(
+        within(report).getByRole("radio", { name: "Harassment or hate" }),
+      );
+      const explanation = "This was unwanted contact.";
+      await user.type(
+        within(report).getByRole("textbox", {
+          name: "Additional details (optional)",
+        }),
+        explanation,
+      );
+      await user.click(
+        within(report).getByRole("button", { name: "Report and block" }),
+      );
+      await within(report).findByRole("alert");
+      expect(within(report).getByRole("textbox")).toHaveValue(explanation);
+      expect(
+        await simulation.request({ action: "profile", target }),
+      ).toMatchObject({ profile: { blocked: false } });
+      failReport = false;
+      await user.click(
+        within(report).getByRole("button", { name: "Report and block" }),
+      );
+      const inbox = await screen.findByRole("dialog", {
+        name: "Simulation: Inbox",
+      });
+      await within(inbox).findByText(
+        "Report submitted. Reported person has been blocked and removed from your inbox.",
+      );
+      await within(inbox).findByText("No message requests right now.");
+      expect(
+        within(inbox).queryByText("The original received message."),
+      ).toBeNull();
+      expect(
+        within(inbox).queryByRole("button", { name: "Reported person" }),
+      ).toBeNull();
+      expect(
+        request.mock.calls
+          .filter(([command]) => command.action === "report")
+          .at(-1)?.[0],
+      ).toMatchObject({
+        action: "report",
+        target,
+        reason: "harassment",
+        note: explanation,
+      });
+      await user.click(within(inbox).getByRole("button", { name: "Close" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await user.click(
+        screen.getByRole("button", { name: "Account menu: Me" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "Blocked people" }),
+      );
+      const blocked = await screen.findByRole("dialog", {
+        name: "Simulation: Blocked people",
+      });
+      await within(blocked).findByText("Reported for: Harassment or hate");
+      expect(within(blocked).getByText(explanation)).toBeVisible();
+      await user.click(
+        within(blocked).getByRole("button", { name: "Unblock" }),
+      );
+      await within(blocked).findByText("You haven't blocked anyone.");
+      expect(api).not.toHaveBeenCalled();
+    },
+  );
   it("keeps profile info and owner-only settings in one modal, with inbox access only outside it", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(

@@ -25,6 +25,8 @@ The service-only `/api/member-actions` endpoint uses Postgres transaction-scoped
 
 Following/followers have been retired. The `remove_member_follows` migration drops the old follow table and its document-lock relationship; existing follows are discarded. Rolling back recreates an empty table, not the deleted relationships. Profiles, blocks and message consent are unchanged.
 
+The `report_explanations` migration adds optional private-report explanations and public-report note rows, with cascading deletion when their report is pruned. Private reporting stores the original message, reason and optional explanation and blocks the sender in one transaction; failed blocking rolls the report back too. The blocked-people endpoint exposes only the actor's own blocks and their own unexpired report context. Public-report explanations are appended through service-only `/api/report-notes`, serialized per message, and retained only with the existing public report. Explanations are limited to 1,000 characters. Publish the revised localized privacy text before deploying this change.
+
 Before deploying member messaging, publish the reviewed **2026-12-02** legal revision using the existing [legal publication workflow](../../deploy/runbook.md#terms-and-privacy). Ordinary seeding does not overwrite an existing publication. Backups can contain stored inbox messages for their 30-day backup retention; the new privacy text distinguishes this from in-product expiry.
 
 ## Legal publishing

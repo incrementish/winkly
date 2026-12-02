@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { REPORT_NOTE_LIMIT } from '../../../../shared/reportDetails.mjs'
 
 // What the chat-server keeps of a message that guests reported, so a super-admin can judge it after the room's
 // history has expired. The chat-server (service API key) writes and prunes; only super-admins read and decide.
@@ -74,6 +75,20 @@ export const Reports: CollectionConfig = {
         { label: 'Something else', value: 'other' },
       ],
       admin: { readOnly: true },
+    },
+    {
+      name: 'notes',
+      type: 'array',
+      admin: { readOnly: true, description: 'Optional explanations submitted with reports.' },
+      fields: [
+        {
+          name: 'reason',
+          type: 'select',
+          required: true,
+          options: ['spam', 'harassment', 'sexual', 'illegal', 'other'],
+        },
+        { name: 'note', type: 'textarea', required: true, maxLength: REPORT_NOTE_LIMIT },
+      ],
     },
   ],
 }

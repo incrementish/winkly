@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { createLocalReq, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { memberActionsEndpoint } from '@/memberActions'
+import { reportNotesEndpoint } from '@/reportNotes'
 import {
   MEMBER_DAY_MS,
   memberReplySchema,
@@ -302,7 +303,27 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     const key = randomUUID()
     await call(a, { action: 'send', target: b, key, text: 'Selected evidence.' })
     expect((await call(a, { action: 'report', target: b, key, reason: 'other' })).status).toBe(409)
-    expect((await call(b, { action: 'report', target: a, key, reason: 'spam' })).status).toBe(200)
+    expect(
+      (
+        await call(b, {
+          action: 'report',
+          target: a,
+          key,
+          reason: 'spam',
+          note: 'Unwanted advertising.',
+        })
+      ).status,
+    ).toBe(200)
+    expect((await call(b, { action: 'profile', target: a })).body.profile.blocked).toBe(true)
+    expect((await call(b, { action: 'inbox', page: 1 })).body.conversations).toEqual([])
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Not allowed.' }))
+        .status,
+    ).toBe(409)
+    expect(
+      (await call(b, { action: 'send', target: a, key: randomUUID(), text: 'Not allowed either.' }))
+        .status,
+    ).toBe(409)
     await payload.delete({ collection: 'users', id: a })
     expect(
       (await payload.count({ collection: 'member-messages', where: { key: { equals: key } } }))
@@ -328,6 +349,137 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
         })
       ).totalDocs,
     ).toBe(0)
+  })
+
+  it('reports and blocks pending senders atomically, supports retries, and limits report details to their reporter and retention', async () => {
+    const a = member(0),
+      b = member(1),
+      c = member(2)
+    await call(a, { action: 'introduction', target: b, text: 'Automatically included evidence.' })
+    const inbox = await call(b, { action: 'inbox', page: 1 })
+    const key = inbox.body.requests[0].message.key
+    expect(
+      (
+        await call(b, {
+          action: 'report',
+          target: a,
+          key,
+          reason: 'harassment',
+          note: 'x'.repeat(1001),
+        })
+      ).status,
+    ).toBe(400)
+    const hooks = payload.collections['member-contacts'].config.hooks!
+    const before = hooks.beforeChange ?? []
+    hooks.beforeChange = [
+      ...before,
+      () => {
+        throw new Error('Test block failure')
+      },
+    ]
+    try {
+      expect(
+        (await call(b, { action: 'report', target: a, key, reason: 'harassment' })).status,
+      ).toBe(503)
+    } finally {
+      hooks.beforeChange = before
+    }
+    expect(
+      (
+        await payload.count({
+          collection: 'member-message-reports',
+          where: { key: { equals: `${b}:${key}` } },
+        })
+      ).totalDocs,
+    ).toBe(0)
+    expect((await call(b, { action: 'profile', target: a })).body.profile).toMatchObject({
+      blocked: false,
+      contact: 'incoming',
+    })
+    const note = 'x'.repeat(1000)
+    const command = { action: 'report', target: a, key, reason: 'harassment', note } as const
+    expect((await call(b, command)).status).toBe(200)
+    expect((await call(b, command)).status).toBe(200)
+    const evidence = await payload.find({
+      collection: 'member-message-reports',
+      where: { key: { equals: `${b}:${key}` } },
+    })
+    expect(evidence.docs).toHaveLength(1)
+    expect(evidence.docs[0]).toMatchObject({
+      text: 'Automatically included evidence.',
+      note,
+      reason: 'harassment',
+      sender: a,
+      reporter: b,
+    })
+    expect((await call(b, { action: 'blocked', page: 1 })).body.people).toMatchObject([
+      { profile: { id: String(a), blocked: true }, report: { reason: 'harassment', note } },
+    ])
+    expect((await call(a, { action: 'blocked', page: 1 })).body.people).toEqual([])
+    await call(c, { action: 'block', target: a })
+    expect((await call(c, { action: 'blocked', page: 1 })).body.people).toMatchObject([
+      { profile: { id: String(a), blocked: true }, report: null },
+    ])
+    expect((await call(b, { action: 'inbox', page: 1 })).body.requests).toEqual([])
+    expect((await call(b, { action: 'unread' })).body.count).toBe(0)
+    expect((await call(a, { action: 'introduction', target: b, text: 'Again.' })).status).toBe(409)
+    vi.setSystemTime(now + 30 * MEMBER_DAY_MS)
+    expect((await call(b, { action: 'blocked', page: 1 })).body.people).toMatchObject([
+      { profile: { id: String(a), blocked: true }, report: null },
+    ])
+    await call(b, { action: 'unblock', target: a })
+    expect((await call(b, { action: 'blocked', page: 1 })).body.people).toEqual([])
+    expect((await call(b, { action: 'profile', target: a })).body.profile.canReopen).toBe(true)
+  })
+
+  it('keeps concurrent public-report explanations with the captured message and deduplicates retries', async () => {
+    const record = await payload.create({
+      collection: 'reports',
+      data: {
+        messageId: randomUUID(),
+        status: 'open',
+        roomSlug: 'general',
+        text: 'Captured by the server.',
+        nickname: 'Sender',
+        reasons: ['spam'],
+        reporterCount: 2,
+      },
+    })
+    const submit = async (note: unknown, role: 'service' | 'moderator' = 'service') => {
+      const req = await createLocalReq(
+        {
+          user: {
+            id: 1,
+            collection: 'admins',
+            email: 'service@example.test',
+            role,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          },
+        },
+        payload,
+      )
+      req.json = async () => ({ messageId: record.messageId, reason: 'spam', note })
+      return reportNotesEndpoint.handler(req)
+    }
+    try {
+      expect((await submit('Not authorized.', 'moderator')).status).toBe(403)
+      expect((await submit('x'.repeat(1001))).status).toBe(400)
+      const results = await Promise.all([
+        submit('First explanation.'),
+        submit('Second explanation.'),
+      ])
+      expect(results.map((value) => value.status)).toEqual([200, 200])
+      expect((await submit('First explanation.')).status).toBe(200)
+      const stored = await payload.findByID({ collection: 'reports', id: record.id })
+      expect(stored.text).toBe('Captured by the server.')
+      expect(stored.notes?.map((value) => value.note).sort()).toEqual([
+        'First explanation.',
+        'Second explanation.',
+      ])
+    } finally {
+      await payload.delete({ collection: 'reports', id: record.id })
+    }
   })
 
   it('serializes bulk account deletion against member delivery without deadlocking', async () => {

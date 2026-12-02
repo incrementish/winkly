@@ -929,9 +929,17 @@ export function useChat(
   // Reports a message in the room. It is hidden for the guest at once; the server hides it for everybody once enough
   // different people have reported it.
   const reportMessage = useCallback(
-    async (messageId: string, reason: ReportReason): Promise<ActionResult> => {
+    async (
+      messageId: string,
+      reason: ReportReason,
+      note?: string,
+    ): Promise<ActionResult> => {
       const result = toResult(
-        await emitWithAck("message:report", { messageId, reason }),
+        await emitWithAck("message:report", {
+          messageId,
+          reason,
+          ...(note ? { note } : {}),
+        }),
       );
 
       if (result.ok) {

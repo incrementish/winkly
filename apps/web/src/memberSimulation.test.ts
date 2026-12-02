@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MEMBER_DAY_MS } from "../../../shared/memberProtocol.mjs";
 import { createMemberSimulation } from "./memberSimulation";
 
@@ -22,6 +22,54 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("keeps a report reason private to the simulated block and expires its details without lifting the block", async () => {
+    simulation.trigger("receive-introduction", target, "A received message.");
+    const inbox = await simulation.request({ action: "inbox", page: 1 });
+    if (inbox.kind !== "inbox") throw new Error("Expected inbox");
+    const key = inbox.requests[0].message.key;
+    await simulation.request({
+      action: "report",
+      target,
+      key,
+      reason: "spam",
+      note: "Unwanted advertising.",
+    });
+    await simulation.request({
+      action: "report",
+      target,
+      key,
+      reason: "spam",
+      note: "Unwanted advertising.",
+    });
+    expect(
+      await simulation.request({ action: "inbox", page: 1 }),
+    ).toMatchObject({ requests: [], conversations: [] });
+    expect(await simulation.request({ action: "unread" })).toMatchObject({
+      count: 0,
+    });
+    expect(
+      await simulation.request({ action: "blocked", page: 1 }),
+    ).toMatchObject({
+      people: [
+        {
+          profile: { id: target, blocked: true },
+          report: { reason: "spam", note: "Unwanted advertising." },
+        },
+      ],
+    });
+    const clock = vi
+      .spyOn(Date, "now")
+      .mockReturnValue(Date.now() + 30 * MEMBER_DAY_MS);
+    try {
+      expect(
+        await simulation.request({ action: "blocked", page: 1 }),
+      ).toMatchObject({
+        people: [{ profile: { blocked: true }, report: null }],
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
   it("keeps introductions single-use, applies recipient consent, and preserves consent through expiry and blocking", async () => {
     const request = simulation.request;
     await request({

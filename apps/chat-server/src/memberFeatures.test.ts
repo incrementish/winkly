@@ -122,6 +122,44 @@ describe("member HTTP identity and privacy", () => {
     }
     expect(fetch).not.toHaveBeenCalled();
   });
+  it("returns blocked people only for the authenticated actor and maps their IDs", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        kind: "blocked",
+        people: [
+          {
+            profile: { ...profile, blocked: true },
+            report: {
+              reason: "spam",
+              note: "Unwanted.",
+              reportedAt: new Date().toISOString(),
+            },
+          },
+        ],
+        nextPage: false,
+        now: Date.now(),
+      }),
+    );
+    const result = await request(
+      { action: "blocked", page: 1, actor: 999 },
+      token(),
+    );
+    expect(result.status).toBe(200);
+    expect(memberReplySchema.parse(result.body)).toMatchObject({
+      people: [
+        {
+          profile: { id: memberGuestId(8) },
+          report: { reason: "spam", note: "Unwanted." },
+        },
+      ],
+    });
+    const body = fetch.mock.calls[0]?.[1]?.body;
+    expect(typeof body).toBe("string");
+    expect(JSON.parse(String(body))).toEqual({
+      actor: 7,
+      command: { action: "blocked", page: 1 },
+    });
+  });
   it("rejects banned sending and surfaces invalid upstream responses", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       Response.json({

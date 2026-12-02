@@ -1518,6 +1518,7 @@ describe("reports", () => {
       await emit(alice, "message:report", {
         messageId: "m1",
         reason: "harassment",
+        note: "  Additional context from the reporter.  ",
       }),
     ).toEqual({ ok: true, hidden: false });
 
@@ -1540,6 +1541,7 @@ describe("reports", () => {
       reporterCount: 1,
       hidden: false,
       reason: "harassment",
+      note: "Additional context from the reporter.",
     });
   });
 
@@ -1609,6 +1611,11 @@ describe("reports", () => {
     ["no message", { reason: "spam" }],
     ["a message id that is too long", { messageId: "m".repeat(65) }],
     ["no payload", undefined],
+    [
+      "an explanation that is too long",
+      { messageId: "m1", note: "x".repeat(1001) },
+    ],
+    ["a non-text explanation", { messageId: "m1", note: 12 }],
   ])("rejects %s", async (_label, payload) => {
     const alice = await connectGuest("Alice");
     await emit(alice, "room:join", { slug: "general" });

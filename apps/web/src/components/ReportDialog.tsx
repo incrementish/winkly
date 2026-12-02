@@ -11,6 +11,7 @@ import { useRetryCountdown } from "../chat/useRetryCountdown";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Modal } from "./Modal";
+import { REPORT_NOTE_LIMIT } from "../../../../shared/reportDetails.mjs";
 
 // Asks why a message is being reported. The caller closes it once the report went through.
 export function ReportDialog({
@@ -19,17 +20,22 @@ export function ReportDialog({
   onSubmit,
   onCancel,
   disclosure,
+  intro,
+  submitLabel,
 }: {
   // Whether it is shown; it is left in the page while it fades out.
   open: boolean;
   // Who wrote the message.
   nickname: string;
-  onSubmit: (reason: ReportReason) => Promise<ActionResult>;
+  onSubmit: (reason: ReportReason, note?: string) => Promise<ActionResult>;
   onCancel: () => void;
   disclosure?: string;
+  intro?: string;
+  submitLabel?: string;
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState<ReportReason>("other");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<ActionResult & { ok: false }>();
   useRetryCountdown(failure, setFailure);
@@ -37,7 +43,7 @@ export function ReportDialog({
   async function handleSubmit(event: SubmitEvent) {
     event.preventDefault();
     setBusy(true);
-    const result = await onSubmit(reason);
+    const result = await onSubmit(reason, note.trim() || undefined);
 
     // On success the dialog is gone, so only a failure has anything left to show.
     if (!result.ok) {
@@ -51,7 +57,7 @@ export function ReportDialog({
       {(_changeView, close) => (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
           <p className="text-sm text-neutral-300">
-            {t("report.intro", { name: nickname })}
+            {intro ?? t("report.intro", { name: nickname })}
           </p>
           {disclosure && (
             <p className="text-sm text-neutral-300">{disclosure}</p>
@@ -74,6 +80,21 @@ export function ReportDialog({
               </label>
             ))}
           </fieldset>
+          <label className="block text-sm">
+            {t("report.noteLabel")}
+            <textarea
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={REPORT_NOTE_LIMIT}
+              rows={3}
+              disabled={busy}
+              placeholder={t("report.notePlaceholder")}
+              className="mt-1 w-full resize-y rounded border border-neutral-700 bg-neutral-900 p-2"
+            />
+          </label>
+          <p className="text-xs text-neutral-400">
+            {t("report.evidenceIncluded")}
+          </p>
           {failure && (
             <ErrorAlert
               code={
@@ -89,7 +110,7 @@ export function ReportDialog({
               {t("report.cancel")}
             </Button>
             <Button variant="primary" icon={Flag} type="submit" loading={busy}>
-              {t("report.send")}
+              {submitLabel ?? t("report.send")}
             </Button>
           </div>
         </form>

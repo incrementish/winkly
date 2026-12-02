@@ -537,6 +537,7 @@ export interface ReportRecord {
   reporterCount: number;
   hidden: boolean;
   reason: ReportReason;
+  note?: string;
 }
 
 const reportDocSchema = z.object({
@@ -572,7 +573,7 @@ async function payloadSend(
 
 // One report document per message: the first report makes it, later ones raise the count and add the reason. The
 // text and the sender are kept as they were when the message was first reported.
-export async function saveReport(record: ReportRecord): Promise<void> {
+async function saveReportRecord(record: ReportRecord): Promise<void> {
   const find = async () => {
     const data = await payloadFetch(
       `/api/reports?where[messageId][equals]=${encodeURIComponent(record.messageId)}&limit=1&depth=0`,
@@ -616,6 +617,16 @@ export async function saveReport(record: ReportRecord): Promise<void> {
     if (!created) throw error;
     await update(created);
   }
+}
+
+export async function saveReport(record: ReportRecord): Promise<void> {
+  await saveReportRecord(record);
+  if (record.note)
+    await payloadSend("POST", "/api/report-notes", {
+      messageId: record.messageId,
+      reason: record.reason,
+      note: record.note,
+    });
 }
 
 // Removes the reports made before the cutoff, with the messages they kept.

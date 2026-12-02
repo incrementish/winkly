@@ -100,6 +100,20 @@ async function perform(
       if (!contact || !participant(contact, actor)) throw unavailable()
       return contact
     }
+    const setBlocked = async (value: MemberContact, on: boolean) => {
+      const ids = value.blockedBy?.map(idOf) ?? []
+      await payload.update({
+        collection: 'member-contacts',
+        id: value.id,
+        req,
+        data: {
+          blockedBy: on ? [...new Set([...ids, actor])] : ids.filter((id) => id !== actor),
+          ...(on && value.state === 'pending'
+            ? { state: 'declined' as const, introduction: null }
+            : {}),
+        },
+      })
+    }
     const introduction = (value: MemberContact) => ({
       key: `intro-${value.id}`,
       text: value.introduction ?? '',
@@ -244,23 +258,7 @@ async function perform(
               },
               req,
             })
-        } else {
-          const ids = contact.blockedBy?.map(idOf) ?? []
-          await payload.update({
-            collection: 'member-contacts',
-            id: contact.id,
-            req,
-            data: {
-              blockedBy:
-                command.action === 'block'
-                  ? [...new Set([...ids, actor])]
-                  : ids.filter((id) => id !== actor),
-              ...(command.action === 'block' && contact.state === 'pending'
-                ? { state: 'declined' as const, introduction: null }
-                : {}),
-            },
-          })
-        }
+        } else await setBlocked(contact, command.action === 'block')
         break
       }
       case 'inbox': {
@@ -296,6 +294,54 @@ async function perform(
           ),
           conversations: await Promise.all(
             conversations.map((value) => profile(other(value, actor))),
+          ),
+          nextPage: contacts.hasNextPage,
+          now,
+        }
+        break
+      }
+      case 'blocked': {
+        const contacts = await payload.find({
+          collection: 'member-contacts',
+          where: { blockedBy: { in: [actor] } },
+          depth: 0,
+          limit: 25,
+          page: command.page,
+          sort: '-updatedAt',
+          req,
+        })
+        reply = {
+          kind: 'blocked',
+          people: await Promise.all(
+            contacts.docs.map(async (value) => {
+              const id = other(value, actor)
+              const report = (
+                await payload.find({
+                  collection: 'member-message-reports',
+                  where: {
+                    and: [
+                      { reporter: { equals: actor } },
+                      { sender: { equals: id } },
+                      { expiresAt: { greater_than: expires(now) } },
+                    ],
+                  },
+                  depth: 0,
+                  limit: 1,
+                  sort: '-createdAt',
+                  req,
+                })
+              ).docs[0]
+              return {
+                profile: await profile(id),
+                report: report
+                  ? {
+                      reason: report.reason,
+                      note: report.note ?? null,
+                      reportedAt: report.createdAt,
+                    }
+                  : null,
+              }
+            }),
           ),
           nextPage: contacts.hasNextPage,
           now,
@@ -415,6 +461,21 @@ async function perform(
       }
       case 'report': {
         const value = requireContact()
+        const reportKey = `${actor}:${command.key}`
+        const existing = (
+          await payload.find({
+            collection: 'member-message-reports',
+            where: { key: { equals: reportKey } },
+            depth: 0,
+            limit: 1,
+            req,
+          })
+        ).docs[0]
+        if (existing) {
+          if (existing.sender !== target) throw unavailable()
+          await setBlocked(value, true)
+          break
+        }
         const intro = introduction(value)
         let evidence: { text: string; sentAt: string; sender: number } | undefined
         if (
@@ -445,24 +506,19 @@ async function perform(
             evidence = { text: message.text, sentAt: message.sentAt, sender: idOf(message.sender) }
         }
         if (!evidence) throw unavailable()
-        const reportKey = `${actor}:${command.key}`
-        const existing = await payload.count({
+        await payload.create({
           collection: 'member-message-reports',
-          where: { key: { equals: reportKey } },
+          data: {
+            ...evidence,
+            key: reportKey,
+            reporter: actor,
+            reason: command.reason,
+            note: command.note || null,
+            expiresAt: expires(now + 30 * MEMBER_DAY_MS),
+          },
           req,
         })
-        if (!existing.totalDocs)
-          await payload.create({
-            collection: 'member-message-reports',
-            data: {
-              ...evidence,
-              key: reportKey,
-              reporter: actor,
-              reason: command.reason,
-              expiresAt: expires(now + 30 * MEMBER_DAY_MS),
-            },
-            req,
-          })
+        await setBlocked(value, true)
         break
       }
       case 'prune':

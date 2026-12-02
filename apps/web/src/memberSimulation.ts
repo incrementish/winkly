@@ -47,6 +47,16 @@ const paginate = <T>(values: T[], page: number, size = 25) => ({
 export function createMemberSimulation(self: Member, bio: string) {
   let owner = { ...self };
   const peers = new Map<string, Peer>();
+  const reports = new Map<
+    string,
+    {
+      target: string;
+      reason: Extract<MemberCommand, { action: "report" }>["reason"];
+      note: string | null;
+      reportedAt: string;
+      expiresAt: number;
+    }
+  >();
   const listeners = new Set<() => void>();
   let version = 0;
   let resetVersion = 0;
@@ -211,6 +221,34 @@ export function createMemberSimulation(self: Member, bio: string) {
           now,
         };
       }
+      case "blocked": {
+        const page = paginate(
+          all.filter((peer) => peer.blocked),
+          command.page,
+        );
+        return {
+          kind: "blocked",
+          people: page.values.map((peer) => {
+            const report = [...reports.values()]
+              .reverse()
+              .find(
+                (value) => value.target === peer.id && value.expiresAt > now,
+              );
+            return {
+              profile: profile(peer),
+              report: report
+                ? {
+                    reason: report.reason,
+                    note: report.note,
+                    reportedAt: report.reportedAt,
+                  }
+                : null,
+            };
+          }),
+          nextPage: page.nextPage,
+          now,
+        };
+      }
       case "conversation": {
         const peer = peerFor(command.target);
         requireAccepted(peer);
@@ -302,13 +340,26 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "report": {
         const peer = peerFor(command.target);
+        if (reports.has(command.key)) {
+          if (reports.get(command.key)?.target !== peer.id) throw unavailable();
+          block(peer, true, true);
+          break;
+        }
         if (!visible(peer)) throw unavailable();
         const selected = [peer.contact?.introduction, ...peer.messages].find(
           (value) =>
             value?.key === command.key && !value.own && live(value, now),
         );
         if (!selected) throw unavailable();
-        return ok;
+        reports.set(command.key, {
+          target: peer.id,
+          reason: command.reason,
+          note: command.note || null,
+          reportedAt: new Date(now).toISOString(),
+          expiresAt: now + 30 * MEMBER_DAY_MS,
+        });
+        block(peer, true, true);
+        break;
       }
       case "prune":
         throw new Error("invalid_request");
@@ -439,6 +490,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       });
       ownFields = { bio, interests: [], languages: [], cityRegion: "" };
       introductionTimes = [];
+      reports.clear();
       resetVersion += 1;
       changed();
     },

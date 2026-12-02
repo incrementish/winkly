@@ -70,7 +70,14 @@
     "noConversations": "No accepted conversations yet.",
     "next": "Next page",
     "previous": "Previous page",
-    "reportDisclosure": "Submitting this report saves a separate copy of this selected message for 30 days for authorized moderation, even after it expires."
+    "reportDisclosure": "Submitting this report saves a separate copy of this selected message for 30 days for authorized moderation, even after it expires.",
+    "reportIntro": "Report this message from {name}? They will also be blocked and removed from your inbox. Neither of you will be able to message the other while blocked.",
+    "reportAndBlock": "Report and block",
+    "reportedAndBlocked": "Report submitted. {name} has been blocked and removed from your inbox.",
+    "blockedPeople": "Blocked people",
+    "noBlockedPeople": "You haven't blocked anyone.",
+    "blockedExplanation": "Blocked members cannot exchange private messages with you. Your report reason and optional explanation are shown for 30 days after reporting; the block stays until you remove it.",
+    "reportReason": "Reported for: {reason}"
   },
   "typing": {
     "label": "Typing activity",
@@ -318,6 +325,9 @@
     "report": "Report message"
   },
   "report": {
+    "noteLabel": "Additional details (optional)",
+    "notePlaceholder": "Tell us anything else that would help us review this report.",
+    "evidenceIncluded": "The reported message is included automatically. Your explanation is shared only with authorized moderation staff.",
     "title": "Report this message",
     "intro": "{name} wrote this. If it breaks the rules, tell us why. It is hidden for you at once, and for everybody once enough people have reported it. A moderator then looks at it.",
     "reasonLabel": "Why are you reporting it?",

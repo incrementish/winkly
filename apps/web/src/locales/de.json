@@ -70,7 +70,14 @@
     "noConversations": "Noch keine angenommenen Gespräche.",
     "next": "Nächste Seite",
     "previous": "Vorherige Seite",
-    "reportDisclosure": "Diese Meldung speichert eine separate Kopie der ausgewählten Nachricht für 30 Tage zur berechtigten Moderation, auch nach ihrem Ablauf."
+    "reportDisclosure": "Diese Meldung speichert eine separate Kopie der ausgewählten Nachricht für 30 Tage zur berechtigten Moderation, auch nach ihrem Ablauf.",
+    "reportIntro": "Diese Nachricht von {name} melden? Die Person wird auch blockiert und aus deinem Postfach entfernt. Solange die Blockierung besteht, könnt ihr euch keine Nachrichten senden.",
+    "reportAndBlock": "Melden und blockieren",
+    "reportedAndBlocked": "Meldung gesendet. {name} wurde blockiert und aus deinem Postfach entfernt.",
+    "blockedPeople": "Blockierte Personen",
+    "noBlockedPeople": "Du hast niemanden blockiert.",
+    "blockedExplanation": "Blockierte Mitglieder können keine privaten Nachrichten mit dir austauschen. Dein Meldegrund und deine optionale Erklärung werden 30 Tage nach der Meldung angezeigt. Die Blockierung bleibt bestehen, bis du sie aufhebst.",
+    "reportReason": "Gemeldet wegen: {reason}"
   },
   "typing": {
     "label": "Schreibaktivität",
@@ -318,6 +325,9 @@
     "report": "Nachricht melden"
   },
   "report": {
+    "noteLabel": "Weitere Angaben (optional)",
+    "notePlaceholder": "Erzähle uns mehr, um uns bei der Prüfung dieser Meldung zu helfen.",
+    "evidenceIncluded": "Die gemeldete Nachricht wird automatisch beigefügt. Deine Erklärung wird nur autorisierten Moderatoren angezeigt.",
     "title": "Diese Nachricht melden",
     "intro": "{name} hat diese Nachricht geschrieben. Wenn sie gegen die Regeln verstößt, sag uns warum. Sie wird sofort für dich ausgeblendet und für alle, sobald genug Personen sie gemeldet haben. Danach prüft ein Moderator sie.",
     "reasonLabel": "Warum meldest du sie?",

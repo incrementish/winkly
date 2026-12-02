@@ -62,6 +62,7 @@ import {
   type ReportReason,
 } from "./payloadClient.js";
 import { recordReport } from "./reports.js";
+import { reportNoteSchema } from "../../../shared/reportDetails.mjs";
 import { pubClient, subClient } from "./redis.js";
 import { ROLE_RULES, type ChatRole } from "./roles.js";
 import { getCachedPublicRooms } from "./rooms.js";
@@ -2165,11 +2166,19 @@ export function createSocketServer(
 
       const messageId = stringField(payload, "messageId");
       const reason = stringField(payload, "reason") || "other";
+      const note = reportNoteSchema
+        .optional()
+        .safeParse(
+          payload && typeof payload === "object" && "note" in payload
+            ? payload.note
+            : undefined,
+        );
 
       if (
         !messageId ||
         messageId.length > 64 ||
-        !REPORT_REASONS.includes(reason as ReportReason)
+        !REPORT_REASONS.includes(reason as ReportReason) ||
+        !note.success
       ) {
         return reply({ ok: false, error: "invalid_report" });
       }
@@ -2237,6 +2246,7 @@ export function createSocketServer(
           reporterCount: report.count,
           hidden: report.hidden,
           reason: reason as ReportReason,
+          ...(note.data ? { note: note.data } : {}),
         });
       }
 

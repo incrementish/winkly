@@ -6,6 +6,7 @@ import {
 } from "@headlessui/react";
 import {
   Activity,
+  Ban,
   DoorOpen,
   LogIn,
   Shield,
@@ -20,6 +21,7 @@ import { ADMIN_URL, HEALTH_URL } from "../config";
 import { AvatarIcon } from "./Avatar";
 import { HEADER_MENU, MENU_ITEM } from "./dropdown";
 import { ReloadMenu } from "./ReloadMenu";
+import { useMemberFeatures } from "./MemberFeatures";
 
 const item = `${MENU_ITEM} gap-3 px-2 py-2`;
 
@@ -49,6 +51,7 @@ export function MainMenu({
   onSettings: () => void;
 }) {
   const { t } = useTranslation();
+  const members = useMemberFeatures();
 
   if (!profile && pending)
     return (
@@ -132,6 +135,18 @@ export function MainMenu({
                       {t("settings.title")}
                     </button>
                   </MenuItem>
+                  {members && (
+                    <MenuItem>
+                      <button
+                        type="button"
+                        onClick={members.openBlocked}
+                        className={item}
+                      >
+                        <Ban aria-hidden="true" className="h-5 w-5 shrink-0" />
+                        {t("members.blockedPeople")}
+                      </button>
+                    </MenuItem>
+                  )}
                   {profile.guest && profile.onCreateAccount && (
                     <MenuItem>
                       <button

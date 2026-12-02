@@ -33,12 +33,15 @@ import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 
 type View =
-  { kind: "inbox" } | { kind: "profile" | "conversation"; target: string };
+  | { kind: "inbox"; reported?: string }
+  | { kind: "blocked" }
+  | { kind: "profile" | "conversation"; target: string };
 type Draft = { text: string; key: string };
 type Features = {
   openProfile: (target: string) => void;
   openConversation: (target: string) => void;
   openInbox: () => void;
+  openBlocked: () => void;
   request: MemberRequest;
   revision: number;
   unread: number;
@@ -157,6 +160,10 @@ export function MemberFeaturesProvider({
       target: simulation?.targetFor(target) ?? target,
     });
   };
+  const openBlocked = () => {
+    if (simulation) setSimulationActive(true);
+    setView({ kind: "blocked" });
+  };
   useEffect(() => {
     if (!enabled) {
       setView(null);
@@ -201,6 +208,7 @@ export function MemberFeaturesProvider({
               openProfile,
               openConversation,
               openInbox,
+              openBlocked,
               request,
               revision,
               unread,
@@ -288,6 +296,7 @@ export function MemberInboxButton() {
 
 function commandFor(view: View, page = 1): MemberCommand {
   if (view.kind === "inbox") return { action: "inbox", page };
+  if (view.kind === "blocked") return { action: "blocked", page };
   if (view.kind === "conversation")
     return { action: "conversation", target: view.target, page };
   return { action: "profile", target: view.target };
@@ -310,11 +319,13 @@ function MemberOverlay({
 }) {
   const { t } = useTranslation();
   const title =
-    view.kind === "inbox"
-      ? t("members.inbox")
-      : view.kind === "conversation"
-        ? t("members.messages")
-        : t("members.profile");
+    view.kind === "blocked"
+      ? t("members.blockedPeople")
+      : view.kind === "inbox"
+        ? t("members.inbox")
+        : view.kind === "conversation"
+          ? t("members.messages")
+          : t("members.profile");
   const key = "target" in view ? `${view.kind}:${view.target}` : view.kind;
   return (
     <Modal
@@ -469,7 +480,11 @@ function MemberOverlayContent({
     try {
       await request(command);
       if (!active.current) return true;
-      await refresh();
+      if (command.action === "report") {
+        generation.current++;
+        setReply(null);
+        setLoadError(null);
+      } else await refresh();
       return true;
     } catch (failure) {
       if (active.current)
@@ -523,6 +538,11 @@ function MemberOverlayContent({
   );
   return (
     <div className="space-y-4">
+      {view.kind === "inbox" && view.reported && (
+        <p role="status" className="text-sm text-green-400">
+          {t("members.reportedAndBlocked", { name: view.reported })}
+        </p>
+      )}
       {!embedded && view.kind === "conversation" && (
         <Button variant="ghost" onClick={() => setView({ kind: "inbox" })}>
           {t("members.inbox")}
@@ -543,6 +563,53 @@ function MemberOverlayContent({
         </div>
       )}
       {!reply && !loadError && <p role="status">{t("members.loading")}</p>}
+      {reply?.kind === "blocked" && (
+        <div className="space-y-4">
+          <p className="text-xs text-neutral-400">
+            {t("members.blockedExplanation")}
+          </p>
+          {!reply.people.length && (
+            <p className="text-sm text-neutral-400">
+              {t("members.noBlockedPeople")}
+            </p>
+          )}
+          {reply.people.map(({ profile, report }) => (
+            <section
+              key={profile.id}
+              className="space-y-2 border-b border-neutral-700 pb-4 last:border-0"
+            >
+              <div className="flex items-center justify-between gap-3">
+                {person(profile)}
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void act({ action: "unblock", target: profile.id })
+                  }
+                >
+                  {t("members.unblock")}
+                </Button>
+              </div>
+              {report && (
+                <div className="space-y-1 text-sm text-neutral-300">
+                  <p>
+                    {t("members.reportReason", {
+                      reason: t(`report.reasons.${report.reason}`),
+                    })}
+                  </p>
+                  {report.note && (
+                    <p className="whitespace-pre-wrap wrap-anywhere">
+                      {report.note}
+                    </p>
+                  )}
+                  <p className="text-xs text-neutral-400">
+                    {new Date(report.reportedAt).toLocaleString()}
+                  </p>
+                </div>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
       {reply?.kind === "profile" && editorOnly && reply.profile.owner && (
         <section className="space-y-3">
           <h3 className="text-sm font-semibold">{t("members.bio")}</h3>
@@ -865,19 +932,23 @@ function MemberOverlayContent({
         <ReportDialog
           open
           nickname={report.profile.nickname}
+          intro={t("members.reportIntro", { name: report.profile.nickname })}
+          submitLabel={t("members.reportAndBlock")}
           disclosure={t(
             simulated ? "admin.members.disclosure" : "members.reportDisclosure",
           )}
           onCancel={() => setReport(null)}
-          onSubmit={async (reason) => {
+          onSubmit={async (reason, note) => {
             const success = await act({
               action: "report",
               target: report.profile.id,
               key: report.message.key,
               reason,
+              ...(note ? { note } : {}),
             });
             if (success) {
               setReport(null);
+              setView({ kind: "inbox", reported: report.profile.nickname });
               return { ok: true };
             }
             return { ok: false, error: "unavailable" };

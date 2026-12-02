@@ -70,7 +70,14 @@
     "noConversations": "Ingen accepterede samtaler endnu.",
     "next": "Næste side",
     "previous": "Forrige side",
-    "reportDisclosure": "Når du indsender anmeldelsen, gemmes en separat kopi af denne valgte besked i 30 dage til autoriseret moderation, også efter at beskeden udløber."
+    "reportDisclosure": "Når du indsender anmeldelsen, gemmes en separat kopi af denne valgte besked i 30 dage til autoriseret moderation, også efter at beskeden udløber.",
+    "reportIntro": "Vil du anmelde denne besked fra {name}? Personen bliver også blokeret og fjernet fra din indbakke. I kan ikke skrive til hinanden, så længe blokeringen gælder.",
+    "reportAndBlock": "Anmeld og bloker",
+    "reportedAndBlocked": "Anmeldelsen er indsendt. {name} er blevet blokeret og fjernet fra din indbakke.",
+    "blockedPeople": "Blokerede personer",
+    "noBlockedPeople": "Du har ikke blokeret nogen.",
+    "blockedExplanation": "Blokerede medlemmer kan ikke udveksle private beskeder med dig. Din anmeldelsesgrund og eventuelle forklaring vises i 30 dage efter anmeldelsen. Blokeringen gælder, indtil du fjerner den.",
+    "reportReason": "Anmeldt for: {reason}"
   },
   "typing": {
     "label": "Skriveaktivitet",
@@ -318,6 +325,9 @@
     "report": "Anmeld besked"
   },
   "report": {
+    "noteLabel": "Yderligere oplysninger (valgfrit)",
+    "notePlaceholder": "Fortæl os gerne mere, som kan hjælpe med at vurdere anmeldelsen.",
+    "evidenceIncluded": "Den anmeldte besked medtages automatisk. Din forklaring deles kun med autoriserede moderatorer.",
     "title": "Anmeld denne besked",
     "intro": "{name} skrev denne besked. Hvis den bryder reglerne, så fortæl os hvorfor. Den skjules med det samme for dig, og for alle, når nok personer har anmeldt den. Derefter ser en moderator på den.",
     "reasonLabel": "Hvorfor anmelder du den?",

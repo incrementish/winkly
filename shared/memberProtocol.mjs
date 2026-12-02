@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reportNoteSchema, reportReasonSchema } from "./reportDetails.mjs";
 
 export const MEMBER_INTRODUCTION_LIMIT = 500;
 export const MEMBER_MESSAGE_LIMIT = 2000;
@@ -43,9 +44,11 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     action: z.literal("report"),
     target,
     key: z.string().min(1).max(100),
-    reason: z.enum(["spam", "harassment", "sexual", "illegal", "other"]),
+    reason: reportReasonSchema,
+    note: reportNoteSchema.optional(),
   }),
   z.object({ action: z.literal("inbox"), page }),
+  z.object({ action: z.literal("blocked"), page }),
   z.object({ action: z.literal("unread") }),
   z.object({ action: z.literal("prune") }),
   z.object({
@@ -80,6 +83,23 @@ const message = z.object({
   expiresAt: z.string().datetime().nullable(),
 });
 export const memberReplySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("blocked"),
+    people: z.array(
+      z.object({
+        profile: memberProfileSchema,
+        report: z
+          .object({
+            reason: reportReasonSchema,
+            note: z.string().nullable(),
+            reportedAt: z.string().datetime(),
+          })
+          .nullable(),
+      }),
+    ),
+    nextPage: z.boolean(),
+    now: z.number(),
+  }),
   z.object({ kind: z.literal("ok"), now: z.number() }),
   z.object({
     kind: z.literal("unread"),

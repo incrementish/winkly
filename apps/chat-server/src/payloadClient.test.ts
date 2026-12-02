@@ -451,6 +451,21 @@ describe("saveReport", () => {
     });
   });
 
+  it("adds the optional explanation only after saving the server-captured evidence", async () => {
+    const fetchMock = script(
+      Response.json({ docs: [] }),
+      Response.json({}),
+      Response.json({ ok: true }),
+    );
+    await saveReport({ ...record, note: "Additional context." });
+    expect(sent(fetchMock, 1).body.text).toBe("rude words");
+    expect(sent(fetchMock, 2)).toEqual({
+      url: "http://localhost:3000/api/report-notes",
+      method: "POST",
+      body: { messageId: "m-1", reason: "spam", note: "Additional context." },
+    });
+  });
+
   it("adds to the report that exists: the count and the reason, never the text", async () => {
     const fetchMock = script(
       Response.json({

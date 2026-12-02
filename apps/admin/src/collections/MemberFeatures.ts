@@ -1,4 +1,5 @@
 import type { Access, CollectionConfig, Field } from 'payload'
+import { REPORT_NOTE_LIMIT } from '../../../../shared/reportDetails.mjs'
 
 const service: Access = ({ req }) => req.user?.role === 'service'
 
@@ -62,6 +63,7 @@ export const MemberMessageReports: CollectionConfig = {
     { name: 'key', type: 'text', required: true, unique: true },
     { name: 'reporter', type: 'number', required: true },
     { name: 'sender', type: 'number', required: true },
+    { name: 'note', type: 'textarea', maxLength: REPORT_NOTE_LIMIT },
     { name: 'text', type: 'textarea', required: true, maxLength: 2000 },
     { name: 'sentAt', type: 'date', required: true },
     {

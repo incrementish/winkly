@@ -15,8 +15,10 @@ export type MemberCommand =
       action: "report";
       key: string;
       reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
+      note?: string;
     } & Target)
   | { action: "inbox"; page: number }
+  | { action: "blocked"; page: number }
   | { action: "prune" }
   | { action: "unread" }
   | {
@@ -50,6 +52,19 @@ export interface MemberMessage {
   expiresAt: string | null;
 }
 export type MemberReply =
+  | {
+      kind: "blocked";
+      people: {
+        profile: MemberProfile;
+        report: {
+          reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
+          note: string | null;
+          reportedAt: string;
+        } | null;
+      }[];
+      nextPage: boolean;
+      now: number;
+    }
   | { kind: "ok"; now: number }
   | { kind: "unread"; count: number; now: number }
   | { kind: "profile"; profile: MemberProfile; now: number }

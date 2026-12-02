@@ -250,6 +250,16 @@ export interface Report {
    */
   reporterCount: number;
   reasons?: ('spam' | 'harassment' | 'sexual' | 'illegal' | 'other')[] | null;
+  /**
+   * Optional explanations submitted with reports.
+   */
+  notes?:
+    | {
+        reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
+        note: string;
+        id?: string | null;
+      }[]
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -421,6 +431,7 @@ export interface MemberMessageReport {
   key: string;
   reporter: number;
   sender: number;
+  note?: string | null;
   text: string;
   sentAt: string;
   reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
@@ -614,6 +625,13 @@ export interface ReportsSelect<T extends boolean = true> {
   senderHash?: T;
   reporterCount?: T;
   reasons?: T;
+  notes?:
+    | T
+    | {
+        reason?: T;
+        note?: T;
+        id?: T;
+      };
   updatedAt?: T;
   createdAt?: T;
 }
@@ -739,6 +757,7 @@ export interface MemberMessageReportsSelect<T extends boolean = true> {
   key?: T;
   reporter?: T;
   sender?: T;
+  note?: T;
   text?: T;
   sentAt?: T;
   reason?: T;

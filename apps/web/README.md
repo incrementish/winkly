@@ -10,6 +10,8 @@ The end-user chat client: public rooms, private messages, guest entry, member/st
 
 ## How it works
 
+**Reporting and blocked people.** Both room and private-message report dialogs accept an optional explanation (up to 1,000 characters); the server automatically captures the selected message rather than trusting client-supplied evidence. Reporting an inbox message saves the evidence and blocks its sender in one transaction, removes the request/conversation, returns to Inbox and confirms the result. **Account menu → Blocked people** lists the member's own blocks, supports unblocking, and shows their latest private-report reason, explanation and date while that report is retained (30 days). Expiring the report details does not lift the block. Public-room reports keep their existing hide threshold and retention; their explanations are moderation-only and do not automatically block the sender.
+
 In **Admin tools → Crowd**, **Simulated account type** switches existing fake people between **Guests** and **Members** and sets the type for subsequent crowd arrivals and Fill room. Selecting members in the Test lab automatically enables the profile/inbox simulation. Click a fake person's avatar to view their profile and test consent-based messaging. No real accounts are created.
 
 Profile interests and languages use Headless UI multi-select comboboxes with removable tags, not comma-separated text fields. Interests offer localized suggestions and custom entries; languages search localized, English and native names or ISO 639-1 codes and save English names for compatibility with existing profile lists. Existing selections are preserved, including older free-text languages. Each list permits ten items, with 40 characters per custom interest.

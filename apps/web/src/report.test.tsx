@@ -101,7 +101,7 @@ describe("reporting a message", () => {
     ).toBeNull();
   });
 
-  it("asks why, and sends the reason with the message", async () => {
+  it("asks why, and sends optional details with the message reference, never client-supplied evidence", async () => {
     const { user, server } = await enter([message("m1", BOB, "rude words")]);
 
     const dialog = await openReport(user, "rude words");
@@ -113,10 +113,16 @@ describe("reporting a message", () => {
     ).toBeChecked();
 
     await user.click(within(dialog).getByRole("radio", { name: "Spam" }));
+    await user.type(
+      within(dialog).getByRole("textbox", {
+        name: "Additional details (optional)",
+      }),
+      "Repeated unwanted messages.",
+    );
     await user.click(within(dialog).getByRole("button", { name: "Report" }));
 
     expect(server.latest.emittedEvents("message:report")).toEqual([
-      { messageId: "m1", reason: "spam" },
+      { messageId: "m1", reason: "spam", note: "Repeated unwanted messages." },
     ]);
   });
 

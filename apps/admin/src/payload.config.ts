@@ -22,6 +22,7 @@ import { Legal } from './globals/Legal'
 import { env } from './env'
 import { migrations } from './migrations'
 import { memberActionsEndpoint } from './memberActions'
+import { reportNotesEndpoint } from './reportNotes'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -48,7 +49,7 @@ export default buildConfig({
     MemberMessageReports,
   ],
   globals: [Legal],
-  endpoints: [memberActionsEndpoint],
+  endpoints: [memberActionsEndpoint, reportNotesEndpoint],
   // The languages of the web client; only fields marked `localized` differ between them.
   localization: {
     locales: [
