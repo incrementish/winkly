@@ -59,6 +59,37 @@ function stubBackend(
     if (path === "/auth/providers") {
       return Response.json({ providers: options.providers ?? [] });
     }
+    if (path === "/me/providers") {
+      return Response.json({ providers: ["google"], canDisconnect: false });
+    }
+    if (path === "/members") {
+      const command = JSON.parse(String(init?.body)) as { action: string };
+      if (command.action === "unread")
+        return Response.json({ kind: "unread", count: 0, now: Date.now() });
+      if (command.action === "profile")
+        return Response.json({
+          kind: "profile",
+          now: Date.now(),
+          profile: {
+            id: `m-${"a".repeat(32)}`,
+            nickname: "Alice",
+            avatar: "female",
+            picture: ACCOUNT.picture,
+            age: null,
+            bio: "",
+            interests: [],
+            languages: [],
+            cityRegion: "",
+            following: 0,
+            followers: 0,
+            owner: true,
+            followed: false,
+            blocked: false,
+            canReopen: false,
+            contact: "none",
+          },
+        });
+    }
     if (path === "/auth/password/login") {
       return answer(
         options.login?.(JSON.parse(String(init?.body))) ?? {
@@ -719,12 +750,13 @@ describe("somebody signed in", () => {
     );
 
     const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Not specified")).toBeInTheDocument();
+    await user.click(dialog.getByRole("tab", { name: "Settings" }));
     expect(
       dialog.getByText("Signed in with").nextElementSibling,
     ).toHaveTextContent("Google");
     expect(dialog.getByText("Signed in with")).toBeInTheDocument();
     expect(dialog.getByText("alice_w")).toBeInTheDocument();
-    expect(dialog.getByText("Not specified")).toBeInTheDocument();
     expect(dialog.queryByRole("button", { name: "Sign out" })).toBeNull();
     expect(dialog.queryByRole("link", { name: /Continue with/ })).toBeNull();
     // The profile can still be changed, like a guest's: the name the chat shows, and the picture.
@@ -748,6 +780,7 @@ describe("somebody signed in", () => {
     );
     const dialog = within(await screen.findByRole("dialog"));
 
+    await user.click(dialog.getByRole("tab", { name: "Settings" }));
     await user.click(dialog.getByRole("button", { name: "Edit profile" }));
     await user.click(dialog.getByRole("radio", { name: "Avatar 3" }));
     const chosen = (
@@ -777,6 +810,7 @@ describe("somebody signed in", () => {
     );
     const dialog = within(await screen.findByRole("dialog"));
 
+    await user.click(dialog.getByRole("tab", { name: "Settings" }));
     await user.click(dialog.getByRole("button", { name: "Edit profile" }));
     await user.clear(dialog.getByLabelText(/Display name/));
     await user.type(dialog.getByLabelText(/Display name/), "Alicia");
@@ -815,7 +849,10 @@ describe("somebody signed in", () => {
 
       expect(dialog.getByText("Female")).toBeInTheDocument();
       expect(dialog.getByText("Not given")).toBeInTheDocument();
-      expect(dialog.getByText("Google")).toBeInTheDocument();
+      await user.click(dialog.getByRole("tab", { name: "Settings" }));
+      expect(
+        dialog.getByText("Signed in with").nextElementSibling,
+      ).toHaveTextContent("Google");
       expect(
         dialog.getByRole("button", { name: "Edit profile" }),
       ).toBeInTheDocument();
@@ -826,6 +863,7 @@ describe("somebody signed in", () => {
       const { user } = setup();
       const dialog = await openProfileInLobby(user);
 
+      await user.click(dialog.getByRole("tab", { name: "Settings" }));
       await user.click(dialog.getByRole("button", { name: "Edit profile" }));
       await user.clear(dialog.getByLabelText(/Display name/));
       await user.type(dialog.getByLabelText(/Display name/), "Alicia");
@@ -839,6 +877,7 @@ describe("somebody signed in", () => {
       });
       await user.click(dialog.getByRole("button", { name: "Save" }));
 
+      await user.click(dialog.getByRole("tab", { name: "Info" }));
       expect(await dialog.findByText("29 years old")).toBeInTheDocument();
       const [, init] = callsTo(fetchMock, "/me").find(
         ([, request]) => request?.method === "PATCH",
@@ -869,6 +908,7 @@ describe("somebody signed in", () => {
       const { user } = setup();
       const dialog = await openProfileInLobby(user);
 
+      await user.click(dialog.getByRole("tab", { name: "Settings" }));
       await user.click(dialog.getByRole("button", { name: "Edit profile" }));
       await user.clear(dialog.getByLabelText(/Display name/));
       await user.type(dialog.getByLabelText(/Display name/), "Taken");
@@ -935,6 +975,7 @@ describe("somebody signed in", () => {
         await screen.findByRole("menuitem", { name: "Your profile" }),
       );
       const dialog = within(await screen.findByRole("dialog"));
+      await user.click(dialog.getByRole("tab", { name: "Settings" }));
       await user.click(
         dialog.getByRole("button", { name: "Delete my account" }),
       );

@@ -35,8 +35,15 @@ export function MemberSimulationControls({
       ? MEMBER_INTRODUCTION_LIMIT
       : MEMBER_MESSAGE_LIMIT;
   return (
-    <details className="rounded border border-indigo-400/40 p-3">
-      <summary className="cursor-pointer text-sm font-semibold">
+    <details role="group" className="rounded border border-indigo-400/40 p-3">
+      <summary
+        role="button"
+        className="cursor-pointer text-sm font-semibold"
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" && event.key !== "Tab")
+            event.stopPropagation();
+        }}
+      >
         {t("admin.members.controls")}
       </summary>
       <div className="mt-3 space-y-3">
@@ -48,6 +55,10 @@ export function MemberSimulationControls({
         )}
         <form
           className="space-y-3"
+          onKeyDown={(event) => {
+            if (event.key !== "Escape" && event.key !== "Tab")
+              event.stopPropagation();
+          }}
           onSubmit={(event) => {
             event.preventDefault();
             setError(null);
@@ -63,6 +74,7 @@ export function MemberSimulationControls({
           <label className="block space-y-1 text-sm">
             <span>{t("admin.members.person")}</span>
             <select
+              role="combobox"
               className="control-field w-full"
               value={selected}
               disabled={!people.length}
@@ -72,7 +84,7 @@ export function MemberSimulationControls({
               }}
             >
               {people.map((person) => (
-                <option key={person.id} value={person.id}>
+                <option role="option" key={person.id} value={person.id}>
                   {person.nickname}
                 </option>
               ))}
@@ -81,6 +93,7 @@ export function MemberSimulationControls({
           <label className="block space-y-1 text-sm">
             <span>{t("admin.members.scenario")}</span>
             <select
+              role="combobox"
               className="control-field w-full"
               value={scenario}
               onChange={(event) => {
@@ -103,7 +116,7 @@ export function MemberSimulationControls({
               }}
             >
               {MEMBER_SCENARIOS.map((value) => (
-                <option key={value} value={value}>
+                <option role="option" key={value} value={value}>
                   {t(`admin.members.scenarios.${value}`)}
                 </option>
               ))}
@@ -114,6 +127,7 @@ export function MemberSimulationControls({
               <label className="block space-y-1 text-sm">
                 <span>{t("admin.members.text")}</span>
                 <textarea
+                  role="textbox"
                   className="control-field w-full"
                   rows={2}
                   maxLength={limit}
@@ -129,12 +143,14 @@ export function MemberSimulationControls({
           <ErrorAlert code={error} />
           <div className="flex flex-wrap gap-2">
             <Button
+              role="button"
               type="submit"
               disabled={!selected || (textScenario && !text.trim())}
             >
               {t("admin.members.trigger")}
             </Button>
             <Button
+              role="button"
               variant="ghost"
               onClick={() => {
                 simulation.reset();

@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { Mail } from "lucide-react";
+import { Mail, MapPin, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   MEMBER_INTRODUCTION_LIMIT,
@@ -26,7 +26,6 @@ import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Modal } from "./Modal";
 import { ReportDialog } from "./ReportDialog";
-import { MemberSimulationControls } from "./MemberSimulationControls";
 
 type View =
   | { kind: "inbox" }
@@ -42,22 +41,31 @@ type Features = {
   simulation: MemberSimulation | null;
   simulationActive: boolean;
   toggleSimulation?: () => void;
+  ownProfile: ReactNode;
+  profileEditor: ReactNode;
 };
 const Context = createContext<Features | null>(null);
 const EMPTY_MESSAGES: MemberMessage[] = [];
 export const useMemberFeatures = () => useContext(Context);
 const subscribeNone = () => () => {};
 const zero = () => 0;
+const OWN_PROFILE: View = { kind: "profile", target: "self" };
 
 export function MemberFeaturesProvider({
   token,
   identity = token,
   simulation = null,
+  onOpenOwnProfile,
+  onOpenOverlay,
+  ownId,
   children,
 }: {
   token: string | null;
   identity?: string | null;
   simulation?: MemberSimulation | null;
+  onOpenOwnProfile?: () => void;
+  onOpenOverlay?: () => void;
+  ownId?: string;
   children: ReactNode;
 }) {
   const revision = useSyncExternalStore(
@@ -85,7 +93,7 @@ export function MemberFeaturesProvider({
   if (resetVersion !== previousReset) {
     setPreviousReset(resetVersion);
     drafts.current.clear();
-    if (simulation) setView({ kind: "inbox" });
+    if (simulation && view) setView({ kind: "inbox" });
   }
   if (identity !== previousIdentity) {
     setPreviousIdentity(identity);
@@ -97,14 +105,30 @@ export function MemberFeaturesProvider({
   }
   const openProfile = useCallback(
     (target: string) => {
+      const own = target === "self" || target === ownId;
       if (simulation) setSimulationActive(true);
+      if (own && onOpenOwnProfile) {
+        setView(null);
+        onOpenOwnProfile();
+        return;
+      }
       setView({
         kind: "profile",
-        target: simulation?.targetFor(target) ?? target,
+        target: own ? "self" : (simulation?.targetFor(target) ?? target),
       });
     },
-    [simulation],
+    [simulation, onOpenOwnProfile, ownId],
   );
+  const navigate = (next: View | null) => {
+    if (next?.kind === "profile" && next.target === "self") {
+      openProfile("self");
+    } else {
+      setView(next);
+    }
+  };
+  useEffect(() => {
+    if (view) onOpenOverlay?.();
+  }, [view, onOpenOverlay]);
   const openInbox = useCallback(() => {
     if (simulation) setSimulationActive(true);
     setView({ kind: "inbox" });
@@ -156,6 +180,32 @@ export function MemberFeaturesProvider({
               error,
               simulation,
               simulationActive,
+              ownProfile: (
+                <MemberOverlayContent
+                  key={resetVersion}
+                  request={request}
+                  revision={revision}
+                  simulated={Boolean(simulation)}
+                  view={OWN_PROFILE}
+                  setView={navigate}
+                  drafts={drafts.current}
+                  embedded
+                  editableOwner={false}
+                />
+              ),
+              profileEditor: (
+                <MemberOverlayContent
+                  key={resetVersion}
+                  request={request}
+                  revision={revision}
+                  simulated={Boolean(simulation)}
+                  view={OWN_PROFILE}
+                  setView={navigate}
+                  drafts={drafts.current}
+                  embedded
+                  editorOnly
+                />
+              ),
               toggleSimulation: simulation
                 ? () => {
                     setSimulationActive(!simulationActive);
@@ -163,9 +213,11 @@ export function MemberFeaturesProvider({
                   }
                 : undefined,
               canOpenProfile: (target) =>
-                simulation
+                target === "self" ||
+                target === ownId ||
+                (simulation
                   ? simulationActive && simulation.targetFor(target) !== null
-                  : target === "self" || target.startsWith("m-"),
+                  : target.startsWith("m-")),
             }
           : null
       }
@@ -177,7 +229,7 @@ export function MemberFeaturesProvider({
           simulation={simulation}
           revision={revision}
           view={view}
-          setView={setView}
+          setView={navigate}
           drafts={drafts.current}
         />
       )}
@@ -253,17 +305,6 @@ function MemberOverlay({
       closable
       size="wide"
     >
-      {simulation && (
-        <div className="mb-4 space-y-2">
-          <p className="text-xs text-indigo-300">
-            {t("admin.members.disclosure")}
-          </p>
-          <MemberSimulationControls
-            key={simulation.resetVersion}
-            simulation={simulation}
-          />
-        </div>
-      )}
       <MemberOverlayContent
         key={`${key}:${simulation?.resetVersion ?? 0}`}
         request={request}
@@ -284,6 +325,9 @@ function MemberOverlayContent({
   view,
   setView,
   drafts,
+  embedded = false,
+  editableOwner = true,
+  editorOnly = false,
 }: {
   request: MemberRequest;
   revision: number;
@@ -291,6 +335,9 @@ function MemberOverlayContent({
   view: View;
   setView: (view: View | null) => void;
   drafts: Map<string, Draft>;
+  embedded?: boolean;
+  editableOwner?: boolean;
+  editorOnly?: boolean;
 }) {
   const { t } = useTranslation();
   const [reply, setReply] = useState<MemberReply | null>(null);
@@ -298,6 +345,8 @@ function MemberOverlayContent({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [editorVersion, setEditorVersion] = useState(0);
+  const [saved, setSaved] = useState(false);
   const [page, setPage] = useState(1);
   const [report, setReport] = useState<{
     profile: MemberProfile;
@@ -457,21 +506,11 @@ function MemberOverlayContent({
   );
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        {view.kind !== "inbox" && (
-          <Button variant="ghost" onClick={() => setView({ kind: "inbox" })}>
-            {t("members.inbox")}
-          </Button>
-        )}
-        {view.kind !== "profile" && (
-          <Button
-            variant="ghost"
-            onClick={() => setView({ kind: "profile", target: "self" })}
-          >
-            {t("members.myProfile")}
-          </Button>
-        )}
-      </div>
+      {!embedded && view.kind === "conversation" && (
+        <Button variant="ghost" onClick={() => setView({ kind: "inbox" })}>
+          {t("members.inbox")}
+        </Button>
+      )}
       {(error || loadError) && (
         <div>
           <ErrorAlert code={error ?? loadError} />
@@ -487,29 +526,78 @@ function MemberOverlayContent({
         </div>
       )}
       {!reply && !loadError && <p role="status">{t("members.loading")}</p>}
-      {reply?.kind === "profile" && (
+      {reply?.kind === "profile" && editorOnly && reply.profile.owner && (
+        <section className="space-y-3">
+          <h3 className="text-sm font-semibold">{t("members.bio")}</h3>
+          <ProfileEditor
+            key={editorVersion}
+            profile={reply.profile}
+            busy={busy}
+            onSave={async (command) => {
+              if (await act(command)) {
+                setSaved(true);
+              }
+            }}
+            onChange={() => setSaved(false)}
+            onCancel={() => {
+              setEditorVersion((value) => value + 1);
+              setSaved(false);
+            }}
+          />
+          {saved && (
+            <p role="status" className="text-sm text-green-400">
+              {t("notifications.saved")}
+            </p>
+          )}
+        </section>
+      )}
+      {reply?.kind === "profile" && !editorOnly && (
         <>
-          <div className="flex items-center gap-3">
-            <AvatarIcon
-              avatar={parseAvatar(reply.profile.avatar)}
-              picture={reply.profile.picture ?? undefined}
-              large
-            />
-            <h2 className="text-xl font-semibold">{reply.profile.nickname}</h2>
-          </div>
-          <div className="flex gap-4 text-sm">
+          {!embedded && (
+            <div className="flex items-center gap-4">
+              <AvatarIcon
+                avatar={parseAvatar(reply.profile.avatar)}
+                picture={reply.profile.picture ?? undefined}
+                large
+              />
+              <div className="min-w-0">
+                <h2 className="text-2xl font-semibold wrap-anywhere">
+                  {reply.profile.nickname}
+                </h2>
+                <p className="mt-1 text-sm text-neutral-400">
+                  {t("identity.member")}
+                </p>
+              </div>
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3 text-sm">
             {(["following", "followers"] as const).map((direction) =>
               reply.profile.owner ? (
                 <Button
                   key={direction}
-                  variant="link"
+                  variant="ghost"
+                  className="flex-col rounded-xl border border-neutral-700/60 bg-neutral-800/40 py-3"
+                  aria-label={`${t(`members.${direction}`)}: ${reply.profile[direction]}`}
                   onClick={() => setView({ kind: "list", direction })}
                 >
-                  {t(`members.${direction}`)}: {reply.profile[direction]}
+                  <span className="text-2xl font-semibold tabular-nums">
+                    {reply.profile[direction]}
+                  </span>
+                  <span className="text-xs text-neutral-400">
+                    {t(`members.${direction}`)}
+                  </span>
                 </Button>
               ) : (
-                <span key={direction}>
-                  {t(`members.${direction}`)}: {reply.profile[direction]}
+                <span
+                  key={direction}
+                  className="flex flex-col items-center gap-2 rounded-xl border border-neutral-700/60 bg-neutral-800/40 py-3"
+                >
+                  <span className="text-2xl font-semibold tabular-nums">
+                    {reply.profile[direction]}
+                  </span>
+                  <span className="text-xs text-neutral-400">
+                    {t(`members.${direction}`)}
+                  </span>
                 </span>
               ),
             )}
@@ -530,30 +618,67 @@ function MemberOverlayContent({
             />
           ) : (
             <>
-              {reply.profile.bio && (
-                <p className="whitespace-pre-wrap wrap-anywhere text-sm">
-                  {reply.profile.bio}
+              {(reply.profile.bio || reply.profile.owner) && (
+                <section className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <h3 className="text-sm font-semibold">
+                      {t("members.bio")}
+                    </h3>
+                    {reply.profile.owner && editableOwner && (
+                      <Button
+                        variant="link"
+                        icon={Pencil}
+                        onClick={() => setEditing(true)}
+                      >
+                        {t("members.edit")}
+                      </Button>
+                    )}
+                  </div>
+                  <p
+                    className={`whitespace-pre-wrap wrap-anywhere text-sm ${reply.profile.bio ? "text-neutral-300" : "text-neutral-400"}`}
+                  >
+                    {reply.profile.bio || t("members.emptyBio")}
+                  </p>
+                </section>
+              )}
+              <div className="grid gap-4 sm:grid-cols-2">
+                {(["interests", "languages"] as const).map(
+                  (field) =>
+                    (reply.profile[field].length > 0 ||
+                      reply.profile.owner) && (
+                      <section key={field} className="space-y-2">
+                        <h3 className="text-sm font-semibold">
+                          {t(`members.${field}`)}
+                        </h3>
+                        <div className="flex flex-wrap gap-2">
+                          {reply.profile[field].length ? (
+                            reply.profile[field].map((item) => (
+                              <span
+                                key={item}
+                                className="max-w-full rounded-full bg-indigo-500/10 px-3 py-1 text-xs text-indigo-200 wrap-anywhere"
+                              >
+                                {item}
+                              </span>
+                            ))
+                          ) : (
+                            <p className="text-sm text-neutral-400">
+                              {t("members.notAdded")}
+                            </p>
+                          )}
+                        </div>
+                      </section>
+                    ),
+                )}
+              </div>
+              {reply.profile.cityRegion && (
+                <p className="flex items-center gap-2 text-sm text-neutral-400">
+                  <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                  <span className="wrap-anywhere">
+                    {reply.profile.cityRegion}
+                  </span>
                 </p>
               )}
-              {(["interests", "languages"] as const).map(
-                (field) =>
-                  reply.profile[field].length > 0 && (
-                    <p key={field} className="text-sm">
-                      <span className="text-neutral-400">
-                        {t(`members.${field}`)}:{" "}
-                      </span>
-                      {reply.profile[field].join(", ")}
-                    </p>
-                  ),
-              )}
-              {reply.profile.cityRegion && (
-                <p className="text-sm">{reply.profile.cityRegion}</p>
-              )}
-              {reply.profile.owner ? (
-                <Button onClick={() => setEditing(true)}>
-                  {t("members.edit")}
-                </Button>
-              ) : (
+              {!reply.profile.owner && (
                 <div className="flex flex-wrap gap-2">
                   <Button
                     disabled={busy}
@@ -679,7 +804,7 @@ function MemberOverlayContent({
               </div>
             </section>
           ))}
-          <h2 className="font-semibold">{t("members.messages")}</h2>
+          <h2 className="font-semibold">{t("members.conversations")}</h2>
           {!reply.conversations.length && (
             <p className="text-sm text-neutral-400">
               {t("members.noConversations")}
@@ -842,11 +967,13 @@ function ProfileEditor({
   busy,
   onSave,
   onCancel,
+  onChange,
 }: {
   profile: MemberProfile;
   busy: boolean;
   onSave: (command: MemberCommand) => Promise<void>;
   onCancel: () => void;
+  onChange?: () => void;
 }) {
   const { t } = useTranslation();
   const [bio, setBio] = useState(profile.bio);
@@ -876,9 +1003,13 @@ function ProfileEditor({
         {t("members.bio")}
         <textarea
           className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2"
+          disabled={busy}
           maxLength={500}
           value={bio}
-          onChange={(event) => setBio(event.target.value)}
+          onChange={(event) => {
+            setBio(event.target.value);
+            onChange?.();
+          }}
         />
       </label>
       <p className="text-xs text-neutral-400">{bio.length}/500</p>
@@ -906,9 +1037,13 @@ function ProfileEditor({
           {t(`members.${field}`)}
           <input
             className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2"
+            disabled={busy}
             maxLength={maximum}
             value={value}
-            onChange={(event) => change(event.target.value)}
+            onChange={(event) => {
+              change(event.target.value);
+              onChange?.();
+            }}
           />
         </label>
       ))}

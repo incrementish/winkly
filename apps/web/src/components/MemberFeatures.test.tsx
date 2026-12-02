@@ -4,11 +4,13 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
+import { ProfileDialog } from "./ProfileDialog";
 import {
   MemberFeaturesProvider,
   MemberInboxButton,
@@ -97,6 +99,127 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("keeps profile info and owner-only settings in one modal, with inbox access only outside it", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ providers: [], canDisconnect: false })),
+    );
+    let bio = "Hiking";
+    api.mockImplementation(async (_token: string, command: MemberCommand) => {
+      if (command.action === "unread")
+        return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "save-profile") bio = command.bio;
+      if (command.action === "profile")
+        return {
+          kind: "profile",
+          profile: { ...profile, owner: true, bio },
+          now: Date.now(),
+        };
+      if (command.action === "inbox")
+        return {
+          kind: "inbox",
+          requests: [],
+          conversations: [],
+          nextPage: false,
+          now: Date.now(),
+        };
+      return { kind: "ok", now: Date.now() };
+    });
+    function UnifiedProfile() {
+      const [open, setOpen] = useState(false);
+      return (
+        <MemberFeaturesProvider
+          token="member-token"
+          ownId={tag}
+          onOpenOwnProfile={() => setOpen(true)}
+          onOpenOverlay={() => setOpen(false)}
+        >
+          <Chat />
+          <ProfileDialog
+            open={open}
+            onClose={() => setOpen(false)}
+            profile={{
+              nickname: "Ada",
+              role: "member",
+              avatar: "other",
+              age: 25,
+            }}
+            account={{
+              token: "member-token",
+              nickname: "Ada",
+              username: "ada",
+              provider: "password",
+              expiresAt: Date.now() + 60000,
+            }}
+            onSave={async () => ({ ok: true })}
+            onDelete={async () => {}}
+          />
+        </MemberFeaturesProvider>
+      );
+    }
+    render(<UnifiedProfile />);
+    fireEvent.change(screen.getByLabelText("Room draft"), {
+      target: { value: "Keep chatting." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Open own profile" }));
+    const dialog = await screen.findByRole("dialog", { name: "Your profile" });
+    await screen.findByText("Hiking");
+    expect(screen.getAllByRole("dialog")).toEqual([dialog]);
+    expect(
+      within(dialog)
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Info", "Settings"]);
+    expect(
+      within(dialog).queryByRole("button", { name: "Member inbox" }),
+    ).toBeNull();
+    expect(screen.queryByText("ada", { exact: true })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Change password" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    expect(screen.getByText("ada", { exact: true })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Change password" }),
+    ).toBeVisible();
+    fireEvent.change(await screen.findByLabelText("About me"), {
+      target: { value: "Hiking and cooking." },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Info" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    expect(screen.getByLabelText("About me")).toHaveValue(
+      "Hiking and cooking.",
+    );
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await screen.findByText("Saved", { exact: true });
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
+    await screen.findByLabelText("Display name");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Info" }));
+    await screen.findByText("Hiking and cooking.", { selector: "p" });
+    expect(screen.getByRole("dialog")).toBe(dialog);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Member inbox" }));
+    await screen.findByRole("dialog", { name: "Member inbox" });
+    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
+    expect(
+      screen.queryByRole("button", { name: "My member profile" }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Open own profile" }));
+    await screen.findByRole("dialog", { name: "Your profile" });
+    await screen.findByText("Hiking and cooking.", { selector: "p" });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Open member" }));
+    await screen.findByRole("dialog", { name: "Your profile" });
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.getByLabelText("Room draft")).toHaveValue("Keep chatting.");
+    vi.unstubAllGlobals();
+  });
   it("resets a simulated conversation to an empty inbox and clears its draft without touching real member APIs", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
@@ -127,8 +250,7 @@ describe("member overlays", () => {
     fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), {
       target: { value: "Clear the simulated draft." },
     });
-    fireEvent.click(screen.getByText("Test controls"));
-    fireEvent.click(screen.getByRole("button", { name: "Reset simulation" }));
+    act(() => simulation.reset());
     await screen.findByRole("dialog", { name: "Simulation: Member inbox" });
     await screen.findByText("No accepted conversations yet.");
     await act(async () => {
@@ -235,7 +357,7 @@ describe("member overlays", () => {
     );
     expect(screen.getByText("500/500")).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: "Send an introduction" }),
+      screen.getByRole("button", { name: "Send message request" }),
     );
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(

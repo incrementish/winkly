@@ -34,6 +34,7 @@ import type { CrowdState, QueueTestSettings } from "../chat/types";
 import { HEADER_DROPDOWN, MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReloadMenu } from "./ReloadMenu";
 import { useMemberFeatures } from "./MemberFeatures";
+import { MemberSimulationControls } from "./MemberSimulationControls";
 import {
   dismissToastPreviews,
   showToastPreview,
@@ -815,6 +816,11 @@ export function AdminMenu({
                   {t("members.inbox")}
                 </button>
               </MenuItem>
+              {features?.simulation && (
+                <div className="mt-2">
+                  <MemberSimulationControls simulation={features.simulation} />
+                </div>
+              )}
             </MenuSection>
           </MenuItems>
         </div>

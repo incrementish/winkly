@@ -1,5 +1,12 @@
+import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { Pencil, RotateCw, Save, UserPlus, X } from "lucide-react";
-import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useState,
+  type ReactNode,
+  type SubmitEvent,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Account } from "../account";
@@ -66,6 +73,7 @@ export function ProfileDialog({
   creation?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
 
   return (
     <Modal
@@ -73,6 +81,7 @@ export function ProfileDialog({
       onClose={onClose}
       title={t(creation ? "account.claimTitle" : "profile.title")}
       closable
+      size={features && !creation ? "wide" : "default"}
     >
       {creation ?? (
         <ProfileBody
@@ -108,9 +117,21 @@ function ProfileBody({
   onPasswordChanged?: () => void;
 }) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
+  const activateSimulation = useEffectEvent(() => {
+    if (features?.simulation && !features.simulationActive)
+      features.toggleSimulation?.();
+  });
+  useEffect(() => {
+    activateSimulation();
+  }, [features?.simulation]);
   const ui = useReloadUiContext();
   const changeView = useModalViewTransition();
   const [localEditing, setLocalEditing] = useState(false);
+  const [selectedTab, setSelectedTab] = useState(0);
+  const [settingsVisited, setSettingsVisited] = useState(
+    ui?.dialog === "profile-edit",
+  );
   const [accountAction, setAccountAction] = useState(false);
   const [providerAction, setProviderAction] = useState(false);
   const [staffAttempt, setStaffAttempt] = useState(0);
@@ -120,6 +141,10 @@ function ProfileBody({
     error?: string;
   }>();
   const staff = staffResult?.token === staffToken ? staffResult : undefined;
+  const signInProvider =
+    profile.role === "moderator"
+      ? (staff?.session?.provider ?? "password")
+      : account?.provider;
   useEffect(() => {
     if (!staffToken) return;
     let cancelled = false;
@@ -160,7 +185,7 @@ function ProfileBody({
     });
   };
 
-  if (editing) {
+  if (editing && !features) {
     return (
       <ProfileForm
         profile={profile}
@@ -172,20 +197,66 @@ function ProfileBody({
     );
   }
 
-  return (
+  const settings = (
     <div className="space-y-4">
       {!accountAction && !providerAction && (
-        <ProfileSummary
-          profile={profile}
-          account={account}
-          staffProvider={staff?.session?.provider}
-          onEdit={() => setEditing(true)}
-          onCreateAccount={
-            onCreateAccount ? () => changeView(onCreateAccount) : undefined
-          }
-        />
+        <div className="space-y-5">
+          {editing ? (
+            <ProfileForm
+              profile={profile}
+              username={
+                profile.role === "member" ? account?.username : undefined
+              }
+              uploadToken={
+                profile.role === "member" ? account?.token : undefined
+              }
+              onSave={onSave}
+              onDone={() => setEditing(false)}
+            />
+          ) : features ? (
+            <Button icon={Pencil} onClick={() => setEditing(true)}>
+              {t("profile.edit")}
+            </Button>
+          ) : (
+            <ProfileSummary
+              profile={profile}
+              account={account}
+              staffProvider={staff?.session?.provider}
+              privateDetails={!features}
+              onEdit={() => setEditing(true)}
+              onCreateAccount={
+                onCreateAccount ? () => changeView(onCreateAccount) : undefined
+              }
+            />
+          )}
+          {features && <div hidden={editing}>{features.profileEditor}</div>}
+        </div>
       )}
+      {features &&
+        !accountAction &&
+        !providerAction &&
+        profile.role !== "guest" && (
+          <div className="border-t border-neutral-700/60 pt-5">
+            <h3 className="text-sm font-semibold">{t("account.title")}</h3>
+            <p className="mt-1 text-xs text-neutral-400">
+              {t("profile.privateAccount")}
+            </p>
+            <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
+              {profile.role === "member" && account?.username && (
+                <Detail label={t("account.register.username")}>
+                  {account.username}
+                </Detail>
+              )}
+              {signInProvider && (
+                <Detail label={t("profile.signedInWith")}>
+                  <ProviderLabel provider={signInProvider} />
+                </Detail>
+              )}
+            </dl>
+          </div>
+        )}
       {!accountAction &&
+        !editing &&
         (profile.role === "moderator" ? staffToken : account?.token) && (
           <AccountProviders
             token={
@@ -201,7 +272,7 @@ function ProfileBody({
           staffToken={profile.role === "moderator" ? staffToken : undefined}
           staffUsername={staff?.session?.email}
           canDelete={profile.role === "member" && Boolean(account)}
-          onEdit={() => setEditing(true)}
+          onEdit={features ? undefined : () => setEditing(true)}
           onDelete={onDelete}
           separated={!accountAction}
           onActionChange={setAccountAction}
@@ -221,13 +292,57 @@ function ProfileBody({
       )}
     </div>
   );
+  if (!features) return settings;
+
+  return (
+    <TabGroup
+      selectedIndex={editing ? 1 : selectedTab}
+      onChange={(index) => {
+        if (editing && index === 0) setEditing(false);
+        if (index === 1) setSettingsVisited(true);
+        setSelectedTab(index);
+      }}
+    >
+      <TabList
+        className="mb-5 flex gap-1 border-b border-neutral-700/60"
+        aria-label={t("profile.title")}
+      >
+        {[t("profile.info"), t("settings.title")].map((label) => (
+          <Tab
+            key={label}
+            className="border-b-2 border-transparent px-4 py-3 text-sm text-neutral-400 outline-none hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-indigo-400 data-selected:border-indigo-400 data-selected:text-neutral-100"
+          >
+            {label}
+          </Tab>
+        ))}
+      </TabList>
+      <TabPanels>
+        <TabPanel className="space-y-5 outline-none">
+          <ProfileSummary
+            profile={profile}
+            account={account}
+            privateDetails={false}
+            onEdit={() => {
+              setSelectedTab(1);
+              setSettingsVisited(true);
+              setEditing(true);
+            }}
+          />
+          {features.ownProfile}
+        </TabPanel>
+        <TabPanel unmount={false} className="outline-none">
+          {(settingsVisited || editing) && settings}
+        </TabPanel>
+      </TabPanels>
+    </TabGroup>
+  );
 }
 
 function Detail({ label, children }: { label: string; children: ReactNode }) {
   return (
     <>
       <dt className="text-neutral-400">{label}</dt>
-      <dd>{children}</dd>
+      <dd className="min-w-0 wrap-anywhere">{children}</dd>
     </>
   );
 }
@@ -236,28 +351,24 @@ function ProfileSummary({
   profile,
   account,
   staffProvider,
+  privateDetails = true,
   onEdit,
   onCreateAccount,
 }: {
   profile: ProfileSubject;
   account: Account | null;
   staffProvider?: string;
+  privateDetails?: boolean;
   onEdit: () => void;
   onCreateAccount?: () => void;
 }) {
   const { t } = useTranslation();
-  const features = useMemberFeatures();
   const moderator = profile.role === "moderator";
   const username = profile.role === "member" ? account?.username : undefined;
 
   return (
     <div className="space-y-4">
-      {features && (
-        <Button variant="link" onClick={() => features.openProfile("self")}>
-          {t("members.myProfile")}
-        </Button>
-      )}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-4">
         <AvatarIcon
           avatar={profile.avatar ?? PLAIN_AVATAR}
           picture={profile.picture}
@@ -266,12 +377,17 @@ function ProfileSummary({
         />
         <div className="min-w-0">
           <p
-            className={`text-lg font-bold wrap-break-word ${moderator ? "text-green-400" : ""}`}
+            className={`text-2xl font-semibold wrap-break-word ${moderator ? "text-green-400" : ""}`}
           >
             {profile.nickname}
           </p>
           {profile.role === "guest" && (
             <p className="text-xs text-neutral-400">{t("account.guest")}</p>
+          )}
+          {profile.role === "member" && (
+            <p className="mt-1 text-xs text-neutral-400">
+              {t("identity.member")}
+            </p>
           )}
           {moderator && (
             <p className="text-xs font-semibold text-green-400">
@@ -282,7 +398,7 @@ function ProfileSummary({
       </div>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {username && (
+        {privateDetails && username && (
           <Detail label={t("account.register.username")}>{username}</Detail>
         )}
         <Detail label={t("profile.gender")}>
@@ -293,7 +409,7 @@ function ProfileSummary({
             ? t("profile.notGiven")
             : t("profile.years", { count: profile.age })}
         </Detail>
-        {(moderator || account) && (
+        {privateDetails && (moderator || account) && (
           <Detail label={t("profile.signedInWith")}>
             <ProviderLabel
               provider={

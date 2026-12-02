@@ -1455,6 +1455,9 @@ export function App({
           : (account?.username ?? account?.token ?? null)
       }
       simulation={memberSimulation}
+      onOpenOwnProfile={() => setProfileOpen(true)}
+      onOpenOverlay={() => setProfileOpen(false)}
+      ownId={chat.session?.guestId}
     >
       {content}
     </MemberFeaturesProvider>
