@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { lockMembers } from '../memberLock'
 import { parseNotificationPreferences } from '../../../../shared/notificationPreferences.mjs'
 import { removePreviousUserPhoto, stageUserPicture } from './userPictureHooks'
 import { genderOptions } from './genderOptions'
@@ -25,6 +26,29 @@ export const Users: CollectionConfig = {
     afterChange: [removePreviousUserPhoto],
     beforeDelete: [
       async ({ id, req }) => {
+        await lockMembers(req, [Number(id)], 'delete')
+        const messages = await req.payload.delete({
+          collection: 'member-messages',
+          where: { or: [{ sender: { equals: id } }, { recipient: { equals: id } }] },
+          req,
+        })
+        const contacts = await req.payload.delete({
+          collection: 'member-contacts',
+          where: { or: [{ first: { equals: id } }, { second: { equals: id } }] },
+          req,
+        })
+        const follows = await req.payload.delete({
+          collection: 'member-follows',
+          where: { or: [{ owner: { equals: id } }, { target: { equals: id } }] },
+          req,
+        })
+        const introductions = await req.payload.delete({
+          collection: 'member-introductions',
+          where: { sender: { equals: id } },
+          req,
+        })
+        if ([messages, contacts, follows, introductions].some((result) => result.errors.length))
+          throw new Error('Failed to remove member account data')
         await req.payload.delete({
           collection: 'profile-photos',
           where: { owner: { equals: id } },
@@ -74,6 +98,10 @@ export const Users: CollectionConfig = {
     ],
   },
   fields: [
+    { name: 'bio', type: 'textarea', maxLength: 500 },
+    { name: 'interests', type: 'text', hasMany: true, maxLength: 40 },
+    { name: 'languages', type: 'text', hasMany: true, maxLength: 40 },
+    { name: 'cityRegion', type: 'text', maxLength: 80 },
     {
       name: 'sidebarOpen',
       type: 'checkbox',

@@ -56,6 +56,10 @@ import { useSettingsErrorToast } from "./useSettingsErrorToast";
 import { ModeratorDialog, ModeratorForm } from "./components/ModeratorDialog";
 import { PageFrame } from "./components/PageFrame";
 import { ProfileDialog, type ProfileSubject } from "./components/ProfileDialog";
+import {
+  MemberFeaturesProvider,
+  MemberInboxButton,
+} from "./components/MemberFeatures";
 import { RoomHeading, RoomNavigation } from "./components/RoomSwitcher";
 import { QueueDialog } from "./components/QueueDialog";
 import { RoomSearch } from "./components/RoomSearch";
@@ -1033,7 +1037,7 @@ export function App({
     </Suspense>
   ) : undefined;
 
-  return (
+  const content = (
     <IdentityProvider value={identities}>
       <ReloadUiContext value={{ ...reloadUi, ready: settled }}>
         <PageFrame
@@ -1133,6 +1137,7 @@ export function App({
                     />
                   )}
                   <div className="relative flex shrink-0 items-center gap-1 sm:gap-2">
+                    <MemberInboxButton />
                     {settled && !account && !chat.session && (
                       <Button
                         icon={LogIn}
@@ -1413,5 +1418,13 @@ export function App({
         )}
       </ReloadUiContext>
     </IdentityProvider>
+  );
+  return (
+    <MemberFeaturesProvider
+      token={settled ? (account?.token ?? null) : null}
+      identity={account?.username ?? account?.token ?? null}
+    >
+      {content}
+    </MemberFeaturesProvider>
   );
 }

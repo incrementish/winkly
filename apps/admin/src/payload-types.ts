@@ -75,6 +75,11 @@ export interface Config {
     'staff-provider-links': StaffProviderLink;
     'member-provider-links': MemberProviderLink;
     'profile-photos': ProfilePhoto;
+    'member-follows': MemberFollow;
+    'member-introductions': MemberIntroduction;
+    'member-contacts': MemberContact;
+    'member-messages': MemberMessage;
+    'member-message-reports': MemberMessageReport;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -90,6 +95,11 @@ export interface Config {
     'staff-provider-links': StaffProviderLinksSelect<false> | StaffProviderLinksSelect<true>;
     'member-provider-links': MemberProviderLinksSelect<false> | MemberProviderLinksSelect<true>;
     'profile-photos': ProfilePhotosSelect<false> | ProfilePhotosSelect<true>;
+    'member-follows': MemberFollowsSelect<false> | MemberFollowsSelect<true>;
+    'member-introductions': MemberIntroductionsSelect<false> | MemberIntroductionsSelect<true>;
+    'member-contacts': MemberContactsSelect<false> | MemberContactsSelect<true>;
+    'member-messages': MemberMessagesSelect<false> | MemberMessagesSelect<true>;
+    'member-message-reports': MemberMessageReportsSelect<false> | MemberMessageReportsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -253,6 +263,10 @@ export interface Report {
  */
 export interface User {
   id: number;
+  bio?: string | null;
+  interests?: string[] | null;
+  languages?: string[] | null;
+  cityRegion?: string | null;
   sidebarOpen?: boolean | null;
   notificationPreferences?:
     | {
@@ -353,6 +367,83 @@ export interface ProfilePhoto {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-follows".
+ */
+export interface MemberFollow {
+  id: number;
+  key: string;
+  owner: number | User;
+  target: number | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-introductions".
+ */
+export interface MemberIntroduction {
+  id: number;
+  sender: number | User;
+  sentAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-contacts".
+ */
+export interface MemberContact {
+  id: number;
+  key: string;
+  first: number | User;
+  second: number | User;
+  initiator: number | User;
+  state: 'pending' | 'accepted' | 'declined';
+  introduction?: string | null;
+  introducedAt?: string | null;
+  acceptedAt?: string | null;
+  introductionExpiresAt?: string | null;
+  blockedBy?: (number | User)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-messages".
+ */
+export interface MemberMessage {
+  id: number;
+  key: string;
+  contact: number | MemberContact;
+  sender: number | User;
+  recipient: number | User;
+  text: string;
+  sentAt: string;
+  expiresAt: string;
+  readAt?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Only message evidence explicitly submitted by a recipient. Retained for 30 days.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-message-reports".
+ */
+export interface MemberMessageReport {
+  id: number;
+  key: string;
+  reporter: number;
+  sender: number;
+  text: string;
+  sentAt: string;
+  reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
+  expiresAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -406,6 +497,26 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'profile-photos';
         value: number | ProfilePhoto;
+      } | null)
+    | ({
+        relationTo: 'member-follows';
+        value: number | MemberFollow;
+      } | null)
+    | ({
+        relationTo: 'member-introductions';
+        value: number | MemberIntroduction;
+      } | null)
+    | ({
+        relationTo: 'member-contacts';
+        value: number | MemberContact;
+      } | null)
+    | ({
+        relationTo: 'member-messages';
+        value: number | MemberMessage;
+      } | null)
+    | ({
+        relationTo: 'member-message-reports';
+        value: number | MemberMessageReport;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -529,6 +640,10 @@ export interface ReportsSelect<T extends boolean = true> {
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
+  bio?: T;
+  interests?: T;
+  languages?: T;
+  cityRegion?: T;
   sidebarOpen?: T;
   notificationPreferences?: T;
   provider?: T;
@@ -587,6 +702,76 @@ export interface ProfilePhotosSelect<T extends boolean = true> {
   owner?: T;
   staffOwner?: T;
   bytes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-follows_select".
+ */
+export interface MemberFollowsSelect<T extends boolean = true> {
+  key?: T;
+  owner?: T;
+  target?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-introductions_select".
+ */
+export interface MemberIntroductionsSelect<T extends boolean = true> {
+  sender?: T;
+  sentAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-contacts_select".
+ */
+export interface MemberContactsSelect<T extends boolean = true> {
+  key?: T;
+  first?: T;
+  second?: T;
+  initiator?: T;
+  state?: T;
+  introduction?: T;
+  introducedAt?: T;
+  acceptedAt?: T;
+  introductionExpiresAt?: T;
+  blockedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-messages_select".
+ */
+export interface MemberMessagesSelect<T extends boolean = true> {
+  key?: T;
+  contact?: T;
+  sender?: T;
+  recipient?: T;
+  text?: T;
+  sentAt?: T;
+  expiresAt?: T;
+  readAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-message-reports_select".
+ */
+export interface MemberMessageReportsSelect<T extends boolean = true> {
+  key?: T;
+  reporter?: T;
+  sender?: T;
+  text?: T;
+  sentAt?: T;
+  reason?: T;
+  expiresAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

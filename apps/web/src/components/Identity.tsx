@@ -7,6 +7,7 @@ import { createIdentityDirectory, type PublicPerson } from "../identity";
 import type { Partner } from "../chat/direct";
 import { AvatarIcon } from "./Avatar";
 import { MENU_SURFACE } from "./dropdown";
+import { useMemberFeatures } from "./MemberFeatures";
 
 const IdentityContext = createContext(createIdentityDirectory([]));
 export const IdentityProvider = IdentityContext.Provider;
@@ -175,9 +176,38 @@ export function IdentityProfile({
   listButton?: boolean;
 }) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
   const names = useIdentityNames();
   const label = t("person.profile", { name: names.label(person) });
   const profile = { ...person, ...names.person(person.guestId) };
+  if (features && person.guestId.startsWith("m-")) {
+    return (
+      <button
+        type="button"
+        tabIndex={tabIndex}
+        aria-label={label}
+        title={label}
+        className={
+          listButton
+            ? "grid size-9 shrink-0 place-items-center rounded outline-none hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+            : "inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
+        }
+        onClick={(event) => {
+          event.stopPropagation();
+          features.openProfile(person.guestId);
+        }}
+      >
+        {children ?? (
+          <AvatarIcon
+            avatar={person.avatar}
+            picture={person.picture}
+            dimmed={profile.present === false}
+            small
+          />
+        )}
+      </button>
+    );
+  }
   return (
     <Popover className="inline-flex shrink-0">
       <PopoverButton

@@ -19,6 +19,7 @@ import { ProviderLabel, AccountProviders } from "./AccountOptions";
 import { AccountSection } from "./AccountSection";
 import { AvatarIcon, GenderLabel } from "./Avatar";
 import { Button } from "./Button";
+import { useMemberFeatures } from "./MemberFeatures";
 import { ErrorAlert } from "./ErrorAlert";
 import { Field } from "./Field";
 import { Modal, useModalViewTransition } from "./Modal";
@@ -245,11 +246,17 @@ function ProfileSummary({
   onCreateAccount?: () => void;
 }) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
   const moderator = profile.role === "moderator";
   const username = profile.role === "member" ? account?.username : undefined;
 
   return (
     <div className="space-y-4">
+      {features && profile.role === "member" && (
+        <Button variant="link" onClick={() => features.openProfile("self")}>
+          {t("members.myProfile")}
+        </Button>
+      )}
       <div className="flex items-center gap-3">
         <AvatarIcon
           avatar={profile.avatar ?? PLAIN_AVATAR}

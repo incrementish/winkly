@@ -1,0 +1,142 @@
+import express from "express";
+import http from "node:http";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createMemberFeaturesRouter } from "./memberFeatures.js";
+import { memberGuestId } from "./identity.js";
+import { signToken } from "./tokens.js";
+import { log } from "./log.js";
+import { memberReplySchema } from "../../../shared/memberProtocol.mjs";
+
+const state = vi.hoisted(() => ({ banned: vi.fn(), resolve: vi.fn() }));
+vi.mock("./env.js", () => ({
+  env: {
+    PAYLOAD_URL: "http://payload.example.test",
+    PAYLOAD_SERVICE_API_KEY: "test-only",
+    BAN_HASH_SALT: "test-only",
+  },
+}));
+vi.mock("./members.js", () => ({ memberIdOfTag: state.resolve }));
+vi.mock("./bans.js", () => ({ isBanned: state.banned }));
+vi.mock("./log.js", () => ({ log: { error: vi.fn() } }));
+const secret = "member-feature-test-secret";
+const token = (role: "member" | "moderator" = "member") =>
+  signToken({ sub: 7, name: "Member", role }, { secret, ttlMs: 60000 });
+const profile = {
+  id: "8",
+  nickname: "Other",
+  avatar: "other",
+  picture: null,
+  age: null,
+  bio: "",
+  interests: [],
+  languages: [],
+  cityRegion: "",
+  followers: 0,
+  following: 0,
+  owner: false,
+  followed: false,
+  blocked: false,
+  canReopen: false,
+  contact: "none",
+};
+const app = () => express().use(createMemberFeaturesRouter(secret));
+const httpFetch = globalThis.fetch;
+let server: http.Server;
+let port: number;
+async function request(body: Record<string, unknown>, authentication?: string) {
+  const response = await httpFetch(`http://127.0.0.1:${port}/members`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(authentication ? { Authorization: `Bearer ${authentication}` } : {}),
+    },
+    body: JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+beforeEach(async () => {
+  state.resolve.mockReset().mockResolvedValue(8);
+  state.banned.mockReset().mockResolvedValue(false);
+  vi.mocked(log.error).mockClear();
+  server = http.createServer(app());
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  if (!address || typeof address === "string")
+    throw new Error("Missing test server port");
+  port = address.port;
+});
+afterEach(async () => {
+  await new Promise<void>((resolve, reject) =>
+    server.close((error) => (error ? reject(error) : resolve())),
+  );
+  vi.restoreAllMocks();
+});
+
+describe("member HTTP identity and privacy", () => {
+  it("rejects anonymous, staff and numeric profile targets", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch");
+    expect((await request({ action: "profile", target: "self" })).status).toBe(
+      401,
+    );
+    expect(
+      (await request({ action: "profile", target: "self" }, token("moderator")))
+        .status,
+    ).toBe(401);
+    expect(
+      (await request({ action: "profile", target: 8 }, token())).status,
+    ).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("derives the actor from authentication and returns only opaque profile IDs", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        kind: "profile",
+        profile: { ...profile, username: "private-login" },
+        now: Date.now(),
+      }),
+    );
+    const response = await request(
+      { action: "profile", target: memberGuestId(8), actor: 999 },
+      token(),
+    );
+    expect(response.status).toBe(200);
+    const reply = memberReplySchema.parse(response.body);
+    if (reply.kind !== "profile")
+      throw new Error("Expected a profile response");
+    expect(reply.profile.id).toBe(memberGuestId(8));
+    expect(response.body).not.toHaveProperty("profile.username");
+    const body = fetch.mock.calls[0]?.[1]?.body;
+    if (typeof body !== "string") throw new Error("Missing service command");
+    expect(JSON.parse(body)).toMatchObject({
+      actor: 7,
+      command: { action: "profile", target: 8 },
+    });
+  });
+  it("rejects banned sending and surfaces invalid upstream responses", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        kind: "profile",
+        profile: { id: "broken" },
+        now: Date.now(),
+      }),
+    );
+    state.banned.mockResolvedValue(true);
+    const denied = await request(
+      {
+        action: "introduction",
+        target: memberGuestId(8),
+        text: "A personal introduction.",
+      },
+      token(),
+    );
+    expect(denied.status).toBe(403);
+    expect(fetch).not.toHaveBeenCalled();
+    const failed = await request(
+      { action: "profile", target: "self" },
+      token(),
+    );
+    expect(failed.status).toBe(503);
+    expect(failed.body).toEqual({ error: "unavailable" });
+    expect(log.error).toHaveBeenCalled();
+  });
+});

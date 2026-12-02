@@ -8,7 +8,9 @@ const redisState = vi.hoisted(() => ({
 }));
 const fetchUserNames = vi.hoisted(() => vi.fn());
 
-vi.mock("./env.js", () => ({ env: { SYNC_INTERVAL_MS: 100 } }));
+vi.mock("./env.js", () => ({
+  env: { SYNC_INTERVAL_MS: 100, BAN_HASH_SALT: "member-cache-test-salt" },
+}));
 vi.mock("./log.js", () => ({ log: { error: vi.fn(), info: vi.fn() } }));
 vi.mock("./payloadClient.js", () => ({ fetchUserNames }));
 vi.mock("./redis.js", () => {

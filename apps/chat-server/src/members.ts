@@ -4,10 +4,21 @@ import { withMemberNamesLock } from "./memberNamesLock.js";
 import { normalizeName } from "./names.js";
 import { fetchUserNames } from "./payloadClient.js";
 import { redis } from "./redis.js";
+import { memberGuestId } from "./identity.js";
 
 // Private usernames map to their owning account. Public display names are not claims.
 // Account writes keep the hash current; sync also picks up admin edits and deletions.
 const KEY = "chatter:member-names";
+const TAGS_KEY = "chatter:member-ids";
+
+export async function memberIdOfTag(tag: string): Promise<number | undefined> {
+  const value = await redis.hget(TAGS_KEY, tag);
+  if (value === null) return undefined;
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id <= 0)
+    throw new Error("Invalid cached member identity");
+  return id;
+}
 
 // Whether a name belongs to an account other than `exceptUserId`.
 export async function isMemberName(
@@ -50,6 +61,7 @@ export async function cacheMemberNames(
   const names = new Set(nicknames.map(normalizeName));
 
   try {
+    await redis.hset(TAGS_KEY, memberGuestId(userId), String(userId));
     for (const name of names) {
       if (!(await claimMemberName(userId, name))) {
         throw new Error(
@@ -107,6 +119,12 @@ async function syncMemberNames(
       .flat();
 
     await redis.hset(fresh, ...chunk);
+    await redis.hset(
+      TAGS_KEY,
+      ...names
+        .slice(start, start + 500)
+        .flatMap((name) => [memberGuestId(name.id), String(name.id)]),
+    );
   }
 
   await redis.rename(fresh, KEY);

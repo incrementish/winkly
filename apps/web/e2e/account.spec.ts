@@ -166,6 +166,167 @@ const inRoom = (page: Page) =>
     page.getByRole("heading", { name: ROOM.name, level: 2 }),
   ).toBeVisible();
 
+test("member profile and consent inbox overlays preserve the connected chat", async ({
+  browser,
+  request,
+}) => {
+  const password = "MemberOverlayTest123";
+  const aliceName = displayName("InboxA");
+  const bobName = displayName("InboxB");
+  await payload.createPasswordUser(username("InboxA"), aliceName, password);
+  await payload.createPasswordUser(username("InboxB"), bobName, password);
+  const alice = await signedInPage(
+    browser,
+    request,
+    username("InboxA"),
+    password,
+  );
+  const bob = await signedInPage(
+    browser,
+    request,
+    username("InboxB"),
+    password,
+  );
+  for (const page of [alice, bob]) {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.getByRole("button", { name: `Join ${ROOM.name}` }).click();
+    await inRoom(page);
+  }
+  await bob.getByRole("button", { name: "Member inbox", exact: true }).click();
+  await bob
+    .getByRole("button", { name: "My member profile", exact: true })
+    .click();
+  await bob
+    .getByRole("button", { name: "Edit member profile", exact: true })
+    .click();
+  await bob
+    .getByRole("textbox", { name: "About me", exact: true })
+    .fill("Hiking and languages.");
+  await bob.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    bob.getByText("Hiking and languages.", { exact: true }),
+  ).toBeVisible();
+  await bob.getByRole("button", { name: "Close", exact: true }).click();
+
+  const composer = alice.getByRole("textbox", { name: "Message", exact: true });
+  for (let line = 0; line < 40; line++) {
+    await composer.pressSequentially("line");
+    await composer.press("Shift+Enter");
+  }
+  await alice.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(composer).toHaveText("");
+  await composer.fill("Unsent room draft.");
+  await alice.evaluate(() => window.scrollTo(0, 150));
+  await expect
+    .poll(() => alice.evaluate(() => document.documentElement.scrollTop))
+    .toBeGreaterThan(100);
+  const scroll = await alice.evaluate(() => document.documentElement.scrollTop);
+  await alice
+    .locator("aside")
+    .getByRole("button", { name: `Profile: ${bobName}`, exact: true })
+    .first()
+    .click();
+  const profile = alice.getByRole("dialog", {
+    name: "Member profile",
+    exact: true,
+  });
+  await expect(
+    profile.getByText("Hiking and languages.", { exact: true }),
+  ).toBeVisible();
+  expect(
+    await alice.evaluate(() =>
+      Boolean(document.activeElement?.closest('[role="dialog"]')),
+    ),
+  ).toBe(true);
+  await expect(
+    profile.getByRole("button", { name: /^Followers:/ }),
+  ).toHaveCount(0);
+  await profile.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(
+    profile.getByRole("button", { name: "Unfollow", exact: true }),
+  ).toBeVisible();
+  await profile
+    .getByRole("textbox", { name: "Introduce yourself", exact: true })
+    .fill("I enjoy hiking too. What languages are you learning?");
+  await profile
+    .getByRole("button", { name: "Send an introduction", exact: true })
+    .click();
+  await expect(
+    profile.getByRole("textbox", { name: "Introduce yourself" }),
+  ).toHaveCount(0);
+
+  await bob
+    .getByRole("textbox", { name: "Message", exact: true })
+    .fill("Live while the profile is open.");
+  await bob.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    alice.getByText("Live while the profile is open.", { exact: true }),
+  ).toHaveCount(1);
+  await profile.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(profile).not.toBeVisible();
+  await expect(composer).toHaveText("Unsent room draft.");
+  expect(
+    await alice.evaluate(() => document.documentElement.scrollTop),
+  ).toBeCloseTo(scroll, 0);
+  expect(new URL(alice.url()).pathname).toBe(`/rooms/${ROOM.slug}`);
+
+  await bob.getByRole("button", { name: "Member inbox", exact: true }).click();
+  const inbox = bob.getByRole("dialog", { name: "Member inbox", exact: true });
+  await expect(
+    inbox.getByText("I enjoy hiking too. What languages are you learning?", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await inbox.getByRole("button", { name: "Accept", exact: true }).click();
+  await expect(
+    inbox.getByRole("button", { name: "Accept", exact: true }),
+  ).toHaveCount(0);
+  await inbox
+    .getByRole("button", { name: "My member profile", exact: true })
+    .click();
+  await bob.getByRole("button", { name: "Followers: 1", exact: true }).click();
+  await expect(
+    bob
+      .getByRole("dialog")
+      .getByRole("button", { name: aliceName, exact: true }),
+  ).toBeVisible();
+  await bob.getByRole("button", { name: "Close", exact: true }).click();
+
+  await alice.setViewportSize({ width: 375, height: 700 });
+  await alice
+    .getByRole("button", { name: "Member inbox", exact: true })
+    .click();
+  await alice
+    .getByRole("dialog")
+    .getByRole("button", { name: bobName, exact: true })
+    .click();
+  const messages = alice.getByRole("dialog", { name: "Messages", exact: true });
+  const memberComposer = messages.getByRole("textbox", {
+    name: "Message",
+    exact: true,
+  });
+  await expect(memberComposer).toHaveAttribute("maxlength", "2000");
+  await memberComposer.fill("A member follow-up that will expire in 24 hours.");
+  await messages.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(
+    messages.getByText("A member follow-up that will expire in 24 hours.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  expect(
+    await alice.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true);
+  await alice.keyboard.press("Escape");
+  await expect(messages).not.toBeVisible();
+  await expect(
+    alice.getByRole("button", { name: "Member inbox", exact: true }),
+  ).toBeFocused();
+  await expect(composer).toHaveText("Unsent room draft.");
+  expect(new URL(alice.url()).pathname).toBe(`/rooms/${ROOM.slug}`);
+});
+
 test("lobby loading keeps the room heading and saved account menu stable", async ({
   browser,
 }) => {

@@ -1,7 +1,7 @@
 import type { LegalTexts } from './types'
 
 export const de: LegalTexts = {
-  updated: 'Stand: 25. Oktober 2026',
+  updated: 'Stand: 2. Dezember 2026',
   terms: {
     title: 'Nutzungsbedingungen',
     sections: [
@@ -42,7 +42,7 @@ export const de: LegalTexts = {
         heading: 'Was du schreibst',
         paragraphs: [
           'Du bist für das verantwortlich, was du schreibst. Eine Nachricht in einem öffentlichen Raum können alle im Raum lesen und alle, die in der nächsten Stunde oder so hinzukommen. Andere können sie kopieren oder einen Screenshot machen.',
-          'Eine private Nachricht läuft über unseren Server und wird dort nicht gespeichert, aber die Person, der du schreibst, kann sie trotzdem kopieren.',
+          'Private Livenachrichten mit Gästen werden ohne Serverspeicherung weitergeleitet. Nachrichten zwischen Mitgliedern nutzen ein gespeichertes Postfach, auch bei abwesenden Empfängern. Eine Vorstellung erfordert eine Annahme vor weiteren Nachrichten. Empfänger können Nachrichten kopieren oder abfotografieren.',
           'Gib keine persönlichen Daten wie deinen echten Namen, deine Adresse oder deine Telefonnummer weiter. Wir lesen Nachrichten nicht routinemäßig, können uns aber ansehen, was gemeldet wurde.',
         ],
       },
@@ -87,7 +87,10 @@ export const de: LegalTexts = {
         items: [
           'Deinen Spitznamen, dein Avatarbild, Geschlecht und gegebenenfalls Geburtsdatum oder Alter. Dein öffentliches Profil und Alter werden anderen angezeigt; dein vollständiges Geburtsdatum und dein Anmeldebenutzername nicht. Ein Geburtsdatum dient zur Berechnung des Alters.',
           'Nachrichten in öffentlichen Räumen und ihre Reaktionen. Ein begrenzter aktueller Verlauf bleibt in Redis, damit neu Hinzugekommene nachlesen können. Ältere Nachrichten werden entfernt; standardmäßig verfällt der Verlauf eine Stunde nach der letzten Raumnachricht. Gemeldete Nachrichten können wie unten beschrieben separat aufbewahrt werden.',
-          'Private Nachrichten. Sie werden an die andere Person weitergeleitet und nicht auf dem Server gespeichert. Sie bleiben in deinem Browser-Tab, bis du ihn schließt.',
+          'Private Livenachrichten mit Gästen werden ohne Serverspeicherung weitergeleitet und bleiben im Browser-Tab, bis er geschlossen wird.',
+          'Mitgliederprofile enthalten freiwillige Beschreibung, Interessen, Sprachen und Stadt oder Region und sind nur angemeldeten Mitgliedern zugänglich. Folgeanzahlen sind für andere Mitglieder sichtbar, die Listen nur für deren Eigentümer. Folgen, Sperren und Kontakterlaubnisse werden mit Konten gespeichert.',
+          'Vorstellungen bleiben bis zur Annahme oder Ablehnung gespeichert. Nach Annahme verfallen sie nach 24 Stunden. Folgemeldungen verfallen 24 Stunden nach dem Senden, gelesen oder ungelesen. Erlaubnisse bleiben erhalten. Eine minimale Ablehnungsnotiz verhindert erneute Vorstellungen. Quoteneinträge bleiben höchstens 48 Stunden.',
+          'Gemeldete Mitgliedernachrichten: nur die ausgewählte Nachricht, Kennungen von Absender und meldendem Konto, Sendezeit und Grund bleiben separat 30 Tage für berechtigte Moderation erhalten, auch nach Ablauf oder Kontolöschung. Ungemeldete Postfachinhalte sind Moderatoren nicht zugänglich.',
           'Einen Hashwert deiner IP-Adresse: ein verfremdeter Wert, der mit einem geheimen Schlüssel erzeugt wird und mit dem wir Verbindungen begrenzen, Sperren durchsetzen und Meldungen zählen. Er wird etwa eine Stunde mit deinen Nachrichten gespeichert und in einer Sperre, solange sie gilt. Wir können ihn nicht in deine Adresse zurückverwandeln.',
           'Deine IP-Adresse selbst, solange du verbunden bist. Sie kann auch in den technischen Protokollen des Servers auftauchen (zum Beispiel bei Verbindungsfehlern). Die Protokolle werden automatisch rotiert und nur genutzt, um den Dienst am Laufen zu halten.',
           'Meldungen. Wird eine Nachricht gemeldet, bewahren wir eine Kopie auf (den Text, den Spitznamen, den Hashwert der Adresse des Absenders und die genannten Gründe), höchstens 90 Tage lang, damit sie geprüft werden kann.',
@@ -118,7 +121,7 @@ export const de: LegalTexts = {
       {
         heading: 'Wer sonst Daten verarbeitet',
         paragraphs: [
-          'Wir nutzen Cloudflare für Websitehosting, Datenbanksicherungen in R2 und gegebenenfalls Turnstile sowie Oracle Cloud für den Server in Frankfurt, Deutschland. Sicherungen enthalten Konten, Einstellungen, Räume, Sperren, Meldungen und Rechtstexte, aber keinen Redis-Raumverlauf und keine privaten Nachrichten. GIPHY und YouTube sind oben beschrieben.',
+          'Wir nutzen Cloudflare für Websitehosting, Datenbanksicherungen in R2 und gegebenenfalls Turnstile sowie Oracle Cloud für den Server in Frankfurt, Deutschland. Sicherungen enthalten Konten, Mitgliederprofile, Folgebeziehungen, Sperren, gespeicherte Postfachinhalte, Räume, Sperrlisten, Meldungen und Rechtstexte, aber keinen Redis-Raumverlauf oder weitergeleitete Gästenachrichten. Sicherungen verfallen nach 30 Tagen. Der Ablauf im Produkt entfernt Sicherungskopien nicht sofort. Wiederhergestellte Postfachdaten werden weiterhin nach ihrem ursprünglichen Ablauf gefiltert. GIPHY und YouTube sind oben beschrieben.',
           'Verbindest du ein Konto, sehen Google, Facebook oder Discord, dass du Chatter nutzt, und was sie uns über dich mitteilen, ist oben beschrieben. Siehe deren eigene Datenschutzerklärungen.',
           'Wir verkaufen keine Daten und nutzen sie nicht für Werbung. Wir geben Daten an Behörden weiter, wenn das Gesetz es verlangt.',
         ],
@@ -136,6 +139,7 @@ export const de: LegalTexts = {
           'Eine Sperre: bis sie abläuft oder aufgehoben wird.',
           'Eine Meldung: höchstens 90 Tage.',
           'Ein Konto: bis du es in deinem Profil löschst oder uns darum bittest.',
+          'Postfachinhalte: Vorstellungen bis zur Entscheidung, angenommene Vorstellungen 24 Stunden nach Annahme, Folgemeldungen 24 Stunden nach dem Senden. Abgelaufene Inhalte werden sofort verborgen; Datenbankbereinigung erfolgt alle fünf Minuten. Folgen, Sperren und minimale Erlaubnisse bleiben bis zur Kontolöschung. Gemeldete Mitgliederbelege bleiben separat höchstens 30 Tage.',
           'Sicherungen der Datenbank: 30 Tage.',
           'Technische Protokolle: bis sie rotiert werden.',
           'Lokaler Browserspeicher: bis er entfernt oder von der App gelöscht wird. Sitzungsspeicher: bis der Tab schließt; Entwürfe verfallen zusätzlich nach acht Stunden.',

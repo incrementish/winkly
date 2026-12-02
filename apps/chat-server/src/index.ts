@@ -19,6 +19,7 @@ import { startLegalSync } from "./legal.js";
 import { startMemberNamesSync } from "./members.js";
 import { startModeratorsSync } from "./names.js";
 import { startReportsPrune } from "./reports.js";
+import { startMemberFeaturesPrune } from "./memberFeatures.js";
 
 const httpServer = http.createServer(
   createApp({
@@ -35,6 +36,7 @@ const timers = [
   startModeratorsSync((ids) => enforceModerators(io, ids)),
   startBansSync((hashes) => enforceBans(io, hashes)),
   startReportsPrune(),
+  startMemberFeaturesPrune(),
   startLegalSync(),
   startMemberNamesSync((ids) => enforceMembers(io, ids)),
 ];

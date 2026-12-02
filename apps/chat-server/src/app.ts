@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { env } from "./env.js";
 import { createAccountsRouter } from "./accounts.js";
+import { createMemberFeaturesRouter } from "./memberFeatures.js";
 import { createDevOAuthRouter } from "./devOAuth.js";
 import { getCachedLegal } from "./legal.js";
 import { rememberModerator } from "./names.js";
@@ -190,6 +191,7 @@ export function createApp(
   );
 
   // Accounts: signing in with a provider, making the account, and the account's own data (see accounts.ts).
+  app.use(createMemberFeaturesRouter(authTokenSecret ?? ""));
   app.use(
     createAccountsRouter({
       authTokenSecret: authTokenSecret ?? "",

@@ -12,9 +12,17 @@ import { Bans } from './collections/Bans'
 import { Reports } from './collections/Reports'
 import { Users } from './collections/Users'
 import { ProfilePhotos } from './collections/ProfilePhotos'
+import {
+  MemberFollows,
+  MemberIntroductions,
+  MemberContacts,
+  MemberMessages,
+  MemberMessageReports,
+} from './collections/MemberFeatures'
 import { Legal } from './globals/Legal'
 import { env } from './env'
 import { migrations } from './migrations'
+import { memberActionsEndpoint } from './memberActions'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -35,8 +43,14 @@ export default buildConfig({
     StaffProviderLinks,
     MemberProviderLinks,
     ProfilePhotos,
+    MemberFollows,
+    MemberIntroductions,
+    MemberContacts,
+    MemberMessages,
+    MemberMessageReports,
   ],
   globals: [Legal],
+  endpoints: [memberActionsEndpoint],
   // The languages of the web client; only fields marked `localized` differ between them.
   localization: {
     locales: [

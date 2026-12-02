@@ -1,0 +1,358 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto'
+import { createLocalReq, type Payload } from 'payload'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { memberActionsEndpoint } from '@/memberActions'
+import {
+  MEMBER_DAY_MS,
+  memberReplySchema,
+  type MemberCommand,
+} from '../../../../shared/memberProtocol.mjs'
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => {
+  let payload: Payload
+  let members: number[]
+  const now = new Date('2026-12-02T12:00:00Z').getTime()
+  beforeAll(async () => {
+    const { getPayload } = await import('payload')
+    const { postgresAdapter } = await import('@payloadcms/db-postgres')
+    const { default: config } = await import('@/payload.config')
+    const options = await config
+    const adapter = postgresAdapter({
+      pool: { connectionString: process.env.TEST_DATABASE_URL },
+      push: false,
+    })
+    payload = await getPayload({
+      config: { ...options, db: { ...options.db, init: adapter.init } },
+    })
+  }, 60000)
+  afterAll(async () => {
+    await payload?.destroy()
+  })
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(now)
+    members = await Promise.all(
+      Array.from({ length: 8 }, async () => {
+        const key = randomUUID()
+        const nickname = `u${key.replaceAll('-', '').slice(0, 12)}`
+        const user = await payload.create({
+          collection: 'users',
+          data: {
+            provider: 'member-test',
+            providerUserId: key,
+            identity: `member-test:${key}`,
+            nickname,
+            nicknameKey: nickname,
+            displayName: nickname,
+            displayNameKey: nickname,
+            avatar: 'other',
+          },
+        })
+        return user.id
+      }),
+    )
+  })
+  afterEach(async () => {
+    vi.useRealTimers()
+    if (members?.length)
+      await payload.delete({ collection: 'users', where: { id: { in: members } } })
+  })
+  async function call(
+    actor: number,
+    command: MemberCommand,
+    role: 'service' | 'moderator' | 'super-admin' = 'service',
+  ) {
+    const req = await createLocalReq(
+      {
+        user: {
+          id: 1,
+          collection: 'admins',
+          email: 'member-test@example.test',
+          role,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      payload,
+    )
+    req.json = async () => ({ actor, command })
+    const response = await memberActionsEndpoint.handler(req)
+    return { status: response.status, body: await response.json() }
+  }
+  const member = (index: number) => {
+    const id = members[index]
+    if (!id) throw new Error('Missing test member')
+    return id
+  }
+  async function accept(a = member(0), b = member(1)) {
+    expect(
+      (await call(a, { action: 'introduction', target: b, text: 'I also enjoy hiking.' })).status,
+    ).toBe(200)
+    expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
+  }
+
+  it('keeps profile output whitelisted and lists owner-only', async () => {
+    const a = member(0),
+      b = member(1)
+    await call(a, {
+      action: 'save-profile',
+      bio: 'Hiking',
+      interests: ['Nature'],
+      languages: ['Danish'],
+      cityRegion: '',
+    })
+    await call(a, { action: 'follow', target: b })
+    const reply = memberReplySchema.parse((await call(b, { action: 'profile', target: a })).body)
+    expect(reply.kind).toBe('profile')
+    if (reply.kind !== 'profile') throw new Error('Expected profile')
+    expect(reply.profile).toMatchObject({ bio: 'Hiking', following: 1, owner: false })
+    expect(reply.profile).not.toHaveProperty('username')
+    expect(reply.profile).not.toHaveProperty('birthDate')
+    expect(reply.profile).not.toHaveProperty('passwordHash')
+    const own = memberReplySchema.parse(
+      (await call(a, { action: 'list', direction: 'following', page: 1 })).body,
+    )
+    const notOwn = memberReplySchema.parse(
+      (await call(b, { action: 'list', direction: 'following', page: 1 })).body,
+    )
+    expect(own.kind === 'list' && own.profiles).toHaveLength(1)
+    expect(notOwn.kind === 'list' && notOwn.profiles).toHaveLength(0)
+    expect((await call(a, { action: 'profile', target: b }, 'moderator')).status).toBe(403)
+    const req = await createLocalReq(
+      {
+        user: {
+          id: 1,
+          collection: 'admins',
+          email: 'member-test@example.test',
+          role: 'super-admin',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      payload,
+    )
+    await expect(
+      payload.find({ collection: 'member-messages', overrideAccess: false, req }),
+    ).rejects.toThrow('not allowed')
+  })
+
+  it('serializes duplicate introductions and follows', async () => {
+    const a = member(0),
+      b = member(1)
+    const follows = await Promise.all([
+      call(a, { action: 'follow', target: b }),
+      call(a, { action: 'follow', target: b }),
+    ])
+    expect(follows.map((value) => value.status)).toEqual([200, 200])
+    const introductions = await Promise.all([
+      call(a, { action: 'introduction', target: b, text: 'One introduction.' }),
+      call(a, { action: 'introduction', target: b, text: 'A replacement.' }),
+    ])
+    expect(introductions.map((value) => value.status).sort()).toEqual([200, 409])
+    expect(
+      (
+        await payload.count({
+          collection: 'member-introductions',
+          where: { sender: { equals: a } },
+        })
+      ).totalDocs,
+    ).toBe(1)
+    expect(
+      (await payload.count({ collection: 'member-follows', where: { owner: { equals: a } } }))
+        .totalDocs,
+    ).toBe(1)
+  })
+
+  it('enforces five introductions atomically and releases a slot at exactly 24 hours', async () => {
+    const a = member(0)
+    const results = await Promise.all(
+      members
+        .slice(1, 7)
+        .map((target) =>
+          call(a, { action: 'introduction', target, text: 'A personal introduction.' }),
+        ),
+    )
+    expect(results.filter((value) => value.status === 200)).toHaveLength(5)
+    expect(results.filter((value) => value.status === 429)).toHaveLength(1)
+    await payload.delete({ collection: 'users', id: member(1) })
+    expect(
+      (await call(a, { action: 'introduction', target: member(7), text: 'Still limited.' })).status,
+    ).toBe(429)
+    vi.setSystemTime(now + MEMBER_DAY_MS)
+    expect(
+      (await call(a, { action: 'introduction', target: member(7), text: 'Now allowed.' })).status,
+    ).toBe(200)
+  })
+
+  it('retains pending introductions and contact permission independently of text expiry', async () => {
+    const a = member(0),
+      b = member(1)
+    await call(a, { action: 'introduction', target: b, text: 'Pending introduction.' })
+    vi.setSystemTime(now + 3 * MEMBER_DAY_MS)
+    const pending = memberReplySchema.parse((await call(b, { action: 'inbox', page: 1 })).body)
+    expect(pending.kind === 'inbox' && pending.requests).toHaveLength(1)
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Not accepted.' }))
+        .status,
+    ).toBe(409)
+    expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
+    const acceptedAt = Date.now()
+    vi.setSystemTime(acceptedAt + 3600000)
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Follow-up.' })).status,
+    ).toBe(200)
+    vi.setSystemTime(acceptedAt + MEMBER_DAY_MS)
+    let conversation = memberReplySchema.parse(
+      (await call(b, { action: 'conversation', target: a, page: 1 })).body,
+    )
+    expect(
+      conversation.kind === 'conversation' && conversation.messages.map((value) => value.text),
+    ).toEqual(['Follow-up.'])
+    vi.setSystemTime(acceptedAt + MEMBER_DAY_MS + 3600000)
+    conversation = memberReplySchema.parse(
+      (await call(b, { action: 'conversation', target: a, page: 1 })).body,
+    )
+    expect(conversation.kind === 'conversation' && conversation.messages).toHaveLength(0)
+    expect((await call(a, { action: 'introduction', target: b, text: 'Retry.' })).status).toBe(409)
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Permission remains.' }))
+        .status,
+    ).toBe(200)
+  })
+
+  it('prevents decline and block bypasses, and only the recipient can reopen', async () => {
+    const a = member(0),
+      b = member(1)
+    await call(a, { action: 'introduction', target: b, text: 'Introduction.' })
+    await call(b, { action: 'decline', target: a })
+    expect((await call(a, { action: 'introduction', target: b, text: 'Retry.' })).status).toBe(409)
+    expect((await call(a, { action: 'reopen', target: b })).status).toBe(409)
+    expect((await call(b, { action: 'reopen', target: a })).status).toBe(200)
+    await call(b, { action: 'block', target: a })
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Blocked.' })).status,
+    ).toBe(409)
+    await call(b, { action: 'unblock', target: a })
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Unblocked.' })).status,
+    ).toBe(200)
+  })
+
+  it('enforces exact text limits, idempotent delivery and an account-wide flood limit', async () => {
+    const a = member(0),
+      b = member(1),
+      c = member(2)
+    expect(
+      (await call(a, { action: 'introduction', target: b, text: 'x'.repeat(501) })).status,
+    ).toBe(400)
+    expect(
+      (await call(a, { action: 'introduction', target: b, text: 'x'.repeat(500) })).status,
+    ).toBe(200)
+    await call(b, { action: 'accept', target: a })
+    await accept(a, c)
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'x'.repeat(2001) }))
+        .status,
+    ).toBe(400)
+    const key = randomUUID()
+    expect((await call(a, { action: 'send', target: b, key, text: 'x'.repeat(2000) })).status).toBe(
+      200,
+    )
+    expect((await call(a, { action: 'send', target: b, key, text: 'x'.repeat(2000) })).status).toBe(
+      200,
+    )
+    for (let index = 0; index < 4; index++)
+      expect(
+        (
+          await call(a, {
+            action: 'send',
+            target: index % 2 ? b : c,
+            key: randomUUID(),
+            text: 'More.',
+          })
+        ).status,
+      ).toBe(200)
+    expect(
+      (await call(a, { action: 'send', target: c, key: randomUUID(), text: 'Too fast.' })).status,
+    ).toBe(429)
+    vi.setSystemTime(now + 5000)
+    expect(
+      (await call(a, { action: 'send', target: c, key: randomUUID(), text: 'Allowed now.' }))
+        .status,
+    ).toBe(200)
+  })
+
+  it('retains only reported evidence for 30 days, including after account deletion', async () => {
+    const a = member(0),
+      b = member(1)
+    await accept(a, b)
+    const key = randomUUID()
+    await call(a, { action: 'send', target: b, key, text: 'Selected evidence.' })
+    expect((await call(a, { action: 'report', target: b, key, reason: 'other' })).status).toBe(409)
+    expect((await call(b, { action: 'report', target: a, key, reason: 'spam' })).status).toBe(200)
+    await payload.delete({ collection: 'users', id: a })
+    expect(
+      (await payload.count({ collection: 'member-messages', where: { key: { equals: key } } }))
+        .totalDocs,
+    ).toBe(0)
+    vi.setSystemTime(now + MEMBER_DAY_MS)
+    await call(b, { action: 'prune' })
+    expect(
+      (
+        await payload.count({
+          collection: 'member-message-reports',
+          where: { key: { equals: `${b}:${key}` } },
+        })
+      ).totalDocs,
+    ).toBe(1)
+    vi.setSystemTime(now + 30 * MEMBER_DAY_MS)
+    await call(b, { action: 'prune' })
+    expect(
+      (
+        await payload.count({
+          collection: 'member-message-reports',
+          where: { key: { equals: `${b}:${key}` } },
+        })
+      ).totalDocs,
+    ).toBe(0)
+  })
+
+  it('serializes bulk account deletion against member delivery without deadlocking', async () => {
+    const a = member(0),
+      b = member(1)
+    await accept(a, b)
+    const [deleted, sent] = await Promise.all([
+      payload.delete({ collection: 'users', where: { id: { in: [b, a] } } }),
+      call(a, { action: 'send', target: b, key: randomUUID(), text: 'Concurrent delivery.' }),
+    ])
+    expect(deleted.errors).toHaveLength(0)
+    expect([200, 401]).toContain(sent.status)
+    expect(
+      (await payload.count({ collection: 'member-messages', where: { sender: { equals: a } } }))
+        .totalDocs,
+    ).toBe(0)
+  })
+
+  it('counts incoming requests and only unread, unexpired, unblocked received messages', async () => {
+    const a = member(0),
+      b = member(1)
+    await call(a, { action: 'introduction', target: b, text: 'Introduction.' })
+    const unread = async () => memberReplySchema.parse((await call(b, { action: 'unread' })).body)
+    expect(await unread()).toMatchObject({ kind: 'unread', count: 1 })
+    await call(b, { action: 'accept', target: a })
+    const first = randomUUID(),
+      second = randomUUID()
+    await call(a, { action: 'send', target: b, key: first, text: 'First.' })
+    await call(a, { action: 'send', target: b, key: second, text: 'Second.' })
+    expect(await unread()).toMatchObject({ kind: 'unread', count: 2 })
+    expect((await call(b, { action: 'read', target: a, keys: [first] })).status).toBe(200)
+    expect(await unread()).toMatchObject({ kind: 'unread', count: 1 })
+    await call(b, { action: 'block', target: a })
+    expect(await unread()).toMatchObject({ kind: 'unread', count: 0 })
+    await call(b, { action: 'unblock', target: a })
+    expect(await unread()).toMatchObject({ kind: 'unread', count: 1 })
+    vi.setSystemTime(now + MEMBER_DAY_MS)
+    expect(await unread()).toMatchObject({ kind: 'unread', count: 0 })
+  })
+})

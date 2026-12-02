@@ -68,6 +68,7 @@ import { ReportDialog } from "./ReportDialog";
 import { RoomPanel } from "./RoomPanel";
 import { ReloadPopover } from "./ReloadMenu";
 import { IdentityProfile, useIdentityNames } from "./Identity";
+import { useMemberFeatures } from "./MemberFeatures";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -151,6 +152,7 @@ export function ChatRoom({
   idleDeadline,
 }: ChatRoomProps) {
   const { t } = useTranslation();
+  const memberFeatures = useMemberFeatures();
   const [keyboardPanel, setKeyboardPanel] = useState(false);
   const roomsButton = useRef<HTMLButtonElement>(null);
   const desktopPanel = useRef<HTMLElement>(null);
@@ -370,6 +372,15 @@ export function ChatRoom({
   }
 
   function startReply(partner: Partner | null) {
+    if (
+      partner &&
+      memberFeatures &&
+      session.role === "member" &&
+      partner.guestId.startsWith("m-")
+    ) {
+      memberFeatures.openProfile(partner.guestId);
+      return;
+    }
     setReplyTo(partner);
     setReplyFailure(undefined);
     // Writing to one person is not an announcement to everybody.
@@ -391,11 +402,30 @@ export function ChatRoom({
   ];
 
   function chooseRecipient(guestId: string | null) {
-    startReply(recipients.find((person) => person.guestId === guestId) ?? null);
+    const partner =
+      recipients.find((person) => person.guestId === guestId) ?? null;
+    if (
+      partner &&
+      memberFeatures &&
+      session.role === "member" &&
+      partner.guestId.startsWith("m-")
+    ) {
+      memberFeatures.openProfile(partner.guestId);
+      return;
+    }
+    startReply(partner);
     focusMessageBox();
   }
 
   function openConversation(partner: Partner) {
+    if (
+      memberFeatures &&
+      session.role === "member" &&
+      partner.guestId.startsWith("m-")
+    ) {
+      memberFeatures.openProfile(partner.guestId);
+      return;
+    }
     direct.open(partner);
     focusMessageBox();
   }
@@ -483,9 +513,15 @@ export function ChatRoom({
       onMessage: () => act.current.selectPerson(partner),
       onOpenChat: () => act.current.openConversation(partner),
       onToggleBlock: () =>
-        void act.current
-          .setBlocked(partner.guestId, !blocked)
-          .then((result) => setReplyFailure(result.ok ? undefined : result)),
+        memberFeatures &&
+        session.role === "member" &&
+        partner.guestId.startsWith("m-")
+          ? memberFeatures.openProfile(partner.guestId)
+          : void act.current
+              .setBlocked(partner.guestId, !blocked)
+              .then((result) =>
+                setReplyFailure(result.ok ? undefined : result),
+              ),
     };
   }
   const replyWaiting =

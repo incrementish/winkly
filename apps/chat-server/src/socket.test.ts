@@ -5203,6 +5203,26 @@ describe("members", () => {
     expect(memberGuestId(6)).not.toBe(memberGuestId(5));
   });
 
+  it.each([
+    { event: "dm:send", payload: { text: "A live bypass." } },
+    {
+      event: "dm:react",
+      payload: { messageId: "message", emoji: "👍", on: true },
+    },
+    { event: "chat:typing", payload: { active: true } },
+  ])(
+    "routes member-to-member $event through the consent inbox, not live DM delivery",
+    async ({ event, payload }) => {
+      const { socket } = await member();
+      expect(
+        await emit(socket, event, {
+          toGuestId: memberGuestId(6),
+          ...payload,
+        }),
+      ).toEqual({ ok: false, error: "member_inbox_required" });
+    },
+  );
+
   it("lets the newest connection of an account replace the older", async () => {
     const { port, socket: first } = await member();
     const kicked = waitFor<{ reason: string }>(first, "kicked");

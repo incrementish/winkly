@@ -1,0 +1,828 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { Mail } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import {
+  MEMBER_INTRODUCTION_LIMIT,
+  MEMBER_MESSAGE_LIMIT,
+  type MemberCommand,
+  type MemberMessage,
+  type MemberProfile,
+  type MemberReply,
+} from "../../../../shared/memberProtocol.mjs";
+import { memberAction } from "../memberApi";
+import { parseAvatar } from "../chat/avatar";
+import { AvatarIcon } from "./Avatar";
+import { Button } from "./Button";
+import { ErrorAlert } from "./ErrorAlert";
+import { Modal } from "./Modal";
+import { ReportDialog } from "./ReportDialog";
+
+type View =
+  | { kind: "inbox" }
+  | { kind: "profile" | "conversation"; target: string }
+  | { kind: "list"; direction: "following" | "followers" };
+type Draft = { text: string; key: string };
+type Features = {
+  openProfile: (target: string) => void;
+  openInbox: () => void;
+  unread: number;
+  error: string | null;
+};
+const Context = createContext<Features | null>(null);
+const EMPTY_MESSAGES: MemberMessage[] = [];
+export const useMemberFeatures = () => useContext(Context);
+
+export function MemberFeaturesProvider({
+  token,
+  identity = token,
+  children,
+}: {
+  token: string | null;
+  identity?: string | null;
+  children: ReactNode;
+}) {
+  const [view, setView] = useState<View | null>(null);
+  const [unread, setUnread] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const drafts = useRef(new Map<string, Draft>());
+  const [previousIdentity, setPreviousIdentity] = useState(identity);
+  if (identity !== previousIdentity) {
+    setPreviousIdentity(identity);
+    setView(null);
+    setUnread(0);
+    setError(null);
+    drafts.current.clear();
+  }
+  const openProfile = useCallback(
+    (target: string) => setView({ kind: "profile", target }),
+    [],
+  );
+  const openInbox = useCallback(() => setView({ kind: "inbox" }), []);
+  useEffect(() => {
+    if (!token) {
+      setView(null);
+      setUnread(0);
+      setError(null);
+      drafts.current.clear();
+      return;
+    }
+    const controller = new AbortController();
+    let busy = false;
+    const refresh = async () => {
+      if (busy || document.visibilityState === "hidden") return;
+      busy = true;
+      try {
+        const result = await memberAction(
+          token,
+          { action: "unread" },
+          controller.signal,
+        );
+        if (result.kind !== "unread") throw new Error("unavailable");
+        setUnread(result.count);
+        setError(null);
+      } catch (failure) {
+        if (!controller.signal.aborted)
+          setError(failure instanceof Error ? failure.message : "unavailable");
+      } finally {
+        busy = false;
+      }
+    };
+    void refresh();
+    const interval = setInterval(() => void refresh(), 15000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      controller.abort();
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [token]);
+  return (
+    <Context value={token ? { openProfile, openInbox, unread, error } : null}>
+      {children}
+      {token && view && (
+        <MemberOverlay
+          token={token}
+          view={view}
+          setView={setView}
+          drafts={drafts.current}
+        />
+      )}
+    </Context>
+  );
+}
+
+export function MemberInboxButton() {
+  const features = useMemberFeatures();
+  const { t } = useTranslation();
+  if (!features) return null;
+  return (
+    <Button
+      variant="icon"
+      className="relative"
+      onClick={features.openInbox}
+      aria-label={t("members.inbox")}
+      title={features.error ? t("errors.unavailable") : t("members.inbox")}
+    >
+      <Mail aria-hidden="true" className="size-5" />
+      {features.unread > 0 && (
+        <span className="absolute -right-1 -top-1 rounded-full bg-indigo-500 px-1 text-[10px]">
+          {features.unread}
+        </span>
+      )}
+    </Button>
+  );
+}
+
+function commandFor(view: View, page = 1): MemberCommand {
+  if (view.kind === "inbox") return { action: "inbox", page };
+  if (view.kind === "list")
+    return { action: "list", direction: view.direction, page };
+  if (view.kind === "conversation")
+    return { action: "conversation", target: view.target, page };
+  return { action: "profile", target: view.target };
+}
+
+function MemberOverlay({
+  token,
+  view,
+  setView,
+  drafts,
+}: {
+  token: string;
+  view: View;
+  setView: (view: View | null) => void;
+  drafts: Map<string, Draft>;
+}) {
+  const { t } = useTranslation();
+  const title =
+    view.kind === "inbox"
+      ? t("members.inbox")
+      : view.kind === "list"
+        ? t(`members.${view.direction}`)
+        : view.kind === "conversation"
+          ? t("members.messages")
+          : t("members.profile");
+  const key =
+    view.kind === "list"
+      ? view.direction
+      : "target" in view
+        ? `${view.kind}:${view.target}`
+        : view.kind;
+  return (
+    <Modal title={title} onClose={() => setView(null)} closable size="wide">
+      <MemberOverlayContent
+        key={key}
+        token={token}
+        view={view}
+        setView={setView}
+        drafts={drafts}
+      />
+    </Modal>
+  );
+}
+
+function MemberOverlayContent({
+  token,
+  view,
+  setView,
+  drafts,
+}: {
+  token: string;
+  view: View;
+  setView: (view: View | null) => void;
+  drafts: Map<string, Draft>;
+}) {
+  const { t } = useTranslation();
+  const [reply, setReply] = useState<MemberReply | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [page, setPage] = useState(1);
+  const [report, setReport] = useState<{
+    profile: MemberProfile;
+    message: MemberMessage;
+  } | null>(null);
+  const [clock, setClock] = useState(Date.now());
+  const offset = useRef(0);
+  const active = useRef(true);
+  const generation = useRef(0);
+  const refresh = useCallback(
+    async (signal?: AbortSignal) => {
+      const request = ++generation.current;
+      try {
+        const value = await memberAction(token, commandFor(view, page), signal);
+        if (
+          !active.current ||
+          signal?.aborted ||
+          request !== generation.current
+        )
+          return;
+        offset.current = value.now - Date.now();
+        setClock(value.now);
+        setReply(value);
+        setLoadError(null);
+        if (view.kind === "conversation" && value.kind === "conversation") {
+          const keys = value.messages
+            .filter((message) => !message.own)
+            .map((message) => message.key);
+          if (keys.length)
+            await memberAction(
+              token,
+              { action: "read", target: view.target, keys },
+              signal,
+            );
+        }
+      } catch (failure) {
+        if (
+          active.current &&
+          !signal?.aborted &&
+          request === generation.current
+        )
+          setLoadError(
+            failure instanceof Error ? failure.message : "unavailable",
+          );
+      }
+    },
+    [token, view, page],
+  );
+  useEffect(() => {
+    active.current = true;
+    const controller = new AbortController();
+    let inFlight = false;
+    const load = async () => {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        await refresh(controller.signal);
+      } finally {
+        inFlight = false;
+      }
+    };
+    void load();
+    const interval =
+      view.kind === "list"
+        ? undefined
+        : setInterval(
+            () => void load(),
+            view.kind === "profile" ? 15000 : 3000,
+          );
+    return () => {
+      active.current = false;
+      controller.abort();
+      clearInterval(interval);
+    };
+  }, [refresh, view.kind]);
+  const messages =
+    reply?.kind === "conversation" ? reply.messages : EMPTY_MESSAGES;
+  useEffect(() => {
+    const now = Date.now() + offset.current;
+    const deadline = messages
+      .map((message) =>
+        message.expiresAt ? Date.parse(message.expiresAt) : Infinity,
+      )
+      .filter((value) => value > now)
+      .sort((a, b) => a - b)[0];
+    if (deadline === undefined || !Number.isFinite(deadline)) return;
+    const timeout = setTimeout(
+      () => setClock(Date.now() + offset.current),
+      Math.max(0, deadline - now),
+    );
+    return () => clearTimeout(timeout);
+  }, [messages, clock]);
+  const act = async (command: MemberCommand) => {
+    if (busy) return false;
+    setBusy(true);
+    setError(null);
+    try {
+      await memberAction(token, command);
+      if (!active.current) return true;
+      await refresh();
+      return true;
+    } catch (failure) {
+      if (active.current)
+        setError(failure instanceof Error ? failure.message : "unavailable");
+      return false;
+    } finally {
+      if (active.current) setBusy(false);
+    }
+  };
+  const showProfile = (profile: MemberProfile) =>
+    setView({ kind: "profile", target: profile.id });
+  const person = (profile: MemberProfile) => (
+    <Button
+      variant="ghost"
+      className="justify-start"
+      onClick={() => showProfile(profile)}
+    >
+      <AvatarIcon
+        avatar={parseAvatar(profile.avatar)}
+        picture={profile.picture ?? undefined}
+        small
+      />
+      {profile.nickname}
+    </Button>
+  );
+  const reportButton = (profile: MemberProfile, message: MemberMessage) => (
+    <Button variant="inline" onClick={() => setReport({ profile, message })}>
+      {t("report.title")}
+    </Button>
+  );
+  const messageBody = (profile: MemberProfile, message: MemberMessage) => (
+    <li
+      key={message.key}
+      className="space-y-1 rounded border border-neutral-700 p-3"
+    >
+      <p className="text-xs text-neutral-400">
+        {message.own ? t("members.you") : profile.nickname}
+      </p>
+      <p className="whitespace-pre-wrap wrap-anywhere text-sm">
+        {message.text}
+      </p>
+      {message.expiresAt && (
+        <p className="text-xs text-neutral-400">
+          {t("members.expires", {
+            time: new Date(message.expiresAt).toLocaleString(),
+          })}
+        </p>
+      )}
+      {!message.own && reportButton(profile, message)}
+    </li>
+  );
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-2">
+        {view.kind !== "inbox" && (
+          <Button variant="ghost" onClick={() => setView({ kind: "inbox" })}>
+            {t("members.inbox")}
+          </Button>
+        )}
+        {view.kind !== "profile" && (
+          <Button
+            variant="ghost"
+            onClick={() => setView({ kind: "profile", target: "self" })}
+          >
+            {t("members.myProfile")}
+          </Button>
+        )}
+      </div>
+      {(error || loadError) && (
+        <div>
+          <ErrorAlert code={error ?? loadError} />
+          <Button
+            variant="link"
+            onClick={() => {
+              setError(null);
+              void refresh();
+            }}
+          >
+            {t("members.retry")}
+          </Button>
+        </div>
+      )}
+      {!reply && !loadError && <p role="status">{t("members.loading")}</p>}
+      {reply?.kind === "profile" && (
+        <>
+          <div className="flex items-center gap-3">
+            <AvatarIcon
+              avatar={parseAvatar(reply.profile.avatar)}
+              picture={reply.profile.picture ?? undefined}
+              large
+            />
+            <h2 className="text-xl font-semibold">{reply.profile.nickname}</h2>
+          </div>
+          <div className="flex gap-4 text-sm">
+            {(["following", "followers"] as const).map((direction) =>
+              reply.profile.owner ? (
+                <Button
+                  key={direction}
+                  variant="link"
+                  onClick={() => setView({ kind: "list", direction })}
+                >
+                  {t(`members.${direction}`)}: {reply.profile[direction]}
+                </Button>
+              ) : (
+                <span key={direction}>
+                  {t(`members.${direction}`)}: {reply.profile[direction]}
+                </span>
+              ),
+            )}
+          </div>
+          {reply.profile.owner && (
+            <p className="text-xs text-neutral-400">
+              {t("members.privateLists")}
+            </p>
+          )}
+          {reply.profile.owner && editing ? (
+            <ProfileEditor
+              profile={reply.profile}
+              busy={busy}
+              onSave={async (command) => {
+                if (await act(command)) setEditing(false);
+              }}
+              onCancel={() => setEditing(false)}
+            />
+          ) : (
+            <>
+              {reply.profile.bio && (
+                <p className="whitespace-pre-wrap wrap-anywhere text-sm">
+                  {reply.profile.bio}
+                </p>
+              )}
+              {(["interests", "languages"] as const).map(
+                (field) =>
+                  reply.profile[field].length > 0 && (
+                    <p key={field} className="text-sm">
+                      <span className="text-neutral-400">
+                        {t(`members.${field}`)}:{" "}
+                      </span>
+                      {reply.profile[field].join(", ")}
+                    </p>
+                  ),
+              )}
+              {reply.profile.cityRegion && (
+                <p className="text-sm">{reply.profile.cityRegion}</p>
+              )}
+              {reply.profile.owner ? (
+                <Button onClick={() => setEditing(true)}>
+                  {t("members.edit")}
+                </Button>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    disabled={busy}
+                    onClick={() =>
+                      void act({
+                        action: reply.profile.followed ? "unfollow" : "follow",
+                        target: reply.profile.id,
+                      })
+                    }
+                  >
+                    {t(
+                      reply.profile.followed
+                        ? "members.unfollow"
+                        : "members.follow",
+                    )}
+                  </Button>
+                  <Button
+                    disabled={busy}
+                    variant="ghost"
+                    onClick={() =>
+                      void act({
+                        action: reply.profile.blocked ? "unblock" : "block",
+                        target: reply.profile.id,
+                      })
+                    }
+                  >
+                    {t(
+                      reply.profile.blocked
+                        ? "members.unblock"
+                        : "members.block",
+                    )}
+                  </Button>
+                  {reply.profile.canReopen && (
+                    <Button
+                      disabled={busy}
+                      onClick={() =>
+                        void act({ action: "reopen", target: reply.profile.id })
+                      }
+                    >
+                      {t("members.reopen")}
+                    </Button>
+                  )}
+                  {reply.profile.contact === "accepted" && (
+                    <Button
+                      onClick={() =>
+                        setView({
+                          kind: "conversation",
+                          target: reply.profile.id,
+                        })
+                      }
+                    >
+                      {t("members.messages")}
+                    </Button>
+                  )}
+                  {reply.profile.contact === "incoming" && (
+                    <Button onClick={() => setView({ kind: "inbox" })}>
+                      {t("members.requests")}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {!reply.profile.owner && reply.profile.contact === "none" && (
+                <MemberComposer
+                  target={reply.profile.id}
+                  introduction
+                  drafts={drafts}
+                  busy={busy}
+                  onSend={act}
+                />
+              )}
+              {!reply.profile.owner &&
+                reply.profile.contact === "unavailable" && (
+                  <p className="text-sm text-neutral-400">
+                    {t("members.contactUnavailable")}
+                  </p>
+                )}
+            </>
+          )}
+        </>
+      )}
+      {reply?.kind === "list" && (
+        <div className="space-y-2">
+          {reply.profiles.length ? (
+            reply.profiles.map((profile) => (
+              <div key={profile.id}>{person(profile)}</div>
+            ))
+          ) : (
+            <p>{t("members.emptyList")}</p>
+          )}
+        </div>
+      )}
+      {reply?.kind === "inbox" && (
+        <>
+          <h2 className="font-semibold">{t("members.requests")}</h2>
+          <p className="text-xs text-neutral-400">
+            {t("members.requestsExplanation")}
+          </p>
+          {!reply.requests.length && (
+            <p className="text-sm text-neutral-400">
+              {t("members.noRequests")}
+            </p>
+          )}
+          {reply.requests.map(({ profile, message }) => (
+            <section
+              key={profile.id}
+              className="space-y-2 rounded border border-neutral-700 p-3"
+            >
+              {person(profile)}
+              <p className="whitespace-pre-wrap wrap-anywhere text-sm">
+                {message.text}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {(["accept", "decline", "block"] as const).map((action) => (
+                  <Button
+                    key={action}
+                    disabled={busy}
+                    onClick={() => void act({ action, target: profile.id })}
+                  >
+                    {t(`members.${action}`)}
+                  </Button>
+                ))}
+                {reportButton(profile, message)}
+              </div>
+            </section>
+          ))}
+          <h2 className="font-semibold">{t("members.messages")}</h2>
+          {!reply.conversations.length && (
+            <p className="text-sm text-neutral-400">
+              {t("members.noConversations")}
+            </p>
+          )}
+          {reply.conversations.map((profile) => (
+            <div key={profile.id}>
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  setView({ kind: "conversation", target: profile.id })
+                }
+              >
+                {profile.nickname}
+              </Button>
+            </div>
+          ))}
+        </>
+      )}
+      {reply?.kind === "conversation" && (
+        <>
+          {person(reply.profile)}
+          <p className="text-xs text-neutral-400">
+            {t("members.expiryExplanation")}
+          </p>
+          <ul className="max-h-[45dvh] space-y-2 overflow-y-auto">
+            {messages
+              .filter(
+                (message) =>
+                  !message.expiresAt || Date.parse(message.expiresAt) > clock,
+              )
+              .map((message) => messageBody(reply.profile, message))}
+          </ul>
+          <MemberComposer
+            target={reply.profile.id}
+            drafts={drafts}
+            busy={busy}
+            onSend={act}
+          />
+        </>
+      )}
+      {reply && "nextPage" in reply && (
+        <div className="flex gap-2">
+          {page > 1 && (
+            <Button onClick={() => setPage(page - 1)}>
+              {t("members.previous")}
+            </Button>
+          )}
+          {reply.nextPage && (
+            <Button onClick={() => setPage(page + 1)}>
+              {t("members.next")}
+            </Button>
+          )}
+        </div>
+      )}
+      {report && (
+        <ReportDialog
+          open
+          nickname={report.profile.nickname}
+          disclosure={t("members.reportDisclosure")}
+          onCancel={() => setReport(null)}
+          onSubmit={async (reason) => {
+            const success = await act({
+              action: "report",
+              target: report.profile.id,
+              key: report.message.key,
+              reason,
+            });
+            if (success) {
+              setReport(null);
+              return { ok: true };
+            }
+            return { ok: false, error: "unavailable" };
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function MemberComposer({
+  target,
+  introduction = false,
+  drafts,
+  busy,
+  onSend,
+}: {
+  target: string;
+  introduction?: boolean;
+  drafts: Map<string, Draft>;
+  busy: boolean;
+  onSend: (command: MemberCommand) => Promise<boolean>;
+}) {
+  const { t } = useTranslation();
+  const draftId = `${introduction ? "intro" : "message"}:${target}`;
+  const [draft, setDraft] = useState<Draft>(
+    () => drafts.get(draftId) ?? { text: "", key: crypto.randomUUID() },
+  );
+  const maximum = introduction
+    ? MEMBER_INTRODUCTION_LIMIT
+    : MEMBER_MESSAGE_LIMIT;
+  const change = (text: string) => {
+    const value = { text, key: crypto.randomUUID() };
+    drafts.set(draftId, value);
+    setDraft(value);
+  };
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={async (event) => {
+        event.preventDefault();
+        if (!draft.text.trim() || busy) return;
+        if (
+          await onSend(
+            introduction
+              ? { action: "introduction", target, text: draft.text }
+              : { action: "send", target, text: draft.text, key: draft.key },
+          )
+        )
+          change("");
+      }}
+    >
+      <label className="block text-sm">
+        {t(introduction ? "members.introduction" : "members.message")}
+        <textarea
+          className="mt-1 min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 p-2 text-sm"
+          maxLength={maximum}
+          value={draft.text}
+          onChange={(event) => change(event.target.value)}
+          placeholder={
+            introduction ? t("members.introductionPlaceholder") : undefined
+          }
+          disabled={busy}
+        />
+      </label>
+      <p className="text-xs text-neutral-400" aria-live="polite">
+        {draft.text.length}/{maximum}
+      </p>
+      {introduction && (
+        <p className="text-xs text-neutral-400">
+          {t("members.introductionExplanation")}
+        </p>
+      )}
+      <Button
+        type="submit"
+        variant="primary"
+        loading={busy}
+        disabled={!draft.text.trim()}
+      >
+        {t(introduction ? "members.sendIntroduction" : "members.send")}
+      </Button>
+    </form>
+  );
+}
+
+function ProfileEditor({
+  profile,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  profile: MemberProfile;
+  busy: boolean;
+  onSave: (command: MemberCommand) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [bio, setBio] = useState(profile.bio);
+  const [interests, setInterests] = useState(profile.interests.join(", "));
+  const [languages, setLanguages] = useState(profile.languages.join(", "));
+  const [cityRegion, setCityRegion] = useState(profile.cityRegion);
+  const list = (value: string) =>
+    value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  return (
+    <form
+      className="space-y-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void onSave({
+          action: "save-profile",
+          bio,
+          interests: list(interests),
+          languages: list(languages),
+          cityRegion,
+        });
+      }}
+    >
+      <label className="block text-sm">
+        {t("members.bio")}
+        <textarea
+          className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2"
+          maxLength={500}
+          value={bio}
+          onChange={(event) => setBio(event.target.value)}
+        />
+      </label>
+      <p className="text-xs text-neutral-400">{bio.length}/500</p>
+      {[
+        {
+          field: "interests",
+          value: interests,
+          change: setInterests,
+          maximum: 409,
+        },
+        {
+          field: "languages",
+          value: languages,
+          change: setLanguages,
+          maximum: 409,
+        },
+        {
+          field: "cityRegion",
+          value: cityRegion,
+          change: setCityRegion,
+          maximum: 80,
+        },
+      ].map(({ field, value, change, maximum }) => (
+        <label key={field} className="block text-sm">
+          {t(`members.${field}`)}
+          <input
+            className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2"
+            maxLength={maximum}
+            value={value}
+            onChange={(event) => change(event.target.value)}
+          />
+        </label>
+      ))}
+      <p className="text-xs text-neutral-400">{t("members.listHelp")}</p>
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" loading={busy}>
+          {t("members.save")}
+        </Button>
+        <Button disabled={busy} onClick={onCancel}>
+          {t("members.cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}

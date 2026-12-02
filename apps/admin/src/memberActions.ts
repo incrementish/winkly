@@ -1,0 +1,592 @@
+import { APIError, type Endpoint, type PayloadRequest } from 'payload'
+import { z } from 'zod'
+import {
+  MEMBER_DAY_MS,
+  memberCommandSchema,
+  memberReplySchema,
+  type MemberCommand,
+  type MemberProfile,
+  type MemberReply,
+} from '../../../shared/memberProtocol.mjs'
+import type { MemberContact, User } from './payload-types'
+import { lockMembers } from './memberLock'
+
+const idOf = (value: number | User) => (typeof value === 'number' ? value : value.id)
+const expires = (time: number) => new Date(time).toISOString()
+const unavailable = () => new APIError('member_contact_unavailable', 409)
+const participant = (contact: MemberContact, actor: number) =>
+  idOf(contact.first) === actor || idOf(contact.second) === actor
+const blocked = (contact: MemberContact) => Boolean(contact.blockedBy?.length)
+const other = (contact: MemberContact, actor: number) =>
+  idOf(contact.first) === actor ? idOf(contact.second) : idOf(contact.first)
+function checkBulk(result: { errors: unknown[] }) {
+  if (result.errors.length) throw new Error('Member storage operation failed')
+}
+
+async function perform(
+  req: PayloadRequest,
+  actor: number,
+  command: MemberCommand,
+): Promise<MemberReply> {
+  const { payload } = req
+  const transaction = await payload.db.beginTransaction()
+  if (transaction === null) throw new Error('Member features require database transactions')
+  req.transactionID = transaction
+  try {
+    const target =
+      'target' in command ? (command.target === 'self' ? actor : command.target) : actor
+    if (typeof target !== 'number') throw new APIError('invalid_member_target', 400)
+    await lockMembers(req, [actor, target])
+    const now = Date.now()
+    const ok: MemberReply = { kind: 'ok', now }
+    const user = await payload.findByID({
+      collection: 'users',
+      id: actor,
+      depth: 0,
+      req,
+      disableErrors: true,
+    })
+    if (!user) throw new APIError('invalid_token', 401)
+    const key = `${Math.min(actor, target)}:${Math.max(actor, target)}`
+    const findContact = async (a = actor, b = target) =>
+      (
+        await payload.find({
+          collection: 'member-contacts',
+          where: { key: { equals: `${Math.min(a, b)}:${Math.max(a, b)}` } },
+          limit: 1,
+          depth: 0,
+          req,
+        })
+      ).docs[0]
+    const profile = async (id: number): Promise<MemberProfile> => {
+      const member =
+        id === actor
+          ? user
+          : await payload.findByID({ collection: 'users', id, depth: 0, req, disableErrors: true })
+      if (!member) throw new APIError('member_not_found', 404)
+      const [following, followers, edge, contact] = await Promise.all([
+        payload.count({ collection: 'member-follows', where: { owner: { equals: id } }, req }),
+        payload.count({ collection: 'member-follows', where: { target: { equals: id } }, req }),
+        payload.count({
+          collection: 'member-follows',
+          where: { and: [{ owner: { equals: actor } }, { target: { equals: id } }] },
+          req,
+        }),
+        id === actor ? undefined : findContact(actor, id),
+      ])
+      return {
+        id: String(id),
+        nickname: member.displayName || member.nickname,
+        avatar: member.avatar ?? null,
+        picture: member.picture ?? null,
+        age: member.age ?? null,
+        bio: member.bio ?? '',
+        interests: member.interests ?? [],
+        languages: member.languages ?? [],
+        cityRegion: member.cityRegion ?? '',
+        following: following.totalDocs,
+        followers: followers.totalDocs,
+        owner: id === actor,
+        followed: edge.totalDocs > 0,
+        blocked: Boolean(contact?.blockedBy?.some((value) => idOf(value) === actor)),
+        canReopen: Boolean(
+          contact?.state === 'declined' && idOf(contact.initiator) !== actor && !blocked(contact),
+        ),
+        contact: !contact
+          ? 'none'
+          : blocked(contact)
+            ? 'unavailable'
+            : contact.state === 'accepted'
+              ? 'accepted'
+              : contact.state === 'pending' && idOf(contact.initiator) !== actor
+                ? 'incoming'
+                : 'unavailable',
+      }
+    }
+    const contact = actor === target ? undefined : await findContact()
+    const requireContact = () => {
+      if (!contact || !participant(contact, actor)) throw unavailable()
+      return contact
+    }
+    const introduction = (value: MemberContact) => ({
+      key: `intro-${value.id}`,
+      text: value.introduction ?? '',
+      own: idOf(value.initiator) === actor,
+      sentAt: value.introducedAt ?? value.createdAt,
+      expiresAt: value.introductionExpiresAt ?? null,
+    })
+    let reply: MemberReply = ok
+    switch (command.action) {
+      case 'profile':
+        reply = { kind: 'profile', profile: await profile(target), now }
+        break
+      case 'unread': {
+        const [requests, messages] = await Promise.all([
+          payload.count({
+            collection: 'member-contacts',
+            where: {
+              and: [
+                { or: [{ first: { equals: actor } }, { second: { equals: actor } }] },
+                { state: { equals: 'pending' } },
+                { initiator: { not_equals: actor } },
+                { blockedBy: { exists: false } },
+              ],
+            },
+            req,
+          }),
+          payload.count({
+            collection: 'member-messages',
+            where: {
+              and: [
+                { recipient: { equals: actor } },
+                { readAt: { exists: false } },
+                { expiresAt: { greater_than: expires(now) } },
+                { 'contact.blockedBy': { exists: false } },
+              ],
+            },
+            req,
+          }),
+        ])
+        reply = { kind: 'unread', count: requests.totalDocs + messages.totalDocs, now }
+        break
+      }
+      case 'save-profile':
+        await payload.update({
+          collection: 'users',
+          id: actor,
+          req,
+          data: {
+            bio: command.bio,
+            interests: command.interests,
+            languages: command.languages,
+            cityRegion: command.cityRegion,
+          },
+        })
+        // Read the saved values, not the owner snapshot loaded before the update.
+        reply = {
+          kind: 'profile',
+          profile: {
+            ...(await profile(actor)),
+            bio: command.bio,
+            interests: command.interests,
+            languages: command.languages,
+            cityRegion: command.cityRegion,
+          },
+          now,
+        }
+        break
+      case 'list': {
+        const following = command.direction === 'following'
+        const edges = await payload.find({
+          collection: 'member-follows',
+          where: { [following ? 'owner' : 'target']: { equals: actor } },
+          depth: 0,
+          limit: 25,
+          page: command.page,
+          req,
+        })
+        reply = {
+          kind: 'list',
+          profiles: await Promise.all(
+            edges.docs.map((edge) => profile(idOf(following ? edge.target : edge.owner))),
+          ),
+          nextPage: edges.hasNextPage,
+          now,
+        }
+        break
+      }
+      case 'follow':
+      case 'unfollow': {
+        if (target === actor) throw new APIError('invalid_member_target', 400)
+        await profile(target)
+        const edgeKey = `${actor}:${target}`
+        const edge = (
+          await payload.find({
+            collection: 'member-follows',
+            where: { key: { equals: edgeKey } },
+            limit: 1,
+            depth: 0,
+            req,
+          })
+        ).docs[0]
+        if (command.action === 'follow' && !edge)
+          await payload.create({
+            collection: 'member-follows',
+            data: { key: edgeKey, owner: actor, target },
+            req,
+          })
+        if (command.action === 'unfollow' && edge)
+          await payload.delete({ collection: 'member-follows', id: edge.id, req })
+        reply = { kind: 'profile', profile: await profile(target), now }
+        break
+      }
+      case 'introduction': {
+        if (actor === target || contact) throw unavailable()
+        await profile(target)
+        const count = await payload.count({
+          collection: 'member-introductions',
+          where: {
+            and: [
+              { sender: { equals: actor } },
+              { sentAt: { greater_than: expires(now - MEMBER_DAY_MS) } },
+            ],
+          },
+          req,
+        })
+        if (count.totalDocs >= 5) throw new APIError('member_introduction_limit', 429)
+        await payload.create({
+          collection: 'member-contacts',
+          data: {
+            key,
+            first: Math.min(actor, target),
+            second: Math.max(actor, target),
+            initiator: actor,
+            state: 'pending',
+            introduction: command.text,
+            introducedAt: expires(now),
+          },
+          req,
+        })
+        await payload.create({
+          collection: 'member-introductions',
+          data: { sender: actor, sentAt: expires(now) },
+          req,
+        })
+        break
+      }
+      case 'accept':
+      case 'decline':
+      case 'reopen': {
+        const value = requireContact()
+        if (
+          idOf(value.initiator) === actor ||
+          blocked(value) ||
+          (command.action === 'reopen' ? value.state !== 'declined' : value.state !== 'pending')
+        )
+          throw unavailable()
+        await payload.update({
+          collection: 'member-contacts',
+          id: value.id,
+          req,
+          data:
+            command.action === 'decline'
+              ? { state: 'declined', introduction: null, introductionExpiresAt: null }
+              : {
+                  state: 'accepted',
+                  acceptedAt: expires(now),
+                  introductionExpiresAt: value.introduction ? expires(now + MEMBER_DAY_MS) : null,
+                },
+        })
+        break
+      }
+      case 'block':
+      case 'unblock': {
+        if (actor === target) throw new APIError('invalid_member_target', 400)
+        await profile(target)
+        if (!contact) {
+          if (command.action === 'block')
+            await payload.create({
+              collection: 'member-contacts',
+              data: {
+                key,
+                first: Math.min(actor, target),
+                second: Math.max(actor, target),
+                initiator: target,
+                state: 'declined',
+                blockedBy: [actor],
+              },
+              req,
+            })
+        } else {
+          const ids = contact.blockedBy?.map(idOf) ?? []
+          await payload.update({
+            collection: 'member-contacts',
+            id: contact.id,
+            req,
+            data: {
+              blockedBy:
+                command.action === 'block'
+                  ? [...new Set([...ids, actor])]
+                  : ids.filter((id) => id !== actor),
+              ...(command.action === 'block' && contact.state === 'pending'
+                ? { state: 'declined' as const, introduction: null }
+                : {}),
+            },
+          })
+        }
+        break
+      }
+      case 'inbox': {
+        const contacts = await payload.find({
+          collection: 'member-contacts',
+          req,
+          depth: 0,
+          limit: 25,
+          page: command.page,
+          sort: '-updatedAt',
+          where: {
+            and: [
+              { or: [{ first: { equals: actor } }, { second: { equals: actor } }] },
+              {
+                or: [
+                  { state: { equals: 'accepted' } },
+                  { and: [{ state: { equals: 'pending' } }, { initiator: { not_equals: actor } }] },
+                ],
+              },
+            ],
+          },
+        })
+        const visible = contacts.docs.filter((value) => !blocked(value))
+        const requests = visible.filter((value) => value.state === 'pending')
+        const conversations = visible.filter((value) => value.state === 'accepted')
+        reply = {
+          kind: 'inbox',
+          requests: await Promise.all(
+            requests.map(async (value) => ({
+              profile: await profile(other(value, actor)),
+              message: introduction(value),
+            })),
+          ),
+          conversations: await Promise.all(
+            conversations.map((value) => profile(other(value, actor))),
+          ),
+          nextPage: contacts.hasNextPage,
+          now,
+        }
+        break
+      }
+      case 'conversation': {
+        const value = requireContact()
+        if (blocked(value) || value.state !== 'accepted') throw unavailable()
+        const messages = await payload.find({
+          collection: 'member-messages',
+          where: {
+            and: [{ contact: { equals: value.id } }, { expiresAt: { greater_than: expires(now) } }],
+          },
+          depth: 0,
+          limit: 50,
+          page: command.page,
+          sort: '-sentAt',
+          req,
+        })
+        const intro =
+          command.page === 1 &&
+          value.introduction &&
+          value.introductionExpiresAt &&
+          Date.parse(value.introductionExpiresAt) > now
+            ? [introduction(value)]
+            : []
+        reply = {
+          kind: 'conversation',
+          profile: await profile(target),
+          messages: [
+            ...intro,
+            ...messages.docs.map((message) => ({
+              key: message.key,
+              text: message.text,
+              own: idOf(message.sender) === actor,
+              sentAt: message.sentAt,
+              expiresAt: message.expiresAt,
+            })),
+          ].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt)),
+          nextPage: messages.hasNextPage,
+          now,
+        }
+        break
+      }
+      case 'send': {
+        const value = requireContact()
+        if (value.state !== 'accepted' || blocked(value)) throw unavailable()
+        const previous = (
+          await payload.find({
+            collection: 'member-messages',
+            where: { key: { equals: command.key } },
+            depth: 0,
+            limit: 1,
+            req,
+          })
+        ).docs[0]
+        if (previous) {
+          if (
+            idOf(previous.sender) !== actor ||
+            idOf(previous.recipient) !== target ||
+            previous.text !== command.text
+          )
+            throw unavailable()
+          break
+        }
+        const count = await payload.count({
+          collection: 'member-messages',
+          where: {
+            and: [{ sender: { equals: actor } }, { sentAt: { greater_than: expires(now - 5000) } }],
+          },
+          req,
+        })
+        if (count.totalDocs >= 5) throw new APIError('member_message_limit', 429)
+        await payload.create({
+          collection: 'member-messages',
+          data: {
+            key: command.key,
+            contact: value.id,
+            sender: actor,
+            recipient: target,
+            text: command.text,
+            sentAt: expires(now),
+            expiresAt: expires(now + MEMBER_DAY_MS),
+          },
+          req,
+        })
+        await payload.update({
+          collection: 'member-contacts',
+          id: value.id,
+          data: { state: 'accepted' },
+          req,
+        })
+        break
+      }
+      case 'read': {
+        const value = requireContact()
+        if (value.state !== 'accepted' || blocked(value)) throw unavailable()
+        if (command.keys.length)
+          checkBulk(
+            await payload.update({
+              collection: 'member-messages',
+              where: {
+                and: [
+                  { key: { in: command.keys } },
+                  { contact: { equals: value.id } },
+                  { recipient: { equals: actor } },
+                  { readAt: { exists: false } },
+                  { expiresAt: { greater_than: expires(now) } },
+                ],
+              },
+              data: { readAt: expires(now) },
+              req,
+            }),
+          )
+        break
+      }
+      case 'report': {
+        const value = requireContact()
+        const intro = introduction(value)
+        let evidence: { text: string; sentAt: string; sender: number } | undefined
+        if (
+          command.key === intro.key &&
+          !intro.own &&
+          intro.text &&
+          (!intro.expiresAt || Date.parse(intro.expiresAt) > now)
+        )
+          evidence = { text: intro.text, sentAt: intro.sentAt, sender: idOf(value.initiator) }
+        else {
+          const message = (
+            await payload.find({
+              collection: 'member-messages',
+              where: {
+                and: [
+                  { key: { equals: command.key } },
+                  { contact: { equals: value.id } },
+                  { recipient: { equals: actor } },
+                  { expiresAt: { greater_than: expires(now) } },
+                ],
+              },
+              depth: 0,
+              limit: 1,
+              req,
+            })
+          ).docs[0]
+          if (message)
+            evidence = { text: message.text, sentAt: message.sentAt, sender: idOf(message.sender) }
+        }
+        if (!evidence) throw unavailable()
+        const reportKey = `${actor}:${command.key}`
+        const existing = await payload.count({
+          collection: 'member-message-reports',
+          where: { key: { equals: reportKey } },
+          req,
+        })
+        if (!existing.totalDocs)
+          await payload.create({
+            collection: 'member-message-reports',
+            data: {
+              ...evidence,
+              key: reportKey,
+              reporter: actor,
+              reason: command.reason,
+              expiresAt: expires(now + 30 * MEMBER_DAY_MS),
+            },
+            req,
+          })
+        break
+      }
+      case 'prune':
+        throw new APIError('forbidden', 403)
+    }
+    const result = memberReplySchema.parse(reply)
+    await payload.db.commitTransaction(transaction)
+    return result
+  } catch (error) {
+    await payload.db.rollbackTransaction(transaction)
+    throw error
+  } finally {
+    req.transactionID = undefined
+  }
+}
+
+export const memberActionsEndpoint: Endpoint = {
+  path: '/member-actions',
+  method: 'post',
+  handler: async (req) => {
+    if (req.user?.role !== 'service') return Response.json({ error: 'forbidden' }, { status: 403 })
+    try {
+      const body = z
+        .object({ actor: z.number().int().positive().optional(), command: memberCommandSchema })
+        .safeParse(await req.json?.())
+      if (!body.success) return Response.json({ error: 'invalid_member_request' }, { status: 400 })
+      if (body.data.command.action === 'prune') {
+        const now = Date.now()
+        checkBulk(
+          await req.payload.delete({
+            collection: 'member-messages',
+            where: { expiresAt: { less_than_equal: expires(now) } },
+            req,
+          }),
+        )
+        checkBulk(
+          await req.payload.delete({
+            collection: 'member-message-reports',
+            where: { expiresAt: { less_than_equal: expires(now) } },
+            req,
+          }),
+        )
+        checkBulk(
+          await req.payload.delete({
+            collection: 'member-introductions',
+            where: { sentAt: { less_than_equal: expires(now - 2 * MEMBER_DAY_MS) } },
+            req,
+          }),
+        )
+        checkBulk(
+          await req.payload.update({
+            collection: 'member-contacts',
+            where: {
+              and: [
+                { introductionExpiresAt: { less_than_equal: expires(now) } },
+                { introduction: { exists: true } },
+              ],
+            },
+            data: { introduction: null },
+            req,
+          }),
+        )
+        return Response.json({ kind: 'ok', now })
+      }
+      if (!body.data.actor) return Response.json({ error: 'invalid_token' }, { status: 401 })
+      return Response.json(await perform(req, body.data.actor, body.data.command))
+    } catch (error) {
+      if (error instanceof APIError)
+        return Response.json({ error: error.message }, { status: error.status })
+      req.payload.logger.error({ err: error }, 'Member request failed')
+      return Response.json({ error: 'unavailable' }, { status: 503 })
+    }
+  },
+}

@@ -1,0 +1,96 @@
+import type { Access, CollectionConfig, Field } from 'payload'
+
+const service: Access = ({ req }) => req.user?.role === 'service'
+
+const member = (name: string): Field => ({
+  name,
+  type: 'relationship',
+  relationTo: 'users',
+  required: true,
+  index: true,
+})
+
+const privateCollection = (slug: string, fields: Field[]): CollectionConfig => ({
+  slug,
+  admin: { hidden: true },
+  access: { read: service, create: service, update: service, delete: service },
+  fields,
+})
+
+export const MemberFollows = privateCollection('member-follows', [
+  { name: 'key', type: 'text', required: true, unique: true },
+  member('owner'),
+  member('target'),
+])
+
+export const MemberIntroductions = privateCollection('member-introductions', [
+  member('sender'),
+  { name: 'sentAt', type: 'date', required: true, index: true },
+])
+
+export const MemberContacts = privateCollection('member-contacts', [
+  { name: 'key', type: 'text', required: true, unique: true },
+  member('first'),
+  member('second'),
+  member('initiator'),
+  {
+    name: 'state',
+    type: 'select',
+    required: true,
+    options: ['pending', 'accepted', 'declined'],
+  },
+  { name: 'introduction', type: 'textarea', maxLength: 500 },
+  { name: 'introducedAt', type: 'date', index: true },
+  { name: 'acceptedAt', type: 'date' },
+  { name: 'introductionExpiresAt', type: 'date', index: true },
+  { name: 'blockedBy', type: 'relationship', relationTo: 'users', hasMany: true },
+])
+
+export const MemberMessages = privateCollection('member-messages', [
+  { name: 'key', type: 'text', required: true, unique: true },
+  {
+    name: 'contact',
+    type: 'relationship',
+    relationTo: 'member-contacts',
+    required: true,
+    index: true,
+  },
+  member('sender'),
+  member('recipient'),
+  { name: 'text', type: 'textarea', required: true, maxLength: 2000 },
+  { name: 'sentAt', type: 'date', required: true },
+  { name: 'expiresAt', type: 'date', required: true, index: true },
+  { name: 'readAt', type: 'date' },
+])
+
+export const MemberMessageReports: CollectionConfig = {
+  ...privateCollection('member-message-reports', [
+    { name: 'key', type: 'text', required: true, unique: true },
+    { name: 'reporter', type: 'number', required: true },
+    { name: 'sender', type: 'number', required: true },
+    { name: 'text', type: 'textarea', required: true, maxLength: 2000 },
+    { name: 'sentAt', type: 'date', required: true },
+    {
+      name: 'reason',
+      type: 'select',
+      required: true,
+      options: ['spam', 'harassment', 'sexual', 'illegal', 'other'],
+    },
+    { name: 'expiresAt', type: 'date', required: true, index: true },
+  ]),
+  admin: {
+    useAsTitle: 'reason',
+    description: 'Only message evidence explicitly submitted by a recipient. Retained for 30 days.',
+  },
+  access: {
+    read: ({ req }) =>
+      req.user?.role === 'service'
+        ? true
+        : req.user?.role === 'super-admin'
+          ? { expiresAt: { greater_than: new Date().toISOString() } }
+          : false,
+    create: service,
+    update: service,
+    delete: service,
+  },
+}

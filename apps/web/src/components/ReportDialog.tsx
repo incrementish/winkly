@@ -18,6 +18,7 @@ export function ReportDialog({
   nickname,
   onSubmit,
   onCancel,
+  disclosure,
 }: {
   // Whether it is shown; it is left in the page while it fades out.
   open: boolean;
@@ -25,6 +26,7 @@ export function ReportDialog({
   nickname: string;
   onSubmit: (reason: ReportReason) => Promise<ActionResult>;
   onCancel: () => void;
+  disclosure?: string;
 }) {
   const { t } = useTranslation();
   const [reason, setReason] = useState<ReportReason>("other");
@@ -51,6 +53,9 @@ export function ReportDialog({
           <p className="text-sm text-neutral-300">
             {t("report.intro", { name: nickname })}
           </p>
+          {disclosure && (
+            <p className="text-sm text-neutral-300">{disclosure}</p>
+          )}
           <fieldset className="space-y-2">
             <legend className="mb-1 text-sm font-medium">
               {t("report.reasonLabel")}

@@ -1,0 +1,123 @@
+import { z } from "zod";
+
+export const MEMBER_INTRODUCTION_LIMIT = 500;
+export const MEMBER_MESSAGE_LIMIT = 2000;
+export const MEMBER_DAY_MS = 24 * 60 * 60 * 1000;
+
+const target = z.union([
+  z.number().int().positive(),
+  z.string().regex(/^(self|m-[a-f0-9]{32})$/),
+]);
+const text = (maximum) => z.string().trim().min(1).max(maximum);
+const page = z.number().int().min(1).max(10000).default(1);
+export const memberCommandSchema = z.discriminatedUnion("action", [
+  z.object({
+    action: z.enum([
+      "profile",
+      "follow",
+      "unfollow",
+      "accept",
+      "decline",
+      "reopen",
+      "block",
+      "unblock",
+    ]),
+    target,
+  }),
+  z.object({
+    action: z.literal("read"),
+    target,
+    keys: z.array(z.string().min(1).max(100)).max(51),
+  }),
+  z.object({
+    action: z.literal("list"),
+    direction: z.enum(["following", "followers"]),
+    page,
+  }),
+  z.object({ action: z.literal("conversation"), target, page }),
+  z.object({
+    action: z.literal("introduction"),
+    target,
+    text: text(MEMBER_INTRODUCTION_LIMIT),
+  }),
+  z.object({
+    action: z.literal("send"),
+    target,
+    text: text(MEMBER_MESSAGE_LIMIT),
+    key: z.string().uuid(),
+  }),
+  z.object({
+    action: z.literal("report"),
+    target,
+    key: z.string().min(1).max(100),
+    reason: z.enum(["spam", "harassment", "sexual", "illegal", "other"]),
+  }),
+  z.object({ action: z.literal("inbox"), page }),
+  z.object({ action: z.literal("unread") }),
+  z.object({ action: z.literal("prune") }),
+  z.object({
+    action: z.literal("save-profile"),
+    bio: z.string().trim().max(500),
+    interests: z.array(text(40)).max(10),
+    languages: z.array(text(40)).max(10),
+    cityRegion: z.string().trim().max(80),
+  }),
+]);
+export const memberProfileSchema = z.object({
+  id: z.string().min(1),
+  nickname: z.string().min(1),
+  avatar: z.string().nullable(),
+  picture: z.string().nullable(),
+  age: z.number().nullable(),
+  bio: z.string(),
+  interests: z.array(z.string()),
+  languages: z.array(z.string()),
+  cityRegion: z.string(),
+  following: z.number().int().nonnegative(),
+  followers: z.number().int().nonnegative(),
+  owner: z.boolean(),
+  followed: z.boolean(),
+  blocked: z.boolean(),
+  canReopen: z.boolean(),
+  contact: z.enum(["none", "incoming", "accepted", "unavailable"]),
+});
+const message = z.object({
+  key: z.string(),
+  text: z.string(),
+  own: z.boolean(),
+  sentAt: z.string().datetime(),
+  expiresAt: z.string().datetime().nullable(),
+});
+export const memberReplySchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("ok"), now: z.number() }),
+  z.object({
+    kind: z.literal("unread"),
+    count: z.number().int().nonnegative(),
+    now: z.number(),
+  }),
+  z.object({
+    kind: z.literal("profile"),
+    profile: memberProfileSchema,
+    now: z.number(),
+  }),
+  z.object({
+    kind: z.literal("list"),
+    profiles: z.array(memberProfileSchema),
+    nextPage: z.boolean(),
+    now: z.number(),
+  }),
+  z.object({
+    kind: z.literal("inbox"),
+    requests: z.array(z.object({ profile: memberProfileSchema, message })),
+    conversations: z.array(memberProfileSchema),
+    nextPage: z.boolean(),
+    now: z.number(),
+  }),
+  z.object({
+    kind: z.literal("conversation"),
+    profile: memberProfileSchema,
+    messages: z.array(message),
+    nextPage: z.boolean(),
+    now: z.number(),
+  }),
+]);

@@ -1108,6 +1108,8 @@ export function createSocketServer(
         return reply({ ok: false, error: "invalid_recipient" });
       if (!toGuestId && !data.roomSlug)
         return reply({ ok: false, error: "not_in_room" });
+      if (data.role === "member" && toGuestId?.startsWith("m-"))
+        return reply({ ok: false, error: "member_inbox_required" });
       const now = Date.now();
       const limit = slidingWindow(typingTimes, now, 5000, 8);
       typingTimes = limit.recent;
@@ -1242,6 +1244,9 @@ export function createSocketServer(
 
       if (!toGuestId || toGuestId === data.guestId) {
         return reply({ ok: false, error: "invalid_recipient" });
+      }
+      if (data.role === "member" && toGuestId.startsWith("m-")) {
+        return reply({ ok: false, error: "member_inbox_required" });
       }
 
       const text = messageText(payload);
@@ -1382,7 +1387,7 @@ export function createSocketServer(
       fakeReplies.set(who.guestId, { notice, timer });
     }
 
-    // Direct messages are not stored, so there is nothing to keep a reaction in: it is passed on to both people, whose
+    // Live guest-involving direct messages are not stored: reactions are passed on to both people, whose
     // clients each apply it to their own copy of the message.
     socket.on("dm:react", async (payload: unknown, ack?: Ack) => {
       const reply = ackOf(ack);
@@ -1401,6 +1406,10 @@ export function createSocketServer(
       const messageId = stringField(payload, "messageId");
       const emoji = stringField(payload, "emoji");
       const on = (payload as Record<string, unknown> | null | undefined)?.on;
+
+      if (data.role === "member" && toGuestId.startsWith("m-")) {
+        return reply({ ok: false, error: "member_inbox_required" });
+      }
 
       if (
         !isReactionEmoji(emoji) ||

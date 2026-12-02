@@ -1,7 +1,7 @@
 import type { LegalTexts } from './types'
 
 export const en: LegalTexts = {
-  updated: 'Version of 25 October 2026',
+  updated: 'Version of 2 December 2026',
   terms: {
     title: 'Terms of use',
     sections: [
@@ -42,7 +42,7 @@ export const en: LegalTexts = {
         heading: 'What you write',
         paragraphs: [
           'You are responsible for what you write. A message in a public room can be read by everybody in the room, and by those who join in the next hour or so. Others can copy it or take a screenshot.',
-          'A private message passes through our server and is not stored there, but the person you write to can still copy it.',
+          'Live private messages involving guests pass through our server without server storage. Member-to-member messages use a stored inbox, even when the recipient is offline: one introduction requires their acceptance before further messages. Recipients can copy or screenshot any message.',
           'Do not share personal information such as your real name, address or phone number. We do not read messages as a routine, but we may look at what has been reported.',
         ],
       },
@@ -87,7 +87,10 @@ export const en: LegalTexts = {
         items: [
           'Your nickname, avatar picture, gender and any birth date or age you provide. Your public profile and age are shown to others; your full birth date and login username are not. A birth date is used to calculate your age.',
           'Messages in public rooms and their reactions. A bounded recent history is kept in Redis so people who join can catch up; older messages are trimmed and the history expires one hour after the room’s last message by default. Reported messages may be retained separately as described below.',
-          'Private messages. They are passed on to the other person and are not stored on the server. They stay in your browser tab until you close it.',
+          'Live private messages involving guests are relayed without server storage and stay in your browser tab until you close it.',
+          'Member profiles include optional bio, interests, languages and city or region and are visible only to signed-in members. Follow counts are visible to other members; only the owner sees either list. Follows, blocks and contact permissions are stored with accounts.',
+          'Member introductions stay until accepted or declined. After acceptance they expire in 24 hours. Follow-up messages expire 24 hours after sending, read or unread. Expiry does not remove contact permissions; a minimal declined-contact record prevents repeat introductions. Introduction quota records are retained for up to 48 hours.',
+          'Reported member messages: only the selected message, sender and reporter account identifiers, sending time and reason are retained separately for 30 days for authorized moderation, including after message expiry or account deletion. Unreported inbox content is not available to moderators.',
           'A hash of your IP address: a scrambled value made with a secret key, which we use to limit connections, to enforce bans and to count reports. It is kept with your messages for about an hour, and in a ban for as long as the ban lasts. We cannot turn it back into your address.',
           'Your IP address itself, while you are connected. It may also appear in the server’s technical logs (for example in connection errors). The logs are rotated automatically and used only to keep the service running.',
           'Reports. When a message is reported we keep a copy (the text, the nickname, the hash of the sender’s address and the reasons given) for at most 90 days, so that it can be reviewed.',
@@ -118,7 +121,7 @@ export const en: LegalTexts = {
       {
         heading: 'Who else handles data',
         paragraphs: [
-          'We use Cloudflare for website hosting, database backups in R2 and Turnstile when enabled, and Oracle Cloud for the server in Frankfurt, Germany. Backups contain accounts, preferences, rooms, bans, reports and legal text, but not Redis room history or private messages. GIPHY and YouTube are described above.',
+          'We use Cloudflare for website hosting, database backups in R2 and Turnstile when enabled, and Oracle Cloud for the server in Frankfurt, Germany. Backups contain accounts, member profiles, follows, blocks, stored inbox content, rooms, bans, reports and legal text, but not Redis room history or relayed guest private messages. Backups expire after 30 days; in-product message expiry does not immediately erase backup copies. Restored inbox data is still filtered by its original expiry. GIPHY and YouTube are described above.',
           'If you connect an account, Google, Facebook or Discord learn that you use Chatter, and what they tell us about you is described above. See their own privacy policies.',
           'We do not sell data and do not use it for advertising. We pass data to the authorities when the law requires it.',
         ],
@@ -136,6 +139,7 @@ export const en: LegalTexts = {
           'A ban: until it runs out or is lifted.',
           'A report: at most 90 days.',
           'An account: until you delete it in your profile, or ask us to.',
+          'Member inbox content: pending introductions until decided; accepted introductions 24 hours after acceptance; follow-ups 24 hours after sending. Expired content is hidden immediately and database cleanup runs every five minutes. Follows, blocks and minimal contact permissions remain until account deletion. Reported member evidence remains separately for at most 30 days.',
           'Database backups: 30 days.',
           'Technical logs: until they are rotated out.',
           'Browser local storage: until removed or cleared by the app; session storage: until the tab closes, with draft entries also expiring after eight hours.',
