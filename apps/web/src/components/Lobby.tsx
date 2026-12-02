@@ -164,7 +164,7 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
       aria-labelledby="lobby-heading"
       className="flex flex-1 flex-col gap-12"
     >
-      <header className="lobby-hero site-overlay">
+      <div className="lobby-hero site-overlay">
         <div className="lobby-hero-content">
           <div className="relative z-10 flex max-w-3xl flex-col gap-2">
             <h2 className="lobby-hero-title text-white">
@@ -221,9 +221,9 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
             </div>
           </div>
         </div>
-      </header>
+      </div>
 
-      <div className="lobby-rooms mx-auto flex w-full flex-col gap-4">
+      <div className="lobby-rooms mx-auto flex w-full flex-1 flex-col gap-4">
         <div className="space-y-3">
           <h2 id="lobby-heading" className="text-xl font-semibold">
             {t("lobby.heading")}
@@ -251,15 +251,15 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
                 <li
                   key={room.id}
                   style={roomVars(room.slug)}
-                  className="lobby-room-card group relative flex items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--room-accent)_40%,var(--color-neutral-700))] bg-(--room-card)/85 p-4 shadow-[0_12px_30px_#00000022] backdrop-blur-xl transition duration-200 focus-within:-translate-y-0.5 focus-within:border-(--room-accent) focus-within:shadow-[0_18px_40px_#00000050] hover:-translate-y-0.5 hover:border-(--room-accent) hover:shadow-[0_18px_40px_#00000050]"
+                  className="lobby-room-card group relative flex items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--room-accent)_40%,var(--color-neutral-700))] bg-(--room-card)/85 p-4 shadow-[0_12px_30px_#00000022] backdrop-blur-xl transition duration-200 focus-within:border-(--room-accent) focus-within:shadow-[0_18px_40px_#00000050] hover:border-(--room-accent) hover:shadow-[0_18px_40px_#00000050]"
                 >
-                  <div>
+                  <div className="min-w-0">
                     <h3 className="flex items-center gap-2 font-medium">
                       <RoomIcon slug={room.slug} />
                       {room.name}
                     </h3>
                     {room.description && (
-                      <p className="text-sm text-neutral-400">
+                      <p className="mt-1 text-sm text-neutral-400">
                         {room.description}
                       </p>
                     )}
@@ -283,10 +283,12 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
                       </p>
                     )}
                   </div>
-                  <ChevronRight
+                  <span
                     aria-hidden="true"
-                    className="h-5 w-5 shrink-0 text-neutral-500 transition group-hover:translate-x-0.5 group-hover:text-(--room-accent)"
-                  />
+                    className="grid aspect-square shrink-0 self-stretch place-items-center text-neutral-500"
+                  >
+                    <ChevronRight className="size-8 transition group-hover:text-(--room-accent) group-focus-within:text-(--room-accent) motion-safe:group-hover:translate-x-1 motion-safe:group-focus-within:translate-x-1" />
+                  </span>
                   {/* Over the whole card, so that all of it is the way in. */}
                   <button
                     type="button"

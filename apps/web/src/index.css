@@ -133,7 +133,14 @@ html:has([data-room-search] input:focus) {
   }
 
   .control-command {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-sm;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border-radius: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
     min-height: var(--control-height);
   }
 
@@ -592,42 +599,42 @@ html:has([data-room-search] input:focus) {
   --lobby-x: 0px;
   --lobby-y: -96px;
   --lobby-pulse-x: 0px;
-  --lobby-pulse-y: 4px;
+  --lobby-pulse-y: 12px;
 }
 
 .lobby-decor-gaming {
   --lobby-x: 83px;
   --lobby-y: -48px;
-  --lobby-pulse-x: -3.5px;
-  --lobby-pulse-y: 2px;
+  --lobby-pulse-x: -10.4px;
+  --lobby-pulse-y: 6px;
 }
 
 .lobby-decor-music {
   --lobby-x: 83px;
   --lobby-y: 48px;
-  --lobby-pulse-x: -3.5px;
-  --lobby-pulse-y: -2px;
+  --lobby-pulse-x: -10.4px;
+  --lobby-pulse-y: -6px;
 }
 
 .lobby-decor-tech {
   --lobby-x: 0px;
   --lobby-y: 96px;
   --lobby-pulse-x: 0px;
-  --lobby-pulse-y: -4px;
+  --lobby-pulse-y: -12px;
 }
 
 .lobby-decor-general {
   --lobby-x: -83px;
   --lobby-y: 48px;
-  --lobby-pulse-x: 3.5px;
-  --lobby-pulse-y: -2px;
+  --lobby-pulse-x: 10.4px;
+  --lobby-pulse-y: -6px;
 }
 
 .lobby-decor-random {
   --lobby-x: -83px;
   --lobby-y: -48px;
-  --lobby-pulse-x: 3.5px;
-  --lobby-pulse-y: 2px;
+  --lobby-pulse-x: 10.4px;
+  --lobby-pulse-y: 6px;
 }
 
 @keyframes lobby-icon-pulse {
@@ -635,7 +642,10 @@ html:has([data-room-search] input:focus) {
   100% {
     translate: 0 0;
   }
-  50% {
+  25% {
+    translate: calc(0px - var(--lobby-pulse-x)) calc(0px - var(--lobby-pulse-y));
+  }
+  75% {
     translate: var(--lobby-pulse-x) var(--lobby-pulse-y);
   }
 }

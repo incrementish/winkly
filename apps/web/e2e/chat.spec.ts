@@ -195,7 +195,7 @@ async function openMessageSearch(page: Page) {
   return field;
 }
 
-async function expectPickerAligned(page: Page) {
+async function waitForLayoutAnimations(page: Page) {
   await page.evaluate(() =>
     Promise.allSettled(
       document
@@ -211,6 +211,10 @@ async function expectPickerAligned(page: Page) {
         .map((animation) => animation.finished),
     ),
   );
+}
+
+async function expectPickerAligned(page: Page) {
+  await waitForLayoutAnimations(page);
   const toggle = page.getByRole("button", {
     name: "Add attachments",
     exact: true,
@@ -462,13 +466,7 @@ test("joining as a guest opens long room history at the bottom", async ({
       await expect(
         guest.getByRole("log").getByText("History line 28", { exact: false }),
       ).toBeVisible();
-      await guest.evaluate(async () => {
-        await Promise.all(
-          document
-            .getAnimations()
-            .map((animation) => animation.finished.catch(() => undefined)),
-        );
-      });
+      await waitForLayoutAnimations(guest);
       expect(
         await guest.evaluate(
           () =>
@@ -1580,11 +1578,7 @@ test("touch composers offer GIFs and YouTube from a left-hand plus button", asyn
     "content",
     /interactive-widget=resizes-content/,
   );
-  await guest.evaluate(() =>
-    Promise.allSettled(
-      document.getAnimations().map((animation) => animation.finished),
-    ),
-  );
+  await waitForLayoutAnimations(guest);
   const pickerButton = guest.getByRole("button", { name: "Add attachments" });
   const box = guest.getByRole("textbox", { name: "Message", exact: true });
   await expect(box).not.toBeFocused();
@@ -1680,11 +1674,7 @@ test("viewport resizing keeps a pinned chat at the bottom without moving a reade
     await expect(
       guest.getByRole("log").getByText("Row75", { exact: false }),
     ).toBeVisible();
-    await guest.evaluate(() =>
-      Promise.allSettled(
-        document.getAnimations().map((animation) => animation.finished),
-      ),
-    );
+    await waitForLayoutAnimations(guest);
     const distanceFromBottom = () =>
       guest.evaluate(() => {
         const page = document.documentElement;
@@ -2125,11 +2115,7 @@ test("messages align with the composer and its divider", async ({
 
   for (const width of [390, 1280]) {
     await alice.setViewportSize({ width, height: 844 });
-    await alice.evaluate(() =>
-      Promise.allSettled(
-        document.getAnimations().map((animation) => animation.finished),
-      ),
-    );
+    await waitForLayoutAnimations(alice);
     const formBounds = await composer.boundingBox();
     const avatarBounds = await log
       .locator('li[data-side="left"]')

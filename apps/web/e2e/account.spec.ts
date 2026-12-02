@@ -224,10 +224,15 @@ test("lobby loading keeps the room heading and saved account menu stable", async
         .locator("svg")
         .boundingBox();
       expect(loader).not.toBeNull();
-      const viewportHeight = page.viewportSize()!.height;
+      const headingBounds = (await heading.boundingBox())!;
+      const roomsBounds = (await lobby.locator(".lobby-rooms").boundingBox())!;
+      const availableTop = headingBounds.y + headingBounds.height;
+      const availableBottom = roomsBounds.y + roomsBounds.height;
       expect(
-        Math.abs(loader!.y + loader!.height / 2 - viewportHeight / 2),
-      ).toBeLessThan(viewportHeight / 10);
+        Math.abs(
+          loader!.y + loader!.height / 2 - (availableTop + availableBottom) / 2,
+        ),
+      ).toBeLessThan(16);
       const before = {
         heading: (await heading.boundingBox())!,
         intro: (await intro.boundingBox())!,

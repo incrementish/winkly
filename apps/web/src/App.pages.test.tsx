@@ -23,6 +23,7 @@ describe("the pages of the site", () => {
   it("shows six same-sized room icons around the site mark", async () => {
     setup();
     await screen.findByRole("heading", { name: "Public rooms" });
+    expect(screen.getAllByRole("banner")).toHaveLength(1);
 
     const hero = document.querySelector(".lobby-hero");
     if (!hero) throw new Error("The lobby hero should be visible");
