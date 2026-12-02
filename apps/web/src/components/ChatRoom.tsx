@@ -6,8 +6,24 @@ import {
   useRef,
   useState,
   type SubmitEvent,
+  type ReactNode,
 } from "react";
-import { ArrowLeft, ArrowUpRight, Ban, Megaphone, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import {
+  Popover,
+  PopoverBackdrop,
+  PopoverButton,
+  PopoverPanel,
+} from "@headlessui/react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  Ban,
+  Megaphone,
+  PanelRight,
+  Users,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -50,6 +66,7 @@ import { MentionsProvider, type MentionsValue } from "./Mentions";
 import type { PersonMenuOptions } from "./PersonMenu";
 import { ReportDialog } from "./ReportDialog";
 import { RoomPanel } from "./RoomPanel";
+import { ReloadPopover } from "./ReloadMenu";
 import { IdentityProfile, useIdentityNames } from "./Identity";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
@@ -72,7 +89,12 @@ interface ChatRoomProps {
   roomSlug: string;
   roomName: string;
   sidebarOpen?: boolean;
-  onCloseSidebar?: () => void;
+  focusSidebar?: boolean;
+  unreadCount?: number;
+  sidebarToggleTarget?: HTMLElement | null;
+  roomsToggleTarget?: HTMLElement | null;
+  onRefreshRooms?: () => void;
+  roomsPanel?: ReactNode;
   // Absent or null means the room has no limit.
   maxMembers?: number | null;
   session: Session;
@@ -102,7 +124,12 @@ export function ChatRoom({
   roomSlug,
   roomName,
   sidebarOpen = true,
-  onCloseSidebar,
+  focusSidebar = false,
+  unreadCount = 0,
+  sidebarToggleTarget,
+  roomsToggleTarget,
+  onRefreshRooms,
+  roomsPanel,
   maxMembers,
   session,
   ownGuestIds,
@@ -124,6 +151,18 @@ export function ChatRoom({
   idleDeadline,
 }: ChatRoomProps) {
   const { t } = useTranslation();
+  const [keyboardPanel, setKeyboardPanel] = useState(false);
+  const roomsButton = useRef<HTMLButtonElement>(null);
+  const desktopPanel = useRef<HTMLElement>(null);
+  const previousSidebarOpen = useRef(sidebarOpen);
+  useEffect(() => {
+    if (sidebarOpen && !previousSidebarOpen.current && focusSidebar) {
+      desktopPanel.current
+        ?.querySelector<HTMLInputElement>("input")
+        ?.focus({ preventScroll: true });
+    }
+    previousSidebarOpen.current = sidebarOpen;
+  }, [sidebarOpen, focusSidebar]);
   const names = useIdentityNames();
   const draftKey = `composer:${roomSlug}:public`;
   const [replyTo, setReplyTo] = useState<Partner | null>(() => {
@@ -473,16 +512,45 @@ export function ChatRoom({
     [members, session.guestId, direct.blockedIds, direct.blockedByIds],
   );
 
+  function peoplePanel(close?: () => void) {
+    return (
+      <RoomPanel
+        roomSlug={roomSlug}
+        members={members}
+        maxMembers={maxMembers}
+        selfGuestId={session.guestId}
+        threads={direct.threads}
+        selectedId={replyTo?.guestId ?? null}
+        onSelect={(partner) => {
+          close?.();
+          toggleRecipientStable(partner);
+        }}
+        onOpen={(partner) => {
+          close?.();
+          openConversationStable(partner);
+        }}
+        blockedIds={direct.blockedIds}
+        blockedByIds={direct.blockedByIds}
+        onSetBlocked={direct.setBlocked}
+        onSetMuted={direct.setMuted}
+      />
+    );
+  }
+
   return (
     <MentionsProvider value={mentions}>
       <section
         ref={root}
         aria-labelledby="room-heading"
         data-sidebar-open={sidebarOpen}
-        className={`@container grid flex-1 gap-4 [--room-sidebar-width:16rem] ${sidebarOpen ? "md:grid-cols-[var(--room-sidebar-width)_1fr]" : "md:grid-cols-1"}`}
+        className={`@container grid flex-1 gap-4 [--room-sidebar-width:16rem] ${
+          sidebarOpen
+            ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)]"
+            : "md:grid-cols-1"
+        }`}
       >
         <div
-          className={`flex min-w-0 flex-col md:w-full md:max-w-4xl md:justify-self-center ${sidebarOpen ? "md:col-start-2" : "md:col-start-1"}`}
+          className={`flex min-w-0 flex-col px-(--page-gutter) md:w-full md:max-w-4xl md:justify-self-center ${sidebarOpen ? "md:col-start-2" : "md:col-start-1"}`}
         >
           <div className="sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 pt-4 empty:hidden">
             {direct.active && (
@@ -927,43 +995,103 @@ export function ChatRoom({
           </div>
         </div>
 
-        {sidebarOpen && onCloseSidebar && (
-          <button
-            type="button"
-            tabIndex={-1}
-            aria-hidden="true"
-            onClick={onCloseSidebar}
-            className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40 md:hidden"
-          />
-        )}
         <aside
+          ref={desktopPanel}
           id={`room-sidebar-${roomSlug}`}
           aria-label={t("room.panel")}
           aria-hidden={!sidebarOpen}
           inert={!sidebarOpen}
-          className={`panel h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 py-4 max-md:fixed max-md:left-0 max-md:top-(--header-height) max-md:z-25 max-md:w-64 max-md:max-w-[calc(100vw-3rem)] max-md:bg-neutral-950 max-md:pl-(--page-gutter) max-md:transition-[translate,visibility] max-md:duration-200 motion-reduce:transition-none md:col-start-1 md:row-start-1 md:-mt-4 md:sticky md:top-(--header-height) ${sidebarOpen ? "max-md:translate-x-0 md:block" : "max-md:-translate-x-full max-md:invisible md:hidden"} md:self-start`}
+          className={`panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 md:col-start-1 md:row-start-1 md:-mt-4 md:sticky md:top-(--header-height) ${sidebarOpen ? "md:block" : ""} md:self-start`}
         >
-          <RoomPanel
-            roomSlug={roomSlug}
-            members={members}
-            maxMembers={maxMembers}
-            selfGuestId={session.guestId}
-            threads={direct.threads}
-            selectedId={replyTo?.guestId ?? null}
-            onSelect={(partner) => {
-              onCloseSidebar?.();
-              toggleRecipientStable(partner);
-            }}
-            onOpen={(partner) => {
-              onCloseSidebar?.();
-              openConversationStable(partner);
-            }}
-            blockedIds={direct.blockedIds}
-            blockedByIds={direct.blockedByIds}
-            onSetBlocked={direct.setBlocked}
-            onSetMuted={direct.setMuted}
-          />
+          {peoplePanel()}
         </aside>
+        {sidebarToggleTarget && (
+          <Popover className="contents">
+            {({ open, close }) => (
+              <>
+                {createPortal(
+                  <PopoverButton
+                    aria-label={`${t(open ? "room.hidePanel" : "room.showPanel")}${!open && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                    title={t(open ? "room.hidePanel" : "room.showPanel")}
+                    onPointerDown={() => setKeyboardPanel(false)}
+                    onKeyDownCapture={(event) => {
+                      if (event.key === "Enter" || event.key === " ")
+                        setKeyboardPanel(true);
+                    }}
+                    className="button-outline relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                  >
+                    <Users aria-hidden="true" className="size-5" />
+                    {!open && unreadCount > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
+                      >
+                        {unreadCount}
+                      </span>
+                    )}
+                  </PopoverButton>,
+                  sidebarToggleTarget,
+                )}
+                <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40 md:hidden" />
+                <PopoverPanel
+                  as="aside"
+                  aria-label={t("room.panel")}
+                  aria-hidden={!open}
+                  inert={!open}
+                  focus={keyboardPanel}
+                  transition={!keyboardPanel}
+                  unmount={false}
+                  className="panel fixed left-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:-translate-x-full motion-reduce:transition-none md:hidden"
+                >
+                  {peoplePanel(close)}
+                </PopoverPanel>
+              </>
+            )}
+          </Popover>
+        )}
+        {roomsPanel && roomsToggleTarget && (
+          <ReloadPopover name="rooms" className="contents" button={roomsButton}>
+            {({ open }) => (
+              <>
+                {createPortal(
+                  <PopoverButton
+                    ref={roomsButton}
+                    aria-label={t(open ? "room.hideRooms" : "room.showRooms")}
+                    title={t(open ? "room.hideRooms" : "room.showRooms")}
+                    onClick={() => {
+                      if (!open) onRefreshRooms?.();
+                    }}
+                    onPointerDown={() => setKeyboardPanel(false)}
+                    onKeyDownCapture={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        setKeyboardPanel(true);
+                        if (!open) onRefreshRooms?.();
+                      }
+                    }}
+                    className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                  >
+                    <PanelRight aria-hidden="true" className="size-5" />
+                  </PopoverButton>,
+                  roomsToggleTarget,
+                )}
+                <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40" />
+                <PopoverPanel
+                  as="aside"
+                  id={`room-navigation-${roomSlug}`}
+                  aria-label={t("lobby.heading")}
+                  aria-hidden={!open}
+                  inert={!open}
+                  focus={keyboardPanel}
+                  transition={!keyboardPanel}
+                  unmount={false}
+                  className="panel fixed right-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:translate-x-full motion-reduce:transition-none"
+                >
+                  {roomsPanel}
+                </PopoverPanel>
+              </>
+            )}
+          </ReloadPopover>
+        )}
       </section>
       {shownReport && (
         <ReportDialog

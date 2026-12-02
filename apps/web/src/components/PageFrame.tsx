@@ -111,7 +111,7 @@ export function PageFrame({
         className={`relative flex w-full flex-1 flex-col overflow-x-clip ${flush ? "" : "pb-8"}`}
       >
         <div
-          className={`relative mx-auto flex w-full flex-1 flex-col gap-4 px-(--page-gutter) ${lobby ? "pt-0" : "pt-4"} ${wide || lobby ? "max-w-none" : "max-w-5xl"}`}
+          className={`relative mx-auto flex w-full flex-1 flex-col gap-4 ${wide ? "px-0" : "px-(--page-gutter)"} ${lobby ? "pt-0" : "pt-4"} ${wide || lobby ? "max-w-none" : "max-w-5xl"}`}
         >
           {children}
         </div>

@@ -56,7 +56,7 @@ import { useSettingsErrorToast } from "./useSettingsErrorToast";
 import { ModeratorDialog, ModeratorForm } from "./components/ModeratorDialog";
 import { PageFrame } from "./components/PageFrame";
 import { ProfileDialog, type ProfileSubject } from "./components/ProfileDialog";
-import { RoomSwitcher } from "./components/RoomSwitcher";
+import { RoomHeading, RoomNavigation } from "./components/RoomSwitcher";
 import { QueueDialog } from "./components/QueueDialog";
 import { RoomSearch } from "./components/RoomSearch";
 import { IdentityProvider } from "./components/Identity";
@@ -207,30 +207,13 @@ export function App({
   const {
     open: sidebarOpen,
     change: setSidebarOpen,
-    closeMobile: closeMobileSidebar,
     mobile: mobileSidebar,
   } = useSidebarPreference(soundToken);
-  const sidebarToggle = useRef<HTMLButtonElement>(null);
-  function dismissSidebar() {
-    if (!mobileSidebar) return;
-    closeMobileSidebar();
-    sidebarToggle.current?.focus({ preventScroll: true });
-  }
-  const dismissSidebarOnEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
-    event.preventDefault();
-    dismissSidebar();
-  });
-  const resetMobileSidebar = useEffectEvent(() => closeMobileSidebar());
-  useEffect(() => {
-    resetMobileSidebar();
-  }, [chat.roomSlug]);
-  useEffect(() => {
-    if (!mobileSidebar || !sidebarOpen) return;
-    document.addEventListener("keydown", dismissSidebarOnEscape);
-    return () =>
-      document.removeEventListener("keydown", dismissSidebarOnEscape);
-  }, [mobileSidebar, sidebarOpen]);
+  const [sidebarToggleTarget, setSidebarToggleTarget] =
+    useState<HTMLSpanElement | null>(null);
+  const [roomsToggleTarget, setRoomsToggleTarget] =
+    useState<HTMLSpanElement | null>(null);
+  const [focusSidebar, setFocusSidebar] = useState(false);
   const notificationSound = soundPreferences.value;
   const soundEnabled = NOTIFICATION_KINDS.some(
     (kind) => notificationChannel(notificationSound, kind).enabled,
@@ -1071,46 +1054,45 @@ export function App({
                 {chat.roomSlug && chat.session ? (
                   <div className="flex min-w-0 max-w-[calc(100%-8rem)] items-center gap-1 sm:max-w-[35%]">
                     <h1 className="sr-only">{t("app.title")}</h1>
-                    <button
-                      ref={sidebarToggle}
-                      type="button"
-                      aria-label={`${t(sidebarOpen ? "room.hidePanel" : "room.showPanel")}${!sidebarOpen && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
-                      title={t(
-                        sidebarOpen ? "room.hidePanel" : "room.showPanel",
-                      )}
-                      aria-expanded={sidebarOpen}
-                      aria-controls={`room-sidebar-${chat.roomSlug}`}
-                      onClick={() => setSidebarOpen(!sidebarOpen)}
-                      className="button-outline relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
-                    >
-                      <Users aria-hidden="true" className="size-5" />
-                      {!sidebarOpen && unreadCount > 0 && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
-                        >
-                          {unreadCount}
-                        </span>
-                      )}
-                    </button>
-                    <RoomSwitcher
-                      // The room you are in is counted from who is in it now, which is newer than the list.
-                      rooms={knownRooms.map((room) =>
-                        room.slug === chat.roomSlug
-                          ? {
-                              ...room,
-                              memberCount: chat.members.filter(
-                                (member) => member.role !== "moderator",
-                              ).length,
-                            }
-                          : room,
-                      )}
+                    {!mobileSidebar && (
+                      <button
+                        type="button"
+                        aria-label={`${t(sidebarOpen ? "room.hidePanel" : "room.showPanel")}${!sidebarOpen && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                        title={t(
+                          sidebarOpen ? "room.hidePanel" : "room.showPanel",
+                        )}
+                        aria-expanded={sidebarOpen}
+                        aria-controls={`room-sidebar-${chat.roomSlug}`}
+                        onClick={(event) => {
+                          setFocusSidebar(event.detail === 0);
+                          setSidebarOpen(!sidebarOpen);
+                        }}
+                        className="button-outline relative hidden size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400 md:inline-flex"
+                      >
+                        <Users aria-hidden="true" className="size-5" />
+                        {!sidebarOpen && unreadCount > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
+                          >
+                            {unreadCount}
+                          </span>
+                        )}
+                      </button>
+                    )}
+                    {mobileSidebar && (
+                      <span
+                        ref={setSidebarToggleTarget}
+                        className="inline-flex shrink-0 md:hidden"
+                      />
+                    )}
+                    <span
+                      aria-hidden="true"
+                      className="ml-1 h-5 w-px shrink-0 bg-neutral-700"
+                    />
+                    <RoomHeading
                       slug={chat.roomSlug}
                       name={currentRoom?.name ?? chat.roomSlug}
-                      disabled={chat.status !== "connected"}
-                      onSelect={(room) => void handleSelect(room)}
-                      onLeave={() => void chat.leaveRoom()}
-                      onOpen={refreshRooms}
                     />
                   </div>
                 ) : page ? (
@@ -1203,6 +1185,12 @@ export function App({
                       }
                     />
                     {!chat.queue && adminTools}
+                    {chat.roomSlug && chat.session && (
+                      <span
+                        ref={setRoomsToggleTarget}
+                        className="inline-flex shrink-0"
+                      />
+                    )}
                   </div>
                 </div>
               </>
@@ -1243,7 +1231,32 @@ export function App({
                   roomSlug={chat.roomSlug}
                   roomName={currentRoom?.name ?? chat.roomSlug}
                   sidebarOpen={sidebarOpen}
-                  onCloseSidebar={dismissSidebar}
+                  focusSidebar={focusSidebar}
+                  unreadCount={unreadCount}
+                  sidebarToggleTarget={sidebarToggleTarget}
+                  roomsToggleTarget={roomsToggleTarget}
+                  onRefreshRooms={refreshRooms}
+                  roomsPanel={
+                    <RoomNavigation
+                      rooms={knownRooms.map((room) =>
+                        room.slug === chat.roomSlug
+                          ? {
+                              ...room,
+                              memberCount: chat.members.filter(
+                                (member) => member.role !== "moderator",
+                              ).length,
+                            }
+                          : room,
+                      )}
+                      slug={chat.roomSlug}
+                      disabled={chat.status !== "connected"}
+                      onSelect={(room) => {
+                        reloadUi.closeMenu("rooms");
+                        void handleSelect(room);
+                      }}
+                      onLeave={() => void chat.leaveRoom()}
+                    />
+                  }
                   maxMembers={currentRoom?.maxMembers}
                   session={chat.session}
                   ownGuestIds={chat.ownGuestIds}

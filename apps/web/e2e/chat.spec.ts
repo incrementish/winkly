@@ -177,8 +177,10 @@ async function send(page: Page, text: string, recipient?: string) {
 }
 
 async function leaveRoom(page: Page) {
-  await page.locator("#room-heading").getByRole("button").click();
-  await page.getByRole("menuitem", { name: "Leave room", exact: true }).click();
+  const toggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true")
+    await toggle.click();
+  await page.getByRole("button", { name: "Leave room", exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Public rooms" }),
   ).toBeVisible();
@@ -212,6 +214,194 @@ async function waitForLayoutAnimations(page: Page) {
     ),
   );
 }
+
+test("room navigation overlays without resizing chat and mobile panels are mutually exclusive", async ({
+  browser,
+}) => {
+  const page = await newGuest(browser);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await enterRoom(page, LOUNGE.name, "Panel Guest");
+  const people = page.getByRole("complementary", {
+    name: "People and direct messages",
+  });
+  const rooms = page.getByRole("complementary", { name: "Public rooms" });
+  const roomToggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
+  const peopleToggle = page.getByRole("button", {
+    name: /^(Show|Hide) sidebar/,
+  });
+  const composer = page.locator("form[data-composer]");
+  const initialComposerBounds = (await composer.boundingBox())!;
+  await roomToggle.click();
+  await expect(people).toBeVisible();
+  await expect(rooms).toBeVisible();
+  await waitForLayoutAnimations(page);
+  await expect(page.locator("#room-heading button")).toHaveCount(0);
+  await expect(
+    rooms.getByRole("button", { name: "Close", exact: true }),
+  ).toHaveCount(0);
+  await expect(roomToggle.locator("svg")).toHaveCount(1);
+  expect(
+    await roomToggle.evaluate((el) => {
+      const header = el.closest("header")!;
+      return (
+        header.getBoundingClientRect().right -
+        parseFloat(getComputedStyle(header).paddingRight) -
+        el.getBoundingClientRect().right
+      );
+    }),
+  ).toBeCloseTo(0, 0);
+  const peopleBounds = (await people.boundingBox())!;
+  const roomBounds = (await rooms.boundingBox())!;
+  expect(peopleBounds.x).toBe(0);
+  expect(roomBounds.x + roomBounds.width).toBe(1280);
+  for (const panel of [people, rooms]) {
+    const padding = await panel.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [
+        style.paddingTop,
+        style.paddingRight,
+        style.paddingBottom,
+        style.paddingLeft,
+      ];
+    });
+    expect(new Set(padding).size).toBe(1);
+  }
+  const composerBounds = (await composer.boundingBox())!;
+  expect(peopleBounds.x + peopleBounds.width).toBeLessThanOrEqual(
+    composerBounds.x,
+  );
+  expect(composerBounds.x).toBe(initialComposerBounds.x);
+  expect(composerBounds.width).toBe(initialComposerBounds.width);
+  await expect(
+    rooms.getByRole("button", { name: `Join ${LOUNGE.name}` }),
+  ).toHaveAttribute("aria-current", "page");
+
+  await page.mouse.click(400, 300);
+  await expect(rooms).toBeHidden();
+  await expect(roomToggle).toBeFocused();
+  await roomToggle.click();
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(rooms).toBeVisible();
+  await roomToggle.click();
+  await expect(rooms).toBeHidden();
+  await expect(people).toBeHidden();
+  await peopleToggle.click();
+  await expect(people).toBeVisible();
+  await roomToggle.click();
+  await expect(rooms).toBeVisible();
+  await expect(people).toBeHidden();
+  await peopleToggle.click();
+  await expect(people).toBeVisible();
+  await expect(rooms).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(people).toBeHidden();
+  await expect(peopleToggle).toBeFocused();
+  await roomToggle.click();
+  await page.keyboard.press("Escape");
+  await expect(rooms).toBeHidden();
+  await expect(roomToggle).toBeFocused();
+  await roomToggle.click();
+  await page.mouse.click(10, 300);
+  await expect(rooms).toBeHidden();
+  await expect(roomToggle).toBeFocused();
+});
+
+test("keyboard opening focuses asides and tabbing out dismisses only overlays", async ({
+  browser,
+}) => {
+  async function expectUnclippedFocus(control: Locator) {
+    const outline = await control.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        visible: el.matches(":focus-visible"),
+        style: style.outlineStyle,
+        width: parseFloat(style.outlineWidth),
+        outset:
+          parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth),
+      };
+    });
+    expect(outline.visible).toBe(true);
+    expect(outline.style).toBe("solid");
+    expect(outline.width).toBeGreaterThanOrEqual(2);
+    expect(outline.outset).toBeLessThanOrEqual(0);
+  }
+
+  const page = await newGuest(browser);
+  await enterRoom(page, LOUNGE.name, "Keyboard Panels");
+  const people = page.getByRole("complementary", {
+    name: "People and direct messages",
+  });
+  const rooms = page.getByRole("complementary", { name: "Public rooms" });
+  const roomsToggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
+  const peopleToggle = page.getByRole("button", {
+    name: /^(Show|Hide) sidebar/,
+  });
+
+  for (const { width, height } of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 800 },
+    { width: 390, height: 300 },
+  ]) {
+    await page.setViewportSize({ width, height });
+    await roomsToggle.focus();
+    await roomsToggle.press("Enter");
+    const roomButtons = rooms.getByRole("button", { name: /^Join / });
+    await expect(roomButtons.first()).toBeFocused();
+    await expectUnclippedFocus(roomButtons.first());
+    await page.keyboard.press("Tab");
+    await expect(roomButtons.nth(1)).toBeFocused();
+    await expect(rooms).toBeVisible();
+    await rooms.getByRole("button", { name: "Leave room" }).focus();
+    await page.keyboard.press("Tab");
+    await expect(rooms).toBeHidden();
+    expect(
+      await page.evaluate(() =>
+        document.activeElement?.closest("aside")?.getAttribute("aria-label"),
+      ),
+    ).not.toBe("Public rooms");
+    await expect(roomsToggle).not.toBeFocused();
+
+    await roomsToggle.focus();
+    await roomsToggle.press("Space");
+    await expect(roomButtons.first()).toBeFocused();
+    await page.keyboard.press("Shift+Tab");
+    await expect(rooms).toBeHidden();
+    expect(
+      await page.evaluate(() =>
+        document.activeElement?.closest("aside")?.getAttribute("aria-label"),
+      ),
+    ).not.toBe("Public rooms");
+    await expect(roomsToggle).toBeFocused();
+
+    await roomsToggle.focus();
+    await roomsToggle.press("Enter");
+    await expect(roomButtons.first()).toBeFocused();
+    await roomsToggle.click();
+    await expect(rooms).toBeHidden();
+
+    if ((await peopleToggle.getAttribute("aria-expanded")) === "true") {
+      await peopleToggle.click();
+    }
+    await peopleToggle.focus();
+    await peopleToggle.press("Enter");
+    await expect(
+      people.getByRole("searchbox", { name: "Search people" }),
+    ).toBeFocused();
+    await expectUnclippedFocus(
+      people.getByRole("searchbox", { name: "Search people" }),
+    );
+    await page.keyboard.press("Shift+Tab");
+    if (width < 768) await expect(people).toBeHidden();
+    else await expect(people).toBeVisible();
+    expect(
+      await page.evaluate(() =>
+        document.activeElement?.closest("aside")?.getAttribute("aria-label"),
+      ),
+    ).not.toBe("People and direct messages");
+    if (width < 768) await expect(peopleToggle).toBeFocused();
+    else await expect(peopleToggle).not.toBeFocused();
+  }
+});
 
 async function expectPickerAligned(page: Page) {
   await waitForLayoutAnimations(page);
@@ -314,11 +504,11 @@ test("reload state restores menus and private drafts without history replay", as
   await profile.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(profile.getByText(nickname, { exact: true })).toBeVisible();
   await profile.getByRole("button", { name: "Close", exact: true }).click();
-  await page.locator("#room-heading").getByRole("button").click();
+  await page.getByRole("button", { name: "Show rooms" }).click();
   await expect(page).toHaveURL(/\?menu=rooms$/);
   await page.reload();
   await expect(
-    page.getByRole("menuitem", { name: "Leave room", exact: true }),
+    page.getByRole("button", { name: "Leave room", exact: true }),
   ).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(new RegExp(`/rooms/${room.slug}$`));
@@ -1135,7 +1325,9 @@ test("sidebar accordions share edge-aligned scrollbars and content gutters", asy
     .getByRole("button", { name: "Open private chat with Panel Guest" })
     .click();
   await send(writer, "A conversation for the sidebar", "Panel Guest");
-  const aside = guest.locator("aside.panel");
+  const aside = guest.getByRole("complementary", {
+    name: "People and direct messages",
+  });
   await expect(
     aside.getByRole("list", { name: "Direct messages" }),
   ).toContainText("Panel Writer");
@@ -1162,9 +1354,9 @@ test("sidebar accordions share edge-aligned scrollbars and content gutters", asy
         };
       });
       expect(layout.right).toBeCloseTo(bounds!.x + bounds!.width - 1, 0);
-      expect(layout.padding).toBe("12px");
+      expect(layout.padding).toBe("4px");
       expect(layout.scrolls).toBe(true);
-      expect(layout.gutterStart - layout.contentRight).toBeCloseTo(12, 0);
+      expect(layout.gutterStart - layout.contentRight).toBeCloseTo(4, 0);
     }
     await aside.screenshot({
       path: testInfo.outputPath(`sidebar-scrollbars-${width}.png`),
@@ -1274,11 +1466,17 @@ test("typing indicators keep private drafts private and follow the current conve
   await enterRoom(carol, room.name, "Typing Carol");
   await enterRoom(dana, otherRoom.name, "Typing Dana");
   const activity = (page: Page) =>
-    page.locator("[data-typing-indicator]:visible");
+    page.locator(".composer-surface:visible [data-typing-indicator]");
+  const bobComposer = bob.locator(".composer-surface:visible");
+  const idleComposerHeight = (await bobComposer.boundingBox())!.height;
   const aliceBox = alice.getByRole("textbox", { name: "Message", exact: true });
   await fillMessage(aliceBox, "Public draft");
   await expect(activity(bob).getByRole("status")).toHaveText(
     "Typing Alice is typing",
+  );
+  expect((await bobComposer.boundingBox())!.height).toBeCloseTo(
+    idleComposerHeight,
+    0,
   );
   await expect(activity(carol).getByRole("status")).toHaveText(
     "Typing Alice is typing",
@@ -1286,6 +1484,10 @@ test("typing indicators keep private drafts private and follow the current conve
   await expect(activity(dana)).toBeEmpty();
   await alice.getByRole("button", { name: "Send", exact: true }).click();
   await expect(activity(bob)).toBeEmpty();
+  expect((await bobComposer.boundingBox())!.height).toBeCloseTo(
+    idleComposerHeight,
+    0,
+  );
 
   await alice
     .getByRole("button", { name: "Open private chat with Typing Bob" })
@@ -1427,15 +1629,16 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   await expect(panel).toBeHidden();
   await expect(toggle).toBeFocused();
   await expectPickerAligned(guest);
-  const roomToggle = guest.locator("#room-heading").getByRole("button");
+  const roomToggle = guest.getByRole("button", { name: /^(Show|Hide) rooms$/ });
   await roomToggle.click();
-  const roomMenu = guest.getByRole("menu");
+  const roomMenu = guest.getByRole("complementary", { name: "Public rooms" });
   await expect(roomMenu).toBeVisible();
-  const menuBounds = await roomMenu.boundingBox();
-  const composerBounds = await guest.locator(".composer-focus").boundingBox();
-  expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(
-    composerBounds!.y - 8 + 1,
-  );
+  await expect
+    .poll(async () => {
+      const bounds = (await roomMenu.boundingBox())!;
+      return bounds.x + bounds.width;
+    })
+    .toBeLessThanOrEqual(390);
   await roomMenu.press("Escape");
   await toggle.press("Enter");
   await expect(search).not.toBeFocused();
@@ -2382,6 +2585,43 @@ test("settings remain usable on narrow screens with accessibility preferences", 
   }
 });
 
+test("outside pointer dismissal does not refocus the account menu trigger", async ({
+  browser,
+}) => {
+  const page = await newGuest(browser);
+  await enterRoom(page, LOUNGE.name, "Menu Focus");
+  const trigger = page.getByRole("button", {
+    name: "Account menu: Menu Focus",
+  });
+  const menu = page.getByRole("menu");
+  const textbox = page.getByRole("textbox", { name: "Message", exact: true });
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 800 });
+    await trigger.click();
+    await expect(menu).toBeVisible();
+    await page.locator("#room-heading").click();
+    await expect(menu).toBeHidden();
+    await expect(trigger).not.toBeFocused();
+
+    await trigger.click();
+    await trigger.click();
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.press("ArrowDown");
+    await expect(menu).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+
+    await trigger.click();
+    await textbox.click();
+    await expect(menu).toBeHidden();
+    await expect(textbox).toBeFocused();
+    await expect(trigger).not.toBeFocused();
+  }
+});
+
 test("header dropdowns stay within the composer and viewport bounds", async ({
   browser,
 }) => {
@@ -2404,48 +2644,48 @@ test("header dropdowns stay within the composer and viewport bounds", async ({
         await guest.getByRole("button", { name: /^Show sidebar/ }).click();
       }
 
-      for (const name of ["Account menu: Menu Guest", LOUNGE.name]) {
-        await guest.getByRole("button", { name, exact: true }).click();
-        const dropdown = guest.getByRole("menu");
-        await expect(dropdown).toBeVisible();
-        const bounds = await dropdown.boundingBox();
-        const composer = await guest
-          .locator("#message")
-          .locator("xpath=ancestor::form")
-          .boundingBox();
-        expect(bounds).not.toBeNull();
-        expect(composer).not.toBeNull();
-        expect(bounds!.x).toBeGreaterThanOrEqual(0);
-        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
-        expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(
-          composer!.y - 8 + 1,
+      await guest
+        .getByRole("button", { name: "Account menu: Menu Guest", exact: true })
+        .click();
+      const dropdown = guest.getByRole("menu");
+      await expect(dropdown).toBeVisible();
+      const bounds = await dropdown.boundingBox();
+      const composer = await guest
+        .locator("#message")
+        .locator("xpath=ancestor::form")
+        .boundingBox();
+      expect(bounds).not.toBeNull();
+      expect(composer).not.toBeNull();
+      expect(bounds!.x).toBeGreaterThanOrEqual(0);
+      expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
+      expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(
+        composer!.y - 8 + 1,
+      );
+      if (viewport.width < 768) {
+        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+          composer!.x + composer!.width + 1,
         );
-        if (viewport.width < 768) {
-          expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
-            composer!.x + composer!.width + 1,
-          );
-          if (name !== LOUNGE.name) {
-            await expect
-              .poll(async () => {
-                const panel = await dropdown.boundingBox();
-                const box = await guest
-                  .locator("#message")
-                  .locator("xpath=ancestor::form")
-                  .boundingBox();
-                return panel && box
-                  ? Math.abs(panel.x + panel.width - box.x - box.width)
-                  : Infinity;
-              })
-              .toBeLessThan(1);
-          }
-        }
-        await guest.keyboard.press("Escape");
+        await expect
+          .poll(async () => {
+            const panel = await dropdown.boundingBox();
+            const box = await guest
+              .locator("#message")
+              .locator("xpath=ancestor::form")
+              .boundingBox();
+            return panel && box
+              ? Math.abs(panel.x + panel.width - box.x - box.width)
+              : Infinity;
+          })
+          .toBeLessThan(1);
       }
+      await guest.keyboard.press("Escape");
 
       if (peopleOpen) {
-        await guest
-          .getByRole("button", { name: "Hide sidebar", exact: true })
-          .click();
+        await expect(
+          guest.getByRole("complementary", {
+            name: "People and direct messages",
+          }),
+        ).toBeHidden();
       }
     }
 
@@ -3106,8 +3346,10 @@ for (const viewport of [
     await send(bob, words);
 
     async function queueSwitch() {
-      await bob.locator("#room-heading").getByRole("button").click();
-      await bob.getByRole("menuitem", { name: TINY.name }).click();
+      const toggle = bob.getByRole("button", { name: /^(Show|Hide) rooms$/ });
+      if ((await toggle.getAttribute("aria-expanded")) !== "true")
+        await toggle.click();
+      await bob.getByRole("button", { name: `Join ${TINY.name}` }).click();
       const dialog = bob.getByRole("dialog", {
         name: `Queue for ${TINY.name}`,
       });
@@ -3552,7 +3794,9 @@ test("the Test lab crowd previews private and room typing counts", async ({
     await expect(
       page.getByRole("status", { name: "Typing activity" }),
     ).toHaveText(/and 12 others are typing$/);
-    await expect(page.locator("[data-typing-indicator]:visible")).toBeEmpty({
+    await expect(
+      page.locator(".composer-surface:visible [data-typing-indicator]"),
+    ).toBeEmpty({
       timeout: 20_000,
     });
     await tools.click();

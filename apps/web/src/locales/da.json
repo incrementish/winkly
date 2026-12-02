@@ -422,6 +422,8 @@
     "panel": "Personer og direkte beskeder",
     "hidePanel": "Skjul sidepanel",
     "showPanel": "Vis sidepanel",
+    "hideRooms": "Skjul rum",
+    "showRooms": "Vis rum",
     "peopleButton": "Personer",
     "closePanel": "Luk",
     "people": "Personer i dette rum",

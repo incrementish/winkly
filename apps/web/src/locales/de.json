@@ -422,6 +422,8 @@
     "panel": "Personen und Direktnachrichten",
     "hidePanel": "Seitenleiste ausblenden",
     "showPanel": "Seitenleiste einblenden",
+    "hideRooms": "Räume ausblenden",
+    "showRooms": "Räume einblenden",
     "peopleButton": "Personen",
     "closePanel": "Schließen",
     "people": "Personen in diesem Raum",

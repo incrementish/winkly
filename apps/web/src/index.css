@@ -39,6 +39,14 @@ h1 {
   font-size: 2rem;
 }
 
+#room-heading {
+  font-family: var(--font-sans);
+  font-size: var(--text-xl);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: normal;
+  line-height: var(--text-xl--line-height);
+}
+
 .font-brand {
   font-family: var(--font-brand);
   font-synthesis: none;
@@ -703,7 +711,8 @@ html:has([data-room-search] input:focus) {
 
 .composer-surface {
   --composer-column-width: 100cqw;
-  --composer-left-gutter: var(--page-gutter);
+  --composer-left-gutter: 0px;
+  --composer-right-gutter: 0px;
 }
 
 .composer-surface::before {
@@ -714,7 +723,9 @@ html:has([data-room-search] input:focus) {
   left: calc(
     (100% - var(--composer-column-width)) / 2 - var(--composer-left-gutter)
   );
-  right: calc((100% - var(--composer-column-width)) / 2 - var(--page-gutter));
+  right: calc(
+    (100% - var(--composer-column-width)) / 2 - var(--composer-right-gutter)
+  );
   background-color: var(--color-neutral-950);
   border-top: 1px solid var(--room-border, var(--color-neutral-800));
   pointer-events: none;
@@ -838,12 +849,10 @@ html:has(#headlessui-portal-root [role="dialog"][aria-modal="true"]) {
    lets the panel's height be asked about; it is as tall as the window.) A closed section is only its heading, and an
    open one grows from that, so that opening and closing is a slide. */
 .panel {
+  --panel-padding: 1rem;
+  padding: var(--panel-padding);
   container: panel / size;
   overscroll-behavior: contain;
-}
-
-.panel > div {
-  padding-inline-end: var(--page-gutter);
 }
 
 /* The slide-in panel is the same, and is not as tall as the window, so it goes on scrolling its lists one by one for as
@@ -877,19 +886,21 @@ html:has(#headlessui-portal-root [role="dialog"][aria-modal="true"]) {
 
 @container panel (height >= 24rem) {
   .panel .panel-section {
-    margin-inline-end: calc(-1 * var(--page-gutter));
+    margin-inline-end: calc(-1 * var(--panel-padding));
   }
 
   .panel .panel-section > h3,
   .panel .panel-section > div > :not(.panel-list):not(:has(.panel-list)) {
-    margin-inline-end: var(--page-gutter);
+    margin-inline-end: var(--panel-padding);
   }
 
   .panel .panel-list {
-    padding-inline-end: calc(var(--page-gutter) - 0.75rem);
+    padding-inline-end: calc(var(--panel-padding) - 0.75rem);
   }
 }
 
+.panel :focus-visible,
+.panel [data-focus],
 .panel-list :focus-visible,
 .panel-list [data-focus] {
   outline-style: solid;
@@ -902,7 +913,8 @@ html:has(#headlessui-portal-root [role="dialog"][aria-modal="true"]) {
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-gutter: stable;
-    padding-inline-end: calc(var(--page-gutter) - 0.75rem);
+    margin-inline-end: calc(-1 * var(--panel-padding));
+    padding-inline-end: calc(var(--panel-padding) - 0.75rem);
   }
 
   .panel-section,

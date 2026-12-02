@@ -423,6 +423,8 @@
     "panel": "People and direct messages",
     "hidePanel": "Hide sidebar",
     "showPanel": "Show sidebar",
+    "hideRooms": "Hide rooms",
+    "showRooms": "Show rooms",
     "peopleButton": "People",
     "closePanel": "Close",
     "you": "you",

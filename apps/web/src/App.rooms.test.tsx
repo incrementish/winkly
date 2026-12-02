@@ -584,13 +584,15 @@ describe("lobby", () => {
         expect(fetchMock).toHaveBeenCalledTimes(requests + 1),
       );
       await leaveRoom(user);
-      expect(
-        await screen.findByRole("heading", { name: "Live Music" }),
-      ).toBeVisible();
+      await waitFor(() =>
+        expect(
+          screen.getByRole("heading", { name: "Live Music" }),
+        ).toBeVisible(),
+      );
     });
   });
 
-  it("keeps leaving the room inside the room menu instead of beside the private-chat back button", async () => {
+  it("keeps leaving the room inside the room panel instead of beside the private-chat back button", async () => {
     const { user, server } = setup();
     await joinRoom(user);
     await screen.findByRole("button", { name: "Account menu: Alice" });
@@ -600,8 +602,8 @@ describe("lobby", () => {
     expect(
       screen.queryByRole("menuitem", { name: "Leave room" }),
     ).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "General" }));
-    const leave = await screen.findByRole("menuitem", { name: "Leave room" });
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    const leave = await screen.findByRole("button", { name: "Leave room" });
     await user.click(leave);
     expect(
       await screen.findByRole("heading", { name: "Public rooms" }),
@@ -609,18 +611,15 @@ describe("lobby", () => {
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(1);
   });
 
-  it("can leave through the menu with only one room while reconnecting", async () => {
+  it("can leave through the panel with only one room while reconnecting", async () => {
     stubRooms(async () => ({ ok: true, json: async () => [ROOMS[0]] }));
     const { user, server } = setup(makeFakeServer(), [60_000]);
     await joinRoom(user);
     await screen.findByRole("button", { name: "Account menu: Alice" });
     act(() => server.latest.serverEmit("disconnect", "transport close"));
-    await user.click(screen.getByRole("button", { name: "General" }));
-    expect(screen.getByRole("menuitem", { name: /General/ })).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    const leave = screen.getByRole("menuitem", { name: "Leave room" });
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    expect(screen.getByRole("button", { name: "Join General" })).toBeDisabled();
+    const leave = screen.getByRole("button", { name: "Leave room" });
     expect(leave).not.toBeDisabled();
     await user.click(leave);
     expect(
@@ -871,9 +870,9 @@ describe("room queues", () => {
       queued: true,
       position: 2,
     });
-    await result.user.click(screen.getByRole("button", { name: "General" }));
+    await result.user.click(screen.getByRole("button", { name: "Show rooms" }));
     await result.user.click(
-      await screen.findByRole("menuitem", { name: /Music/ }),
+      await screen.findByRole("button", { name: "Join Music" }),
     );
     await screen.findByRole("dialog", { name: "Queue for Music" });
     return result;
@@ -1187,11 +1186,11 @@ describe("inside a room", () => {
     await waitFor(() => expect(document.title).toBe("Music \u2013 Winkly"));
   });
 
-  it("switches to another room from the room name in the header", async () => {
+  it("switches to another room from the right-hand rooms panel", async () => {
     const { user, server } = await enterRoom();
 
-    await user.click(screen.getByRole("button", { name: "General" }));
-    await user.click(await screen.findByRole("menuitem", { name: /Music/ }));
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    await user.click(await screen.findByRole("button", { name: "Join Music" }));
 
     expect(
       await screen.findByRole("heading", { name: "Music", level: 2 }),
@@ -1203,22 +1202,21 @@ describe("inside a room", () => {
     expect(server.latest.emittedEvents("room:leave")).toEqual([]);
   });
 
-  it("counts the people in each room in the list from the room name, out of the most it takes", async () => {
+  it("counts the people in each room in the rooms panel, out of the most it takes", async () => {
     const { user } = await enterRoom();
 
-    await user.click(screen.getByRole("button", { name: "General" }));
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
 
     expect(
-      await screen.findByRole("menuitem", { name: /Music/ }),
+      await screen.findByRole("button", { name: "Join Music" }),
     ).toHaveTextContent("0/30");
     // The room you are in is shown by its own look, not by a checkmark, and is counted from who is in it now.
-    expect(screen.getByRole("menuitem", { name: /General/ })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(screen.getByRole("menuitem", { name: /General/ })).toHaveTextContent(
-      /^General\d+\/100$/,
-    );
+    expect(
+      screen.getByRole("button", { name: "Join General" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(
+      screen.getByRole("button", { name: "Join General" }),
+    ).toHaveTextContent(/^General\d+\/100$/);
   });
 
   it("collapses and expands the desktop sidebar from the header without resetting it", async () => {
