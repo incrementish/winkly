@@ -1,8 +1,14 @@
 import {
   memberReplySchema,
   type MemberCommand,
+  type MemberReply,
 } from "../../../shared/memberProtocol.mjs";
 import { CHAT_SERVER_URL } from "./config";
+
+export type MemberRequest = (
+  command: MemberCommand,
+  signal?: AbortSignal,
+) => Promise<MemberReply>;
 
 export async function memberAction(
   token: string,

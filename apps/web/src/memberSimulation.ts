@@ -1,0 +1,482 @@
+import {
+  MEMBER_DAY_MS,
+  memberCommandSchema,
+  memberReplySchema,
+  type MemberCommand,
+  type MemberMessage,
+  type MemberProfile,
+  type MemberReply,
+} from "../../../shared/memberProtocol.mjs";
+import type { Member } from "./chat/types";
+import type { MemberRequest } from "./memberApi";
+
+export const MEMBER_SCENARIOS = [
+  "receive-introduction",
+  "accept",
+  "decline",
+  "reopen",
+  "block",
+  "unblock",
+  "receive-message",
+  "follow",
+  "unfollow",
+  "expire",
+] as const;
+export type MemberScenario = (typeof MEMBER_SCENARIOS)[number];
+
+type Contact = {
+  state: "pending" | "accepted" | "declined";
+  incoming: boolean;
+  introduction: MemberMessage | null;
+};
+type Peer = {
+  person: Member;
+  id: string;
+  followed: boolean;
+  followsSelf: boolean;
+  blocked: boolean;
+  blockedBy: boolean;
+  contact: Contact | null;
+  messages: (MemberMessage & { read: boolean })[];
+};
+
+const unavailable = () => new Error("member_contact_unavailable");
+const live = (message: MemberMessage, now: number) =>
+  !message.expiresAt || Date.parse(message.expiresAt) > now;
+const paginate = <T>(values: T[], page: number, size = 25) => ({
+  values: values.slice((page - 1) * size, page * size),
+  nextPage: values.length > page * size,
+});
+
+export function createMemberSimulation(self: Member, bio: string) {
+  let owner = { ...self };
+  const peers = new Map<string, Peer>();
+  const listeners = new Set<() => void>();
+  let version = 0;
+  let resetVersion = 0;
+  let introductionTimes: number[] = [];
+  let ownFields: Pick<
+    MemberProfile,
+    "bio" | "interests" | "languages" | "cityRegion"
+  > = { bio, interests: [], languages: [], cityRegion: "" };
+  const changed = () => {
+    version += 1;
+    listeners.forEach((listener) => listener());
+  };
+  const peerFor = (target: string | number): Peer => {
+    const peer = [...peers.values()].find((value) => value.id === target);
+    if (!peer) throw new Error("member_not_found");
+    return peer;
+  };
+  const visible = (peer: Peer) => !peer.blocked && !peer.blockedBy;
+  const profile = (peer?: Peer): MemberProfile => ({
+    id: peer?.id ?? "self",
+    nickname: peer?.person.nickname ?? owner.nickname,
+    avatar: peer ? (peer.person.avatar ?? null) : (owner.avatar ?? null),
+    picture: peer ? (peer.person.picture ?? null) : (owner.picture ?? null),
+    age: peer?.person.age ?? (peer ? null : (owner.age ?? null)),
+    ...(peer
+      ? { bio, interests: [], languages: [], cityRegion: "" }
+      : ownFields),
+    following: peer
+      ? Number(peer.followsSelf)
+      : [...peers.values()].filter((value) => value.followed).length,
+    followers: peer
+      ? Number(peer.followed)
+      : [...peers.values()].filter((value) => value.followsSelf).length,
+    owner: !peer,
+    followed: peer?.followed ?? false,
+    blocked: peer?.blocked ?? false,
+    canReopen: Boolean(
+      peer &&
+      visible(peer) &&
+      peer.contact?.state === "declined" &&
+      peer.contact.incoming,
+    ),
+    contact: !peer?.contact
+      ? "none"
+      : !visible(peer)
+        ? "unavailable"
+        : peer.contact.state === "accepted"
+          ? "accepted"
+          : peer.contact.state === "pending" && peer.contact.incoming
+            ? "incoming"
+            : "unavailable",
+  });
+  const requireAccepted = (peer: Peer) => {
+    if (!visible(peer) || peer.contact?.state !== "accepted")
+      throw unavailable();
+  };
+  const respond = (
+    peer: Peer,
+    incoming: boolean,
+    action: "accept" | "decline" | "reopen",
+  ) => {
+    const contact = peer.contact;
+    if (
+      !contact ||
+      !visible(peer) ||
+      contact.incoming !== incoming ||
+      contact.state !== (action === "reopen" ? "declined" : "pending")
+    )
+      throw unavailable();
+    contact.state = action === "decline" ? "declined" : "accepted";
+    if (action === "decline") contact.introduction = null;
+    else if (contact.introduction)
+      contact.introduction.expiresAt = new Date(
+        Date.now() + MEMBER_DAY_MS,
+      ).toISOString();
+  };
+  const block = (peer: Peer, incoming: boolean, on: boolean) => {
+    if (incoming) peer.blocked = on;
+    else peer.blockedBy = on;
+    if (on && !peer.contact)
+      peer.contact = { state: "declined", incoming, introduction: null };
+    if (on && peer.contact?.state === "pending") {
+      peer.contact.state = "declined";
+      peer.contact.introduction = null;
+    }
+  };
+  const message = (
+    text: string,
+    own: boolean,
+    expires: boolean,
+    key: string = crypto.randomUUID(),
+  ): MemberMessage => ({
+    key,
+    text,
+    own,
+    sentAt: new Date().toISOString(),
+    expiresAt: expires
+      ? new Date(Date.now() + MEMBER_DAY_MS).toISOString()
+      : null,
+  });
+  const perform = (command: MemberCommand): MemberReply => {
+    const now = Date.now();
+    const ok: MemberReply = { kind: "ok", now };
+    const all = [...peers.values()];
+    switch (command.action) {
+      case "profile":
+        return {
+          kind: "profile",
+          profile: profile(
+            command.target === "self" ? undefined : peerFor(command.target),
+          ),
+          now,
+        };
+      case "unread":
+        return {
+          kind: "unread",
+          count: all
+            .filter(visible)
+            .reduce(
+              (count, peer) =>
+                count +
+                Number(
+                  peer.contact?.state === "pending" && peer.contact.incoming,
+                ) +
+                peer.messages.filter(
+                  (value) => !value.own && !value.read && live(value, now),
+                ).length,
+              0,
+            ),
+          now,
+        };
+      case "save-profile":
+        ownFields = {
+          bio: command.bio,
+          interests: command.interests,
+          languages: command.languages,
+          cityRegion: command.cityRegion,
+        };
+        changed();
+        return { kind: "profile", profile: profile(), now };
+      case "list": {
+        const page = paginate(
+          all.filter((peer) =>
+            command.direction === "following"
+              ? peer.followed
+              : peer.followsSelf,
+          ),
+          command.page,
+        );
+        return {
+          kind: "list",
+          profiles: page.values.map((peer) => profile(peer)),
+          nextPage: page.nextPage,
+          now,
+        };
+      }
+      case "inbox": {
+        const page = paginate(
+          all.filter(
+            (peer) =>
+              visible(peer) &&
+              (peer.contact?.state === "accepted" ||
+                (peer.contact?.state === "pending" && peer.contact.incoming)),
+          ),
+          command.page,
+        );
+        return {
+          kind: "inbox",
+          requests: page.values.flatMap((peer) =>
+            peer.contact?.state === "pending" && peer.contact.introduction
+              ? [{ profile: profile(peer), message: peer.contact.introduction }]
+              : [],
+          ),
+          conversations: page.values
+            .filter((peer) => peer.contact?.state === "accepted")
+            .map((peer) => profile(peer)),
+          nextPage: page.nextPage,
+          now,
+        };
+      }
+      case "conversation": {
+        const peer = peerFor(command.target);
+        requireAccepted(peer);
+        const page = paginate(
+          peer.messages
+            .filter((value) => live(value, now))
+            .sort((a, b) => Date.parse(b.sentAt) - Date.parse(a.sentAt)),
+          command.page,
+          50,
+        );
+        const intro = peer.contact?.introduction;
+        return {
+          kind: "conversation",
+          profile: profile(peer),
+          messages: [
+            ...(command.page === 1 && intro && live(intro, now) ? [intro] : []),
+            ...page.values,
+          ].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt)),
+          nextPage: page.nextPage,
+          now,
+        };
+      }
+      case "follow":
+      case "unfollow":
+        peerFor(command.target).followed = command.action === "follow";
+        break;
+      case "introduction": {
+        const peer = peerFor(command.target);
+        if (peer.contact) throw unavailable();
+        introductionTimes = introductionTimes.filter(
+          (time) => time > now - MEMBER_DAY_MS,
+        );
+        if (introductionTimes.length >= 5)
+          throw new Error("member_introduction_limit");
+        peer.contact = {
+          state: "pending",
+          incoming: false,
+          introduction: message(command.text, true, false),
+        };
+        introductionTimes.push(now);
+        break;
+      }
+      case "accept":
+      case "decline":
+      case "reopen":
+        respond(peerFor(command.target), true, command.action);
+        break;
+      case "block":
+      case "unblock":
+        block(peerFor(command.target), true, command.action === "block");
+        break;
+      case "send": {
+        const peer = peerFor(command.target);
+        requireAccepted(peer);
+        const previous = all
+          .flatMap((value) => value.messages)
+          .find((value) => value.key === command.key);
+        if (previous) {
+          if (
+            !peer.messages.includes(previous) ||
+            !previous.own ||
+            previous.text !== command.text
+          )
+            throw unavailable();
+          return ok;
+        }
+        if (
+          all
+            .flatMap((value) => value.messages)
+            .filter(
+              (value) => value.own && Date.parse(value.sentAt) > now - 5000,
+            ).length >= 5
+        )
+          throw new Error("member_message_limit");
+        peer.messages.push({
+          ...message(command.text, true, true, command.key),
+          read: true,
+        });
+        break;
+      }
+      case "read": {
+        const peer = peerFor(command.target);
+        requireAccepted(peer);
+        let updated = false;
+        peer.messages.forEach((value) => {
+          if (!value.own && !value.read && command.keys.includes(value.key)) {
+            value.read = true;
+            updated = true;
+          }
+        });
+        if (updated) changed();
+        return ok;
+      }
+      case "report": {
+        const peer = peerFor(command.target);
+        if (!visible(peer)) throw unavailable();
+        const selected = [peer.contact?.introduction, ...peer.messages].find(
+          (value) =>
+            value?.key === command.key && !value.own && live(value, now),
+        );
+        if (!selected) throw unavailable();
+        return ok;
+      }
+      case "prune":
+        throw new Error("invalid_request");
+    }
+    changed();
+    return ok;
+  };
+  const request: MemberRequest = async (command, signal) => {
+    signal?.throwIfAborted();
+    const parsed = memberCommandSchema.safeParse(command);
+    if (!parsed.success) throw new Error("invalid_request");
+    return memberReplySchema.parse(perform(parsed.data));
+  };
+  return {
+    request,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    snapshot: () => version,
+    get resetVersion() {
+      return resetVersion;
+    },
+    get people() {
+      return [...peers.values()].map((peer) => profile(peer));
+    },
+    targetFor: (target: string) =>
+      target === "self"
+        ? "self"
+        : (peers.get(target)?.id ??
+          [...peers.values()].find((peer) => peer.id === target)?.id ??
+          null),
+    setPeople: (people: Member[]) => {
+      let updated = false;
+      const currentOwner = people.find(
+        (person) => person.guestId === self.guestId,
+      );
+      if (
+        currentOwner &&
+        JSON.stringify(currentOwner) !== JSON.stringify(owner)
+      ) {
+        owner = { ...currentOwner };
+        updated = true;
+      }
+      people
+        .filter((person) => person.guestId.startsWith("fake-"))
+        .forEach((person) => {
+          const previous = peers.get(person.guestId);
+          if (previous) {
+            if (JSON.stringify(previous.person) !== JSON.stringify(person)) {
+              previous.person = { ...person };
+              updated = true;
+            }
+          } else {
+            peers.set(person.guestId, {
+              person: { ...person },
+              id: `m-${crypto.randomUUID().replaceAll("-", "")}`,
+              followed: false,
+              followsSelf: false,
+              blocked: false,
+              blockedBy: false,
+              contact: null,
+              messages: [],
+            });
+            updated = true;
+          }
+        });
+      if (updated) changed();
+    },
+    trigger: (scenario: MemberScenario, target: string, text: string) => {
+      const peer = peerFor(target);
+      switch (scenario) {
+        case "receive-introduction":
+        case "receive-message": {
+          const parsed = memberCommandSchema.safeParse({
+            action:
+              scenario === "receive-introduction" ? "introduction" : "send",
+            target,
+            text,
+            key: crypto.randomUUID(),
+          });
+          if (!parsed.success || !("text" in parsed.data))
+            throw new Error("invalid_request");
+          if (scenario === "receive-introduction") {
+            if (peer.contact) throw unavailable();
+            peer.contact = {
+              state: "pending",
+              incoming: true,
+              introduction: message(parsed.data.text, false, false),
+            };
+          } else {
+            requireAccepted(peer);
+            peer.messages.push({
+              ...message(parsed.data.text, false, true),
+              read: false,
+            });
+          }
+          break;
+        }
+        case "accept":
+        case "decline":
+        case "reopen":
+          respond(peer, false, scenario);
+          break;
+        case "block":
+        case "unblock":
+          block(peer, false, scenario === "block");
+          break;
+        case "follow":
+        case "unfollow":
+          peer.followsSelf = scenario === "follow";
+          break;
+        case "expire": {
+          const expired = new Date(Date.now() - 1).toISOString();
+          peer.messages.forEach((value) => {
+            value.expiresAt = expired;
+          });
+          if (peer.contact?.state === "accepted" && peer.contact.introduction)
+            peer.contact.introduction.expiresAt = expired;
+          break;
+        }
+        default:
+          throw new Error("invalid_request");
+      }
+      changed();
+    },
+    reset: () => {
+      peers.forEach((peer) => {
+        peer.contact = null;
+        peer.messages = [];
+        peer.followed =
+          peer.followsSelf =
+          peer.blocked =
+          peer.blockedBy =
+            false;
+      });
+      ownFields = { bio, interests: [], languages: [], cityRegion: "" };
+      introductionTimes = [];
+      resetVersion += 1;
+      changed();
+    },
+  };
+}
+
+export type MemberSimulation = ReturnType<typeof createMemberSimulation>;

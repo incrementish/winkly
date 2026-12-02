@@ -26,13 +26,14 @@ import {
   UserX,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Room } from "../api";
 import type { CrowdState, QueueTestSettings } from "../chat/types";
 import { HEADER_DROPDOWN, MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReloadMenu } from "./ReloadMenu";
+import { useMemberFeatures } from "./MemberFeatures";
 import {
   dismissToastPreviews,
   showToastPreview,
@@ -364,6 +365,14 @@ export function AdminMenu({
   onAdvance?: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
+  const enableMemberSimulation = useEffectEvent(() => {
+    if (features?.simulation && !features.simulationActive)
+      features.toggleSimulation?.();
+  });
+  useEffect(() => {
+    if (crowd?.role === "member") enableMemberSimulation();
+  }, [crowd?.role, features?.simulation]);
   const [amount, setAmount] = useState(String(DEFAULT_AMOUNT));
   const [submitted, setSubmitted] = useState(false);
   const [typingCounts, setTypingCounts] = useState({ room: "3", direct: "1" });
@@ -458,6 +467,29 @@ export function AdminMenu({
                     : null}
                 </span>
               </MenuHeading>
+              <label className="block space-y-1 px-2 pb-2 text-xs text-neutral-400">
+                <span>{t("admin.crowd.accountType")}</span>
+                <select
+                  role="combobox"
+                  value={crowd?.role ?? "guest"}
+                  disabled={!inTestRoom}
+                  className="control-field w-full text-sm"
+                  onChange={(event) =>
+                    use("admin:crowd:role", { role: event.target.value })
+                  }
+                  onKeyDown={(event) => {
+                    if (event.key !== "Escape" && event.key !== "Tab")
+                      event.stopPropagation();
+                  }}
+                >
+                  <option role="option" value="guest">
+                    {t("admin.crowd.guests")}
+                  </option>
+                  <option role="option" value="member">
+                    {t("admin.crowd.members")}
+                  </option>
+                </select>
+              </label>
               <form
                 noValidate
                 onSubmit={(event) => {
@@ -744,6 +776,45 @@ export function AdminMenu({
                   </button>
                 </MenuItem>
               </div>
+            </MenuSection>
+            <MenuSection>
+              <MenuHeading className={heading}>
+                {t("admin.members.menu")}
+              </MenuHeading>
+              {!features?.simulation && (
+                <p className="px-2 py-1 text-xs text-neutral-400">
+                  {t("admin.members.enterLab")}
+                </p>
+              )}
+              <label className="flex items-center gap-2 px-2 py-1 text-sm">
+                <input
+                  type="checkbox"
+                  role="checkbox"
+                  checked={features?.simulationActive ?? false}
+                  disabled={!features?.simulation}
+                  className="size-4 accent-indigo-500"
+                  onChange={() => features?.toggleSimulation?.()}
+                  onKeyDown={(event) => {
+                    if (event.key === " ") event.stopPropagation();
+                  }}
+                />
+                {t("admin.members.enabled")}
+              </label>
+              <MenuItem disabled={!features?.simulation}>
+                <button
+                  className={item}
+                  onClick={() => features?.openProfile("self")}
+                >
+                  <UsersRound aria-hidden="true" className="size-4" />
+                  {t("members.myProfile")}
+                </button>
+              </MenuItem>
+              <MenuItem disabled={!features?.simulation}>
+                <button className={item} onClick={() => features?.openInbox()}>
+                  <MessageSquare aria-hidden="true" className="size-4" />
+                  {t("members.inbox")}
+                </button>
+              </MenuItem>
             </MenuSection>
           </MenuItems>
         </div>

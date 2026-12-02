@@ -101,6 +101,36 @@
   },
   "admin": {
     "open": "Admin tools",
+    "members": {
+      "menu": "Profile and inbox testing",
+      "enabled": "Simulate member profiles",
+      "title": "Simulation: {title}",
+      "enterLab": "Enter the Test lab to simulate member profiles and messages.",
+      "disclosure": "Simulation only. Nothing is saved or sent to real people. Leaving the Test lab or reloading resets everything.",
+      "controls": "Test controls",
+      "instructions": "Act as the selected fake person. Accept or decline an introduction you sent; replies require an accepted conversation. Reset to start again. Turn off Simulate member profiles in Admin tools to test live guest DMs.",
+      "noPeople": "Use Fill room in Admin tools to add fake people first.",
+      "person": "Simulated person",
+      "scenario": "Simulated action",
+      "text": "Simulated message",
+      "trigger": "Trigger action",
+      "reset": "Reset simulation",
+      "bio": "A simulated profile for testing follows and consent-based messages.",
+      "introductionText": "I noticed we share an interest in hiking. What is your favorite trail?",
+      "replyText": "That sounds great! Tell me more about it.",
+      "scenarios": {
+        "receive-introduction": "Receive an introduction",
+        "accept": "Accept my introduction",
+        "decline": "Decline my introduction",
+        "reopen": "Allow messages again",
+        "block": "Block me",
+        "unblock": "Unblock me",
+        "receive-message": "Receive a reply",
+        "follow": "Follow me",
+        "unfollow": "Unfollow me",
+        "expire": "Expire accepted messages"
+      }
+    },
     "toasts": {
       "title": "Notifications",
       "default": "Message",
@@ -145,6 +175,9 @@
         "waiting": "Needs {count} simulated people ({available} available)"
       },
       "title": "Crowd",
+      "accountType": "Simulated account type",
+      "guests": "Guests",
+      "members": "Members",
       "count": "{people} of {target}",
       "stopped": "Not running",
       "running": "Running",

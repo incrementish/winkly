@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { Mail } from "lucide-react";
@@ -17,13 +18,15 @@ import {
   type MemberProfile,
   type MemberReply,
 } from "../../../../shared/memberProtocol.mjs";
-import { memberAction } from "../memberApi";
+import { memberAction, type MemberRequest } from "../memberApi";
+import type { MemberSimulation } from "../memberSimulation";
 import { parseAvatar } from "../chat/avatar";
 import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Modal } from "./Modal";
 import { ReportDialog } from "./ReportDialog";
+import { MemberSimulationControls } from "./MemberSimulationControls";
 
 type View =
   | { kind: "inbox" }
@@ -35,39 +38,79 @@ type Features = {
   openInbox: () => void;
   unread: number;
   error: string | null;
+  canOpenProfile: (target: string) => boolean;
+  simulation: MemberSimulation | null;
+  simulationActive: boolean;
+  toggleSimulation?: () => void;
 };
 const Context = createContext<Features | null>(null);
 const EMPTY_MESSAGES: MemberMessage[] = [];
 export const useMemberFeatures = () => useContext(Context);
+const subscribeNone = () => () => {};
+const zero = () => 0;
 
 export function MemberFeaturesProvider({
   token,
   identity = token,
+  simulation = null,
   children,
 }: {
   token: string | null;
   identity?: string | null;
+  simulation?: MemberSimulation | null;
   children: ReactNode;
 }) {
+  const revision = useSyncExternalStore(
+    simulation?.subscribe ?? subscribeNone,
+    simulation?.snapshot ?? zero,
+    zero,
+  );
+  const enabled = Boolean(token || simulation);
+  const request = useCallback<MemberRequest>(
+    async (command, signal) => {
+      if (simulation) return simulation.request(command, signal);
+      if (!token) throw new Error("invalid_token");
+      return memberAction(token, command, signal);
+    },
+    [simulation, token],
+  );
   const [view, setView] = useState<View | null>(null);
+  const [simulationActive, setSimulationActive] = useState(false);
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const drafts = useRef(new Map<string, Draft>());
   const [previousIdentity, setPreviousIdentity] = useState(identity);
+  const resetVersion = simulation?.resetVersion ?? 0;
+  const [previousReset, setPreviousReset] = useState(resetVersion);
+  if (resetVersion !== previousReset) {
+    setPreviousReset(resetVersion);
+    drafts.current.clear();
+    if (simulation) setView({ kind: "inbox" });
+  }
   if (identity !== previousIdentity) {
     setPreviousIdentity(identity);
     setView(null);
+    setSimulationActive(false);
     setUnread(0);
     setError(null);
     drafts.current.clear();
   }
   const openProfile = useCallback(
-    (target: string) => setView({ kind: "profile", target }),
-    [],
+    (target: string) => {
+      if (simulation) setSimulationActive(true);
+      setView({
+        kind: "profile",
+        target: simulation?.targetFor(target) ?? target,
+      });
+    },
+    [simulation],
   );
-  const openInbox = useCallback(() => setView({ kind: "inbox" }), []);
+  const openInbox = useCallback(() => {
+    if (simulation) setSimulationActive(true);
+    setView({ kind: "inbox" });
+  }, [simulation]);
   useEffect(() => {
-    if (!token) {
+    if (!enabled) {
       setView(null);
       setUnread(0);
       setError(null);
@@ -80,11 +123,7 @@ export function MemberFeaturesProvider({
       if (busy || document.visibilityState === "hidden") return;
       busy = true;
       try {
-        const result = await memberAction(
-          token,
-          { action: "unread" },
-          controller.signal,
-        );
+        const result = await request({ action: "unread" }, controller.signal);
         if (result.kind !== "unread") throw new Error("unavailable");
         setUnread(result.count);
         setError(null);
@@ -105,13 +144,38 @@ export function MemberFeaturesProvider({
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [token]);
+  }, [request, revision, enabled]);
   return (
-    <Context value={token ? { openProfile, openInbox, unread, error } : null}>
+    <Context
+      value={
+        enabled
+          ? {
+              openProfile,
+              openInbox,
+              unread,
+              error,
+              simulation,
+              simulationActive,
+              toggleSimulation: simulation
+                ? () => {
+                    setSimulationActive(!simulationActive);
+                    setView(null);
+                  }
+                : undefined,
+              canOpenProfile: (target) =>
+                simulation
+                  ? simulationActive && simulation.targetFor(target) !== null
+                  : target === "self" || target.startsWith("m-"),
+            }
+          : null
+      }
+    >
       {children}
-      {token && view && (
+      {enabled && view && (
         <MemberOverlay
-          token={token}
+          request={request}
+          simulation={simulation}
+          revision={revision}
           view={view}
           setView={setView}
           drafts={drafts.current}
@@ -153,12 +217,16 @@ function commandFor(view: View, page = 1): MemberCommand {
 }
 
 function MemberOverlay({
-  token,
+  request,
+  simulation,
+  revision,
   view,
   setView,
   drafts,
 }: {
-  token: string;
+  request: MemberRequest;
+  simulation: MemberSimulation | null;
+  revision: number;
   view: View;
   setView: (view: View | null) => void;
   drafts: Map<string, Draft>;
@@ -179,10 +247,28 @@ function MemberOverlay({
         ? `${view.kind}:${view.target}`
         : view.kind;
   return (
-    <Modal title={title} onClose={() => setView(null)} closable size="wide">
+    <Modal
+      title={simulation ? t("admin.members.title", { title }) : title}
+      onClose={() => setView(null)}
+      closable
+      size="wide"
+    >
+      {simulation && (
+        <div className="mb-4 space-y-2">
+          <p className="text-xs text-indigo-300">
+            {t("admin.members.disclosure")}
+          </p>
+          <MemberSimulationControls
+            key={simulation.resetVersion}
+            simulation={simulation}
+          />
+        </div>
+      )}
       <MemberOverlayContent
-        key={key}
-        token={token}
+        key={`${key}:${simulation?.resetVersion ?? 0}`}
+        request={request}
+        revision={revision}
+        simulated={Boolean(simulation)}
         view={view}
         setView={setView}
         drafts={drafts}
@@ -192,12 +278,16 @@ function MemberOverlay({
 }
 
 function MemberOverlayContent({
-  token,
+  request,
+  revision,
+  simulated,
   view,
   setView,
   drafts,
 }: {
-  token: string;
+  request: MemberRequest;
+  revision: number;
+  simulated: boolean;
   view: View;
   setView: (view: View | null) => void;
   drafts: Map<string, Draft>;
@@ -219,13 +309,13 @@ function MemberOverlayContent({
   const generation = useRef(0);
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
-      const request = ++generation.current;
+      const requestGeneration = ++generation.current;
       try {
-        const value = await memberAction(token, commandFor(view, page), signal);
+        const value = await request(commandFor(view, page), signal);
         if (
           !active.current ||
           signal?.aborted ||
-          request !== generation.current
+          requestGeneration !== generation.current
         )
           return;
         offset.current = value.now - Date.now();
@@ -237,8 +327,7 @@ function MemberOverlayContent({
             .filter((message) => !message.own)
             .map((message) => message.key);
           if (keys.length)
-            await memberAction(
-              token,
+            await request(
               { action: "read", target: view.target, keys },
               signal,
             );
@@ -247,14 +336,21 @@ function MemberOverlayContent({
         if (
           active.current &&
           !signal?.aborted &&
-          request === generation.current
-        )
-          setLoadError(
-            failure instanceof Error ? failure.message : "unavailable",
-          );
+          requestGeneration === generation.current
+        ) {
+          const code =
+            failure instanceof Error ? failure.message : "unavailable";
+          setLoadError(code);
+          if (
+            code === "member_contact_unavailable" ||
+            code === "member_not_found" ||
+            code === "invalid_token"
+          )
+            setReply(null);
+        }
       }
     },
-    [token, view, page],
+    [request, view, page],
   );
   useEffect(() => {
     active.current = true;
@@ -282,7 +378,7 @@ function MemberOverlayContent({
       controller.abort();
       clearInterval(interval);
     };
-  }, [refresh, view.kind]);
+  }, [refresh, view.kind, revision]);
   const messages =
     reply?.kind === "conversation" ? reply.messages : EMPTY_MESSAGES;
   useEffect(() => {
@@ -305,7 +401,7 @@ function MemberOverlayContent({
     setBusy(true);
     setError(null);
     try {
-      await memberAction(token, command);
+      await request(command);
       if (!active.current) return true;
       await refresh();
       return true;
@@ -643,7 +739,9 @@ function MemberOverlayContent({
         <ReportDialog
           open
           nickname={report.profile.nickname}
-          disclosure={t("members.reportDisclosure")}
+          disclosure={t(
+            simulated ? "admin.members.disclosure" : "members.reportDisclosure",
+          )}
           onCancel={() => setReport(null)}
           onSubmit={async (reason) => {
             const success = await act({

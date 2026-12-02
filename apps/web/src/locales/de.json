@@ -101,6 +101,36 @@
   },
   "admin": {
     "open": "Admin-Werkzeuge",
+    "members": {
+      "menu": "Profil und Posteingang testen",
+      "enabled": "Mitgliederprofile simulieren",
+      "title": "Simulation: {title}",
+      "enterLab": "Betritt das Testlabor, um Mitgliederprofile und Nachrichten zu simulieren.",
+      "disclosure": "Nur eine Simulation. Nichts wird gespeichert oder an echte Personen gesendet. Beim Verlassen des Testlabors oder Neuladen wird alles zurückgesetzt.",
+      "controls": "Teststeuerung",
+      "instructions": "Handle als die ausgewählte fiktive Person. Akzeptiere oder lehne eine von dir gesendete Vorstellung ab; Antworten erfordern ein akzeptiertes Gespräch. Setze die Simulation zurück, um neu zu beginnen. Deaktiviere Mitgliederprofile simulieren in den Admin-Werkzeugen, um Live-Direktnachrichten für Gäste zu testen.",
+      "noPeople": "Füge zuerst über Raum füllen in den Admin-Werkzeugen fiktive Personen hinzu.",
+      "person": "Fiktive Person",
+      "scenario": "Simulierte Aktion",
+      "text": "Simulierte Nachricht",
+      "trigger": "Aktion auslösen",
+      "reset": "Simulation zurücksetzen",
+      "bio": "Ein fiktives Profil zum Testen von Followern und Nachrichten mit Zustimmung.",
+      "introductionText": "Ich habe gesehen, dass wir beide gerne wandern. Welche Route magst du am liebsten?",
+      "replyText": "Das klingt toll! Erzähl mir mehr darüber.",
+      "scenarios": {
+        "receive-introduction": "Eine Vorstellung erhalten",
+        "accept": "Meine Vorstellung akzeptieren",
+        "decline": "Meine Vorstellung ablehnen",
+        "reopen": "Nachrichten wieder erlauben",
+        "block": "Mich blockieren",
+        "unblock": "Meine Blockierung aufheben",
+        "receive-message": "Eine Antwort erhalten",
+        "follow": "Mir folgen",
+        "unfollow": "Mir nicht mehr folgen",
+        "expire": "Akzeptierte Nachrichten ablaufen lassen"
+      }
+    },
     "toasts": {
       "title": "Benachrichtigungen",
       "default": "Nachricht",
@@ -145,6 +175,9 @@
         "waiting": "Benötigt {count} simulierte Personen ({available} verfügbar)"
       },
       "title": "Menschenmenge",
+      "accountType": "Simulierter Kontotyp",
+      "guests": "Gäste",
+      "members": "Mitglieder",
       "count": "{people} von {target}",
       "stopped": "Läuft nicht",
       "running": "Läuft",

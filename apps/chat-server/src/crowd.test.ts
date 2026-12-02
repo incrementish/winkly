@@ -24,6 +24,7 @@ function setup(options: { seats?: number } = {}) {
       ) => {},
     ),
     joined: vi.fn(async () => {}),
+    updated: vi.fn(async () => {}),
     left: vi.fn(async () => {}),
     changed: vi.fn((_slug: string, state: CrowdState) => {
       states.push(state);
@@ -45,6 +46,47 @@ afterEach(() => {
 });
 
 describe("the crowd of a test room", () => {
+  it("converts existing fake people without replacing identities and uses the selected role for new crowd members", async () => {
+    const { crowd, host, fakes } = setup();
+    await crowd.start(SLUG, 2);
+    await settle();
+    const ids = fakes.get(SLUG)?.map((person) => person.guestId);
+    await crowd.setRole(SLUG, "member");
+    expect(fakes.get(SLUG)?.map((person) => person.guestId)).toEqual(ids);
+    expect(fakes.get(SLUG)?.every((person) => person.role === "member")).toBe(
+      true,
+    );
+    expect(host.updated).toHaveBeenCalledWith(SLUG);
+    await crowd.setPeople(SLUG, 4);
+    await settle();
+    expect(fakes.get(SLUG)).toHaveLength(4);
+    expect(fakes.get(SLUG)?.every((person) => person.role === "member")).toBe(
+      true,
+    );
+    await crowd.setRole(SLUG, "guest");
+    expect(fakes.get(SLUG)?.every((person) => person.role === "guest")).toBe(
+      true,
+    );
+  });
+
+  it("can select member accounts before starting and resets the selection when the room is discarded", async () => {
+    const { crowd, fakes } = setup();
+    await crowd.setRole(SLUG, "member");
+    expect(crowd.state(SLUG)).toMatchObject({
+      status: "stopped",
+      role: "member",
+    });
+    await crowd.start(SLUG, 2);
+    await settle();
+    expect(fakes.get(SLUG)?.every((person) => person.role === "member")).toBe(
+      true,
+    );
+    await crowd.stop(SLUG);
+    expect(crowd.state(SLUG).role).toBe("member");
+    crowd.discard(SLUG);
+    expect(crowd.state(SLUG).role).toBe("guest");
+  });
+
   it("brings in as many people as asked, and tells the room each time", async () => {
     const { crowd, host, fakes } = setup();
 
@@ -55,6 +97,7 @@ describe("the crowd of a test room", () => {
     expect(host.joined).toHaveBeenCalledTimes(5);
     expect(crowd.state(SLUG)).toEqual({
       status: "running",
+      role: "guest",
       people: 5,
       target: 5,
     });
@@ -212,6 +255,7 @@ describe("the crowd of a test room", () => {
     expect(host.left).toHaveBeenCalledTimes(8);
     expect(crowd.state(SLUG)).toEqual({
       status: "stopped",
+      role: "guest",
       people: 0,
       target: 0,
     });

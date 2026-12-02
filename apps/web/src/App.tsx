@@ -39,6 +39,10 @@ import {
 import { PLAIN_AVATAR, type Avatar } from "./chat/avatar";
 import type { CreateLobbySocket, CreateSocket } from "./chat/socket";
 import type { ActionResult } from "./chat/types";
+import {
+  createMemberSimulation,
+  type MemberSimulation,
+} from "./memberSimulation";
 import { useChat } from "./chat/useChat";
 import { AboutPage } from "./components/AboutPage";
 import { createTabCoordinator, type TabCoordinator } from "./activeTab";
@@ -1004,6 +1008,29 @@ export function App({
     },
   };
 
+  const simulationIdentity =
+    settled && chat.session?.admin && chat.roomSlug === "admin-lab"
+      ? chat.session.guestId
+      : null;
+  const [simulationState, setSimulationState] = useState<{
+    identity: string | null;
+    value: MemberSimulation | null;
+  }>({ identity: null, value: null });
+  let memberSimulation = simulationState.value;
+  if (simulationIdentity !== simulationState.identity) {
+    memberSimulation =
+      simulationIdentity && chat.session
+        ? createMemberSimulation(chat.session, t("admin.members.bio"))
+        : null;
+    setSimulationState({
+      identity: simulationIdentity,
+      value: memberSimulation,
+    });
+  }
+  useEffect(() => {
+    memberSimulation?.setPeople(chat.members);
+  }, [memberSimulation, chat.members]);
+
   const adminTools = chat.session?.admin ? (
     <Suspense fallback={null}>
       <AdminMenu
@@ -1422,7 +1449,12 @@ export function App({
   return (
     <MemberFeaturesProvider
       token={settled ? (account?.token ?? null) : null}
-      identity={account?.username ?? account?.token ?? null}
+      identity={
+        simulationIdentity
+          ? `simulation:${simulationIdentity}`
+          : (account?.username ?? account?.token ?? null)
+      }
+      simulation={memberSimulation}
     >
       {content}
     </MemberFeaturesProvider>

@@ -252,7 +252,7 @@ function ProfileSummary({
 
   return (
     <div className="space-y-4">
-      {features && profile.role === "member" && (
+      {features && (
         <Button variant="link" onClick={() => features.openProfile("self")}>
           {t("members.myProfile")}
         </Button>

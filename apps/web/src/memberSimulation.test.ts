@@ -1,0 +1,218 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { MEMBER_DAY_MS } from "../../../shared/memberProtocol.mjs";
+import { createMemberSimulation } from "./memberSimulation";
+
+const person = {
+  guestId: "fake-ada",
+  nickname: "Ada",
+  avatar: "female" as const,
+};
+let simulation: ReturnType<typeof createMemberSimulation>;
+let target: string;
+beforeEach(() => {
+  simulation = createMemberSimulation(
+    { guestId: "admin", nickname: "Admin" },
+    "Test bio",
+  );
+  simulation.setPeople([
+    person,
+    { guestId: `m-${"a".repeat(32)}`, nickname: "Real member" },
+  ]);
+  target = simulation.people[0].id;
+});
+
+describe("isolated member simulation", () => {
+  it("keeps introductions single-use, applies recipient consent, and preserves consent through expiry and blocking", async () => {
+    const request = simulation.request;
+    await request({
+      action: "introduction",
+      target,
+      text: "We both enjoy hiking.",
+    });
+    await expect(
+      request({
+        action: "introduction",
+        target,
+        text: "Another introduction.",
+      }),
+    ).rejects.toThrow("member_contact_unavailable");
+    const inbox = await request({ action: "inbox", page: 1 });
+    expect(inbox).toMatchObject({ requests: [], conversations: [] });
+    await expect(
+      request({
+        action: "send",
+        target,
+        key: crypto.randomUUID(),
+        text: "Not accepted.",
+      }),
+    ).rejects.toThrow("member_contact_unavailable");
+    simulation.trigger("accept", target, "");
+    const accepted = await request({ action: "conversation", target, page: 1 });
+    expect(accepted.kind).toBe("conversation");
+    if (accepted.kind !== "conversation")
+      throw new Error("Expected conversation");
+    const expiresAt = accepted.messages[0].expiresAt;
+    if (!expiresAt) throw new Error("Expected accepted introduction expiry");
+    expect(Date.parse(expiresAt) - accepted.now).toBeLessThanOrEqual(
+      MEMBER_DAY_MS,
+    );
+    const key = crypto.randomUUID();
+    await request({
+      action: "send",
+      target,
+      key,
+      text: "An accepted message.",
+    });
+    await request({
+      action: "send",
+      target,
+      key,
+      text: "An accepted message.",
+    });
+    simulation.trigger("receive-message", target, "A reply.");
+    expect(await request({ action: "unread" })).toMatchObject({ count: 1 });
+    const conversation = await request({
+      action: "conversation",
+      target,
+      page: 1,
+    });
+    expect(conversation).toMatchObject({
+      messages: [{ own: true }, { own: true }, { own: false }],
+    });
+    simulation.trigger("expire", target, "");
+    expect(
+      await request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({ messages: [] });
+    expect(await request({ action: "profile", target })).toMatchObject({
+      profile: { contact: "accepted" },
+    });
+    simulation.trigger("block", target, "");
+    await expect(
+      request({ action: "conversation", target, page: 1 }),
+    ).rejects.toThrow("member_contact_unavailable");
+    expect(await request({ action: "inbox", page: 1 })).toMatchObject({
+      conversations: [],
+    });
+    simulation.trigger("unblock", target, "");
+    await request({
+      action: "send",
+      target,
+      key: crypto.randomUUID(),
+      text: "Still accepted.",
+    });
+  });
+
+  it("supports incoming requests, private follow lists, declined-contact reopening, and a clean reset", async () => {
+    simulation.trigger(
+      "receive-introduction",
+      target,
+      "What is your favorite trail?",
+    );
+    simulation.trigger("expire", target, "");
+    expect(await simulation.request({ action: "unread" })).toMatchObject({
+      count: 1,
+    });
+    expect(
+      await simulation.request({ action: "inbox", page: 1 }),
+    ).toMatchObject({
+      requests: [{ message: { expiresAt: null } }],
+    });
+    await simulation.request({ action: "decline", target });
+    expect(
+      await simulation.request({ action: "profile", target }),
+    ).toMatchObject({
+      profile: { canReopen: true, contact: "unavailable" },
+    });
+    await simulation.request({ action: "reopen", target });
+    await simulation.request({ action: "block", target });
+    await expect(
+      simulation.request({
+        action: "send",
+        target,
+        key: crypto.randomUUID(),
+        text: "Blocked.",
+      }),
+    ).rejects.toThrow("member_contact_unavailable");
+    await simulation.request({ action: "unblock", target });
+    await simulation.request({ action: "follow", target });
+    simulation.trigger("follow", target, "");
+    expect(
+      await simulation.request({ action: "profile", target: "self" }),
+    ).toMatchObject({
+      profile: { following: 1, followers: 1 },
+    });
+    expect(
+      await simulation.request({
+        action: "list",
+        direction: "followers",
+        page: 1,
+      }),
+    ).toMatchObject({
+      profiles: [{ nickname: "Ada", owner: false }],
+    });
+    await simulation.request({
+      action: "save-profile",
+      bio: "Edited simulation",
+      interests: ["Hiking"],
+      languages: ["English"],
+      cityRegion: "Test city",
+    });
+    simulation.reset();
+    expect(
+      await simulation.request({ action: "profile", target: "self" }),
+    ).toMatchObject({
+      profile: { following: 0, followers: 0, bio: "Test bio" },
+    });
+    expect(
+      await simulation.request({ action: "profile", target }),
+    ).toMatchObject({ profile: { contact: "none" } });
+  });
+
+  it("rejects real targets and invalid message lengths, and retains the rolling introduction quota after decline", async () => {
+    expect(simulation.targetFor(person.guestId)).toBe(target);
+    expect(simulation.targetFor(`m-${"a".repeat(32)}`)).toBeNull();
+    await expect(
+      simulation.request({ action: "profile", target: `m-${"a".repeat(32)}` }),
+    ).rejects.toThrow("member_not_found");
+    await expect(
+      simulation.request({
+        action: "introduction",
+        target,
+        text: "x".repeat(501),
+      }),
+    ).rejects.toThrow("invalid_request");
+    simulation.setPeople(
+      Array.from({ length: 6 }, (_, index) => ({
+        guestId: `fake-${index}`,
+        nickname: `Fake ${index}`,
+      })),
+    );
+    for (const peer of simulation.people.slice(0, 5)) {
+      await simulation.request({
+        action: "introduction",
+        target: peer.id,
+        text: "A personalized introduction.",
+      });
+      simulation.trigger("decline", peer.id, "");
+    }
+    await expect(
+      simulation.request({
+        action: "introduction",
+        target: simulation.people[5].id,
+        text: "Sixth introduction.",
+      }),
+    ).rejects.toThrow("member_introduction_limit");
+    simulation.trigger("reopen", target, "");
+    await simulation.request({
+      action: "send",
+      target,
+      key: crypto.randomUUID(),
+      text: "Allowed again.",
+    });
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      simulation.request({ action: "profile", target }, controller.signal),
+    ).rejects.toThrow();
+  });
+});

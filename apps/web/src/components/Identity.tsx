@@ -180,7 +180,7 @@ export function IdentityProfile({
   const names = useIdentityNames();
   const label = t("person.profile", { name: names.label(person) });
   const profile = { ...person, ...names.person(person.guestId) };
-  if (features && person.guestId.startsWith("m-")) {
+  if (features?.canOpenProfile(person.guestId)) {
     return (
       <button
         type="button"

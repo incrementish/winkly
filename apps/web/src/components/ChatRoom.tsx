@@ -372,12 +372,7 @@ export function ChatRoom({
   }
 
   function startReply(partner: Partner | null) {
-    if (
-      partner &&
-      memberFeatures &&
-      session.role === "member" &&
-      partner.guestId.startsWith("m-")
-    ) {
+    if (partner && memberFeatures?.canOpenProfile(partner.guestId)) {
       memberFeatures.openProfile(partner.guestId);
       return;
     }
@@ -404,12 +399,7 @@ export function ChatRoom({
   function chooseRecipient(guestId: string | null) {
     const partner =
       recipients.find((person) => person.guestId === guestId) ?? null;
-    if (
-      partner &&
-      memberFeatures &&
-      session.role === "member" &&
-      partner.guestId.startsWith("m-")
-    ) {
+    if (partner && memberFeatures?.canOpenProfile(partner.guestId)) {
       memberFeatures.openProfile(partner.guestId);
       return;
     }
@@ -418,11 +408,7 @@ export function ChatRoom({
   }
 
   function openConversation(partner: Partner) {
-    if (
-      memberFeatures &&
-      session.role === "member" &&
-      partner.guestId.startsWith("m-")
-    ) {
+    if (memberFeatures?.canOpenProfile(partner.guestId)) {
       memberFeatures.openProfile(partner.guestId);
       return;
     }
@@ -513,9 +499,7 @@ export function ChatRoom({
       onMessage: () => act.current.selectPerson(partner),
       onOpenChat: () => act.current.openConversation(partner),
       onToggleBlock: () =>
-        memberFeatures &&
-        session.role === "member" &&
-        partner.guestId.startsWith("m-")
+        memberFeatures?.canOpenProfile(partner.guestId)
           ? memberFeatures.openProfile(partner.guestId)
           : void act.current
               .setBlocked(partner.guestId, !blocked)

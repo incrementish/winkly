@@ -557,6 +557,7 @@ export function createSocketServer(
         announceFake(slug, "joined", who);
         await emitPresence(slug);
       },
+      updated: emitPresence,
       left: async (slug, who) => {
         if (
           crowdTyping
@@ -1870,7 +1871,8 @@ export function createSocketServer(
     }
 
     adminTool("admin:fake:add", (slug, payload) => {
-      const role = (payload as { role?: unknown } | null)?.role ?? "guest";
+      const role =
+        (payload as { role?: unknown } | null)?.role ?? crowd.state(slug).role;
       if (role !== "guest" && role !== "member") return "invalid_role";
       return addFake(slug, 1, role);
     });
@@ -1880,7 +1882,7 @@ export function createSocketServer(
 
       if (seats <= 0) return "room_full";
 
-      return addFake(slug, seats);
+      return addFake(slug, seats, crowd.state(slug).role);
     });
 
     adminTool("admin:fake:remove", async (slug) => {
@@ -1921,6 +1923,12 @@ export function createSocketServer(
     };
 
     // The crowd: people who write and react by themselves, started, paused and stopped from the admin's menu.
+    adminTool("admin:crowd:role", (slug, payload) => {
+      const role = (payload as { role?: unknown } | null)?.role;
+      if (role !== "guest" && role !== "member") return "invalid_role";
+      return crowd.setRole(slug, role);
+    });
+
     adminTool("admin:crowd:start", (slug, payload) => {
       const people = peopleOf(slug, payload);
 

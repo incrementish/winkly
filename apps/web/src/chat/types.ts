@@ -65,6 +65,7 @@ export type ChatStatus = "idle" | "connecting" | "connected" | "reconnecting";
 export interface CrowdState {
   roomSlug: string;
   status: "stopped" | "running" | "paused";
+  role?: "guest" | "member";
   // Who is in the room now, and how many there are meant to be.
   people: number;
   target: number;

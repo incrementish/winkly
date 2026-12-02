@@ -225,6 +225,212 @@ describe("reloading in a room", () => {
 });
 
 describe("the admin's tools", () => {
+  it("selects member crowd accounts, automatically enables profiles, and simulates both following directions", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const fake = {
+      guestId: "fake-crowd-profile",
+      nickname: "Crowd Person",
+      role: "guest",
+      avatar: "other",
+    };
+    const server = makeFakeServer({ others: [fake] });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await openTools(user);
+    await user.selectOptions(
+      screen.getByRole("combobox", { name: "Simulated account type" }),
+      "member",
+    );
+    expect(server.latest.emittedEvents("admin:crowd:role")).toEqual([
+      { role: "member", slug: "admin-lab" },
+    ]);
+    await act(async () => {
+      server.latest.serverEmit("crowd:state", {
+        roomSlug: "admin-lab",
+        status: "running",
+        people: 1,
+        target: 1,
+        role: "member",
+      });
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "admin-lab",
+        members: [{ ...fake, role: "member" }],
+      });
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+      ).toBeChecked(),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(
+      await screen.findByRole("button", { name: "Profile: Crowd Person" }),
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await user.click(
+      await within(profile).findByRole("button", { name: "Follow" }),
+    );
+    await within(profile).findByRole("button", { name: "Unfollow" });
+    await user.click(within(profile).getByText("Test controls"));
+    await user.selectOptions(
+      within(profile).getByLabelText("Simulated action"),
+      "follow",
+    );
+    await user.click(
+      within(profile).getByRole("button", { name: "Trigger action" }),
+    );
+    await user.click(within(profile).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await openTools(user);
+    await user.click(
+      screen.getByRole("menuitem", { name: "My member profile" }),
+    );
+    const own = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await within(own).findByRole("button", { name: "Following: 1" });
+    await within(own).findByRole("button", { name: "Followers: 1" });
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith("/members")),
+    ).toBe(false);
+  });
+
+  it("simulates member introductions, replies and blocking without sending member requests or losing chat drafts", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const fake = {
+      guestId: "fake-profile",
+      nickname: "Test Person",
+      role: "member",
+      avatar: "other",
+    };
+    const server = makeFakeServer({ others: [fake] });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await user.type(
+      await screen.findByRole("textbox", { name: "Message" }),
+      "Keep my room draft",
+    );
+    await openTools(user);
+    await user.click(screen.getByRole("menuitem", { name: "Member inbox" }));
+    const inbox = await screen.findByRole("dialog", {
+      name: "Simulation: Member inbox",
+    });
+    await user.click(within(inbox).getByText("Test controls"));
+    await user.click(
+      within(inbox).getByRole("button", { name: "Trigger action" }),
+    );
+    await within(inbox).findByText(
+      "I noticed we share an interest in hiking. What is your favorite trail?",
+      { selector: "p" },
+    );
+    await user.click(within(inbox).getByRole("button", { name: "Accept" }));
+    await waitFor(() =>
+      expect(
+        within(inbox).queryByRole("button", { name: "Accept" }),
+      ).toBeNull(),
+    );
+    await user.click(
+      await within(inbox).findByRole("button", { name: "Test Person" }),
+    );
+    const conversation = await screen.findByRole("dialog", {
+      name: "Simulation: Messages",
+    });
+    await user.type(
+      await within(conversation).findByRole("textbox", { name: "Message" }),
+      "An accepted follow-up.",
+    );
+    await user.click(
+      within(conversation).getByRole("button", { name: "Send" }),
+    );
+    await within(conversation).findByText("An accepted follow-up.");
+    await user.selectOptions(
+      within(conversation).getByLabelText("Simulated action"),
+      "receive-message",
+    );
+    await user.click(
+      within(conversation).getByRole("button", { name: "Trigger action" }),
+    );
+    await within(conversation).findByText(
+      "That sounds great! Tell me more about it.",
+      { selector: "p" },
+    );
+    await user.selectOptions(
+      within(conversation).getByLabelText("Simulated action"),
+      "block",
+    );
+    await user.click(
+      within(conversation).getByRole("button", { name: "Trigger action" }),
+    );
+    await within(conversation).findByRole("alert");
+    await user.selectOptions(
+      within(conversation).getByLabelText("Simulated action"),
+      "unblock",
+    );
+    await user.click(
+      within(conversation).getByRole("button", { name: "Trigger action" }),
+    );
+    await waitFor(() =>
+      expect(within(conversation).queryByRole("alert")).toBeNull(),
+    );
+    await user.click(
+      within(conversation).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
+      "Keep my room draft",
+    );
+    expect(server.latest.emittedEvents("dm:send")).toHaveLength(0);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith("/members")),
+    ).toBe(false);
+    await user.click(
+      screen.getByRole("button", { name: "Profile: Test Person" }),
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await within(profile).findByRole("button", { name: "Messages" });
+    await user.click(within(profile).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Join General" }),
+    );
+    await screen.findByRole("heading", { name: "General", level: 2 });
+    expect(screen.queryByRole("button", { name: "Member inbox" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Join Test lab" }),
+    );
+    await screen.findByRole("heading", { name: "Test lab", level: 2 });
+    await user.click(screen.getByRole("button", { name: "Member inbox" }));
+    const fresh = await screen.findByRole("dialog", {
+      name: "Simulation: Member inbox",
+    });
+    await within(fresh).findByText("No introductions right now.");
+    await within(fresh).findByText("No accepted conversations yet.");
+  });
+
+  it("keeps simulation controls unavailable outside the Test lab", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const { user } = setup();
+    await signInAndJoin(user);
+    await openTools(user);
+    expect(
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole("menuitem", { name: "Member inbox" }),
+    ).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Member inbox" })).toBeNull();
+  });
+
   it.each([
     ["Message", "message"],
     ["Success", "success"],

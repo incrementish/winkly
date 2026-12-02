@@ -22,6 +22,7 @@ export type CrowdStatus = "stopped" | "running" | "paused";
 
 export interface CrowdState {
   status: CrowdStatus;
+  role: FakeMember["role"];
   // Who is in the room now, and how many there are meant to be.
   people: number;
   target: number;
@@ -52,6 +53,7 @@ export interface CrowdHost {
   joined: (slug: string, who: FakeMember) => Promise<void>;
   left: (slug: string, who: FakeMember) => Promise<void>;
   changed: (slug: string, state: CrowdState) => void;
+  updated: (slug: string) => Promise<void>;
 }
 
 // How often each kind of person writes (mean seconds between messages) and how likely they are to react to what they read.
@@ -115,7 +117,7 @@ function makeName(taken: Set<string>): string {
   return `guest${Math.floor(rand(1000, 99999))}`;
 }
 
-function makeMember(taken: Set<string>): FakeMember {
+function makeMember(taken: Set<string>, role: FakeMember["role"]): FakeMember {
   const avatar = pick([
     ...Array<(typeof AVATARS)[number]>(8).fill("male"),
     ...Array<(typeof AVATARS)[number]>(8).fill("female"),
@@ -126,7 +128,7 @@ function makeMember(taken: Set<string>): FakeMember {
   return {
     guestId: `fake-${crypto.randomUUID()}`,
     nickname: makeName(taken),
-    role: "guest",
+    role,
     avatar,
     picture: `${pick(PICTURE_STYLES)}:${crypto.randomBytes(5).toString("hex")}`,
     ...(chance(0.65) ? { age: 18 + Math.floor(rand(0, 1) ** 2 * 47) } : {}),
@@ -173,6 +175,7 @@ export function createCrowd(
 ) {
   const rampMs = options.rampMs ?? RAMP_MS;
   const runs = new Map<string, Run>();
+  const roles = new Map<string, FakeMember["role"]>();
 
   const stateOf = (slug: string): CrowdState => {
     const run = runs.get(slug);
@@ -180,10 +183,16 @@ export function createCrowd(
     return run
       ? {
           status: run.paused ? "paused" : "running",
+          role: roles.get(slug) ?? "guest",
           people: run.bots.size,
           target: run.target,
         }
-      : { status: "stopped", people: 0, target: 0 };
+      : {
+          status: "stopped",
+          role: roles.get(slug) ?? "guest",
+          people: 0,
+          target: 0,
+        };
   };
 
   const announce = (slug: string) => host.changed(slug, stateOf(slug));
@@ -251,7 +260,7 @@ export function createCrowd(
       (host.fakes.get(slug) ?? []).map((who) => who.nickname.toLowerCase()),
     );
     const bot: Bot = {
-      who: makeMember(taken),
+      who: makeMember(taken, roles.get(slug) ?? "guest"),
       persona: makePersona(),
       timers: new Set(),
     };
@@ -327,6 +336,12 @@ export function createCrowd(
 
   return {
     state: stateOf,
+    async setRole(slug: string, role: FakeMember["role"]): Promise<void> {
+      roles.set(slug, role);
+      for (const person of host.fakes.get(slug) ?? []) person.role = role;
+      announce(slug);
+      await host.updated(slug);
+    },
 
     // Starts the crowd, or changes how many it should be and carries on if it was paused.
     async start(slug: string, people: number): Promise<string | void> {
@@ -406,6 +421,7 @@ export function createCrowd(
 
     // The room is empty of real people: nobody is left to see it.
     discard(slug: string) {
+      roles.delete(slug);
       const run = runs.get(slug);
 
       if (!run) return;

@@ -101,6 +101,36 @@
   },
   "admin": {
     "open": "Admin-værktøjer",
+    "members": {
+      "menu": "Test af profil og indbakke",
+      "enabled": "Simuler medlemsprofiler",
+      "title": "Simulation: {title}",
+      "enterLab": "Gå ind i testlaboratoriet for at simulere medlemsprofiler og beskeder.",
+      "disclosure": "Kun simulation. Intet gemmes eller sendes til rigtige personer. Alt nulstilles, når du forlader testlaboratoriet eller genindlæser siden.",
+      "controls": "Testkontroller",
+      "instructions": "Handl som den valgte fiktive person. Accepter eller afvis en introduktion, du har sendt; svar kræver en accepteret samtale. Nulstil for at starte igen. Slå Simuler medlemsprofiler fra i Admin-værktøjer for at teste gæsters livebeskeder.",
+      "noPeople": "Brug Fyld rum i Admin-værktøjer til først at tilføje fiktive personer.",
+      "person": "Fiktiv person",
+      "scenario": "Simuleret handling",
+      "text": "Simuleret besked",
+      "trigger": "Udfør handling",
+      "reset": "Nulstil simulation",
+      "bio": "En fiktiv profil til at teste følgere og beskeder med samtykke.",
+      "introductionText": "Jeg så, at vi begge kan lide vandreture. Hvilken rute er din favorit?",
+      "replyText": "Det lyder godt! Fortæl mig mere om det.",
+      "scenarios": {
+        "receive-introduction": "Modtag en introduktion",
+        "accept": "Accepter min introduktion",
+        "decline": "Afvis min introduktion",
+        "reopen": "Tillad beskeder igen",
+        "block": "Bloker mig",
+        "unblock": "Fjern blokering af mig",
+        "receive-message": "Modtag et svar",
+        "follow": "Følg mig",
+        "unfollow": "Stop med at følge mig",
+        "expire": "Lad accepterede beskeder udløbe"
+      }
+    },
     "toasts": {
       "title": "Notifikationer",
       "default": "Besked",
@@ -145,6 +175,9 @@
         "waiting": "Kræver {count} simulerede personer ({available} tilgængelige)"
       },
       "title": "Menneskemængde",
+      "accountType": "Simuleret kontotype",
+      "guests": "Gæster",
+      "members": "Medlemmer",
       "count": "{people} af {target}",
       "stopped": "Kører ikke",
       "running": "Kører",
