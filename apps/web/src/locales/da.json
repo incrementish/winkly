@@ -2,6 +2,7 @@
   "app": { "title": "Winkly" },
   "members": {
     "awaitingResponse": "Afventer svar fra {name}.",
+    "introductionSent": "Anmodning sendt. Afventer svar fra {name}.",
     "inbox": "Indbakke",
     "profile": "Medlemsprofil",
     "myProfile": "Min medlemsprofil",

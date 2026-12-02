@@ -156,11 +156,7 @@ describe("member overlays", () => {
       );
       expect(report).not.toHaveTextContent("once enough people");
       await user.click(within(report).getByRole("button", { name: "Cancel" }));
-      await waitFor(() =>
-        expect(
-          screen.queryByRole("dialog", { name: "Report this message" }),
-        ).toBeNull(),
-      );
+      await waitFor(() => expect(report).not.toBeInTheDocument());
       expect(
         await simulation.request({ action: "profile", target }),
       ).toMatchObject({ profile: { blocked: false } });
@@ -547,22 +543,42 @@ describe("member overlays", () => {
         undefined,
       ),
     );
+    await waitFor(() => {
+      const sentIntroduction = screen.getByRole("textbox", {
+        name: "Introduce yourself",
+      });
+      expect(sentIntroduction).toHaveValue("x".repeat(500));
+      expect(sentIntroduction).toBeDisabled();
+    });
     expect(
-      await screen.findByText("x".repeat(500), { selector: "p" }),
+      screen.getByText("Request sent. Awaiting a response from Ada."),
     ).toBeVisible();
-    expect(screen.getByText("Awaiting a response from Ada.")).toBeVisible();
+    expect(screen.queryByText("500/500")).toBeNull();
     expect(
-      screen.queryByRole("textbox", { name: "Introduce yourself" }),
+      screen.queryByText(
+        "One request per person, up to 5 in 24 hours. Chat after they accept.",
+      ),
+    ).toBeNull();
+    expect(
+      screen.getByRole("textbox", { name: "Introduce yourself" }),
+    ).not.toHaveAttribute("aria-describedby");
+    expect(
+      screen.queryByRole("button", { name: "Send message request" }),
     ).toBeNull();
     expect(
       screen.queryByText(/You cannot send another message request/),
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByText("Open member"));
+    const reopenedIntroduction = await screen.findByRole("textbox", {
+      name: "Introduce yourself",
+    });
+    expect(reopenedIntroduction).toHaveValue("x".repeat(500));
+    expect(reopenedIntroduction).toBeDisabled();
     expect(
-      await screen.findByText("x".repeat(500), { selector: "p" }),
+      screen.getByText("Request sent. Awaiting a response from Ada."),
     ).toBeVisible();
-    expect(screen.getByText("Awaiting a response from Ada.")).toBeVisible();
+    expect(screen.queryByText("500/500")).toBeNull();
   });
 
   it("shows owner and peer profiles without follow controls and keeps guest UI unchanged", async () => {

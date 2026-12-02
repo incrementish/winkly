@@ -805,27 +805,24 @@ function MemberOverlayContent({
                     )}
                   </div>
                 )}
-              {!reply.profile.owner && reply.profile.contact === "none" && (
-                <MemberComposer
-                  target={reply.profile.id}
-                  introduction
-                  drafts={drafts}
-                  busy={busy}
-                  onSend={act}
-                />
-              )}
               {!reply.profile.owner &&
-                reply.profile.pendingIntroduction !== null && (
-                  <section className="space-y-2 border-t border-neutral-700 pt-4">
-                    <p className="whitespace-pre-wrap rounded-lg bg-indigo-500/10 p-3 text-sm text-neutral-200 wrap-anywhere">
-                      {reply.profile.pendingIntroduction}
-                    </p>
-                    <p role="status" className="text-sm text-neutral-400">
-                      {t("members.awaitingResponse", {
-                        name: reply.profile.nickname,
-                      })}
-                    </p>
-                  </section>
+                (reply.profile.contact === "none" ||
+                  reply.profile.pendingIntroduction !== null) && (
+                  <MemberComposer
+                    target={reply.profile.id}
+                    introduction
+                    sentIntroduction={
+                      reply.profile.pendingIntroduction !== null
+                        ? {
+                            text: reply.profile.pendingIntroduction,
+                            nickname: reply.profile.nickname,
+                          }
+                        : undefined
+                    }
+                    drafts={drafts}
+                    busy={busy}
+                    onSend={act}
+                  />
                 )}
               {!reply.profile.owner &&
                 reply.profile.contact === "unavailable" &&
@@ -962,12 +959,14 @@ function MemberOverlayContent({
 function MemberComposer({
   target,
   introduction = false,
+  sentIntroduction,
   drafts,
   busy,
   onSend,
 }: {
   target: string;
   introduction?: boolean;
+  sentIntroduction?: { text: string; nickname: string };
   drafts: Map<string, Draft>;
   busy: boolean;
   onSend: (command: MemberCommand) => Promise<boolean>;
@@ -981,6 +980,7 @@ function MemberComposer({
   const maximum = introduction
     ? MEMBER_INTRODUCTION_LIMIT
     : MEMBER_MESSAGE_LIMIT;
+  const text = sentIntroduction?.text ?? draft.text;
   const change = (text: string) => {
     const value = { text, key: crypto.randomUUID() };
     drafts.set(draftId, value);
@@ -991,7 +991,7 @@ function MemberComposer({
       className="space-y-2"
       onSubmit={async (event) => {
         event.preventDefault();
-        if (!draft.text.trim() || busy) return;
+        if (!draft.text.trim() || busy || sentIntroduction) return;
         if (
           await onSend(
             introduction
@@ -1007,18 +1007,22 @@ function MemberComposer({
           {t(introduction ? "members.introduction" : "members.message")}
         </span>
         <textarea
-          className={`${introduction ? "block p-3" : "mt-1 p-2"} min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 text-sm`}
-          aria-describedby={introduction ? `${id}-hint ${id}-count` : undefined}
+          className={`${introduction ? "block p-3" : "mt-1 p-2"} min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 text-sm disabled:resize-none disabled:cursor-not-allowed disabled:opacity-60`}
+          aria-describedby={
+            introduction && !sentIntroduction
+              ? `${id}-hint ${id}-count`
+              : undefined
+          }
           maxLength={maximum}
-          value={draft.text}
+          value={text}
           onChange={(event) => change(event.target.value)}
           placeholder={
             introduction ? t("members.introductionPlaceholder") : undefined
           }
-          disabled={busy}
+          disabled={busy || Boolean(sentIntroduction)}
         />
       </label>
-      {introduction && (
+      {introduction && !sentIntroduction && (
         <p id={`${id}-hint`} className="text-xs text-neutral-400">
           {t("members.introductionExplanation")}
         </p>
@@ -1028,22 +1032,37 @@ function MemberComposer({
           introduction ? "flex items-center justify-between gap-3" : "space-y-2"
         }
       >
-        <p
-          id={`${id}-count`}
-          className="text-xs text-neutral-400 tabular-nums"
-          aria-live={introduction ? undefined : "polite"}
-        >
-          {draft.text.length}/{maximum}
-        </p>
-        <Button
-          type="submit"
-          variant="primary"
-          loading={busy}
-          disabled={!draft.text.trim()}
-          aria-label={introduction ? t("members.sendIntroduction") : undefined}
-        >
-          {t("members.send")}
-        </Button>
+        {!sentIntroduction && (
+          <p
+            id={`${id}-count`}
+            className="text-xs text-neutral-400 tabular-nums"
+            aria-live={introduction ? undefined : "polite"}
+          >
+            {text.length}/{maximum}
+          </p>
+        )}
+        {sentIntroduction ? (
+          <p
+            role="status"
+            className="ml-auto text-right text-sm text-neutral-400"
+          >
+            {t("members.introductionSent", {
+              name: sentIntroduction.nickname,
+            })}
+          </p>
+        ) : (
+          <Button
+            type="submit"
+            variant="primary"
+            loading={busy}
+            disabled={!draft.text.trim()}
+            aria-label={
+              introduction ? t("members.sendIntroduction") : undefined
+            }
+          >
+            {t("members.send")}
+          </Button>
+        )}
       </div>
     </form>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createIdentityDirectory, publicIdentityTag } from "./identity";
 import {
@@ -30,7 +30,7 @@ describe("public chat identities", () => {
     );
   });
 
-  it("shows compact collision labels and opens the selected person's compact public profile", async () => {
+  it("shows compact collision labels and opens the selected person's public profile in a modal", async () => {
     const user = userEvent.setup();
     const names = createIdentityDirectory([first, second]);
     render(
@@ -61,6 +61,12 @@ describe("public chat identities", () => {
       }),
     );
     const profile = await screen.findByRole("dialog");
+    expect(profile).toHaveAttribute("aria-modal", "true");
+    expect(
+      within(profile).getByRole("heading", {
+        name: `Profile: ${names.label(second)}`,
+      }),
+    ).toBeVisible();
     expect(
       within(profile).getByText(names.shortTag(second.guestId)),
     ).toBeVisible();
@@ -68,7 +74,7 @@ describe("public chat identities", () => {
       within(profile).queryByText(names.shortTag(first.guestId)),
     ).toBeNull();
     await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("keeps unique names plain but shows a compact key and public profile fields", async () => {
@@ -124,6 +130,7 @@ describe("public chat identities", () => {
           "text-right",
         );
         await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       }
     },
   );

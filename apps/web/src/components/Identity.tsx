@@ -1,4 +1,3 @@
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Check, Copy } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,8 +5,8 @@ import { useTranslation } from "react-i18next";
 import { createIdentityDirectory, type PublicPerson } from "../identity";
 import type { Partner } from "../chat/direct";
 import { AvatarIcon } from "./Avatar";
-import { MENU_SURFACE } from "./dropdown";
 import { useMemberFeatures } from "./MemberFeatures";
+import { Modal } from "./Modal";
 
 const IdentityContext = createContext(createIdentityDirectory([]));
 export const IdentityProvider = IdentityContext.Provider;
@@ -177,6 +176,7 @@ export function IdentityProfile({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
+  const [open, setOpen] = useState(false);
   const names = useIdentityNames();
   const label = t("person.profile", { name: names.label(person) });
   const profile = { ...person, ...names.person(person.guestId) };
@@ -209,15 +209,20 @@ export function IdentityProfile({
     );
   }
   return (
-    <Popover className="inline-flex shrink-0">
-      <PopoverButton
+    <div className="inline-flex shrink-0">
+      <button
+        type="button"
         tabIndex={tabIndex}
         aria-label={label}
         title={label}
-        onClick={(event) => event.stopPropagation()}
+        aria-haspopup="dialog"
+        onClick={(event) => {
+          event.stopPropagation();
+          setOpen(true);
+        }}
         className={
           listButton
-            ? "grid size-9 shrink-0 place-items-center rounded text-neutral-300 outline-none transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400 data-open:bg-neutral-800"
+            ? "grid size-9 shrink-0 place-items-center rounded text-neutral-300 outline-none transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
             : "inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
         }
       >
@@ -230,15 +235,12 @@ export function IdentityProfile({
             small
           />
         )}
-      </PopoverButton>
-      <PopoverPanel
-        role="dialog"
-        aria-label={label}
-        anchor={{ to: "bottom start", gap: 6, padding: 8 }}
-        className={`z-50 w-72 max-w-[calc(100vw-1rem)] p-3 ${MENU_SURFACE}`}
-      >
-        <IdentityProfileContent person={person} />
-      </PopoverPanel>
-    </Popover>
+      </button>
+      {open && (
+        <Modal title={label} onClose={() => setOpen(false)} closable>
+          <IdentityProfileContent person={person} />
+        </Modal>
+      )}
+    </div>
   );
 }

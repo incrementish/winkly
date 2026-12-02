@@ -2,6 +2,7 @@
   "app": { "title": "Winkly" },
   "members": {
     "awaitingResponse": "Warte auf eine Antwort von {name}.",
+    "introductionSent": "Anfrage gesendet. Warte auf eine Antwort von {name}.",
     "inbox": "Postfach",
     "profile": "Mitgliederprofil",
     "myProfile": "Mein Mitgliederprofil",

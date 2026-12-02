@@ -19,6 +19,7 @@
     "introductionExplanation": "One request per person, up to 5 in 24 hours. Chat after they accept.",
     "contactUnavailable": "You cannot send another message request to this person. Further messages require permission.",
     "awaitingResponse": "Awaiting a response from {name}.",
+    "introductionSent": "Request sent. Awaiting a response from {name}.",
     "requestsExplanation": "These are first messages from people who want to chat. Accept to start a conversation or decline. Requests stay until you decide.",
     "expiryExplanation": "Messages disappear 24 hours after sending, read or unread. The first message disappears 24 hours after you accept the request. You can still keep chatting.",
     "expires": "Expires: {time}",
