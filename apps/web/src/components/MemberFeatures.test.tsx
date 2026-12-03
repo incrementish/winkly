@@ -107,6 +107,44 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("shows Message, not Allow messages, after unblocking someone with no request", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([{ guestId: "fake-ada", nickname: "Ada" }]);
+    const target = simulation.people[0].id;
+    function OpenProfile() {
+      const features = useMemberFeatures();
+      return (
+        <button onClick={() => features?.openProfile(target)}>
+          Open profile
+        </button>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <OpenProfile />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open profile" }));
+    const actions = await screen.findByRole("button", {
+      name: "Actions for Ada",
+    });
+    await user.click(actions);
+    await user.click(await screen.findByRole("menuitem", { name: "Block" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Message" })).toBeNull(),
+    );
+    await user.click(actions);
+    await user.click(await screen.findByRole("menuitem", { name: "Unblock" }));
+    expect(
+      await screen.findByRole("button", { name: "Message" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Allow messages" })).toBeNull();
+  });
+
   it.each(["request", "conversation"] as const)(
     "reports and blocks a received %s, then shows its reason and explanation in blocked people",
     async (kind) => {
@@ -442,7 +480,7 @@ describe("member overlays", () => {
         if (failure) throw new Error(failure);
         return {
           kind: "conversation",
-          profile,
+          profile: { ...profile, contact: "accepted" },
           nextPage: false,
           now: Date.now(),
           messages: [
@@ -460,7 +498,7 @@ describe("member overlays", () => {
     });
     setup();
     fireEvent.click(screen.getByText("Open member"));
-    fireEvent.click(await screen.findByRole("button", { name: "Messages" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     const composer = await screen.findByRole("textbox", { name: "Message" });
     fireEvent.change(composer, { target: { value: "Keep this draft." } });
     failure = "unavailable";
@@ -485,9 +523,12 @@ describe("member overlays", () => {
     api.mockImplementation(async (_token: string, command: MemberCommand) => {
       if (command.action === "unread")
         return { kind: "unread", count: 0, now: Date.now() };
-      if (command.action === "profile")
+      if (command.action === "profile" || command.action === "conversation")
         return {
-          kind: "profile",
+          kind: command.action,
+          ...(command.action === "conversation"
+            ? { messages: [], nextPage: false }
+            : {}),
           profile: {
             ...profile,
             pendingIntroduction: sent,
@@ -504,6 +545,7 @@ describe("member overlays", () => {
     });
     const mounted = mounts;
     fireEvent.click(screen.getByText("Open member"));
+    fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     const introduction = await screen.findByRole("textbox", {
       name: "Introduce yourself",
     });
@@ -521,6 +563,7 @@ describe("member overlays", () => {
     expect(screen.getByLabelText("Room draft")).toHaveValue("A room draft.");
     expect(mounts).toBe(mounted);
     fireEvent.click(screen.getByText("Open member"));
+    fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     expect(
       await screen.findByRole("textbox", { name: "Introduce yourself" }),
     ).toHaveValue("We both enjoy hiking.");
@@ -570,6 +613,7 @@ describe("member overlays", () => {
     ).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByText("Open member"));
+    fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     const reopenedIntroduction = await screen.findByRole("textbox", {
       name: "Introduce yourself",
     });
@@ -604,9 +648,7 @@ describe("member overlays", () => {
       screen.getByRole("button", { name: "Actions for Ada" }),
     ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
-    expect(
-      screen.getByRole("button", { name: "Send message request" }),
-    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Message" })).toBeVisible();
   });
 
   it("keeps blocking in the profile actions menu, separate from sending a request", async () => {
@@ -634,14 +676,14 @@ describe("member overlays", () => {
     });
     setup();
     await user.click(screen.getByText("Open member"));
-    const composer = await screen.findByRole("textbox", {
-      name: "Introduce yourself",
+    const actions = await screen.findByRole("button", {
+      name: "Actions for Ada",
     });
-    await user.type(composer, "We both enjoy hiking.");
-    const actions = screen.getByRole("button", { name: "Actions for Ada" });
-    expect(composer.closest("form")).not.toContainElement(actions);
+    expect(
+      screen.queryByRole("textbox", { name: "Introduce yourself" }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Message" })).toBeVisible();
     await user.click(actions);
-    expect(composer).toHaveValue("We both enjoy hiking.");
     await user.click(await screen.findByRole("menuitem", { name: "Block" }));
     await waitFor(() =>
       expect(api).toHaveBeenCalledWith(
@@ -651,9 +693,7 @@ describe("member overlays", () => {
       ),
     );
     await waitFor(() =>
-      expect(
-        screen.queryByRole("textbox", { name: "Introduce yourself" }),
-      ).toBeNull(),
+      expect(screen.queryByRole("button", { name: "Message" })).toBeNull(),
     );
     await user.click(actions);
     await user.click(await screen.findByRole("menuitem", { name: "Unblock" }));
@@ -683,7 +723,7 @@ describe("member overlays", () => {
       if (command.action === "conversation")
         return {
           kind: "conversation",
-          profile,
+          profile: { ...profile, contact: "accepted" },
           messages: [
             {
               key: "test-message",
@@ -700,7 +740,7 @@ describe("member overlays", () => {
     });
     setup();
     fireEvent.click(screen.getByText("Open member"));
-    fireEvent.click(await screen.findByRole("button", { name: "Messages" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     expect(await screen.findByText("Expires now.")).toBeInTheDocument();
     const loads = api.mock.calls.filter(
       ([, command]) => command.action === "conversation",

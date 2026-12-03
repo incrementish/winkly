@@ -15,15 +15,7 @@ import {
   PopoverButton,
   PopoverPanel,
 } from "@headlessui/react";
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Ban,
-  Megaphone,
-  PanelRight,
-  Users,
-  X,
-} from "lucide-react";
+import { ArrowLeft, Megaphone, PanelRight, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -36,13 +28,12 @@ import type {
   Session,
 } from "../chat/useChat";
 import { PLAIN_AVATAR } from "../chat/avatar";
-import { isStatus, type Partner } from "../chat/direct";
+import type { Partner } from "../chat/direct";
 import { runs } from "../chat/runs";
 import type { ReportReason } from "../chat/types";
 import { useComposer } from "../chat/useComposer";
 import type { TypingApi } from "../chat/useTyping";
 import { TypingIndicator } from "./TypingIndicator";
-import { readTabDraft } from "../tabDraft";
 import { useRetryCountdown } from "../chat/useRetryCountdown";
 import {
   timeline,
@@ -63,13 +54,18 @@ import { MessageGroup, StatusRow } from "./MessageRow";
 import { MessageLog } from "./MessageLog";
 import { Notice } from "./Notice";
 import { MentionsProvider, type MentionsValue } from "./Mentions";
-import type { PersonMenuOptions } from "./PersonMenu";
 import { ReportDialog } from "./ReportDialog";
+import { MessageEffectsContext } from "./messageEffects";
 import { RoomPanel } from "./RoomPanel";
 import { ReloadPopover } from "./ReloadMenu";
-import { IdentityProfile, useIdentityNames } from "./Identity";
+import {
+  IdentityActionsProvider,
+  IdentityName,
+  IdentityProfile,
+  useIdentityNames,
+} from "./Identity";
 import { useMemberFeatures } from "./MemberFeatures";
-import { useMemberContact } from "../useMemberContact";
+import { ThreadActions } from "./ThreadActions";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -172,59 +168,20 @@ export function ChatRoom({
   }, [sidebarOpen, focusSidebar]);
   const names = useIdentityNames();
   const draftKey = `composer:${roomSlug}:public`;
-  const [replyTo, setReplyTo] = useState<Partner | null>(() => {
-    const saved = readTabDraft(draftKey);
-    if (
-      !saved ||
-      typeof saved !== "object" ||
-      !("recipient" in saved) ||
-      typeof saved.recipient !== "string"
-    )
-      return null;
-    const member = members.find(
-      (person) =>
-        person.guestId === saved.recipient &&
-        person.guestId !== session.guestId,
-    );
-    if (member)
-      return {
-        ...member,
-        role: member.role ?? "guest",
-        avatar: member.avatar ?? PLAIN_AVATAR,
-      };
-    return (
-      direct.threads.find((person) => person.guestId === saved.recipient) ??
-      null
-    );
-  });
-  const memberContact = useMemberContact(replyTo?.guestId ?? null);
-  const composer = useComposer(
-    draftKey,
-    replyTo?.guestId,
-    memberContact.active ? memberContact.maximum : undefined,
-  );
-  const currentDraft = useRef({
-    target: replyTo?.guestId,
-    text: composer.message,
-  });
-  currentDraft.current = { target: replyTo?.guestId, text: composer.message };
+  const composer = useComposer(draftKey);
+  const currentDraft = useRef(composer.message);
+  currentDraft.current = composer.message;
   // The message the guest is reporting, and who wrote it, while the dialog asks why.
   const [reporting, setReporting] = useState<{
-    id: string;
-    nickname: string;
+    author: Partner;
+    message: { id: string; text: string; sentAt: string };
   } | null>(null);
   const shownReport = useKept(reporting);
   const items = withDirect(
     timeline(messages, showMovements ? events : [], announcements),
     direct.threads,
   );
-  // Who the room's input writes to privately, when a private message was clicked.
-
-  const [replyFailure, setReplyFailure] = useState<
-    ActionResult & { ok: false }
-  >();
-  useRetryCountdown(replyFailure, setReplyFailure);
-  // A moderator can send what is written as an announcement, to everybody and not to the one written to privately.
+  // A moderator can send what is written as an announcement to everybody.
   const isModerator = session.role === "moderator";
   const [announce, setAnnounce] = useState(false);
   const [announceFailure, setAnnounceFailure] = useState<
@@ -234,22 +191,7 @@ export function ChatRoom({
   const announceWaiting =
     announceFailure?.error === "rate_limited" &&
     announceFailure.retryAfterSeconds;
-  const replyPresent = !replyTo || direct.isPresent(replyTo.guestId);
-  // Somebody who has been blocked is not written to until they are unblocked.
-  const replyBlocked =
-    !memberContact.active &&
-    !!replyTo &&
-    direct.blockedIds.includes(replyTo.guestId);
-  // Nothing gets through to somebody who has blocked the guest either.
-  const replyBlockedBy =
-    !memberContact.active &&
-    !!replyTo &&
-    direct.blockedByIds.includes(replyTo.guestId);
-  const canWrite =
-    connected &&
-    (memberContact.active
-      ? memberContact.allowed && !memberContact.sending
-      : replyPresent && !replyBlocked && !replyBlockedBy);
+  const canWrite = connected;
   const [blockFailure, setBlockFailure] = useState<
     ActionResult & { ok: false }
   >();
@@ -329,39 +271,41 @@ export function ChatRoom({
 
   // The sticky message bar covers the page's end, so scrolling the last item into view would stop short of it.
   const openGuestId = direct.active?.guestId ?? null;
+  const memberConversation = memberFeatures?.conversation;
+  const privateOpen = !!openGuestId || !!memberConversation;
+  const visitedPrivate = useRef(false);
+  if (privateOpen) visitedPrivate.current = true;
+  const closeDirect = direct.close;
+  useEffect(() => {
+    if (memberConversation && openGuestId) closeDirect();
+  }, [memberConversation, openGuestId, closeDirect]);
   useLayoutEffect(() => {
     if (atBottom.current) scrollToEnd();
   }, [messages, events, showMovements, direct.threads]);
 
-  // Opening or closing a conversation shows a different page, which starts at its end.
+  const roomScroll = useRef<{
+    top: number;
+    atBottom: boolean;
+    pinned: boolean;
+  } | null>(null);
   useLayoutEffect(() => {
-    atBottom.current = true;
-    scrollToEnd();
+    if (openGuestId) {
+      atBottom.current = true;
+      pinned.current = true;
+      scrollToEnd();
+    } else if (roomScroll.current) {
+      document.documentElement.scrollTop = roomScroll.current.top;
+      atBottom.current = roomScroll.current.atBottom;
+      pinned.current = roomScroll.current.pinned;
+      roomScroll.current = null;
+    }
     setBlockFailure(undefined);
   }, [openGuestId]);
 
-  // Blocking lives in the header of a conversation, out of the way of the scrolling messages.
-  async function blockActive() {
-    if (!direct.active) return;
-
-    const result = await direct.setBlocked(direct.active.guestId, true);
+  async function setBlocked(guestId: string, blocked: boolean) {
+    const result = await direct.setBlocked(guestId, blocked);
     setBlockFailure(result.ok ? undefined : result);
-    // The button that was used is gone; for the keyboard the cursor goes to the one that undoes it.
-    if (result.ok) focusMessageBox();
-  }
-
-  async function deliver(value: string): Promise<boolean> {
-    // What the guest has just written is what they want to see.
-    atBottom.current = true;
-
-    if (replyTo) {
-      if (memberContact.active) return memberContact.send(value);
-      const result = await direct.send(replyTo.guestId, value);
-      setReplyFailure(result.ok ? undefined : result);
-      return result.ok;
-    }
-
-    return onSend(value);
+    return result;
   }
 
   async function handleSubmit(event: SubmitEvent) {
@@ -384,30 +328,18 @@ export function ChatRoom({
 
     const value = composer.message;
     if (!value || !canWrite) return;
-    const target = replyTo?.guestId;
-    if (
-      (await deliver(value)) &&
-      currentDraft.current.target === target &&
-      currentDraft.current.text === value
-    )
+    atBottom.current = true;
+    if ((await onSend(value)) && currentDraft.current === value)
       composer.clear();
   }
 
   function chooseSendMode(active: boolean) {
     setAnnounce(active);
     setAnnounceFailure(undefined);
-    if (active) startReply(null);
     focusMessageBox();
   }
 
-  function startReply(partner: Partner | null) {
-    setReplyTo(partner);
-    setReplyFailure(undefined);
-    // Writing to one person is not an announcement to everybody.
-    if (partner) setAnnounce(false);
-  }
-
-  // Everybody else in the room, plus the chosen person if they have left, so the choice does not silently change.
+  // Other people in the room.
   const recipients: Partner[] = [
     ...members
       .filter((member) => member.guestId !== session.guestId)
@@ -418,26 +350,21 @@ export function ChatRoom({
         avatar: member.avatar ?? PLAIN_AVATAR,
         ...(member.picture ? { picture: member.picture } : {}),
       })),
-    ...(replyTo && !replyPresent ? [replyTo] : []),
   ];
-
-  function chooseRecipient(guestId: string | null) {
-    const partner =
-      recipients.find((person) => person.guestId === guestId) ?? null;
-    startReply(partner);
-    focusMessageBox();
-  }
 
   function openConversation(partner: Partner) {
     if (memberFeatures?.canOpenProfile(partner.guestId)) {
-      if (
-        replyTo?.guestId === partner.guestId &&
-        memberContact.profile?.contact === "accepted"
-      )
-        memberFeatures.openConversation(partner.guestId);
-      else startReply(partner);
-      focusMessageBox();
+      if (direct.active) direct.close();
+      memberFeatures.openConversation(partner.guestId);
       return;
+    }
+    if (memberConversation) memberFeatures?.closeConversation();
+    if (!openGuestId) {
+      roomScroll.current = {
+        top: document.documentElement.scrollTop,
+        atBottom: atBottom.current,
+        pinned: pinned.current,
+      };
     }
     direct.open(partner);
     focusMessageBox();
@@ -446,27 +373,6 @@ export function ChatRoom({
   function closeConversation() {
     direct.close();
     focusMessageBox();
-  }
-
-  // A click on somebody's message chooses them to write to privately, if they can be written to now.
-  const canWriteTo = (guestId: string) =>
-    memberFeatures?.canOpenProfile(guestId) ||
-    (direct.isPresent(guestId) &&
-      !direct.blockedIds.includes(guestId) &&
-      !direct.blockedByIds.includes(guestId));
-
-  function selectPerson(partner: Partner) {
-    // Choosing them to write to means that what they wrote has been seen.
-    direct.markRead(partner.guestId);
-    startReply(partner);
-    focusMessageBox();
-  }
-
-  // A click on a person in the list: they are who the message box writes to privately, or nobody again if they already were.
-  function toggleRecipient(partner: Partner) {
-    if (!canWriteTo(partner.guestId)) return;
-    if (replyTo?.guestId === partner.guestId) chooseRecipient(null);
-    else selectPerson(partner);
   }
 
   // Whether somebody is in the room; while the connection is down nobody can be told to have left.
@@ -482,62 +388,23 @@ export function ChatRoom({
   // What the rows call, always as it is now: a row is only drawn again when what it shows has changed, not for a new
   // function, so what it holds must not go stale.
   const act = useRef({
-    selectPerson,
-    toggleRecipient,
     openConversation,
-    canWriteTo,
     markRead: direct.markRead,
     setBlocked: direct.setBlocked,
     react: direct.react,
     onReact,
   });
   act.current = {
-    selectPerson,
-    toggleRecipient,
     openConversation,
-    canWriteTo,
     markRead: direct.markRead,
     setBlocked: direct.setBlocked,
     react: direct.react,
     onReact,
   };
-  const toggleRecipientStable = useCallback(
-    (partner: Partner) => act.current.toggleRecipient(partner),
-    [],
-  );
   const openConversationStable = useCallback(
     (partner: Partner) => act.current.openConversation(partner),
     [],
   );
-
-  // What the "…" button of somebody's message offers.
-  function personMenu(partner: Partner): PersonMenuOptions {
-    const blocked = direct.blockedIds.includes(partner.guestId);
-
-    return {
-      partner,
-      present: direct.isPresent(partner.guestId),
-      hasConversation: direct.threads.some(
-        (thread) =>
-          thread.guestId === partner.guestId &&
-          thread.entries.some((entry) => !isStatus(entry)),
-      ),
-      blocked,
-      blockedBy: direct.blockedByIds.includes(partner.guestId),
-      onMessage: () => act.current.selectPerson(partner),
-      onOpenChat: () => act.current.openConversation(partner),
-      onToggleBlock: () =>
-        memberFeatures?.canOpenProfile(partner.guestId)
-          ? memberFeatures.openProfile(partner.guestId)
-          : void act.current
-              .setBlocked(partner.guestId, !blocked)
-              .then((result) =>
-                setReplyFailure(result.ok ? undefined : result),
-              ),
-    };
-  }
-  const replyWaiting =
-    replyFailure?.error === "rate_limited" && replyFailure.retryAfterSeconds;
 
   // Names in messages that are people in the room: hovered they say who they are, clicked they choose who to write to.
   // The same value until somebody comes or goes, or something is blocked, so that the names in the messages are not drawn
@@ -546,14 +413,6 @@ export function ChatRoom({
     () => ({
       people: members,
       selfGuestId: session.guestId,
-      canWriteTo: (guestId) => act.current.canWriteTo(guestId),
-      onSelect: (person) =>
-        act.current.selectPerson({
-          guestId: person.guestId,
-          nickname: person.nickname,
-          role: person.role ?? "guest",
-          avatar: person.avatar ?? PLAIN_AVATAR,
-        }),
     }),
     // canWriteTo reads the blocks as they are, which is why a change to them makes a new value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -568,11 +427,6 @@ export function ChatRoom({
         maxMembers={maxMembers}
         selfGuestId={session.guestId}
         threads={direct.threads}
-        selectedId={replyTo?.guestId ?? null}
-        onSelect={(partner) => {
-          close?.();
-          toggleRecipientStable(partner);
-        }}
         onOpen={(partner) => {
           close?.();
           openConversationStable(partner);
@@ -586,487 +440,392 @@ export function ChatRoom({
   }
 
   return (
-    <MentionsProvider value={mentions}>
-      <section
-        ref={root}
-        aria-labelledby="room-heading"
-        data-sidebar-open={sidebarOpen}
-        className={`@container grid flex-1 gap-4 [--room-sidebar-width:16rem] ${
-          sidebarOpen
-            ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)]"
-            : "md:grid-cols-1"
-        }`}
-      >
-        <div
-          className={`flex min-w-0 flex-col px-(--page-gutter) md:w-full md:max-w-4xl md:justify-self-center ${sidebarOpen ? "md:col-start-2" : "md:col-start-1"}`}
+    <IdentityActionsProvider
+      value={{
+        selfGuestId: session.guestId,
+        onMessage: openConversationStable,
+        onSetBlocked: setBlocked,
+        onSetMuted: direct.setMuted,
+        blockedIds: direct.blockedIds,
+        threads: direct.threads,
+      }}
+    >
+      <MentionsProvider value={mentions}>
+        <section
+          ref={root}
+          aria-labelledby="room-heading"
+          data-sidebar-open={sidebarOpen}
+          className={`@container grid flex-1 gap-4 [--room-sidebar-width:16rem] ${
+            sidebarOpen
+              ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)]"
+              : "md:grid-cols-1"
+          }`}
         >
-          <div className="sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 pt-4 empty:hidden">
-            {direct.active && (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={closeConversation}
-                  aria-label={t("dm.back")}
-                  className="rounded-md bg-neutral-800 p-1.5 hover:bg-neutral-700"
-                >
-                  <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-                </button>
-                <h3 className="min-w-0 truncate text-lg font-semibold">
-                  {t("dm.title", { name: names.label(direct.active) })}
-                </h3>
-                <IdentityProfile person={direct.active} />
-                {direct.blockedIds.includes(direct.active.guestId) && (
-                  <BlockedTag />
-                )}
-                {direct.active.role !== "moderator" &&
-                  !direct.blockedIds.includes(direct.active.guestId) && (
-                    <button
-                      type="button"
-                      onClick={() => void blockActive()}
-                      aria-label={t("dm.block", {
-                        name: names.label(direct.active),
-                      })}
-                      className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md bg-neutral-800 px-2.5 py-1.5 text-sm hover:bg-neutral-700"
-                    >
-                      <Ban aria-hidden="true" className="h-4 w-4" />
-                      <span className="hidden sm:inline">
-                        {t("dm.block", { name: names.label(direct.active) })}
-                      </span>
-                    </button>
+          <div
+            className={`flex min-w-0 flex-col px-(--page-gutter) md:w-full md:max-w-4xl md:justify-self-center ${sidebarOpen ? "md:col-start-2" : "md:col-start-1"}`}
+          >
+            <div
+              className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 pt-4 empty:hidden ${privateOpen ? "chat-slide-forward" : ""}`}
+            >
+              {direct.active && !memberConversation && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={closeConversation}
+                    aria-label={t("dm.back")}
+                    className="rounded-md bg-neutral-800 p-1.5 hover:bg-neutral-700"
+                  >
+                    <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+                  </button>
+                  <IdentityProfile person={direct.active} />
+                  <h3 className="min-w-0 truncate text-lg font-semibold">
+                    <IdentityProfile person={direct.active} nameButton>
+                      <IdentityName person={direct.active} />
+                    </IdentityProfile>
+                  </h3>
+                  {direct.blockedIds.includes(direct.active.guestId) && (
+                    <BlockedTag />
                   )}
+                  <div className="ml-auto">
+                    <ThreadActions
+                      thread={direct.active}
+                      name={names.label(direct.active)}
+                      blocked={direct.blockedIds.includes(
+                        direct.active.guestId,
+                      )}
+                      onSetMuted={direct.setMuted}
+                      onSetBlocked={(guestId, blocked) =>
+                        void setBlocked(guestId, blocked)
+                      }
+                    />
+                  </div>
+                </div>
+              )}
+
+              {direct.active && !memberConversation && blockFailure && (
+                <ErrorAlert
+                  code={blockFailure.error}
+                  values={{ name: names.label(direct.active) }}
+                  onDismiss={() => setBlockFailure(undefined)}
+                />
+              )}
+
+              {!connected && (
+                <Notice role="status">{t("room.reconnecting")}</Notice>
+              )}
+            </div>
+
+            {(direct.active || memberConversation) && (
+              <div className="chat-slide-forward flex flex-1 flex-col">
+                {direct.active && !memberConversation && (
+                  <DirectChat
+                    key={direct.active.guestId}
+                    draftKey={`composer:private:${direct.active.guestId}`}
+                    partner={direct.active}
+                    typing={typing}
+                    typingBlockedIds={[
+                      ...direct.blockedIds,
+                      ...direct.blockedByIds,
+                    ]}
+                    ownGuestIds={ownGuestIds}
+                    ownNickname={session.nickname}
+                    present={direct.isPresent(direct.active.guestId)}
+                    blocked={direct.blockedIds.includes(direct.active.guestId)}
+                    blockedBy={direct.blockedByIds.includes(
+                      direct.active.guestId,
+                    )}
+                    onSend={(text) => direct.send(direct.active!.guestId, text)}
+                    onReact={(messageId, emoji) =>
+                      void direct.react(
+                        direct.active!.guestId,
+                        messageId,
+                        emoji,
+                      )
+                    }
+                    onSetBlocked={(blocked) =>
+                      direct.setBlocked(direct.active!.guestId, blocked)
+                    }
+                    idleDeadline={idleDeadline}
+                  />
+                )}
+
+                {/* Stays in the page, out of sight, while a private chat is open: drawing a long room again is what made coming back slow. After the private chat in the page, so that the keyboard's way to the box finds that one first. */}
+                {memberConversation}
               </div>
             )}
-
-            {direct.active && blockFailure && (
-              <ErrorAlert
-                code={blockFailure.error}
-                values={{ name: names.label(direct.active) }}
-                onDismiss={() => setBlockFailure(undefined)}
-              />
-            )}
-
-            {!connected && (
-              <Notice role="status">{t("room.reconnecting")}</Notice>
-            )}
-          </div>
-
-          {direct.active && (
-            <DirectChat
-              key={direct.active.guestId}
-              draftKey={`composer:private:${direct.active.guestId}`}
-              partner={direct.active}
-              typing={typing}
-              typingBlockedIds={[...direct.blockedIds, ...direct.blockedByIds]}
-              ownGuestIds={ownGuestIds}
-              ownNickname={session.nickname}
-              present={direct.isPresent(direct.active.guestId)}
-              blocked={direct.blockedIds.includes(direct.active.guestId)}
-              blockedBy={direct.blockedByIds.includes(direct.active.guestId)}
-              onSend={(text) => direct.send(direct.active!.guestId, text)}
-              onReact={(messageId, emoji) =>
-                void direct.react(direct.active!.guestId, messageId, emoji)
-              }
-              onSetBlocked={(blocked) =>
-                direct.setBlocked(direct.active!.guestId, blocked)
-              }
-              idleDeadline={idleDeadline}
-            />
-          )}
-
-          {/* Stays in the page, out of sight, while a private chat is open: drawing a long room again is what made coming back slow. After the private chat in the page, so that the keyboard's way to the box finds that one first. */}
-          <div hidden={direct.active !== null} className="flex flex-1 flex-col">
-            <MessageLog
-              label={roomName}
-              active={direct.active === null}
-              onFocus={rows.onFocus}
-              onBlur={rows.onBlur}
-              onKeyDownCapture={rows.onKeyDownCapture}
+            <div
+              hidden={privateOpen}
+              className={`flex flex-1 flex-col ${!privateOpen && visitedPrivate.current ? "chat-slide-back" : ""}`}
             >
-              {runs(items, runAuthor).map((run) => {
-                const first = run[0];
+              <MessageLog
+                label={roomName}
+                active={direct.active === null && !memberConversation}
+                onFocus={rows.onFocus}
+                onBlur={rows.onBlur}
+                onKeyDownCapture={rows.onKeyDownCapture}
+              >
+                {runs(items, runAuthor).map((run) => {
+                  const first = run[0];
 
-                if (first.kind === "announcement") {
-                  const announcement = first.announcement;
-                  const id = `announcement:${announcement.id}`;
-                  return (
-                    <li
-                      key={id}
-                      data-kind="announcement"
-                      data-live-message={`${t("announcement.from", { name: announcement.name })}: ${announcement.text}`}
-                      {...navStop(id, id === rows.stopId)}
-                      className={`rounded-md border border-green-500/50 bg-green-500/10 px-4 py-3 ${NAV_STOP_CLASS}`}
-                    >
-                      <div className="mb-1 flex items-center gap-2 text-xs text-green-400">
-                        <Megaphone
-                          aria-hidden="true"
-                          className="h-4 w-4 shrink-0"
-                        />
-                        <span className="font-semibold">
-                          {t("announcement.from", { name: announcement.name })}
+                  if (first.kind === "announcement") {
+                    const announcement = first.announcement;
+                    const id = `announcement:${announcement.id}`;
+                    return (
+                      <li
+                        key={id}
+                        data-kind="announcement"
+                        data-live-message={`${t("announcement.from", { name: announcement.name })}: ${announcement.text}`}
+                        {...navStop(id, id === rows.stopId)}
+                        className={`rounded-md border border-green-500/50 bg-green-500/10 px-4 py-3 ${NAV_STOP_CLASS}`}
+                      >
+                        <div className="mb-1 flex items-center gap-2 text-xs text-green-400">
+                          <Megaphone
+                            aria-hidden="true"
+                            className="h-4 w-4 shrink-0"
+                          />
+                          <span className="font-semibold">
+                            {t("announcement.from", {
+                              name: announcement.name,
+                            })}
+                          </span>
+                          <Timestamp
+                            sentAt={announcement.sentAt}
+                            className="text-neutral-500"
+                          />
+                        </div>
+                        <p className="whitespace-pre-wrap wrap-anywhere font-bold text-green-300">
+                          {announcement.text}
+                        </p>
+                      </li>
+                    );
+                  }
+
+                  if (first.kind === "event") {
+                    return (
+                      <StatusRow
+                        key={first.event.id}
+                        text={
+                          ownGuestIds.includes(first.event.guestId)
+                            ? t(
+                                first.event.event === "joined"
+                                  ? "room.youJoined"
+                                  : "room.youLeft",
+                              )
+                            : t(`room.${first.event.event}`, {
+                                name: first.event.nickname,
+                              })
+                        }
+                        sentAt={first.event.sentAt}
+                      />
+                    );
+                  }
+
+                  if (first.kind === "notice") {
+                    return (
+                      <StatusRow
+                        key={first.status.id}
+                        text={t(`dm.${first.status.event}`, {
+                          name: names.label(first.partner),
+                        })}
+                        sentAt={first.status.sentAt}
+                      />
+                    );
+                  }
+
+                  if (first.kind === "direct") {
+                    const entries = run as DirectItem[];
+                    const mine = ownGuestIds.includes(
+                      first.message.fromGuestId,
+                    );
+
+                    return (
+                      <MessageGroup
+                        key={first.message.id}
+                        guestId={first.partner.guestId}
+                        mine={mine}
+                        nickname={first.partner.nickname}
+                        role={first.partner.role}
+                        avatar={first.partner.avatar}
+                        picture={first.partner.picture}
+                        blocked={direct.blockedIds.includes(
+                          first.partner.guestId,
+                        )}
+                        gone={hasLeft(first.partner.guestId)}
+                        direct={{
+                          label: t(mine ? "dm.to" : "dm.from", {
+                            name: names.label(first.partner),
+                          }),
+                        }}
+                        messages={entries.map(({ message }) => ({
+                          id: message.id,
+                          text: message.text,
+                          sentAt: message.sentAt,
+                          banned: message.banned,
+                          reactions: message.reactions,
+                        }))}
+                        onSeen={() =>
+                          act.current.markRead(first.partner.guestId)
+                        }
+                        nav={{ stopId: stopIn(entries) }}
+                        reactions={{
+                          ownIds: ownGuestIds,
+                          onReact: (messageId, emoji) =>
+                            void act.current.react(
+                              first.partner.guestId,
+                              messageId,
+                              emoji,
+                            ),
+                        }}
+                      />
+                    );
+                  }
+
+                  if (first.message.banned) {
+                    return (
+                      <li
+                        key={first.message.id}
+                        {...navStop(
+                          first.message.id,
+                          first.message.id === rows.stopId,
+                        )}
+                        className={`-mx-2 rounded-lg px-2 py-1 ${NAV_STOP_CLASS}`}
+                      >
+                        <span
+                          className={
+                            first.message.hidden
+                              ? "italic text-neutral-400"
+                              : "font-semibold italic text-red-400"
+                          }
+                        >
+                          {t(
+                            first.message.hidden
+                              ? "room.hiddenMessage"
+                              : "room.bannedMessage",
+                          )}
                         </span>
                         <Timestamp
-                          sentAt={announcement.sentAt}
-                          className="text-neutral-500"
+                          sentAt={first.message.sentAt}
+                          className="ml-2 text-xs text-neutral-500"
                         />
-                      </div>
-                      <p className="whitespace-pre-wrap wrap-anywhere font-bold text-green-300">
-                        {announcement.text}
-                      </p>
-                    </li>
-                  );
-                }
+                      </li>
+                    );
+                  }
 
-                if (first.kind === "event") {
-                  return (
-                    <StatusRow
-                      key={first.event.id}
-                      text={
-                        ownGuestIds.includes(first.event.guestId)
-                          ? t(
-                              first.event.event === "joined"
-                                ? "room.youJoined"
-                                : "room.youLeft",
-                            )
-                          : t(`room.${first.event.event}`, {
-                              name: first.event.nickname,
-                            })
-                      }
-                      sentAt={first.event.sentAt}
-                    />
-                  );
-                }
-
-                if (first.kind === "notice") {
-                  return (
-                    <StatusRow
-                      key={first.status.id}
-                      text={t(`dm.${first.status.event}`, {
-                        name: names.label(first.partner),
-                      })}
-                      sentAt={first.status.sentAt}
-                    />
-                  );
-                }
-
-                if (first.kind === "direct") {
-                  const entries = run as DirectItem[];
-                  const mine = ownGuestIds.includes(first.message.fromGuestId);
+                  const entries = run as MessageItem[];
+                  const author: Partner = {
+                    guestId: first.message.guestId,
+                    nickname: first.message.nickname,
+                    role: first.message.role ?? "guest",
+                    avatar: first.message.avatar ?? PLAIN_AVATAR,
+                    ...(first.message.picture
+                      ? { picture: first.message.picture }
+                      : {}),
+                  };
+                  const mine = ownGuestIds.includes(author.guestId);
 
                   return (
                     <MessageGroup
                       key={first.message.id}
-                      guestId={first.partner.guestId}
+                      guestId={author.guestId}
                       mine={mine}
-                      nickname={first.partner.nickname}
-                      role={first.partner.role}
-                      avatar={first.partner.avatar}
-                      picture={first.partner.picture}
-                      blocked={direct.blockedIds.includes(
-                        first.partner.guestId,
-                      )}
-                      gone={hasLeft(first.partner.guestId)}
-                      direct={{
-                        label: t(mine ? "dm.to" : "dm.from", {
-                          name: names.label(first.partner),
-                        }),
-                      }}
+                      nickname={author.nickname}
+                      role={author.role}
+                      avatar={author.avatar}
+                      picture={author.picture}
+                      blocked={direct.blockedIds.includes(author.guestId)}
+                      gone={!mine && hasLeft(author.guestId)}
                       messages={entries.map(({ message }) => ({
                         id: message.id,
                         text: message.text,
                         sentAt: message.sentAt,
-                        banned: message.banned,
                         reactions: message.reactions,
                       }))}
-                      onSelect={() => act.current.selectPerson(first.partner)}
-                      onSeen={() => act.current.markRead(first.partner.guestId)}
-                      selectable={canWriteTo(first.partner.guestId)}
+                      onSeen={
+                        !mine &&
+                        direct.threads.some(
+                          (thread) =>
+                            thread.guestId === author.guestId &&
+                            thread.unread > 0,
+                        )
+                          ? () => act.current.markRead(author.guestId)
+                          : undefined
+                      }
                       nav={{ stopId: stopIn(entries) }}
                       reactions={{
                         ownIds: ownGuestIds,
                         onReact: (messageId, emoji) =>
-                          void act.current.react(
-                            first.partner.guestId,
-                            messageId,
-                            emoji,
-                          ),
+                          act.current.onReact(messageId, emoji),
                       }}
-                      menu={personMenu(first.partner)}
+                      onReport={
+                        mine || author.role === "moderator"
+                          ? undefined
+                          : (message) =>
+                              setReporting({
+                                author,
+                                message,
+                              })
+                      }
                     />
                   );
+                })}
+                {items.every((item) => item.kind === "event") && (
+                  <li className="text-neutral-500">{t("room.empty")}</li>
+                )}
+              </MessageLog>
+
+              <ComposerBar
+                composer={composer}
+                id="message"
+                typing={{
+                  update: typing.update,
+                  enabled: !direct.active && !announce,
+                }}
+                label={
+                  announce ? t("announcement.label") : t("room.messageLabel")
                 }
-
-                if (first.message.banned) {
-                  return (
-                    <li
-                      key={first.message.id}
-                      {...navStop(
-                        first.message.id,
-                        first.message.id === rows.stopId,
-                      )}
-                      className={`-mx-2 rounded-lg px-2 py-1 ${NAV_STOP_CLASS}`}
-                    >
-                      <span
-                        className={
-                          first.message.hidden
-                            ? "italic text-neutral-400"
-                            : "font-semibold italic text-red-400"
-                        }
-                      >
-                        {t(
-                          first.message.hidden
-                            ? "room.hiddenMessage"
-                            : "room.bannedMessage",
-                        )}
-                      </span>
-                      <Timestamp
-                        sentAt={first.message.sentAt}
-                        className="ml-2 text-xs text-neutral-500"
-                      />
-                    </li>
-                  );
+                placeholder={
+                  announce
+                    ? t("announcement.placeholder")
+                    : t("room.messagePlaceholder")
                 }
-
-                const entries = run as MessageItem[];
-                const author: Partner = {
-                  guestId: first.message.guestId,
-                  nickname: first.message.nickname,
-                  role: first.message.role ?? "guest",
-                  avatar: first.message.avatar ?? PLAIN_AVATAR,
-                  ...(first.message.picture
-                    ? { picture: first.message.picture }
-                    : {}),
-                };
-                const mine = ownGuestIds.includes(author.guestId);
-
-                return (
-                  <MessageGroup
-                    key={first.message.id}
-                    guestId={author.guestId}
-                    mine={mine}
-                    nickname={author.nickname}
-                    role={author.role}
-                    avatar={author.avatar}
-                    picture={author.picture}
-                    blocked={direct.blockedIds.includes(author.guestId)}
-                    gone={!mine && hasLeft(author.guestId)}
-                    messages={entries.map(({ message }) => ({
-                      id: message.id,
-                      text: message.text,
-                      sentAt: message.sentAt,
-                      reactions: message.reactions,
-                    }))}
-                    selectable={canWriteTo(author.guestId)}
-                    onSelect={
-                      mine ? undefined : () => act.current.selectPerson(author)
-                    }
-                    onSeen={
-                      !mine &&
-                      direct.threads.some(
-                        (thread) =>
-                          thread.guestId === author.guestId &&
-                          thread.unread > 0,
-                      )
-                        ? () => act.current.markRead(author.guestId)
-                        : undefined
-                    }
-                    nav={{ stopId: stopIn(entries) }}
-                    reactions={{
-                      ownIds: ownGuestIds,
-                      onReact: (messageId, emoji) =>
-                        act.current.onReact(messageId, emoji),
-                    }}
-                    menu={mine ? undefined : personMenu(author)}
-                    onReport={
-                      mine || author.role === "moderator"
-                        ? undefined
-                        : (messageId) =>
-                            setReporting({
-                              id: messageId,
-                              nickname: names.label(author, true),
-                            })
-                    }
-                  />
-                );
-              })}
-              {items.every((item) => item.kind === "event") && (
-                <li className="text-neutral-500">{t("room.empty")}</li>
-              )}
-            </MessageLog>
-
-            <ComposerBar
-              composer={composer}
-              id="message"
-              typing={{
-                update: typing.update,
-                toGuestId: replyTo?.guestId,
-                enabled: !direct.active && !announce && !memberContact.active,
-              }}
-              textOnly={memberContact.active}
-              label={
-                announce
-                  ? t("announcement.label")
-                  : replyTo
-                    ? t("dm.label", { name: names.label(replyTo) })
-                    : t("room.messageLabel")
-              }
-              placeholder={
-                announce
-                  ? t("announcement.placeholder")
-                  : replyBlockedBy && replyTo
-                    ? t("dm.blockedByPlaceholder", {
-                        name: names.label(replyTo),
-                      })
-                    : replyBlocked && replyTo
-                      ? t("dm.blockedPlaceholder", {
-                          name: names.label(replyTo),
-                        })
-                      : replyTo
-                        ? t("dm.replyPlaceholder", {
-                            name: names.label(replyTo),
-                          })
-                        : t("room.messagePlaceholder")
-              }
-              disabled={!canWrite}
-              onSubmit={handleSubmit}
-              idleDeadline={idleDeadline}
-              mentionable={recipients.filter(
-                (person) =>
-                  members.some((member) => member.guestId === person.guestId) &&
-                  !direct.blockedIds.includes(person.guestId),
-              )}
-              alert={
-                <ErrorAlert
-                  code={
-                    memberContact.error ??
-                    (announceFailure
-                      ? announceWaiting
-                        ? "announce_wait"
-                        : announceFailure.error
-                      : replyFailure
-                        ? replyWaiting
-                          ? "rate_limited_wait"
-                          : replyFailure.error
+                disabled={!canWrite}
+                onSubmit={handleSubmit}
+                idleDeadline={idleDeadline}
+                mentionable={recipients.filter(
+                  (person) =>
+                    members.some(
+                      (member) => member.guestId === person.guestId,
+                    ) && !direct.blockedIds.includes(person.guestId),
+                )}
+                alert={
+                  <ErrorAlert
+                    code={
+                      announceFailure
+                        ? announceWaiting
+                          ? "announce_wait"
+                          : announceFailure.error
                         : error === "rate_limited" && retryAfterSeconds
                           ? "rate_limited_wait"
-                          : error)
-                  }
-                  values={{
-                    seconds: announceFailure
-                      ? announceFailure.retryAfterSeconds
-                      : replyFailure
-                        ? replyFailure.retryAfterSeconds
+                          : error
+                    }
+                    values={{
+                      seconds: announceFailure
+                        ? announceFailure.retryAfterSeconds
                         : retryAfterSeconds,
-                    name: replyTo ? names.label(replyTo) : undefined,
-                  }}
-                  onDismiss={() => {
-                    memberContact.dismissError();
-                    setReplyFailure(undefined);
-                    setAnnounceFailure(undefined);
-                    onClearError();
-                  }}
-                />
-              }
-              announce={
-                isModerator
-                  ? { active: announce, onChange: chooseSendMode }
-                  : undefined
-              }
-              above={
-                <>
-                  {replyTo && !memberContact.active && !replyPresent && (
-                    <Notice role="status">
-                      {t("dm.away", { name: names.label(replyTo) })}
-                    </Notice>
-                  )}
-
-                  {memberContact.active && (
-                    <div className="space-y-1 text-xs text-neutral-400">
-                      {memberContact.loading ? (
-                        <p role="status">{t("members.loading")}</p>
-                      ) : memberContact.profile?.pendingIntroduction ? (
-                        <>
-                          <p className="whitespace-pre-wrap wrap-anywhere">
-                            {memberContact.profile.pendingIntroduction}
-                          </p>
-                          <p role="status">
-                            {t("members.awaitingResponse", {
-                              name: replyTo?.nickname,
-                            })}
-                          </p>
-                        </>
-                      ) : memberContact.profile?.contact === "unavailable" ? (
-                        <p>{t("members.contactUnavailable")}</p>
-                      ) : memberContact.profile?.contact === "incoming" ? (
-                        <button
-                          type="button"
-                          className="underline"
-                          onClick={memberFeatures?.openInbox}
-                        >
-                          {t("members.requests")}
-                        </button>
-                      ) : (
-                        memberContact.profile?.contact === "none" && (
-                          <p>{t("members.introductionExplanation")}</p>
-                        )
-                      )}
-                      {memberContact.allowed && (
-                        <p className="tabular-nums">
-                          {composer.message.length}/{memberContact.maximum}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {replyTo && replyBlockedBy && (
-                    <Notice role="status" tone="neutral" icon={Ban}>
-                      {t("dm.blockedByWrite", { name: names.label(replyTo) })}
-                    </Notice>
-                  )}
-
-                  {replyTo && replyBlocked && (
-                    <Notice role="status" tone="error" icon={Ban}>
-                      {t("dm.blockedWrite", { name: names.label(replyTo) })}{" "}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void direct.setBlocked(replyTo.guestId, false)
-                        }
-                        className="font-semibold underline hover:text-red-100"
-                      >
-                        {t("dm.unblockAction")}
-                      </button>
-                    </Notice>
-                  )}
-
+                    }}
+                    onDismiss={() => {
+                      setAnnounceFailure(undefined);
+                      onClearError();
+                    }}
+                  />
+                }
+                announce={
+                  isModerator
+                    ? { active: announce, onChange: chooseSendMode }
+                    : undefined
+                }
+                above={
                   <div className="flex min-h-8 min-w-0 items-center gap-2">
-                    {replyTo && (
-                      <div className="inline-flex min-w-0 max-w-[calc(100%-2.5rem)] items-center overflow-hidden rounded-md border border-neutral-600/60 bg-neutral-800/70 text-xs text-neutral-200">
-                        <button
-                          type="button"
-                          onClick={() => openConversation(replyTo)}
-                          title={t("person.openChat")}
-                          aria-label={t("person.openChat")}
-                          className="flex min-h-8 min-w-0 items-center gap-2 px-2.5 py-1 text-left outline-none hover:bg-white/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--room-accent)"
-                        >
-                          <span className="min-w-0 truncate" aria-live="polite">
-                            {names.label(replyTo)}
-                          </span>
-                          <ArrowUpRight
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0 text-neutral-400"
-                          />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => chooseRecipient(null)}
-                          title={t("dm.closeBar")}
-                          aria-label={t("dm.closeBar")}
-                          className="flex size-8 shrink-0 items-center justify-center border-l border-neutral-600/40 text-neutral-400 outline-none hover:bg-white/5 hover:text-neutral-100 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--room-accent)"
-                        >
-                          <X aria-hidden="true" className="h-4 w-4" />
-                        </button>
-                      </div>
-                    )}
                     <div className="min-w-0 flex-1">
                       <TypingIndicator
                         writers={connected ? typing.writers : []}
@@ -1078,123 +837,144 @@ export function ChatRoom({
                       />
                     </div>
                   </div>
-                </>
-              }
-            />
+                }
+              />
+            </div>
           </div>
-        </div>
 
-        <aside
-          ref={desktopPanel}
-          id={`room-sidebar-${roomSlug}`}
-          aria-label={t("room.panel")}
-          aria-hidden={!sidebarOpen}
-          inert={!sidebarOpen}
-          className={`panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 md:col-start-1 md:row-start-1 md:-mt-4 md:sticky md:top-(--header-height) ${sidebarOpen ? "md:block" : ""} md:self-start`}
-        >
-          {peoplePanel()}
-        </aside>
-        {sidebarToggleTarget && (
-          <Popover className="contents">
-            {({ open, close }) => (
-              <>
-                {createPortal(
-                  <PopoverButton
-                    aria-label={`${t(open ? "room.hidePanel" : "room.showPanel")}${!open && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
-                    title={t(open ? "room.hidePanel" : "room.showPanel")}
-                    onPointerDown={() => setKeyboardPanel(false)}
-                    onKeyDownCapture={(event) => {
-                      if (event.key === "Enter" || event.key === " ")
-                        setKeyboardPanel(true);
-                    }}
-                    className="button-outline relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+          <aside
+            ref={desktopPanel}
+            id={`room-sidebar-${roomSlug}`}
+            aria-label={t("room.panel")}
+            aria-hidden={!sidebarOpen}
+            inert={!sidebarOpen}
+            className={`panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 md:col-start-1 md:row-start-1 md:-mt-4 md:sticky md:top-(--header-height) ${sidebarOpen ? "md:block" : ""} md:self-start`}
+          >
+            {peoplePanel()}
+          </aside>
+          {sidebarToggleTarget && (
+            <Popover className="contents">
+              {({ open, close }) => (
+                <>
+                  {createPortal(
+                    <PopoverButton
+                      aria-label={`${t(open ? "room.hidePanel" : "room.showPanel")}${!open && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                      title={t(open ? "room.hidePanel" : "room.showPanel")}
+                      onPointerDown={() => setKeyboardPanel(false)}
+                      onKeyDownCapture={(event) => {
+                        if (event.key === "Enter" || event.key === " ")
+                          setKeyboardPanel(true);
+                      }}
+                      className="button-outline relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                    >
+                      <Users aria-hidden="true" className="size-5" />
+                      {!open && unreadCount > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
+                        >
+                          {unreadCount}
+                        </span>
+                      )}
+                    </PopoverButton>,
+                    sidebarToggleTarget,
+                  )}
+                  <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40 md:hidden" />
+                  <PopoverPanel
+                    as="aside"
+                    aria-label={t("room.panel")}
+                    aria-hidden={!open}
+                    inert={!open}
+                    focus={keyboardPanel}
+                    transition={!keyboardPanel}
+                    unmount={false}
+                    className="panel fixed left-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:-translate-x-full motion-reduce:transition-none md:hidden"
                   >
-                    <Users aria-hidden="true" className="size-5" />
-                    {!open && unreadCount > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
-                      >
-                        {unreadCount}
-                      </span>
-                    )}
-                  </PopoverButton>,
-                  sidebarToggleTarget,
-                )}
-                <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40 md:hidden" />
-                <PopoverPanel
-                  as="aside"
-                  aria-label={t("room.panel")}
-                  aria-hidden={!open}
-                  inert={!open}
-                  focus={keyboardPanel}
-                  transition={!keyboardPanel}
-                  unmount={false}
-                  className="panel fixed left-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:-translate-x-full motion-reduce:transition-none md:hidden"
-                >
-                  {peoplePanel(close)}
-                </PopoverPanel>
-              </>
-            )}
-          </Popover>
-        )}
-        {roomsPanel && roomsToggleTarget && (
-          <ReloadPopover name="rooms" className="contents" button={roomsButton}>
-            {({ open }) => (
-              <>
-                {createPortal(
-                  <PopoverButton
-                    ref={roomsButton}
-                    aria-label={t(open ? "room.hideRooms" : "room.showRooms")}
-                    title={t(open ? "room.hideRooms" : "room.showRooms")}
-                    onClick={() => {
-                      if (!open) onRefreshRooms?.();
-                    }}
-                    onPointerDown={() => setKeyboardPanel(false)}
-                    onKeyDownCapture={(event) => {
-                      if (event.key === "Enter" || event.key === " ") {
-                        setKeyboardPanel(true);
+                    {peoplePanel(close)}
+                  </PopoverPanel>
+                </>
+              )}
+            </Popover>
+          )}
+          {roomsPanel && roomsToggleTarget && (
+            <ReloadPopover
+              name="rooms"
+              className="contents"
+              button={roomsButton}
+            >
+              {({ open }) => (
+                <>
+                  {createPortal(
+                    <PopoverButton
+                      ref={roomsButton}
+                      aria-label={t(open ? "room.hideRooms" : "room.showRooms")}
+                      title={t(open ? "room.hideRooms" : "room.showRooms")}
+                      onClick={() => {
                         if (!open) onRefreshRooms?.();
-                      }
-                    }}
-                    className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      }}
+                      onPointerDown={() => setKeyboardPanel(false)}
+                      onKeyDownCapture={(event) => {
+                        if (event.key === "Enter" || event.key === " ") {
+                          setKeyboardPanel(true);
+                          if (!open) onRefreshRooms?.();
+                        }
+                      }}
+                      className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                    >
+                      <PanelRight aria-hidden="true" className="size-5" />
+                    </PopoverButton>,
+                    roomsToggleTarget,
+                  )}
+                  <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40" />
+                  <PopoverPanel
+                    as="aside"
+                    id={`room-navigation-${roomSlug}`}
+                    aria-label={t("lobby.heading")}
+                    aria-hidden={!open}
+                    inert={!open}
+                    focus={keyboardPanel}
+                    transition={!keyboardPanel}
+                    unmount={false}
+                    className="panel fixed right-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:translate-x-full motion-reduce:transition-none"
                   >
-                    <PanelRight aria-hidden="true" className="size-5" />
-                  </PopoverButton>,
-                  roomsToggleTarget,
-                )}
-                <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40" />
-                <PopoverPanel
-                  as="aside"
-                  id={`room-navigation-${roomSlug}`}
-                  aria-label={t("lobby.heading")}
-                  aria-hidden={!open}
-                  inert={!open}
-                  focus={keyboardPanel}
-                  transition={!keyboardPanel}
-                  unmount={false}
-                  className="panel fixed right-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:translate-x-full motion-reduce:transition-none"
-                >
-                  {roomsPanel}
-                </PopoverPanel>
-              </>
-            )}
-          </ReloadPopover>
+                    {roomsPanel}
+                  </PopoverPanel>
+                </>
+              )}
+            </ReloadPopover>
+          )}
+        </section>
+        {shownReport && (
+          <ReportDialog
+            key={shownReport.message.id}
+            open={reporting !== null}
+            preview={
+              <MessageEffectsContext.Provider value={null}>
+                <ul>
+                  <MessageGroup
+                    mine={false}
+                    nickname={shownReport.author.nickname}
+                    role={shownReport.author.role}
+                    avatar={shownReport.author.avatar}
+                    picture={shownReport.author.picture}
+                    messages={[shownReport.message]}
+                  />
+                </ul>
+              </MessageEffectsContext.Provider>
+            }
+            onCancel={() => setReporting(null)}
+            onSubmit={async (reason, note) => {
+              const result = await onReport(
+                shownReport.message.id,
+                reason,
+                note,
+              );
+              if (result.ok) setReporting(null);
+              return result;
+            }}
+          />
         )}
-      </section>
-      {shownReport && (
-        <ReportDialog
-          key={shownReport.id}
-          open={reporting !== null}
-          nickname={shownReport.nickname}
-          onCancel={() => setReporting(null)}
-          onSubmit={async (reason, note) => {
-            const result = await onReport(shownReport.id, reason, note);
-            if (result.ok) setReporting(null);
-            return result;
-          }}
-        />
-      )}
-    </MentionsProvider>
+      </MentionsProvider>
+    </IdentityActionsProvider>
   );
 }

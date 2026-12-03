@@ -32,6 +32,22 @@ beforeEach(() => {
   stubRooms();
 });
 
+it("slides between the room and a guest conversation without losing the room draft", async () => {
+  const { user } = await enter();
+  const roomBox = screen.getByRole("textbox", { name: "Message" });
+  await user.type(roomBox, "Keep this room draft");
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  const privateBox = await screen.findByRole("textbox", {
+    name: "Message to Bob",
+  });
+  expect(privateBox.closest(".chat-slide-forward")).not.toBeNull();
+  await user.click(screen.getByRole("button", { name: "Back to the room" }));
+  expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
+    "Keep this room draft",
+  );
+  expect(roomBox.closest(".chat-slide-back")).not.toBeNull();
+});
+
 describe("private-message notification sounds", () => {
   beforeEach(() => {
     vi.spyOn(notificationSound, "playNotificationSound").mockResolvedValue();

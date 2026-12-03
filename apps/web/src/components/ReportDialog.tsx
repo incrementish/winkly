@@ -1,5 +1,6 @@
+import { Label, Radio, RadioGroup } from "@headlessui/react";
 import { Flag, X } from "lucide-react";
-import { useState, type SubmitEvent } from "react";
+import { useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -16,7 +17,7 @@ import { REPORT_NOTE_LIMIT } from "../../../../shared/reportDetails.mjs";
 // Asks why a message is being reported. The caller closes it once the report went through.
 export function ReportDialog({
   open,
-  nickname,
+  preview,
   onSubmit,
   onCancel,
   disclosure,
@@ -25,8 +26,7 @@ export function ReportDialog({
 }: {
   // Whether it is shown; it is left in the page while it fades out.
   open: boolean;
-  // Who wrote the message.
-  nickname: string;
+  preview?: ReactNode;
   onSubmit: (reason: ReportReason, note?: string) => Promise<ActionResult>;
   onCancel: () => void;
   disclosure?: string;
@@ -56,30 +56,31 @@ export function ReportDialog({
     <Modal open={open} onClose={onCancel} title={t("report.title")}>
       {(_changeView, close) => (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          <p className="text-sm text-neutral-300">
-            {intro ?? t("report.intro", { name: nickname })}
-          </p>
+          {preview}
+          {intro && <p className="text-sm text-neutral-300">{intro}</p>}
           {disclosure && (
             <p className="text-sm text-neutral-300">{disclosure}</p>
           )}
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium">
+          <RadioGroup value={reason} onChange={setReason} disabled={busy}>
+            <Label className="mb-1 block text-sm font-medium">
               {t("report.reasonLabel")}
-            </legend>
+            </Label>
             {REPORT_REASONS.map((option) => (
-              <label key={option} className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="report-reason"
-                  value={option}
-                  checked={reason === option}
-                  onChange={() => setReason(option)}
-                  className="accent-indigo-500"
-                />
+              <Radio
+                key={option}
+                value={option}
+                className="group flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors hover:bg-neutral-700 data-focus:outline-2 data-focus:outline-indigo-400 data-disabled:cursor-not-allowed data-disabled:opacity-50"
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid size-4 shrink-0 place-items-center rounded-full border border-neutral-400 group-data-checked:border-indigo-400"
+                >
+                  <span className="size-2 rounded-full bg-indigo-400 opacity-0 group-data-checked:opacity-100" />
+                </span>
                 {t(`report.reasons.${option}`)}
-              </label>
+              </Radio>
             ))}
-          </fieldset>
+          </RadioGroup>
           <label className="block text-sm">
             {t("report.noteLabel")}
             <textarea
@@ -92,9 +93,11 @@ export function ReportDialog({
               className="mt-1 w-full resize-y rounded border border-neutral-700 bg-neutral-900 p-2"
             />
           </label>
-          <p className="text-xs text-neutral-400">
-            {t("report.evidenceIncluded")}
-          </p>
+          {!preview && (
+            <p className="text-xs text-neutral-400">
+              {t("report.evidenceIncluded")}
+            </p>
+          )}
           {failure && (
             <ErrorAlert
               code={

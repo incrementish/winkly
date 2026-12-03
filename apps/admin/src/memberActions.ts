@@ -17,6 +17,8 @@ const unavailable = () => new APIError('member_contact_unavailable', 409)
 const participant = (contact: MemberContact, actor: number) =>
   idOf(contact.first) === actor || idOf(contact.second) === actor
 const blocked = (contact: MemberContact) => Boolean(contact.blockedBy?.length)
+// Block-only records have no real introduction, even if an older client reopened one.
+const blockOnly = (contact: MemberContact) => !contact.introducedAt
 const other = (contact: MemberContact, actor: number) =>
   idOf(contact.first) === actor ? idOf(contact.second) : idOf(contact.first)
 function checkBulk(result: { errors: unknown[] }) {
@@ -78,26 +80,33 @@ async function perform(
         owner: id === actor,
         blocked: Boolean(contact?.blockedBy?.some((value) => idOf(value) === actor)),
         canReopen: Boolean(
-          contact?.state === 'declined' && idOf(contact.initiator) !== actor && !blocked(contact),
+          contact?.state === 'declined' &&
+          !blockOnly(contact) &&
+          idOf(contact.initiator) !== actor &&
+          !blocked(contact),
         ),
         pendingIntroduction:
-          contact?.state === 'pending' && idOf(contact.initiator) === actor && !blocked(contact)
+          contact?.state === 'pending' &&
+          !blockOnly(contact) &&
+          idOf(contact.initiator) === actor &&
+          !blocked(contact)
             ? (contact.introduction ?? null)
             : null,
-        contact: !contact
-          ? 'none'
-          : blocked(contact)
+        contact:
+          contact && blocked(contact)
             ? 'unavailable'
-            : contact.state === 'accepted'
-              ? 'accepted'
-              : contact.state === 'pending' && idOf(contact.initiator) !== actor
-                ? 'incoming'
-                : 'unavailable',
+            : !contact || blockOnly(contact)
+              ? 'none'
+              : contact.state === 'accepted'
+                ? 'accepted'
+                : contact.state === 'pending' && idOf(contact.initiator) !== actor
+                  ? 'incoming'
+                  : 'unavailable',
       }
     }
     const contact = actor === target ? undefined : await findContact()
     const requireContact = () => {
-      if (!contact || !participant(contact, actor)) throw unavailable()
+      if (!contact || blockOnly(contact) || !participant(contact, actor)) throw unavailable()
       return contact
     }
     const setBlocked = async (value: MemberContact, on: boolean) => {
@@ -134,6 +143,7 @@ async function perform(
               and: [
                 { or: [{ first: { equals: actor } }, { second: { equals: actor } }] },
                 { state: { equals: 'pending' } },
+                { introducedAt: { exists: true } },
                 { initiator: { not_equals: actor } },
                 { blockedBy: { exists: false } },
               ],
@@ -148,6 +158,8 @@ async function perform(
                 { readAt: { exists: false } },
                 { expiresAt: { greater_than: expires(now) } },
                 { 'contact.blockedBy': { exists: false } },
+                { 'contact.state': { equals: 'accepted' } },
+                { 'contact.introducedAt': { exists: true } },
               ],
             },
             req,
@@ -182,7 +194,8 @@ async function perform(
         }
         break
       case 'introduction': {
-        if (actor === target || contact) throw unavailable()
+        if (actor === target || (contact && (blocked(contact) || !blockOnly(contact))))
+          throw unavailable()
         await profile(target)
         const count = await payload.count({
           collection: 'member-introductions',
@@ -195,19 +208,22 @@ async function perform(
           req,
         })
         if (count.totalDocs >= 5) throw new APIError('member_introduction_limit', 429)
-        await payload.create({
-          collection: 'member-contacts',
-          data: {
-            key,
-            first: Math.min(actor, target),
-            second: Math.max(actor, target),
-            initiator: actor,
-            state: 'pending',
-            introduction: command.text,
-            introducedAt: expires(now),
-          },
-          req,
-        })
+        const data = {
+          initiator: actor,
+          state: 'pending' as const,
+          introduction: command.text,
+          introducedAt: expires(now),
+          acceptedAt: null,
+          introductionExpiresAt: null,
+        }
+        if (contact)
+          await payload.update({ collection: 'member-contacts', id: contact.id, data, req })
+        else
+          await payload.create({
+            collection: 'member-contacts',
+            data: { key, first: Math.min(actor, target), second: Math.max(actor, target), ...data },
+            req,
+          })
         await payload.create({
           collection: 'member-introductions',
           data: { sender: actor, sentAt: expires(now) },
@@ -272,6 +288,7 @@ async function perform(
           where: {
             and: [
               { or: [{ first: { equals: actor } }, { second: { equals: actor } }] },
+              { introducedAt: { exists: true } },
               {
                 or: [
                   { state: { equals: 'accepted' } },
@@ -349,6 +366,24 @@ async function perform(
         break
       }
       case 'conversation': {
+        if (target === actor) throw unavailable()
+        if (!contact || blockOnly(contact) || contact.state !== 'accepted') {
+          if (contact && blocked(contact)) throw unavailable()
+          reply = {
+            kind: 'conversation',
+            profile: await profile(target),
+            messages:
+              command.page === 1 &&
+              contact?.state === 'pending' &&
+              !blockOnly(contact) &&
+              contact.introduction
+                ? [introduction(contact)]
+                : [],
+            nextPage: false,
+            now,
+          }
+          break
+        }
         const value = requireContact()
         if (blocked(value) || value.state !== 'accepted') throw unavailable()
         const messages = await payload.find({

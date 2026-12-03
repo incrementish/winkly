@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
-import { publicIdentityTag } from "./identity";
 
 const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 const ME = { guestId: "guest-me", nickname: "Alice" };
@@ -54,7 +53,9 @@ async function openReport(
   text: string,
 ) {
   await user.click(
-    row(text).getAllByRole("button", { name: /^Actions for/ })[0],
+    within(
+      screen.getByText(text).closest("[data-message]") as HTMLElement,
+    ).getByRole("button", { name: "Message actions" }),
   );
   await user.click(
     await screen.findByRole("menuitem", { name: "Report message" }),
@@ -72,7 +73,7 @@ describe("reporting a message", () => {
     ]);
 
     await user.click(
-      row("from bob").getByRole("button", { name: "Actions for Bob" }),
+      row("from bob").getByRole("button", { name: "Message actions" }),
     );
     expect(
       await screen.findByRole("menuitem", { name: "Report message" }),
@@ -80,24 +81,14 @@ describe("reporting a message", () => {
     expect(
       within(
         screen.getByText("from me").closest("li") as HTMLElement,
-      ).queryByRole("button", { name: /^Actions for/ }),
+      ).queryByRole("button", { name: "Message actions" }),
     ).toBeNull();
   });
 
   it("is not offered on a moderator's message", async () => {
-    const { user } = await enter([
-      message("m1", BOB, "from the mod", { role: "moderator" }),
-    ]);
-
-    await user.click(
-      row("from the mod").getByRole("button", { name: "Actions for Bob" }),
-    );
-
+    await enter([message("m1", BOB, "from the mod", { role: "moderator" })]);
     expect(
-      await screen.findByRole("menuitem", { name: /^Message Bob/ }),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("menuitem", { name: "Report message" }),
+      row("from the mod").queryByRole("button", { name: "Message actions" }),
     ).toBeNull();
   });
 
@@ -105,14 +96,24 @@ describe("reporting a message", () => {
     const { user, server } = await enter([message("m1", BOB, "rude words")]);
 
     const dialog = await openReport(user, "rude words");
-    expect(dialog).toHaveTextContent(
-      `Bob \u00b7 ${publicIdentityTag(BOB.guestId)} wrote this`,
+    expect(within(dialog).getByText("Bob")).toBeVisible();
+    expect(within(dialog).getByText("rude words")).toBeVisible();
+    expect(dialog.querySelector("[data-avatar]")).not.toBeNull();
+    expect(dialog).not.toHaveTextContent("wrote this");
+    expect(dialog).not.toHaveTextContent(
+      "The reported message is included automatically.",
     );
     expect(
       within(dialog).getByRole("radio", { name: "Something else" }),
     ).toBeChecked();
 
     await user.click(within(dialog).getByRole("radio", { name: "Spam" }));
+    await user.keyboard("{ArrowDown}");
+    expect(
+      within(dialog).getByRole("radio", { name: "Harassment or hate" }),
+    ).toBeChecked();
+    await user.keyboard("{ArrowUp}");
+    expect(within(dialog).getByRole("radio", { name: "Spam" })).toBeChecked();
     await user.type(
       within(dialog).getByRole("textbox", {
         name: "Additional details (optional)",
@@ -132,12 +133,18 @@ describe("reporting a message", () => {
       message("m2", BOB, "fine words"),
     ]);
 
-    const dialog = await openReport(user, "rude words");
+    const dialog = await openReport(user, "fine words");
+    expect(within(dialog).getByText("fine words")).toBeVisible();
+    expect(within(dialog).queryByText("rude words")).toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "Report" }));
 
     expect(await screen.findByText(HIDDEN)).toBeInTheDocument();
-    expect(screen.queryByText("rude words")).toBeNull();
-    expect(screen.getByText("fine words")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("log")).queryByText("fine words"),
+    ).toBeNull();
+    expect(
+      within(screen.getByRole("log")).getByText("rude words"),
+    ).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
@@ -148,7 +155,9 @@ describe("reporting a message", () => {
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(screen.getByText("rude words")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("log", { hidden: true })).getByText("rude words"),
+    ).toBeInTheDocument();
     expect(server.latest.emittedEvents("message:report")).toEqual([]);
   });
 
@@ -165,7 +174,9 @@ describe("reporting a message", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       "That message is no longer available.",
     );
-    expect(screen.getByText("rude words")).toBeInTheDocument();
+    expect(
+      within(screen.getByRole("log", { hidden: true })).getByText("rude words"),
+    ).toBeInTheDocument();
     expect(screen.queryByText(HIDDEN)).toBeNull();
   });
 

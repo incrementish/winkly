@@ -99,15 +99,16 @@ export function createMemberSimulation(self: Member, bio: string) {
       !peer.contact.incoming
         ? (peer.contact.introduction?.text ?? null)
         : null,
-    contact: !peer?.contact
-      ? "none"
-      : !visible(peer)
+    contact:
+      peer && !visible(peer)
         ? "unavailable"
-        : peer.contact.state === "accepted"
-          ? "accepted"
-          : peer.contact.state === "pending" && peer.contact.incoming
-            ? "incoming"
-            : "unavailable",
+        : !peer?.contact
+          ? "none"
+          : peer.contact.state === "accepted"
+            ? "accepted"
+            : peer.contact.state === "pending" && peer.contact.incoming
+              ? "incoming"
+              : "unavailable",
   });
   const requireAccepted = (peer: Peer) => {
     if (!visible(peer) || peer.contact?.state !== "accepted")
@@ -136,8 +137,6 @@ export function createMemberSimulation(self: Member, bio: string) {
   const block = (peer: Peer, incoming: boolean, on: boolean) => {
     if (incoming) peer.blocked = on;
     else peer.blockedBy = on;
-    if (on && !peer.contact)
-      peer.contact = { state: "declined", incoming, introduction: null };
     if (on && peer.contact?.state === "pending") {
       peer.contact.state = "declined";
       peer.contact.introduction = null;
@@ -251,7 +250,20 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "conversation": {
         const peer = peerFor(command.target);
-        requireAccepted(peer);
+        if (!visible(peer)) throw unavailable();
+        if (peer.contact?.state !== "accepted")
+          return {
+            kind: "conversation",
+            profile: profile(peer),
+            messages:
+              command.page === 1 &&
+              peer.contact?.state === "pending" &&
+              peer.contact.introduction
+                ? [peer.contact.introduction]
+                : [],
+            nextPage: false,
+            now,
+          };
         const page = paginate(
           peer.messages
             .filter((value) => live(value, now))
@@ -273,7 +285,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "introduction": {
         const peer = peerFor(command.target);
-        if (peer.contact) throw unavailable();
+        if (!visible(peer) || peer.contact) throw unavailable();
         introductionTimes = introductionTimes.filter(
           (time) => time > now - MEMBER_DAY_MS,
         );
@@ -444,7 +456,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           if (!parsed.success || !("text" in parsed.data))
             throw new Error("invalid_request");
           if (scenario === "receive-introduction") {
-            if (peer.contact) throw unavailable();
+            if (!visible(peer) || peer.contact) throw unavailable();
             peer.contact = {
               state: "pending",
               incoming: true,

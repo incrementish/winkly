@@ -709,6 +709,37 @@ html:has([data-room-search] input:focus) {
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .chat-slide-forward {
+    animation: chat-slide-forward 250ms ease-out;
+  }
+  .chat-slide-back {
+    animation: chat-slide-back 250ms ease-out;
+  }
+}
+
+@keyframes chat-slide-forward {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes chat-slide-back {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .composer-surface {
   --composer-column-width: 100cqw;
   --composer-left-gutter: 0px;

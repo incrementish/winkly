@@ -93,6 +93,128 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
   }
 
+  it('does not turn a block-only record into consent or bypass reciprocal blocks', async () => {
+    const a = member(0),
+      b = member(1)
+    expect((await call(a, { action: 'block', target: b })).status).toBe(200)
+    expect((await call(b, { action: 'block', target: a })).status).toBe(200)
+    expect((await call(a, { action: 'unblock', target: b })).status).toBe(200)
+    expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
+      contact: 'unavailable',
+      blocked: false,
+      canReopen: false,
+    })
+    expect((await call(a, { action: 'introduction', target: b, text: 'Hello' })).status).toBe(409)
+    expect((await call(b, { action: 'unblock', target: a })).status).toBe(200)
+    for (const [actor, target] of [
+      [a, b],
+      [b, a],
+    ]) {
+      expect((await call(actor, { action: 'profile', target })).body.profile).toMatchObject({
+        contact: 'none',
+        blocked: false,
+        canReopen: false,
+      })
+      expect((await call(actor, { action: 'reopen', target })).status).toBe(409)
+      expect(
+        (
+          await call(actor, {
+            action: 'send',
+            target,
+            key: randomUUID(),
+            text: 'No consent',
+          })
+        ).status,
+      ).toBe(409)
+    }
+    expect(
+      (await call(a, { action: 'introduction', target: b, text: 'A real request' })).status,
+    ).toBe(200)
+    expect((await call(b, { action: 'profile', target: a })).body.profile).toMatchObject({
+      contact: 'incoming',
+      canReopen: false,
+    })
+    expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
+  })
+
+  it('does not honor a previously reopened block-only record', async () => {
+    const a = member(0),
+      b = member(1)
+    await call(a, { action: 'block', target: b })
+    await call(a, { action: 'unblock', target: b })
+    const records = await payload.find({
+      collection: 'member-contacts',
+      where: { key: { equals: `${Math.min(a, b)}:${Math.max(a, b)}` } },
+      depth: 0,
+    })
+    await payload.update({
+      collection: 'member-contacts',
+      id: records.docs[0].id,
+      data: { state: 'accepted' },
+    })
+    expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
+      contact: 'none',
+      canReopen: false,
+    })
+    expect((await call(a, { action: 'inbox', page: 1 })).body.conversations).toEqual([])
+    expect(
+      (
+        await call(a, {
+          action: 'send',
+          target: b,
+          key: randomUUID(),
+          text: 'No consent',
+        })
+      ).status,
+    ).toBe(409)
+    expect(
+      (await call(b, { action: 'introduction', target: a, text: 'A real request' })).status,
+    ).toBe(200)
+    expect((await call(a, { action: 'profile', target: b })).body.profile.contact).toBe('incoming')
+  })
+
+  it('opens pre-consent conversations without granting follow-up or self access', async () => {
+    const a = member(0),
+      b = member(1)
+    expect((await call(a, { action: 'conversation', target: a, page: 1 })).status).toBe(409)
+    expect((await call(a, { action: 'conversation', target: b, page: 1 })).body).toMatchObject({
+      kind: 'conversation',
+      profile: { contact: 'none' },
+      messages: [],
+      nextPage: false,
+    })
+    await call(a, { action: 'introduction', target: b, text: 'Hello!' })
+    expect((await call(a, { action: 'conversation', target: b, page: 1 })).body).toMatchObject({
+      profile: { pendingIntroduction: 'Hello!' },
+      messages: [{ own: true, text: 'Hello!' }],
+    })
+    expect((await call(b, { action: 'conversation', target: a, page: 1 })).body).toMatchObject({
+      profile: { contact: 'incoming' },
+      messages: [{ own: false, text: 'Hello!' }],
+    })
+    expect((await call(b, { action: 'conversation', target: a, page: 2 })).body).toMatchObject({
+      messages: [],
+      nextPage: false,
+    })
+    expect(
+      (
+        await call(a, {
+          action: 'send',
+          target: b,
+          text: 'Not accepted yet',
+          key: randomUUID(),
+        })
+      ).status,
+    ).toBe(409)
+    await call(b, { action: 'decline', target: a })
+    expect((await call(a, { action: 'conversation', target: b, page: 1 })).body).toMatchObject({
+      profile: { contact: 'unavailable' },
+      messages: [],
+    })
+    await call(a, { action: 'block', target: b })
+    expect((await call(a, { action: 'conversation', target: b, page: 1 })).status).toBe(409)
+  })
+
   it('keeps profile output whitelisted without follow metadata', async () => {
     const a = member(0),
       b = member(1)
@@ -241,6 +363,9 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     })
     expect((await call(a, { action: 'introduction', target: b, text: 'Retry.' })).status).toBe(409)
     expect((await call(a, { action: 'reopen', target: b })).status).toBe(409)
+    await call(b, { action: 'block', target: a })
+    await call(b, { action: 'unblock', target: a })
+    expect((await call(b, { action: 'profile', target: a })).body.profile.canReopen).toBe(true)
     expect((await call(b, { action: 'reopen', target: a })).status).toBe(200)
     await call(b, { action: 'block', target: a })
     expect(

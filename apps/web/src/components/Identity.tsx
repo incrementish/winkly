@@ -3,14 +3,27 @@ import { createContext, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { createIdentityDirectory, type PublicPerson } from "../identity";
-import type { Partner } from "../chat/direct";
+import type { DirectThread, Partner } from "../chat/direct";
+import type { ActionResult } from "../chat/useChat";
 import { AvatarIcon } from "./Avatar";
 import { useMemberFeatures } from "./MemberFeatures";
 import { Modal } from "./Modal";
+import { Button } from "./Button";
+import { ErrorAlert } from "./ErrorAlert";
+import { ThreadActions } from "./ThreadActions";
 
 const IdentityContext = createContext(createIdentityDirectory([]));
 export const IdentityProvider = IdentityContext.Provider;
 export const useIdentityNames = () => useContext(IdentityContext);
+const IdentityActions = createContext<{
+  selfGuestId: string;
+  onMessage: (person: Partner) => void;
+  onSetBlocked: (guestId: string, blocked: boolean) => Promise<ActionResult>;
+  onSetMuted: (guestId: string, muted: boolean) => void;
+  blockedIds: string[];
+  threads: DirectThread[];
+} | null>(null);
+export const IdentityActionsProvider = IdentityActions.Provider;
 
 export function IdentityName({ person }: { person: PublicPerson }) {
   const names = useIdentityNames();
@@ -168,30 +181,44 @@ export function IdentityProfile({
   children,
   tabIndex,
   listButton = false,
+  nameButton = false,
+  className,
 }: {
   person: Partner & { present?: boolean };
   children?: ReactNode;
   tabIndex?: number;
   listButton?: boolean;
+  nameButton?: boolean;
+  className?: string;
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
   const [open, setOpen] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+  const actions = useContext(IdentityActions);
   const names = useIdentityNames();
   const label = t("person.profile", { name: names.label(person) });
   const profile = { ...person, ...names.person(person.guestId) };
+  const buttonClass =
+    className ??
+    (nameButton
+      ? "inline-flex min-w-0 text-left hover:underline outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
+      : listButton
+        ? "grid size-9 shrink-0 place-items-center rounded outline-none hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+        : "inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-indigo-400");
+  const own = actions?.selfGuestId === person.guestId;
+  const thread = actions?.threads.find(
+    (value) => value.guestId === person.guestId,
+  );
+  const blocked = actions?.blockedIds.includes(person.guestId) ?? false;
   if (features?.canOpenProfile(person.guestId)) {
     return (
       <button
         type="button"
         tabIndex={tabIndex}
-        aria-label={label}
+        aria-label={nameButton ? undefined : label}
         title={label}
-        className={
-          listButton
-            ? "grid size-9 shrink-0 place-items-center rounded outline-none hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
-            : "inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
-        }
+        className={buttonClass}
         onClick={(event) => {
           event.stopPropagation();
           features.openProfile(person.guestId);
@@ -209,22 +236,23 @@ export function IdentityProfile({
     );
   }
   return (
-    <div className="inline-flex shrink-0">
+    <span
+      className={
+        nameButton ? "inline-flex min-w-0 flex-1" : "inline-flex shrink-0"
+      }
+    >
       <button
         type="button"
         tabIndex={tabIndex}
-        aria-label={label}
+        aria-label={nameButton ? undefined : label}
         title={label}
         aria-haspopup="dialog"
         onClick={(event) => {
           event.stopPropagation();
+          setFailure(null);
           setOpen(true);
         }}
-        className={
-          listButton
-            ? "grid size-9 shrink-0 place-items-center rounded text-neutral-300 outline-none transition-colors hover:bg-neutral-800 hover:text-neutral-100 focus-visible:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
-            : "inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
-        }
+        className={buttonClass}
       >
         {children ?? (
           <AvatarIcon
@@ -237,10 +265,45 @@ export function IdentityProfile({
         )}
       </button>
       {open && (
-        <Modal title={label} onClose={() => setOpen(false)} closable>
+        <Modal
+          title={label}
+          onClose={() => setOpen(false)}
+          closable
+          actions={
+            actions && !own ? (
+              <ThreadActions
+                name={names.label(person)}
+                thread={thread ?? { ...person, muted: false }}
+                blocked={blocked}
+                onSetMuted={actions.onSetMuted}
+                onSetBlocked={(guestId, on) => {
+                  void actions
+                    .onSetBlocked(guestId, on)
+                    .then((result) =>
+                      setFailure(result.ok ? null : result.error),
+                    );
+                }}
+              />
+            ) : undefined
+          }
+        >
           <IdentityProfileContent person={person} />
+          {failure && <ErrorAlert code={failure} />}
+          {actions && !own && (
+            <Button
+              disabled={
+                blocked || thread?.blockedBy || profile.present === false
+              }
+              onClick={() => {
+                setOpen(false);
+                actions.onMessage(person);
+              }}
+            >
+              {t("members.message")}
+            </Button>
+          )}
         </Modal>
       )}
-    </div>
+    </span>
   );
 }

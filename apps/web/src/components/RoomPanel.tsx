@@ -49,9 +49,7 @@ export function RoomPanel({
   members,
   maxMembers,
   selfGuestId,
-  selectedId,
   threads,
-  onSelect,
   onOpen,
   onSetMuted,
   blockedIds,
@@ -64,9 +62,7 @@ export function RoomPanel({
   maxMembers?: number | null;
   selfGuestId: string;
   // Who the message box writes to privately now, if anybody.
-  selectedId?: string | null;
   threads: DirectApi["threads"];
-  onSelect: (partner: Partner) => void;
   onOpen: (partner: Partner) => void;
   onSetMuted: (guestId: string, muted: boolean) => void;
   blockedIds: string[];
@@ -110,10 +106,8 @@ export function RoomPanel({
           <PeopleList
             members={filter.shown}
             selfGuestId={selfGuestId}
-            selectedId={selectedId}
             blockedIds={blockedIds}
             blockedByIds={blockedByIds}
-            onSelect={onSelect}
             onOpen={onOpen}
           />
           {filter.filtering && filter.shown.length === 0 && (

@@ -22,6 +22,122 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("does not create consent by blocking and unblocking someone without a request", async () => {
+    const request = simulation.request;
+    await request({ action: "block", target });
+    await expect(
+      request({ action: "introduction", target, text: "Hello" }),
+    ).rejects.toThrow("member_contact_unavailable");
+    expect(() =>
+      simulation.trigger("receive-introduction", target, "Hello"),
+    ).toThrow("member_contact_unavailable");
+    simulation.trigger("block", target, "");
+    await request({ action: "unblock", target });
+    expect(await request({ action: "profile", target })).toMatchObject({
+      profile: { blocked: false, contact: "unavailable", canReopen: false },
+    });
+    await expect(
+      request({ action: "introduction", target, text: "Hello" }),
+    ).rejects.toThrow("member_contact_unavailable");
+    simulation.trigger("unblock", target, "");
+    expect(await request({ action: "profile", target })).toMatchObject({
+      profile: { blocked: false, contact: "none", canReopen: false },
+    });
+    await expect(request({ action: "reopen", target })).rejects.toThrow(
+      "member_contact_unavailable",
+    );
+    await expect(
+      request({
+        action: "send",
+        target,
+        text: "Hello",
+        key: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow("member_contact_unavailable");
+    await request({ action: "introduction", target, text: "Hello" });
+    expect(await request({ action: "profile", target })).toMatchObject({
+      profile: { pendingIntroduction: "Hello" },
+    });
+  });
+
+  it("preserves a genuine declined request through blocking and unblocking", async () => {
+    simulation.trigger("receive-introduction", target, "Hello");
+    await simulation.request({ action: "decline", target });
+    await simulation.request({ action: "block", target });
+    await simulation.request({ action: "unblock", target });
+    expect(
+      await simulation.request({ action: "profile", target }),
+    ).toMatchObject({
+      profile: { contact: "unavailable", canReopen: true },
+    });
+    await simulation.request({ action: "reopen", target });
+    expect(
+      await simulation.request({ action: "profile", target }),
+    ).toMatchObject({
+      profile: { contact: "accepted" },
+    });
+  });
+
+  it("opens conversations before consent without allowing follow-up messages", async () => {
+    const request = simulation.request;
+    expect(
+      await request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      kind: "conversation",
+      profile: { contact: "none" },
+      messages: [],
+      nextPage: false,
+    });
+    await request({ action: "introduction", target, text: "Hello!" });
+    expect(
+      await request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      profile: { pendingIntroduction: "Hello!" },
+      messages: [{ own: true, text: "Hello!" }],
+      nextPage: false,
+    });
+    expect(
+      await request({ action: "conversation", target, page: 2 }),
+    ).toMatchObject({
+      messages: [],
+    });
+    await expect(
+      request({
+        action: "send",
+        target,
+        text: "Follow-up",
+        key: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow("member_contact_unavailable");
+    simulation.trigger("accept", target, "");
+    expect(
+      await request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      profile: { contact: "accepted" },
+    });
+    simulation.trigger("block", target, "");
+    await expect(
+      request({ action: "conversation", target, page: 1 }),
+    ).rejects.toThrow("member_contact_unavailable");
+  });
+
+  it("shows incoming requests in their conversation and keeps declined contacts unavailable", async () => {
+    simulation.trigger("receive-introduction", target, "A received request.");
+    expect(
+      await simulation.request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      profile: { contact: "incoming" },
+      messages: [{ own: false, text: "A received request." }],
+    });
+    await simulation.request({ action: "decline", target });
+    expect(
+      await simulation.request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      profile: { contact: "unavailable" },
+      messages: [],
+    });
+  });
+
   it("keeps a report reason private to the simulated block and expires its details without lifting the block", async () => {
     simulation.trigger("receive-introduction", target, "A received message.");
     const inbox = await simulation.request({ action: "inbox", page: 1 });

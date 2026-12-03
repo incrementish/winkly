@@ -6,6 +6,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -152,11 +153,12 @@ export function useRooms(
 
 interface LobbyProps {
   state: RoomsState;
+  notice?: ReactNode;
   onRetry: () => void;
   onSelect: (room: Room) => void;
 }
 
-export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
+export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
   const { t, i18n } = useTranslation();
 
   return (
@@ -165,6 +167,11 @@ export function Lobby({ state, onRetry, onSelect }: LobbyProps) {
       className="flex flex-1 flex-col gap-12"
     >
       <div className="lobby-hero site-overlay">
+        {notice && (
+          <div className="relative z-10 mx-auto w-full max-w-5xl px-(--page-gutter) pt-6">
+            {notice}
+          </div>
+        )}
         <div className="lobby-hero-content">
           <div className="relative z-10 flex max-w-3xl flex-col gap-2">
             <h2 className="lobby-hero-title text-white">

@@ -23,6 +23,8 @@ It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a st
 
 The service-only `/api/member-actions` endpoint uses Postgres transaction-scoped account locks in a stable order. An introduction and its quota receipt commit together; consent is stored independently of expiring text. Account deletion takes the same ID locks and an exclusive transaction gate, preventing bulk-delete deadlocks with contact operations. Chat-server reads filter expiry immediately and maintenance removes expired text every five minutes.
 
+Blocking without an introduction creates only a block record, not messaging consent. After both sides have unblocked, either can send a new request; reopening is available only for a real declined request.
+
 Following/followers have been retired. The `remove_member_follows` migration drops the old follow table and its document-lock relationship; existing follows are discarded. Rolling back recreates an empty table, not the deleted relationships. Profiles, blocks and message consent are unchanged.
 
 The `report_explanations` migration adds optional private-report explanations and public-report note rows, with cascading deletion when their report is pruned. Private reporting stores the original message, reason and optional explanation and blocks the sender in one transaction; failed blocking rolls the report back too. The blocked-people endpoint exposes only the actor's own blocks and their own unexpired report context. Public-report explanations are appended through service-only `/api/report-notes`, serialized per message, and retained only with the existing public report. Explanations are limited to 1,000 characters. Publish the revised localized privacy text before deploying this change.

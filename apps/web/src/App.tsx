@@ -1317,10 +1317,15 @@ export function App({
             ) : (
               <div className="flex flex-1 flex-col gap-12">
                 <div className="flex flex-1 flex-col gap-4">
-                  {!pendingRoom && !moderatorOpen && (
-                    <ErrorAlert code={chat.error} onDismiss={chat.clearError} />
-                  )}
                   <Lobby
+                    notice={
+                      !pendingRoom && !moderatorOpen && chat.error ? (
+                        <ErrorAlert
+                          code={chat.error}
+                          onDismiss={chat.clearError}
+                        />
+                      ) : undefined
+                    }
                     state={
                       !settled
                         ? { status: "loading" }
@@ -1455,6 +1460,7 @@ export function App({
           : (account?.username ?? account?.token ?? null)
       }
       simulation={memberSimulation}
+      inRoom={inRoom}
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}
       ownId={chat.session?.guestId}

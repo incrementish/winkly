@@ -254,6 +254,69 @@ describe("reloading in a room", () => {
 });
 
 describe("the admin's tools", () => {
+  it("opens a simulated private chat from the sidebar and profile without losing drafts", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer({
+      others: [
+        {
+          guestId: "fake-private",
+          nickname: "Test Person",
+          role: "member",
+          avatar: "other",
+        },
+      ],
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await openTools(user);
+    await user.click(
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    );
+    await user.keyboard("{Escape}");
+    const roomBox = await screen.findByRole("textbox", { name: "Message" });
+    fillBox(roomBox, "Room draft");
+    const people = within(
+      screen.getByRole("list", { name: "People in this room" }),
+    );
+    await user.click(
+      people.getByRole("button", { name: "Message Test Person" }),
+    );
+    const introduction = await screen.findByRole("textbox", {
+      name: "Introduce yourself",
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(introduction.closest(".chat-slide-forward")).not.toBeNull();
+    await user.type(introduction, "Private draft");
+    await user.click(screen.getAllByRole("button", { name: "Test Person" })[0]);
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await user.click(
+      within(profile).getByRole("button", { name: "Back to conversation" }),
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+    ).toHaveValue("Private draft");
+    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
+      "Room draft",
+    );
+    expect(roomBox.closest(".chat-slide-back")).not.toBeNull();
+    await user.click(
+      people.getByRole("button", { name: "Profile: Test Person" }),
+    );
+    const reopenedProfile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await user.click(
+      within(reopenedProfile).getByRole("button", { name: "Message" }),
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+    ).toHaveValue("Private draft");
+    expect(server.latest.emittedEvents("dm:send")).toEqual([]);
+  });
+
   it("selects member names in the room composer while avatars open profiles and sends obey consent", async () => {
     stubLogin("admin-token", "Ada Admin");
     const fake = {
@@ -836,6 +899,7 @@ describe("the admin's tools", () => {
       ).toBeVisible();
       expect(screen.queryByRole("log")).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent(explanation);
+      expect(screen.getByRole("alert").closest(".lobby-hero")).not.toBeNull();
       expect(
         screen.getByRole("button", { name: "Account menu: Ada Admin" }),
       ).toBeVisible();

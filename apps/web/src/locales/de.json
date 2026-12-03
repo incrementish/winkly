@@ -1,6 +1,7 @@
 {
   "app": { "title": "Winkly" },
   "members": {
+    "backToConversation": "Zurück zum Gespräch",
     "awaitingResponse": "Warte auf eine Antwort von {name}.",
     "introductionSent": "Anfrage gesendet. Warte auf eine Antwort von {name}.",
     "inbox": "Postfach",
@@ -315,6 +316,7 @@
     }
   },
   "person": {
+    "messageActions": "Nachrichtenaktionen",
     "actions": "Aktionen für {name}",
     "viewProfile": "Profil anzeigen",
     "profile": "Profil: {name}",

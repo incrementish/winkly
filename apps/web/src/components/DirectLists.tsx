@@ -1,4 +1,4 @@
-import { ArrowRight, Ban } from "lucide-react";
+import { MessageSquare, Ban } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -53,24 +53,16 @@ function AgeBadge({ age }: { age?: number }) {
 function PersonListRow({
   person,
   self = false,
-  selected = false,
   blocked = false,
   blockedBy = false,
-  disabled = false,
   unread = 0,
-  title,
-  onClick,
   actions,
 }: {
   person: Partner;
   self?: boolean;
-  selected?: boolean;
   blocked?: boolean;
   blockedBy?: boolean;
-  disabled?: boolean;
   unread?: number;
-  title?: string;
-  onClick?: () => void;
   actions?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -112,55 +104,37 @@ function PersonListRow({
       className={`flex min-w-0 items-center gap-1 rounded ${
         unread > 0
           ? "bg-amber-400/15 ring-1 ring-inset ring-amber-400 motion-safe:animate-pulse"
-          : selected
-            ? "bg-neutral-700/50 ring-1 ring-neutral-500/50"
-            : self
-              ? "bg-neutral-800/40"
-              : ""
+          : self
+            ? "bg-neutral-800/40"
+            : ""
       }`}
     >
       <IdentityProfile person={person} listButton />
-      {onClick ? (
-        <button
-          type="button"
-          disabled={disabled}
-          aria-pressed={selected}
-          title={title}
-          onClick={onClick}
-          className={`${contentClass} hover:bg-neutral-800 disabled:opacity-50 disabled:hover:bg-transparent`}
-        >
-          {content}
-        </button>
-      ) : (
-        <span className={contentClass}>{content}</span>
-      )}
-      {!self && (
-        <div className="grid size-9 shrink-0 place-items-center">{actions}</div>
-      )}
+      <IdentityProfile
+        person={person}
+        nameButton
+        className={`${contentClass} hover:bg-neutral-800`}
+      >
+        {content}
+      </IdentityProfile>
+      {!self && <div className="flex shrink-0 items-center">{actions}</div>}
     </div>
   );
 }
 
-// Everybody in the room, the guest included (who has nobody to write to there). A name chooses the person to write to
-// privately (and chooses nobody again when it is clicked once more); the arrow beside it goes into the private chat, which
-// is only listed below once something has been said.
+// Names and avatars open profiles; the message button opens a private conversation.
 function PeopleListView({
   members,
   selfGuestId,
-  selectedId = null,
   blockedIds,
   blockedByIds,
-  onSelect,
   onOpen,
 }: {
   members: Member[];
   selfGuestId: string;
-  // Who the message box writes to privately now.
-  selectedId?: string | null;
   blockedIds: string[];
   // Whoever has blocked the guest is greyed out: there is nothing to write to them.
   blockedByIds: string[];
-  onSelect: (partner: Partner) => void;
   onOpen: (partner: Partner) => void;
 }) {
   const { t } = useTranslation();
@@ -181,36 +155,29 @@ function PeopleListView({
         };
         const blocked = blockedIds.includes(member.guestId);
         const blockedBy = blockedByIds.includes(member.guestId);
-        const selected = selectedId === member.guestId;
 
         return (
           <li key={member.guestId}>
             <PersonListRow
               person={partner}
               self={member.guestId === selfGuestId}
-              selected={selected}
               blocked={blocked}
               blockedBy={blockedBy}
-              disabled={blocked || blockedBy}
-              title={t("person.message", { name: names.label(member, true) })}
-              onClick={
-                member.guestId === selfGuestId
-                  ? undefined
-                  : () => onSelect(partner)
-              }
               actions={
                 member.guestId !== selfGuestId && (
                   <button
                     type="button"
                     disabled={blockedBy}
                     onClick={() => onOpen(partner)}
-                    aria-label={t("dm.openWith", { name: names.label(member) })}
-                    title={t("dm.openWith", {
+                    aria-label={t("person.message", {
+                      name: names.label(member),
+                    })}
+                    title={t("person.message", {
                       name: names.label(member, true),
                     })}
                     className="grid size-9 shrink-0 place-items-center rounded text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-40 disabled:hover:bg-transparent"
                   >
-                    <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                    <MessageSquare aria-hidden="true" className="h-4 w-4" />
                   </button>
                 )
               }
@@ -242,6 +209,7 @@ export function ThreadList({
   onSetBlocked: (guestId: string, blocked: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const names = useIdentityNames();
   const list = useRef<HTMLUListElement>(null);
   const [menuWidth, setMenuWidth] = useState<number>();
 
@@ -272,15 +240,27 @@ export function ThreadList({
             unread={thread.unread}
             blocked={blockedIds.includes(thread.guestId)}
             blockedBy={thread.blockedBy}
-            onClick={() => onOpen(thread)}
             actions={
-              <ThreadActions
-                thread={thread}
-                menuWidth={menuWidth}
-                blocked={blockedIds.includes(thread.guestId)}
-                onSetMuted={onSetMuted}
-                onSetBlocked={onSetBlocked}
-              />
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpen(thread)}
+                  aria-label={t("person.message", {
+                    name: names.label(thread),
+                  })}
+                  className="grid size-9 shrink-0 place-items-center rounded text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
+                >
+                  <MessageSquare aria-hidden="true" className="size-4" />
+                </button>
+                <ThreadActions
+                  name={names.label(thread)}
+                  thread={thread}
+                  menuWidth={menuWidth}
+                  blocked={blockedIds.includes(thread.guestId)}
+                  onSetMuted={onSetMuted}
+                  onSetBlocked={onSetBlocked}
+                />
+              </>
             }
           />
         </li>

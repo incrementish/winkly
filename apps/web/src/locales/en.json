@@ -1,6 +1,7 @@
 {
   "app": { "title": "Winkly" },
   "members": {
+    "backToConversation": "Back to conversation",
     "inbox": "Inbox",
     "profile": "Member profile",
     "myProfile": "My member profile",
@@ -315,6 +316,7 @@
     }
   },
   "person": {
+    "messageActions": "Message actions",
     "actions": "Actions for {name}",
     "viewProfile": "View profile",
     "profile": "Profile: {name}",

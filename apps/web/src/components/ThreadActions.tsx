@@ -5,18 +5,19 @@ import { useTranslation } from "react-i18next";
 import type { DirectThread } from "../chat/direct";
 import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
-import { useIdentityNames } from "./Identity";
 
 const item = `${MENU_ITEM} gap-2 px-3 py-2 wrap-anywhere`;
 
 export function ThreadActions({
   thread,
+  name,
   menuWidth,
   blocked,
   onSetMuted,
   onSetBlocked,
 }: {
-  thread: DirectThread;
+  thread: Pick<DirectThread, "guestId" | "nickname" | "role" | "muted">;
+  name: string;
   menuWidth?: number;
   blocked: boolean;
   onSetMuted: (guestId: string, muted: boolean) => void;
@@ -24,8 +25,7 @@ export function ThreadActions({
 }) {
   const { t } = useTranslation();
   const [button, setButton] = useSharedRef<HTMLButtonElement>();
-  const names = useIdentityNames();
-  const label = t("person.actions", { name: names.label(thread) });
+  const label = t("person.actions", { name });
   const BlockIcon = blocked ? UserCheck : Ban;
 
   return (
@@ -49,7 +49,7 @@ export function ThreadActions({
           <button
             type="button"
             aria-label={t(thread.muted ? "dm.unmuteFrom" : "dm.muteFrom", {
-              name: names.label(thread),
+              name,
             })}
             onClick={() => onSetMuted(thread.guestId, !thread.muted)}
             className={item}
@@ -67,7 +67,7 @@ export function ThreadActions({
             <button
               type="button"
               aria-label={t(blocked ? "dm.unblock" : "dm.block", {
-                name: names.label(thread),
+                name,
               })}
               onClick={() => onSetBlocked(thread.guestId, !blocked)}
               className={item}

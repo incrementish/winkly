@@ -289,7 +289,6 @@ export function MessageLog({
                 top: target.getBoundingClientRect().top,
               };
             pointerSelecting.current = true;
-            setSelecting(true);
           }
         }}
         onKeyDownCapture={(event) => {

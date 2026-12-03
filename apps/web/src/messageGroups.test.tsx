@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,6 +68,33 @@ const rows = () =>
     .filter((row) => !row.textContent?.startsWith("You joined the room."));
 
 describe("messages by the same person", () => {
+  it("keeps the log virtualized on a click and expands it only for text selection", async () => {
+    const { server } = await enter();
+    emit(server, said(BOB, "select this message", 1));
+    const log = screen.getByRole("log");
+    const text = within(log).getByText("select this message");
+    const scrollBy = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
+    try {
+      expect(log).toHaveStyle({ display: "block" });
+      fireEvent.pointerDown(text, { pointerType: "mouse", button: 0 });
+      expect(log).toHaveStyle({ display: "block" });
+      const range = document.createRange();
+      range.setStart(text.firstChild!, 0);
+      range.setEnd(text.firstChild!, 6);
+      const selection = document.getSelection()!;
+      selection.removeAllRanges();
+      selection.addRange(range);
+      fireEvent(document, new Event("selectionchange"));
+      expect(log.style.display).toBe("");
+      fireEvent.pointerUp(window);
+      selection.removeAllRanges();
+      fireEvent(document, new Event("selectionchange"));
+      expect(log).toHaveStyle({ display: "block" });
+    } finally {
+      scrollBy.mockRestore();
+    }
+  });
+
   it("are shown together under one name, with the time of the last", async () => {
     const { server } = await enter();
 

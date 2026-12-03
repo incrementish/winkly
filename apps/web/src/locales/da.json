@@ -1,6 +1,7 @@
 {
   "app": { "title": "Winkly" },
   "members": {
+    "backToConversation": "Tilbage til samtalen",
     "awaitingResponse": "Afventer svar fra {name}.",
     "introductionSent": "Anmodning sendt. Afventer svar fra {name}.",
     "inbox": "Indbakke",
@@ -315,6 +316,7 @@
     }
   },
   "person": {
+    "messageActions": "Beskedhandlinger",
     "actions": "Handlinger for {name}",
     "viewProfile": "Vis profil",
     "profile": "Profil: {name}",

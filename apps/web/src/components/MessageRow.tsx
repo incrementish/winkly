@@ -13,7 +13,6 @@ import { GifImage } from "./GifImage";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import { MessageEntry, type ReactionOptions } from "./MessageEntry";
 import { MentionedText } from "./Mentions";
-import type { PersonMenuOptions } from "./PersonMenu";
 import { Timestamp } from "./Timestamp";
 import { messagePresentation } from "./messagePresentation";
 import { MessageEffectsContext } from "./messageEffects";
@@ -44,12 +43,9 @@ function MessageGroupView({
   blocked = false,
   gone = false,
   direct,
-  onSelect,
   onSeen,
-  selectable = true,
   nav,
   reactions,
-  menu,
   onReport,
   virtualIndex,
   virtualCount,
@@ -70,19 +66,16 @@ function MessageGroupView({
   gone?: boolean;
   // A private message among the room's: says who it is to or from, in place of the name.
   direct?: { label: string };
-  onSelect?: () => void;
   // The guest has looked at this person's messages (by clicking them or the name or avatar): whatever was new in what
   // they wrote is not any more.
   onSeen?: () => void;
   // Whether they can be written to now (they are here and nobody has blocked anybody); if not, a click does nothing.
-  selectable?: boolean;
   nav?: { stopId: string | null };
   // Lets the guest react to the messages.
   reactions?: ReactionOptions;
   // What can be done with the person, from the "…" button of a message's hover bar.
-  menu?: PersonMenuOptions;
   // Reports one of the messages, from the same menu. Absent where they cannot be reported.
-  onReport?: (messageId: string) => void;
+  onReport?: (message: GroupMessage) => void;
   virtualIndex?: number;
   virtualCount?: number;
   virtualMeasure?: (element: HTMLLIElement | null) => void;
@@ -91,7 +84,7 @@ function MessageGroupView({
   const { t } = useTranslation();
   const person = guestId
     ? { guestId, nickname, role, avatar, picture }
-    : menu?.partner;
+    : undefined;
   const effects = useContext(MessageEffectsContext);
   const groupRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -110,14 +103,6 @@ function MessageGroupView({
   const last = messages[messages.length - 1];
   // What the name and the avatar do when clicked: choosing the person (not for somebody who cannot be written to now)
   // and, always, having seen what they wrote. Only the first looks like something that can be clicked.
-  const pick = onSelect && selectable ? onSelect : undefined;
-  const clickPerson =
-    onSeen || pick
-      ? () => {
-          onSeen?.();
-          pick?.();
-        }
-      : undefined;
 
   const gifBubble = (url: string) =>
     direct ? (
@@ -218,10 +203,7 @@ function MessageGroupView({
       )}
     >
       {!mine && (
-        <span
-          onClick={clickPerson}
-          className={clsx("flex shrink-0", pick && "cursor-pointer")}
-        >
+        <span onClick={onSeen} className="flex shrink-0">
           {person ? (
             <IdentityProfile person={person} tabIndex={-1}>
               <AvatarIcon
@@ -251,21 +233,20 @@ function MessageGroupView({
           {/* What the guest wrote needs no name, as in Teams; a private message still says who it is to. */}
           {(!mine || direct) && (
             <span
-              onClick={mine ? undefined : clickPerson}
               className={`${
                 direct
                   ? "font-semibold"
                   : moderator
                     ? "font-bold"
                     : "font-semibold"
-              } ${appearance.label} ${pick && !mine ? "cursor-pointer hover:underline" : ""}`}
+              } ${appearance.label}`}
             >
-              {direct ? (
-                direct.label
-              ) : person ? (
-                <IdentityName person={person} />
+              {person ? (
+                <IdentityProfile person={person} nameButton tabIndex={-1}>
+                  {direct ? direct.label : <IdentityName person={person} />}
+                </IdentityProfile>
               ) : (
-                nickname
+                (direct?.label ?? nickname)
               )}
             </span>
           )}
@@ -306,10 +287,7 @@ function MessageGroupView({
               mine={mine}
               reactions={reactable ? reactions : undefined}
               reacted={message.reactions ?? []}
-              menu={message.banned ? undefined : menu}
-              onReport={
-                onReport && !mine ? () => onReport(message.id) : undefined
-              }
+              onReport={onReport && !mine ? () => onReport(message) : undefined}
             >
               <div
                 data-message-id={message.id}

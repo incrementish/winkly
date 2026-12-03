@@ -17,7 +17,7 @@ import { isTouchScreen } from "../touch";
 import { PANEL_HEIGHT, PANEL_SURFACE } from "./dropdown";
 import { EmojiPane } from "./EmojiPane";
 import { FocusSearch } from "./FocusSearch";
-import { PersonMenu, type PersonMenuOptions } from "./PersonMenu";
+import { PersonMenu } from "./PersonMenu";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 
 export interface ReactionOptions {
@@ -114,7 +114,6 @@ export function MessageEntry({
   mine,
   reactions,
   reacted,
-  menu,
   onReport,
   children,
 }: {
@@ -124,7 +123,6 @@ export function MessageEntry({
   reactions?: ReactionOptions;
   reacted: Reaction[];
   // Absent where there is nobody to do anything with.
-  menu?: PersonMenuOptions;
   // Reports this message, from the menu; absent where messages cannot be reported.
   onReport?: () => void;
   // The bubble and whatever makes it clickable or focusable.
@@ -190,7 +188,7 @@ export function MessageEntry({
     </div>
   );
 
-  if (!canReact && !menu) {
+  if (!canReact && !onReport) {
     if (!reactions) {
       return (
         <div
@@ -265,7 +263,7 @@ export function MessageEntry({
       setBarHeld(true);
       addRef.current?.click();
     } else if (
-      menu &&
+      onReport &&
       (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
     ) {
       event.preventDefault();
@@ -277,7 +275,7 @@ export function MessageEntry({
   };
 
   // Wide enough for what the bar holds, and kept inside the message's edge.
-  const barWidth = canReact ? (menu ? "13rem" : "10rem") : "2.75rem";
+  const barWidth = canReact ? (onReport ? "13rem" : "10rem") : "2.75rem";
 
   return (
     <div
@@ -352,15 +350,14 @@ export function MessageEntry({
                 />
               </>
             )}
-            {canReact && menu && (
+            {canReact && onReport && (
               <span
                 aria-hidden
                 className="mx-1 h-5 w-px shrink-0 bg-neutral-700"
               />
             )}
-            {menu && (
+            {onReport && (
               <PersonMenu
-                menu={menu}
                 buttonRef={menuRef}
                 onReport={onReport}
                 onChosen={() => {
