@@ -1124,7 +1124,7 @@ export function App({
                           setFocusSidebar(event.detail === 0);
                           setSidebarOpen(!sidebarOpen);
                         }}
-                        className="button-outline relative hidden size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400 md:inline-flex"
+                        className="button-outline relative hidden size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400 md:inline-flex"
                       >
                         <Users aria-hidden="true" className="size-5" />
                         {!sidebarOpen && unreadCount > 0 && (
@@ -1145,7 +1145,7 @@ export function App({
                     )}
                     <span
                       aria-hidden="true"
-                      className="ml-1 h-5 w-px shrink-0 bg-neutral-700"
+                      className="ml-1 h-5 w-px shrink-0 bg-[var(--room-border,var(--color-neutral-800))]"
                     />
                     <RoomHeading
                       slug={chat.roomSlug}

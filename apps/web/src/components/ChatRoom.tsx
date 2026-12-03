@@ -951,7 +951,7 @@ export function ChatRoom({
                         if (event.key === "Enter" || event.key === " ")
                           setKeyboardPanel(true);
                       }}
-                      className="button-outline relative inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      className="button-outline relative inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
                     >
                       <Users aria-hidden="true" className="size-5" />
                       {!open && unreadCount > 0 && (
@@ -1005,7 +1005,7 @@ export function ChatRoom({
                           if (!open) onRefreshRooms?.();
                         }
                       }}
-                      className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
                     >
                       <PanelRight aria-hidden="true" className="size-5" />
                     </PopoverButton>,

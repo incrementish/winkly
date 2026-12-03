@@ -328,6 +328,15 @@ html:has([data-room-search] input:focus) {
 }
 
 @media (hover: hover) {
+  header[data-room-header]
+    button.button-outline:not([role="menu"] *):not(
+      :disabled,
+      [aria-disabled="true"],
+      [data-disabled]
+    ):hover {
+    background-color: color-mix(in srgb, var(--room-accent) 15%, transparent);
+  }
+
   .button-outline:not(
       :disabled,
       [aria-disabled="true"],

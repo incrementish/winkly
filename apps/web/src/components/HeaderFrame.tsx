@@ -37,6 +37,7 @@ export function HeaderFrame({
         className={`border-b border-[var(--room-border,var(--color-neutral-800))] ${roomSlug ? "bg-[var(--room-tint,var(--color-neutral-950))]" : "site-header-surface"}`}
       >
         <header
+          data-room-header={roomSlug ? "" : undefined}
           className={`relative mx-auto flex min-h-14 items-center justify-between gap-2 px-(--page-gutter) sm:gap-3 ${wide ? "max-w-none" : "max-w-5xl"}`}
         >
           {children}
