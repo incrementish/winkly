@@ -2,6 +2,7 @@ import { isRecord } from "../isRecord";
 import { parseAvatar } from "./avatar";
 import { parsePicture } from "./picture";
 import { parseReactions, sameReactions } from "./reactions";
+import { parseAge } from "../profile";
 import type { Announcement, ChatMessage } from "./types";
 
 export const MAX_MESSAGES = 200;
@@ -56,6 +57,33 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
   }
 
   const reactions = parseReactions(value.reactions);
+  const mentions = Array.isArray(value.mentions)
+    ? value.mentions.flatMap((person) => {
+        if (
+          !isRecord(person) ||
+          typeof person.guestId !== "string" ||
+          typeof person.nickname !== "string"
+        )
+          return [];
+        const picture = parsePicture(person.picture);
+        const age = parseAge(person.age);
+        return [
+          {
+            guestId: person.guestId,
+            nickname: person.nickname,
+            role:
+              person.role === "moderator"
+                ? ("moderator" as const)
+                : person.role === "member"
+                  ? ("member" as const)
+                  : ("guest" as const),
+            avatar: parseAvatar(person.avatar),
+            ...(picture === undefined ? {} : { picture }),
+            ...(age === undefined ? {} : { age }),
+          },
+        ];
+      })
+    : undefined;
 
   return {
     id,
@@ -64,12 +92,18 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
     nickname,
     text,
     sentAt,
-    role: value.role === "moderator" ? "moderator" : "guest",
+    role:
+      value.role === "moderator"
+        ? "moderator"
+        : value.role === "member"
+          ? "member"
+          : "guest",
     avatar: parseAvatar(value.avatar),
     ...(parsePicture(value.picture) === undefined
       ? {}
       : { picture: parsePicture(value.picture) }),
     ...(reactions.length > 0 ? { reactions } : {}),
+    ...(mentions ? { mentions } : {}),
   };
 }
 

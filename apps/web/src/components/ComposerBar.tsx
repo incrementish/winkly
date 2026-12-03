@@ -191,6 +191,7 @@ export function ComposerBar({
                 disabled={disabled}
                 people={mentionable}
                 onTyping={reportTyping}
+                anchor={anchor}
               />
             </div>
             {/* On the box's last line, whatever its height; clipped to the box's corners (its own radius less its border). */}

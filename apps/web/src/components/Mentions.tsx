@@ -15,14 +15,16 @@ export const MentionsProvider = MentionsContext.Provider;
 export function MentionedText({
   text,
   onDark = false,
+  people,
 }: {
   text: string;
   onDark?: boolean;
+  people?: Member[];
 }): ReactNode {
   const value = useContext(MentionsContext);
   const names = useIdentityNames();
   if (!value || !text.includes("@")) return text;
-  return splitMentions(text, value.people).map((piece, index) =>
+  return splitMentions(text, people ?? value.people).map((piece, index) =>
     typeof piece === "string" ? (
       piece
     ) : (

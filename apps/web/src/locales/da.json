@@ -556,6 +556,7 @@
     "moderatorBadge": "Moderator",
     "leftTag": "Forlod rummet",
     "scrollToEnd": "Rul til de nyeste beskeder",
+    "newMessages": "{count, plural, one {# ny besked} other {# nye beskeder}}",
     "slowMode": "Langsom tilstand: én besked hvert {seconds}. sekund.",
     "joined": "{name} kom ind i rummet.",
     "youJoined": "Du kom ind i rummet.",

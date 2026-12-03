@@ -761,6 +761,84 @@ test("virtual room history follows new messages only while reading the bottom", 
   }
 });
 
+test("hovering a name holds virtualized chat in place as messages arrive", async ({
+  browser,
+}) => {
+  const room = await isolatedRoom("Hover history");
+  const redis = new Redis(E2E.redisUrl);
+  const sender = await connectRawGuest("Hover Sender", "198.51.100.45");
+  try {
+    const history = Array.from({ length: 40 }, (_, index) =>
+      JSON.stringify({
+        id: `hover-history-${index}`,
+        roomSlug: room.slug,
+        guestId: `hover-author-${index % 2}`,
+        nickname: `Hover Person ${index}`,
+        text: `Hover history message ${index}`,
+        avatar: "other",
+        ipHash: "fixture",
+        sentAt: new Date(Date.now() - (40 - index) * 1000).toISOString(),
+      }),
+    );
+    await redis.rpush(`chatter:history:${room.slug}`, ...history);
+    expect((await sender.join(room.slug)).ok).toBe(true);
+    expect((await sender.send("First from hover sender")).ok).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    const guest = await newGuest(browser);
+    await guest.setViewportSize({ width: 1280, height: 720 });
+    await enterRoom(guest, room.name, "Hover Reader");
+    const log = guest.getByRole("log");
+    const name = log.getByRole("button", { name: "Hover Sender" });
+    await expect(name).toBeInViewport();
+    await waitForLayoutAnimations(guest);
+    const row = name.locator("xpath=ancestor::li[1]");
+    const bar = row.locator("[data-bar]");
+    await row.getByRole("button", { name: "Profile: Hover Sender" }).hover();
+    await expect(bar).toBeHidden();
+    await row.getByText("First from hover sender").hover();
+    await expect(bar).toBeVisible();
+    await name.hover();
+    const top = await guest.evaluate(() => window.scrollY);
+    const nameTop = await name.evaluate(
+      (element) => element.getBoundingClientRect().top,
+    );
+
+    expect((await sender.send("Message while hovering")).ok).toBe(true);
+    await expect(guest.getByText("1 new message")).toBeVisible();
+    await guest.waitForTimeout(300);
+    await expect
+      .poll(async () =>
+        Math.abs((await guest.evaluate(() => window.scrollY)) - top),
+      )
+      .toBeLessThan(2);
+    await expect
+      .poll(async () =>
+        Math.abs(
+          (await name.evaluate(
+            (element) => element.getBoundingClientRect().top,
+          )) - nameTop,
+        ),
+      )
+      .toBeLessThan(2);
+    await guest.mouse.move(5, 5);
+    await expect(guest.getByText("1 new message")).toHaveCount(0);
+    await expect
+      .poll(() =>
+        guest.evaluate(
+          () =>
+            document.documentElement.scrollHeight -
+            window.scrollY -
+            window.innerHeight,
+        ),
+      )
+      .toBeLessThan(3);
+    await guest.context().close();
+  } finally {
+    sender.close();
+    redis.disconnect();
+  }
+});
+
 test("empty and short virtual logs stay bottom aligned", async ({
   browser,
 }) => {

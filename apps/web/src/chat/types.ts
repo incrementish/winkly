@@ -49,6 +49,8 @@ export interface ChatMessage {
   role?: Role;
   avatar?: Avatar;
   picture?: string;
+  // People resolved when this message was sent, including those who have since left.
+  mentions?: Member[];
   // Who reacted with what; absent while nobody has.
   reactions?: Reaction[];
   // The guest's place in what arrived live (see roomEvents.ts); not sent by the server.

@@ -39,6 +39,9 @@ interface DirectChatProps {
   idleDeadline: number | null;
   typing?: TypingApi;
   typingBlockedIds?: readonly string[];
+  pauseFollowing?: boolean;
+  onHoverChange?: (hovering: boolean) => void;
+  newMessageCount?: number;
 }
 
 export function DirectChat({
@@ -55,6 +58,9 @@ export function DirectChat({
   idleDeadline,
   typing,
   typingBlockedIds,
+  pauseFollowing,
+  onHoverChange,
+  newMessageCount = 0,
 }: DirectChatProps) {
   const { t } = useTranslation();
   const names = useIdentityNames();
@@ -92,7 +98,11 @@ export function DirectChat({
 
   return (
     <div className="flex flex-1 flex-col gap-3">
-      <MessageLog label={label}>
+      <MessageLog
+        label={label}
+        pauseFollowing={pauseFollowing}
+        onHoverChange={onHoverChange}
+      >
         {partner.entries.length === 0 && (
           <li className="text-neutral-500">{t("dm.empty")}</li>
         )}
@@ -192,6 +202,11 @@ export function DirectChat({
               writers={typing?.writers ?? []}
               blockedIds={typingBlockedIds}
             />
+            {newMessageCount > 0 && (
+              <p role="status" className="text-sm text-neutral-400">
+                {t("room.newMessages", { count: newMessageCount })}
+              </p>
+            )}
           </>
         }
         actions={

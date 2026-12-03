@@ -12,6 +12,10 @@ import {
   it,
   vi,
 } from "vitest";
+import {
+  publicIdentityTag,
+  splitMentions,
+} from "../../../shared/mentionResolution.mjs";
 
 const {
   isBanned,
@@ -1163,6 +1167,59 @@ describe("rooms", () => {
 });
 
 describe("messaging", () => {
+  it("captures only public identities needed to resolve mentions", async () => {
+    const alice = await connectGuest("Alice");
+    const bob = await connectGuest("Bob");
+    const carol = await connectGuest("Carol");
+    await emit(alice, "room:join", { slug: "general" });
+    await emit(bob, "room:join", { slug: "general" });
+    await emit(carol, "room:join", { slug: "general" });
+
+    const received = waitFor<Record<string, unknown>>(alice, "message:new");
+    expect(await emit(alice, "message:send", { text: "hello @Bob" })).toEqual({
+      ok: true,
+    });
+    const message = await received;
+    expect(message.mentions).toEqual([
+      expect.objectContaining({
+        nickname: "Bob",
+        role: "guest",
+        avatar: "other",
+      }),
+    ]);
+    expect(message.mentions).not.toContainEqual(
+      expect.objectContaining({ nickname: "Carol" }),
+    );
+    expect(message.mentions).not.toContainEqual(
+      expect.objectContaining({ identityHash: expect.anything() }),
+    );
+  });
+
+  it("preserves ambiguity when a tagged person shares a name", async () => {
+    const alice = await connectGuest("Alice");
+    const bob = await connectGuest("Bob");
+    const otherBob = await connectGuest("Bob");
+    await emit(alice, "room:join", { slug: "general" });
+    await emit(bob, "room:join", { slug: "general" });
+    await emit(otherBob, "room:join", { slug: "general" });
+    const bobs = (await ioServer.in("room:general").fetchSockets()).filter(
+      (socket) => socket.data.nickname === "Bob",
+    );
+    const text = `@Bob#${publicIdentityTag(bobs[0]!.data.guestId)} and @Bob`;
+    const received = waitFor<{
+      mentions: { guestId: string; nickname: string }[];
+    }>(alice, "message:new");
+    expect(await emit(alice, "message:send", { text })).toEqual({ ok: true });
+    const { mentions } = await received;
+    expect(mentions).toHaveLength(2);
+    expect(splitMentions(text, mentions)).toEqual([
+      expect.objectContaining({
+        mention: expect.objectContaining({ guestId: bobs[0]!.data.guestId }),
+      }),
+      " and @Bob",
+    ]);
+  });
+
   it("rejects sending outside a room", async () => {
     const alice = await connectGuest("Alice");
 

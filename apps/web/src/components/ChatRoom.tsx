@@ -28,7 +28,7 @@ import type {
   Session,
 } from "../chat/useChat";
 import { PLAIN_AVATAR } from "../chat/avatar";
-import type { Partner } from "../chat/direct";
+import { isStatus, type Partner } from "../chat/direct";
 import { runs } from "../chat/runs";
 import type { ReportReason } from "../chat/types";
 import { useComposer } from "../chat/useComposer";
@@ -212,6 +212,15 @@ export function ChatRoom({
   const root = useRef<HTMLElement>(null);
   // Whether it is exactly at its end, which only then follows the page getting longer.
   const pinned = useRef(true);
+  const hover = useRef<{
+    following: boolean;
+    scrolled: boolean;
+    top: number;
+    seen: Set<string>;
+  } | null>(null);
+  const latestMessageIds = useRef<string[]>([]);
+  const [pauseFollowing, setPauseFollowing] = useState(false);
+  const [newMessageCount, setNewMessageCount] = useState(0);
   useEffect(() => {
     const element = root.current;
     const reading = () => {
@@ -236,6 +245,8 @@ export function ChatRoom({
       }
       const distance = page.scrollHeight - page.scrollTop - page.clientHeight;
 
+      if (hover.current && Math.abs(page.scrollTop - hover.current.top) > 1)
+        hover.current.scrolled = true;
       atBottom.current = distance < 120;
       pinned.current = distance < 2;
     };
@@ -250,7 +261,7 @@ export function ChatRoom({
 
   const scrollToEnd = () => {
     // A room on its way out (made inert while it fades) is only for the eyes: the page belongs to what replaces it.
-    if (root.current?.closest("[inert]")) return;
+    if (hover.current || root.current?.closest("[inert]")) return;
 
     const page = document.documentElement;
     page.scrollTop = page.scrollHeight;
@@ -272,7 +283,53 @@ export function ChatRoom({
   // The sticky message bar covers the page's end, so scrolling the last item into view would stop short of it.
   const openGuestId = direct.active?.guestId ?? null;
   const memberConversation = memberFeatures?.conversation;
-  const privateOpen = !!openGuestId || !!memberConversation;
+  const memberConversationOpen = !!memberConversation;
+  const privateOpen = !!openGuestId || memberConversationOpen;
+  latestMessageIds.current =
+    direct.active && !memberConversation
+      ? direct.active.entries
+          .filter((entry) => !isStatus(entry))
+          .map((entry) => entry.id)
+      : privateOpen
+        ? []
+        : items.flatMap((item) =>
+            item.kind === "message" || item.kind === "direct"
+              ? [item.message.id]
+              : [],
+          );
+  const changeHover = (hovering: boolean) => {
+    if (hovering) {
+      if (hover.current) return;
+      hover.current = {
+        following: atBottom.current,
+        scrolled: false,
+        top: document.documentElement.scrollTop,
+        seen: new Set(latestMessageIds.current),
+      };
+      setPauseFollowing(true);
+    } else {
+      const previous = hover.current;
+      hover.current = null;
+      setPauseFollowing(false);
+      setNewMessageCount(0);
+      if (previous?.following && !previous.scrolled) {
+        atBottom.current = true;
+        pinned.current = true;
+        scrollToEnd();
+      }
+    }
+  };
+  useLayoutEffect(() => {
+    if (!hover.current) return;
+    let added = 0;
+    for (const id of latestMessageIds.current) {
+      if (!hover.current.seen.has(id)) {
+        hover.current.seen.add(id);
+        added++;
+      }
+    }
+    if (added) setNewMessageCount((count) => count + added);
+  }, [messages, direct.threads, openGuestId, memberConversation]);
   const visitedPrivate = useRef(false);
   if (privateOpen) visitedPrivate.current = true;
   const closeDirect = direct.close;
@@ -289,6 +346,9 @@ export function ChatRoom({
     pinned: boolean;
   } | null>(null);
   useLayoutEffect(() => {
+    hover.current = null;
+    setPauseFollowing(false);
+    setNewMessageCount(0);
     if (openGuestId) {
       atBottom.current = true;
       pinned.current = true;
@@ -300,7 +360,7 @@ export function ChatRoom({
       roomScroll.current = null;
     }
     setBlockFailure(undefined);
-  }, [openGuestId]);
+  }, [openGuestId, memberConversationOpen]);
 
   async function setBlocked(guestId: string, blocked: boolean) {
     const result = await direct.setBlocked(guestId, blocked);
@@ -406,18 +466,26 @@ export function ChatRoom({
     [],
   );
 
-  // Names in messages that are people in the room: hovered they say who they are, clicked they choose who to write to.
-  // The same value until somebody comes or goes, or something is blocked, so that the names in the messages are not drawn
-  // again for nothing.
-  const mentions = useMemo<MentionsValue>(
-    () => ({
-      people: members,
-      selfGuestId: session.guestId,
-    }),
-    // canWriteTo reads the blocks as they are, which is why a change to them makes a new value.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [members, session.guestId, direct.blockedIds, direct.blockedByIds],
-  );
+  const knownPeople = useRef<{ room: string; people: Map<string, Member> }>({
+    room: roomSlug,
+    people: new Map(),
+  });
+  const mentions = useMemo<MentionsValue>(() => {
+    if (knownPeople.current.room !== roomSlug)
+      knownPeople.current = { room: roomSlug, people: new Map() };
+    const known = knownPeople.current.people;
+    for (const message of messages) {
+      if (message.guestId && !known.has(message.guestId))
+        known.set(message.guestId, message);
+    }
+    for (const person of members) known.set(person.guestId, person);
+    while (known.size > 500) {
+      const oldest = known.keys().next().value;
+      if (oldest === undefined) break;
+      known.delete(oldest);
+    }
+    return { people: [...known.values()], selfGuestId: session.guestId };
+  }, [members, messages, roomSlug, session.guestId]);
 
   function peoplePanel(close?: () => void) {
     return (
@@ -527,6 +595,9 @@ export function ChatRoom({
                       ...direct.blockedIds,
                       ...direct.blockedByIds,
                     ]}
+                    pauseFollowing={pauseFollowing}
+                    onHoverChange={changeHover}
+                    newMessageCount={newMessageCount}
                     ownGuestIds={ownGuestIds}
                     ownNickname={session.nickname}
                     present={direct.isPresent(direct.active.guestId)}
@@ -560,6 +631,8 @@ export function ChatRoom({
               <MessageLog
                 label={roomName}
                 active={direct.active === null && !memberConversation}
+                pauseFollowing={pauseFollowing}
+                onHoverChange={changeHover}
                 onFocus={rows.onFocus}
                 onBlur={rows.onBlur}
                 onKeyDownCapture={rows.onKeyDownCapture}
@@ -739,6 +812,7 @@ export function ChatRoom({
                         text: message.text,
                         sentAt: message.sentAt,
                         reactions: message.reactions,
+                        mentions: message.mentions,
                       }))}
                       onSeen={
                         !mine &&
@@ -836,6 +910,14 @@ export function ChatRoom({
                         ]}
                       />
                     </div>
+                    {!privateOpen && newMessageCount > 0 && (
+                      <p
+                        role="status"
+                        className="shrink-0 text-sm text-neutral-400"
+                      >
+                        {t("room.newMessages", { count: newMessageCount })}
+                      </p>
+                    )}
                   </div>
                 }
               />

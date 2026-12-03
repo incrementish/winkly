@@ -68,6 +68,151 @@ const rows = () =>
     .filter((row) => !row.textContent?.startsWith("You joined the room."));
 
 describe("messages by the same person", () => {
+  it("keeps consecutive messages in separate bubbles with an actionable avatar", async () => {
+    const { server } = await enter();
+    const last = said(BOB, "last", 3);
+    emit(server, said(BOB, "first", 1), said(BOB, "middle", 2), last);
+    act(() => {
+      server.latest.serverEmit("reaction:update", {
+        roomSlug: "general",
+        messageId: last.id,
+        reactions: [{ emoji: "\u{1F44D}", users: [CAROL] }],
+      });
+    });
+    const row = rows()[0];
+    const avatar = row
+      .querySelector('[aria-label="Profile: Bob"]')
+      ?.closest(".absolute");
+    expect(avatar).toHaveClass("bottom-0");
+    expect(
+      avatar?.parentElement?.querySelector("[data-message-id]"),
+    ).toHaveTextContent("last");
+    const chip = within(row).getByRole("button", { name: /Carol/ });
+    expect(avatar?.parentElement).not.toContainElement(chip);
+    const bubbles = ["first", "middle", "last"].map((text) =>
+      within(row).getByText(text),
+    );
+    for (const bubble of bubbles)
+      expect(bubble).toHaveClass("rounded-2xl", "rounded-bl-sm");
+    expect(row.querySelectorAll("[data-message]")).toHaveLength(3);
+    expect(bubbles[0].closest("[data-message]")?.parentElement).toHaveClass(
+      "gap-1",
+    );
+    expect(
+      within(row).getAllByRole("button", { name: "Report message" }),
+    ).toHaveLength(3);
+  });
+
+  it("pauses following and counts new messages while the pointer moves within a message group", async () => {
+    const { server } = await enter();
+    emit(server, said(BOB, "first", 1));
+    const page = document.documentElement;
+    const height = Object.getOwnPropertyDescriptor(page, "scrollHeight");
+    const viewport = Object.getOwnPropertyDescriptor(page, "clientHeight");
+    let totalHeight = 1200;
+    Object.defineProperty(page, "scrollHeight", {
+      configurable: true,
+      get: () => totalHeight,
+    });
+    Object.defineProperty(page, "clientHeight", {
+      configurable: true,
+      value: 600,
+    });
+    try {
+      page.scrollTop = 600;
+      fireEvent.scroll(window);
+      page.scrollTop = 600;
+      fireEvent.scroll(window);
+      const row = rows()[0];
+      const avatar = within(row).getByRole("button", { name: "Profile: Bob" });
+      const name = within(row).getByRole("button", { name: "Bob" });
+      const text = within(row).getByText("first");
+      const tool = within(row).getByRole("button", { name: "Report message" });
+      fireEvent.pointerOver(name, { pointerType: "mouse" });
+      fireEvent.pointerOut(name, {
+        pointerType: "mouse",
+        relatedTarget: avatar,
+      });
+      fireEvent.pointerOver(avatar, {
+        pointerType: "mouse",
+        relatedTarget: name,
+      });
+      fireEvent.pointerOut(avatar, {
+        pointerType: "mouse",
+        relatedTarget: text,
+      });
+      fireEvent.pointerOver(text, {
+        pointerType: "mouse",
+        relatedTarget: avatar,
+      });
+      fireEvent.pointerOut(text, { pointerType: "mouse", relatedTarget: tool });
+      fireEvent.pointerOver(tool, {
+        pointerType: "mouse",
+        relatedTarget: text,
+      });
+      totalHeight = 1400;
+      emit(server, said(BOB, "second", 2), said(CAROL, "third", 3));
+      expect(page.scrollTop).toBe(600);
+      expect(screen.getByText("2 new messages")).toBeVisible();
+      fireEvent.pointerOut(tool, {
+        pointerType: "mouse",
+        relatedTarget: document.body,
+      });
+      await waitFor(() =>
+        expect(screen.queryByText("2 new messages")).toBeNull(),
+      );
+      expect(page.scrollTop).toBe(1400);
+
+      page.scrollTop = 800;
+      fireEvent.scroll(window);
+      page.scrollTop = 800;
+      fireEvent.scroll(window);
+      const last = screen.getByText("third");
+      fireEvent.pointerOver(last, { pointerType: "mouse" });
+      page.scrollTop = 300;
+      fireEvent.scroll(window);
+      totalHeight = 1600;
+      emit(server, said(CAROL, "fourth", 4));
+      expect(screen.getByText("1 new message")).toBeVisible();
+      expect(page.scrollTop).toBe(300);
+      fireEvent.pointerOut(last, {
+        pointerType: "mouse",
+        relatedTarget: document.body,
+      });
+      await waitFor(() =>
+        expect(screen.queryByText("1 new message")).toBeNull(),
+      );
+      expect(page.scrollTop).toBe(300);
+    } finally {
+      if (height) Object.defineProperty(page, "scrollHeight", height);
+      else Reflect.deleteProperty(page, "scrollHeight");
+      if (viewport) Object.defineProperty(page, "clientHeight", viewport);
+      else Reflect.deleteProperty(page, "clientHeight");
+    }
+  });
+
+  it("keeps following paused while the pointer moves into the reaction picker", async () => {
+    const { server } = await enter();
+    emit(server, said(BOB, "first", 1));
+    const row = rows()[0];
+    const first = within(row).getByText("first");
+    fireEvent.pointerOver(first, { pointerType: "mouse" });
+    fireEvent.click(within(row).getByRole("button", { name: "Add reaction" }));
+    const panel = await screen.findByRole("dialog", { name: "Add reaction" });
+    fireEvent.pointerOut(first, { pointerType: "mouse", relatedTarget: panel });
+    fireEvent.pointerOver(panel, {
+      pointerType: "mouse",
+      relatedTarget: first,
+    });
+    emit(server, said(CAROL, "next", 2));
+    expect(screen.getByText("1 new message")).toBeVisible();
+    fireEvent.pointerOut(panel, {
+      pointerType: "mouse",
+      relatedTarget: document.body,
+    });
+    await waitFor(() => expect(screen.queryByText("1 new message")).toBeNull());
+  });
+
   it("keeps the log virtualized on a click and expands it only for text selection", async () => {
     const { server } = await enter();
     emit(server, said(BOB, "select this message", 1));

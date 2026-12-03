@@ -1,4 +1,6 @@
 import type { Avatar } from "./chat/avatar";
+export { publicIdentityTag } from "../../../shared/mentionResolution.mjs";
+import { publicIdentityTag } from "../../../shared/mentionResolution.mjs";
 
 export interface PublicPerson {
   guestId: string;
@@ -10,27 +12,6 @@ export interface PublicPerson {
 
 const nameKey = (name: string) =>
   name.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
-
-function identityToken(guestId: string): string {
-  const bytes = new TextEncoder().encode(guestId);
-  const hex = Array.from(bytes, (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
-  return BigInt(`0x01${hex}`).toString(36).toUpperCase();
-}
-
-export function publicIdentityTag(guestId: string): string {
-  const match =
-    /^(m-|mod-)?([a-f\d]{32}|[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12})$/i.exec(
-      guestId,
-    );
-  if (!match?.[2]) return `X${identityToken(guestId)}`;
-  const prefix = match[1] === "m-" ? "M" : match[1] === "mod-" ? "S" : "G";
-  return `${prefix}${BigInt(`0x${match[2].replace(/-/g, "")}`)
-    .toString(36)
-    .toUpperCase()
-    .padStart(25, "0")}`;
-}
 
 export function createIdentityDirectory(people: readonly PublicPerson[]) {
   const profiles = new Map<string, PublicPerson>();

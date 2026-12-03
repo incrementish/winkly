@@ -65,7 +65,7 @@ describe("names mentioned in messages", () => {
     expect(mentions().map((mention) => mention.textContent)).toEqual(["Bob"]);
   });
 
-  it("does not set apart somebody who has left the room", async () => {
+  it("keeps a legacy mention when somebody leaves the room", async () => {
     const { server } = await enter();
     said(server, "@Carol");
     expect(mentions()).toHaveLength(1);
@@ -77,6 +77,69 @@ describe("names mentioned in messages", () => {
       }),
     );
 
+    expect(mentions().map((mention) => mention.textContent)).toEqual(["Carol"]);
+  });
+
+  it("uses the captured identity even when a different person has the same name", async () => {
+    const { server } = await enter();
+    act(() => {
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "general",
+        members: [
+          { guestId: "guest-me", nickname: "Alice" },
+          BOB,
+          {
+            ...CAROL,
+            guestId: "different-carol",
+          },
+        ],
+      });
+      server.latest.serverEmit("message:new", {
+        ...message({
+          text: "@Carol",
+          guestId: BOB.guestId,
+          nickname: BOB.nickname,
+        }),
+        mentions: [{ ...CAROL, role: "guest" }],
+      });
+    });
+    expect(mentions()).toHaveLength(1);
+    expect(mentions()[0]).toHaveTextContent("Carol");
+  });
+
+  it("shows a captured mention from history when the person is already gone", async () => {
+    const server = makeFakeServer({ others: [BOB] });
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [
+        {
+          ...message({
+            text: "@Carol",
+            guestId: BOB.guestId,
+            nickname: BOB.nickname,
+          }),
+          mentions: [{ ...CAROL, role: "guest" }],
+        },
+      ],
+    });
+    const { user } = setup(server);
+    await joinRoom(user);
+    await screen.findByRole("log", { name: "General" });
+    expect(mentions().map((mention) => mention.textContent)).toEqual(["Carol"]);
+  });
+
+  it("does not resolve an explicitly uncaptured mention using later presence", async () => {
+    const { server } = await enter();
+    act(() =>
+      server.latest.serverEmit("message:new", {
+        ...message({
+          text: "@Carol",
+          guestId: BOB.guestId,
+          nickname: BOB.nickname,
+        }),
+        mentions: [],
+      }),
+    );
     expect(mentions()).toEqual([]);
     expect(log().getByText("@Carol")).toBeInTheDocument();
   });

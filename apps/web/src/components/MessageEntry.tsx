@@ -65,6 +65,7 @@ function AddReaction({
         <SmilePlus aria-hidden className="size-4" />
       </PopoverButton>
       <PopoverPanel
+        data-message-reaction-panel
         role="dialog"
         aria-label={t("reactions.add")}
         anchor={{ to: "top start", gap: 6, padding: 16 }}
@@ -319,7 +320,7 @@ export function MessageEntry({
             width: barWidth,
             left: `max(0px, calc(100% - ${barWidth}))`,
           }}
-          className="absolute bottom-full z-20 hidden pb-1 group-has-[:focus-visible]/message:flex group-hover/message:flex has-[[data-open]]:flex data-[held]:flex"
+          className="absolute bottom-full z-20 hidden pb-1 group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex"
         >
           <div className="flex w-full items-center justify-center gap-0.5 rounded-full border border-neutral-700 bg-neutral-900 px-1 py-0.5 shadow-lg">
             {canReact && (

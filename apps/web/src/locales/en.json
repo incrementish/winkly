@@ -556,6 +556,7 @@
     "moderatorBadge": "Moderator",
     "leftTag": "Left the room",
     "scrollToEnd": "Scroll to the latest messages",
+    "newMessages": "{count, plural, one {# new message} other {# new messages}}",
     "slowMode": "Slow mode: one message every {seconds} s.",
     "joined": "{name} joined the room.",
     "youJoined": "You joined the room.",

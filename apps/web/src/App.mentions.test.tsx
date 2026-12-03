@@ -234,6 +234,19 @@ describe("mentioning somebody with @", () => {
     act(() => box.blur());
 
     await waitFor(() => expect(list()).toBeNull());
+
+    act(() => box.focus());
+    await screen.findByRole("listbox", { name: "People to mention" });
+  });
+
+  it("places the list outside the scrolling composer", async () => {
+    const { user, box } = await enter();
+    await user.type(box, "@");
+    const suggestions = await screen.findByRole("listbox", {
+      name: "People to mention",
+    });
+    expect(suggestions.parentElement?.closest(".overflow-y-auto")).toBeNull();
+    expect(suggestions.closest("form")).toBe(box.closest("form"));
   });
 
   it("follows who is in the room", async () => {
@@ -252,12 +265,42 @@ describe("mentioning somebody with @", () => {
     await waitFor(() => expect(names()).not.toContain("Carol"));
   });
 
+  it("chooses a remaining person if the highlighted person leaves", async () => {
+    const { user, server, box } = await enter([BOB, CAROL]);
+    await user.type(box, "@");
+    await user.keyboard("{ArrowDown}");
+    act(() =>
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "general",
+        members: [{ guestId: "guest-me", nickname: "Alice" }, BOB],
+      }),
+    );
+    await waitFor(() => expect(highlighted()).toBe("Bob"));
+    expect(box).toHaveAttribute("aria-activedescendant", `${list()!.id}-0`);
+    await user.keyboard("{Enter}");
+    expect(box).toHaveDraft("Bob ");
+  });
+
   it("is not offered when the room is empty of others", async () => {
     const { user, box } = await enter([]);
 
     await user.type(box, "@");
 
     expect(list()).toBeNull();
+  });
+
+  it("offers someone who arrives while an @ is being written", async () => {
+    const { user, server, box } = await enter([]);
+    await user.type(box, "@");
+    expect(list()).toBeNull();
+
+    act(() =>
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "general",
+        members: [{ guestId: "guest-me", nickname: "Alice" }, BOB],
+      }),
+    );
+    await waitFor(() => expect(names()).toEqual(["Bob"]));
   });
 
   describe("once chosen", () => {

@@ -48,6 +48,7 @@ import {
 import { MAX_MESSAGE_LENGTH, slidingWindow } from "./limits.js";
 import { handleProfileUpdate } from "./socketProfile.js";
 import { profilePhotoKey } from "../../../shared/profilePhotos.mjs";
+import { splitMentions } from "../../../shared/mentionResolution.mjs";
 import { claimGuestAccount, PasswordAccountError } from "./passwordAccounts.js";
 import { withProfileLock } from "./profileLock.js";
 import {
@@ -405,6 +406,31 @@ export function createSocketServer(
     return here + (fakeMembers.get(slug)?.length ?? 0);
   }
 
+  async function mentionedPeople(slug: string, text: string) {
+    const sockets = await io.in(roomKey(slug)).fetchSockets();
+    const people = [
+      ...sockets.map((socket) => directPartner(socket.data as SocketData)),
+      ...(fakeMembers.get(slug) ?? []),
+    ];
+    const mentioned = splitMentions(text, people).flatMap((piece) =>
+      typeof piece === "string" ? [] : [piece.mention],
+    );
+    const names = new Set(
+      mentioned.map((person) =>
+        person.nickname.normalize("NFKC").toLowerCase(),
+      ),
+    );
+    return [
+      ...new Map(
+        people
+          .filter((person) =>
+            names.has(person.nickname.normalize("NFKC").toLowerCase()),
+          )
+          .map((person) => [person.guestId, person]),
+      ).values(),
+    ];
+  }
+
   async function emitPresence(slug: string): Promise<void> {
     const members = await io.in(roomKey(slug)).fetchSockets();
     if (!isAdminRoom(slug)) notifyLobby();
@@ -518,6 +544,15 @@ export function createSocketServer(
         });
       },
       say: async (slug, who, text) => {
+        let mentions;
+        try {
+          mentions = text.includes("@")
+            ? await mentionedPeople(slug, text)
+            : undefined;
+        } catch (error) {
+          log.error("Failed to resolve crowd message mentions", error);
+          return;
+        }
         const message = {
           id: crypto.randomUUID(),
           roomSlug: slug,
@@ -527,6 +562,7 @@ export function createSocketServer(
           avatar: who.avatar,
           picture: who.picture,
           text,
+          ...(mentions ? { mentions } : {}),
           sentAt: new Date().toISOString(),
         };
 
@@ -2029,6 +2065,16 @@ export function createSocketServer(
         return reply({ ok: false, error: "unavailable" });
       }
 
+      let mentions;
+      try {
+        mentions = text.includes("@")
+          ? await mentionedPeople(slug, text)
+          : undefined;
+      } catch (error) {
+        log.error("Failed to resolve message mentions", error);
+        return reply({ ok: false, error: "unavailable" });
+      }
+
       // Everything from here to the end of the check is synchronous, so two messages sent back to back cannot
       // both pass it.
       const now = Date.now();
@@ -2062,6 +2108,7 @@ export function createSocketServer(
         avatar: data.avatar,
         ...pictureOf(data),
         text,
+        ...(mentions ? { mentions } : {}),
         sentAt: new Date(now).toISOString(),
       };
 

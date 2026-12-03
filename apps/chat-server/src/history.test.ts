@@ -115,6 +115,16 @@ describe("recordMessage", () => {
 });
 
 describe("getHistory", () => {
+  it("retains the public identities captured for mentions", async () => {
+    const mentions = [
+      { guestId: "guest-bob", nickname: "Bob", role: "member", avatar: "male" },
+    ];
+    redis.lrange.mockResolvedValue([
+      JSON.stringify({ ...stored(1), mentions }),
+    ]);
+    expect(await getHistory("general")).toEqual([{ ...message(1), mentions }]);
+  });
+
   it("returns the stored messages oldest first", async () => {
     redis.lrange.mockResolvedValue([
       JSON.stringify(stored(1)),

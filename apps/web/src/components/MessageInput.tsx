@@ -9,6 +9,7 @@ import { Fragment, Slice, type Node } from "@tiptap/pm/model";
 import { Plugin } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { SuggestionProps } from "@tiptap/suggestion";
+import { createPortal } from "react-dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import clsx from "clsx";
 
@@ -86,6 +87,7 @@ export function MessageInput({
   disabled,
   people,
   onTyping,
+  anchor,
 }: {
   id: string;
   // The element that names the box.
@@ -96,12 +98,14 @@ export function MessageInput({
   // Who an "@" can name; without it, an "@" is just a character.
   people?: Partner[];
   onTyping?: (active: boolean) => void;
+  anchor: HTMLElement | null;
 }) {
   const [suggestion, setSuggestion] = useState<SuggestionProps<
     Partner,
     Chosen
   > | null>(null);
   const [active, setActive] = useState(0);
+  const [focused, setFocused] = useState(false);
   // Who the "@" being written could name, from who is here now: the room changes without the box changing.
   const matches = suggestion
     ? suggestMentions(people ?? [], suggestion.query)
@@ -182,7 +186,8 @@ export function MessageInput({
 
               if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 const step = event.key === "ArrowDown" ? 1 : -1;
-                setActive((current + step + offered.length) % offered.length);
+                const selected = Math.min(current, offered.length - 1);
+                setActive((selected + step + offered.length) % offered.length);
                 return true;
               }
 
@@ -190,7 +195,7 @@ export function MessageInput({
                 (event.key === "Enter" || event.key === "Tab") &&
                 !event.shiftKey
               ) {
-                const person = offered[current];
+                const person = offered[Math.min(current, offered.length - 1)];
                 if (person) {
                   open.command({
                     id: person.guestId,
@@ -220,8 +225,9 @@ export function MessageInput({
     ],
     editable: !disabled,
     // The list belongs to the cursor in the box (choosing from it keeps the focus there, see MentionList).
+    onFocus: () => setFocused(true),
     onBlur: () => {
-      setSuggestion(null);
+      setFocused(false);
       latest.current.onTyping?.(false);
     },
     onUpdate: ({ editor: updated }) => {
@@ -262,9 +268,17 @@ export function MessageInput({
     editor?.setEditable(!disabled);
   }, [editor, disabled]);
 
+  const peopleKey = (people ?? [])
+    .map((person) => `${person.guestId}:${person.nickname}`)
+    .join("\n");
+  useEffect(() => {
+    if (editor && !editor.isDestroyed) editor.view.dispatch(editor.state.tr);
+  }, [editor, peopleKey]);
+
   // What the editable element says about itself, which can change while it stays.
   const listId = `${id}-mentions`;
-  const shown = suggestion !== null && matches.length > 0;
+  const shown =
+    focused && suggestion !== null && matches.length > 0 && !!anchor;
   useEffect(() => {
     const box = editor?.view.dom;
     if (!box) return;
@@ -278,8 +292,20 @@ export function MessageInput({
     set("aria-placeholder", placeholder);
     set("aria-disabled", disabled ? "true" : undefined);
     set("aria-controls", shown ? listId : undefined);
-    set("aria-activedescendant", shown ? `${listId}-${active}` : undefined);
-  }, [editor, labelledBy, placeholder, disabled, shown, listId, active]);
+    set(
+      "aria-activedescendant",
+      shown ? `${listId}-${Math.min(active, matches.length - 1)}` : undefined,
+    );
+  }, [
+    editor,
+    labelledBy,
+    placeholder,
+    disabled,
+    shown,
+    listId,
+    active,
+    matches.length,
+  ]);
 
   // The box growing pushes the page's end down; if the guest was at the end they should still be.
   useEffect(() => {
@@ -304,20 +330,22 @@ export function MessageInput({
 
   return (
     <div className={clsx("relative", disabled && "opacity-60")}>
-      {shown && (
-        <MentionList
-          id={listId}
-          people={matches}
-          active={Math.min(active, matches.length - 1)}
-          onChoose={(person) =>
-            suggestion.command({
-              id: person.guestId,
-              label: mentionLabel(person, people ?? []),
-            })
-          }
-          onHover={setActive}
-        />
-      )}
+      {shown &&
+        createPortal(
+          <MentionList
+            id={listId}
+            people={matches}
+            active={Math.min(active, matches.length - 1)}
+            onChoose={(person) =>
+              suggestion.command({
+                id: person.guestId,
+                label: mentionLabel(person, people ?? []),
+              })
+            }
+            onHover={setActive}
+          />,
+          anchor,
+        )}
       {composer.message === "" && (
         <span
           aria-hidden="true"

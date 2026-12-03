@@ -34,6 +34,7 @@ function Harness({
         composer={composer}
         placeholder="Write something"
         disabled={false}
+        anchor={null}
       />
       <output aria-label="Sent as">{composer.text}</output>
       <button type="submit">Send</button>

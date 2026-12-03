@@ -136,6 +136,12 @@ export function App({
       createIdentityDirectory([
         ...chat.members.map((member) => ({ ...member, present: true })),
         ...chat.direct.threads,
+        ...chat.messages.flatMap((message) =>
+          (message.mentions ?? []).map((person) => ({
+            ...person,
+            present: false,
+          })),
+        ),
         ...chat.messages.map((message) => ({ ...message, present: false })),
         ...chat.direct.threads.flatMap((thread) =>
           thread.entries.flatMap((entry) =>

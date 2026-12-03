@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { Avatar } from "../chat/avatar";
 import { messageParts } from "../chat/gifs";
 import type { Reaction } from "../chat/reactions";
-import type { Role } from "../chat/useChat";
+import type { Member, Role } from "../chat/useChat";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
 import { AvatarIcon, GenderMark } from "./Avatar";
 import { BlockedTag } from "./DirectLists";
@@ -25,6 +25,7 @@ export interface GroupMessage {
   // Its author was banned: the text is gone and a placeholder is shown.
   banned?: boolean;
   reactions?: Reaction[];
+  mentions?: Member[];
 }
 
 // What somebody wrote in a row, in a room or between two people: their name once, the time of the last message, and
@@ -119,7 +120,7 @@ function MessageGroupView({
     appearance.variant === "received" && "rounded-bl-sm",
   );
 
-  const words = (text: string, banned?: boolean) => (
+  const words = (message: GroupMessage, banned?: boolean) => (
     /* Rendered as text, never as HTML. */
     <p
       className={clsx(
@@ -132,18 +133,21 @@ function MessageGroupView({
       {banned ? (
         t("room.bannedMessage")
       ) : (
-        <MentionedText text={text} onDark={mine} />
+        <MentionedText
+          text={message.text}
+          onDark={mine}
+          people={message.mentions}
+        />
       )}
     </p>
   );
 
   const bubble = (message: GroupMessage) => {
-    if (message.banned) return words(message.text, true);
+    if (message.banned) return words(message, true);
 
     const parts = messageParts(message.text);
 
-    if (!parts.some((part) => part.gif || part.youtube))
-      return words(message.text);
+    if (!parts.some((part) => part.gif || part.youtube)) return words(message);
     const single = parts.length === 1 ? parts[0] : undefined;
     if (single?.gif) return gifBubble(single.gif);
     if (single?.youtube)
@@ -177,7 +181,11 @@ function MessageGroupView({
               key={index}
               className="max-w-full whitespace-pre-wrap wrap-anywhere px-2 py-1"
             >
-              <MentionedText text={part.text} onDark={mine} />
+              <MentionedText
+                text={part.text}
+                onDark={mine}
+                people={message.mentions}
+              />
             </p>
           ) : null,
         )}
@@ -202,27 +210,7 @@ function MessageGroupView({
         mine && "flex-row-reverse",
       )}
     >
-      {!mine && (
-        <span onClick={onSeen} className="flex shrink-0">
-          {person ? (
-            <IdentityProfile person={person} tabIndex={-1}>
-              <AvatarIcon
-                avatar={avatar}
-                picture={picture}
-                moderator={moderator}
-                dimmed={gone}
-              />
-            </IdentityProfile>
-          ) : (
-            <AvatarIcon
-              avatar={avatar}
-              picture={picture}
-              moderator={moderator}
-              dimmed={gone}
-            />
-          )}
-        </span>
-      )}
+      {!mine && <span aria-hidden="true" className="w-9 shrink-0" />}
       <div
         className={clsx(
           "flex min-w-0 max-w-[80%] flex-col gap-1",
@@ -263,7 +251,7 @@ function MessageGroupView({
             <Timestamp sentAt={last.sentAt} className="text-neutral-500" />
           )}
         </div>
-        {messages.map((message) => {
+        {messages.map((message, index) => {
           const stop = nav
             ? navStop(message.id, message.id === nav.stopId)
             : undefined;
@@ -289,17 +277,44 @@ function MessageGroupView({
               reacted={message.reactions ?? []}
               onReport={onReport && !mine ? () => onReport(message) : undefined}
             >
-              <div
-                data-message-id={message.id}
-                {...stop}
-                {...keyShortcut}
-                onClick={onSeen}
-                className={clsx(
-                  "max-w-full rounded-2xl",
-                  stop && NAV_STOP_CLASS,
+              <div className="relative">
+                {!mine && index === messages.length - 1 && (
+                  <span
+                    data-message-avatar
+                    onClick={onSeen}
+                    className="absolute bottom-0 right-full mr-2 flex"
+                  >
+                    {person ? (
+                      <IdentityProfile person={person} tabIndex={-1}>
+                        <AvatarIcon
+                          avatar={avatar}
+                          picture={picture}
+                          moderator={moderator}
+                          dimmed={gone}
+                        />
+                      </IdentityProfile>
+                    ) : (
+                      <AvatarIcon
+                        avatar={avatar}
+                        picture={picture}
+                        moderator={moderator}
+                        dimmed={gone}
+                      />
+                    )}
+                  </span>
                 )}
-              >
-                {bubble(message)}
+                <div
+                  data-message-id={message.id}
+                  {...stop}
+                  {...keyShortcut}
+                  onClick={onSeen}
+                  className={clsx(
+                    "max-w-full rounded-2xl",
+                    stop && NAV_STOP_CLASS,
+                  )}
+                >
+                  {bubble(message)}
+                </div>
               </div>
             </MessageEntry>
           );

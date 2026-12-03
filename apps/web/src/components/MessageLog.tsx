@@ -44,10 +44,14 @@ export function MessageLog({
   label,
   children,
   active = true,
+  pauseFollowing = false,
+  onHoverChange,
   ...props
 }: Omit<ComponentProps<"ol">, "className" | "aria-label"> & {
   label: string;
   active?: boolean;
+  pauseFollowing?: boolean;
+  onHoverChange?: (hovering: boolean) => void;
 }) {
   const [effects] = useState(createMessageEffects);
   const log = useRef<HTMLOListElement>(null);
@@ -86,6 +90,8 @@ export function MessageLog({
   const [pending, setPending] = useState<MessageReveal | null>(null);
   const [selecting, setSelecting] = useState(false);
   const pointerSelecting = useRef(false);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const hovering = useRef(false);
   const selectionAnchor = useRef<{ id: string; top: number } | null>(null);
   const [announcements, setAnnouncements] = useState<
     { id: string; text: string }[]
@@ -107,7 +113,8 @@ export function MessageLog({
     paddingStart: 12,
     paddingEnd: 12,
     scrollMargin: margin + leadingSpace,
-    anchorTo: "end",
+    // End anchoring also follows measured size changes, independently of scrollToEnd.
+    anchorTo: pauseFollowing ? "start" : "end",
     getItemKey: (index) => entries[index]?.key ?? index,
     rangeExtractor: (range) =>
       Array.from(
@@ -147,7 +154,7 @@ export function MessageLog({
   const updateMargin = useEffectEvent(() => {
     if (active && log.current) {
       setMargin(log.current.getBoundingClientRect().top + window.scrollY);
-      if (enabled)
+      if (enabled && !pauseFollowing)
         setLeadingSpace(
           Math.max(0, log.current.clientHeight - virtual.getTotalSize()),
         );
@@ -156,7 +163,7 @@ export function MessageLog({
   const contentHeight = virtual.getTotalSize();
   useLayoutEffect(() => {
     updateMargin();
-  }, [contentHeight, active]);
+  }, [contentHeight, active, pauseFollowing]);
   useLayoutEffect(() => {
     updateMargin();
     const observer = new ResizeObserver(() => updateMargin());
@@ -247,6 +254,17 @@ export function MessageLog({
       setAnnouncements((previous) => [...previous, ...fresh].slice(-200));
   }, [liveEntries, byId, enabled, effects]);
   useEffect(() => effects.ready(), [effects]);
+  useEffect(() => () => clearTimeout(hoverTimer.current), []);
+  useEffect(() => {
+    if (!active) {
+      clearTimeout(hoverTimer.current);
+      hovering.current = false;
+    }
+  }, [active]);
+
+  const isMessageTarget = (target: EventTarget | null) =>
+    target instanceof Element &&
+    !!target.closest("[data-message-variant], [data-message-reaction-panel]");
 
   const visible = enabled
     ? virtual.getVirtualItems()
@@ -261,6 +279,34 @@ export function MessageLog({
       <ol
         {...props}
         ref={log}
+        onPointerOver={(event) => {
+          props.onPointerOver?.(event);
+          if (
+            !active ||
+            event.pointerType !== "mouse" ||
+            !isMessageTarget(event.target)
+          )
+            return;
+          clearTimeout(hoverTimer.current);
+          if (!hovering.current) {
+            hovering.current = true;
+            onHoverChange?.(true);
+          }
+        }}
+        onPointerOut={(event) => {
+          props.onPointerOut?.(event);
+          if (
+            event.pointerType !== "mouse" ||
+            !hovering.current ||
+            isMessageTarget(event.relatedTarget)
+          )
+            return;
+          clearTimeout(hoverTimer.current);
+          hoverTimer.current = setTimeout(() => {
+            hovering.current = false;
+            onHoverChange?.(false);
+          }, 120);
+        }}
         onFocusCapture={(event) => {
           props.onFocusCapture?.(event);
           if (!active) return;

@@ -35,6 +35,18 @@ const storedSchema = z.object({
   // Only an account's messages have one.
   picture: pictureSchema.optional().catch(undefined),
   text: z.string(),
+  mentions: z
+    .array(
+      z.object({
+        guestId: z.string(),
+        nickname: z.string(),
+        role: chatRoleSchema,
+        avatar: avatarSchema,
+        picture: pictureSchema.optional(),
+        age: z.number().optional(),
+      }),
+    )
+    .optional(),
   // Absent until somebody reacts.
   reactions: reactionsSchema.optional(),
   // Hashes of the addresses that reported the message, so that one person counts once. Absent until it is reported.

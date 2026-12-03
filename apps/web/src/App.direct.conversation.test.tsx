@@ -48,6 +48,21 @@ it("slides between the room and a guest conversation without losing the room dra
   expect(roomBox.closest(".chat-slide-back")).not.toBeNull();
 });
 
+it("counts new private messages while hovering a message", async () => {
+  const { user, server } = await enter();
+  receive(server, dm({ text: "First private message" }));
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  const first = await log("Bob").findByText("First private message");
+  fireEvent.pointerOver(first, { pointerType: "mouse" });
+  receive(server, dm({ text: "Second private message" }));
+  expect(await screen.findByText("1 new message")).toBeVisible();
+  fireEvent.pointerOut(first, {
+    pointerType: "mouse",
+    relatedTarget: document.body,
+  });
+  await waitFor(() => expect(screen.queryByText("1 new message")).toBeNull());
+});
+
 describe("private-message notification sounds", () => {
   beforeEach(() => {
     vi.spyOn(notificationSound, "playNotificationSound").mockResolvedValue();
