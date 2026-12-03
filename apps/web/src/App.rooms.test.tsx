@@ -6,6 +6,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MotionGlobalConfig } from "motion/react";
 
 import {
   ROOMS,
@@ -1200,6 +1201,35 @@ describe("inside a room", () => {
       { slug: "music" },
     ]);
     expect(server.latest.emittedEvents("room:leave")).toEqual([]);
+  });
+
+  it("removes the outgoing room's header controls during a room transition", async () => {
+    MotionGlobalConfig.skipAnimations = false;
+    try {
+      const { user } = await enterRoom();
+      await user.click(screen.getByRole("button", { name: "Show rooms" }));
+      await user.click(
+        await screen.findByRole("button", { name: "Join Music" }),
+      );
+      expect(
+        await screen.findByRole("heading", { name: "Music", level: 2 }),
+      ).toBeVisible();
+      expect(
+        document.querySelector('[inert][aria-hidden="true"].contents'),
+      ).toBeInTheDocument();
+      expect(
+        document.querySelectorAll(
+          'header button[aria-controls^="room-navigation-"]',
+        ),
+      ).toHaveLength(1);
+      expect(
+        document.querySelector(
+          'header button[aria-controls^="room-navigation-"]',
+        ),
+      ).toHaveAttribute("aria-controls", "room-navigation-music");
+    } finally {
+      MotionGlobalConfig.skipAnimations = true;
+    }
   });
 
   it("counts the people in each room in the rooms panel, out of the most it takes", async () => {

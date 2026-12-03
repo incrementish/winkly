@@ -16,6 +16,7 @@ import {
   PopoverPanel,
 } from "@headlessui/react";
 import { ArrowLeft, Megaphone, PanelRight, Users } from "lucide-react";
+import { useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
 
 import type {
@@ -153,6 +154,7 @@ export function ChatRoom({
   idleDeadline,
 }: ChatRoomProps) {
   const { t } = useTranslation();
+  const present = useIsPresent();
   const memberFeatures = useMemberFeatures();
   const [keyboardPanel, setKeyboardPanel] = useState(false);
   const roomsButton = useRef<HTMLButtonElement>(null);
@@ -938,7 +940,7 @@ export function ChatRoom({
           >
             {peoplePanel()}
           </aside>
-          {sidebarToggleTarget && (
+          {present && sidebarToggleTarget && (
             <Popover className="contents">
               {({ open, close }) => (
                 <>
@@ -982,7 +984,7 @@ export function ChatRoom({
               )}
             </Popover>
           )}
-          {roomsPanel && roomsToggleTarget && (
+          {present && roomsPanel && roomsToggleTarget && (
             <ReloadPopover
               name="rooms"
               className="contents"
