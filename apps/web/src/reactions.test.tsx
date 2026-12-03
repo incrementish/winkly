@@ -348,8 +348,9 @@ describe("when reacting fails", () => {
 
 describe("on a touch screen", () => {
   const barOf = (text: string) =>
-    row(text).getByRole("button", { name: "React with 👍" }).parentElement!
-      .parentElement!;
+    row(text)
+      .getByRole("button", { name: "React with 👍" })
+      .closest("[data-bar]")!;
   const touch = { pointerType: "touch", clientX: 50, clientY: 50 };
 
   it("shows the quick reactions when a message is held, without choosing the person", async () => {

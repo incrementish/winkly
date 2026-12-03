@@ -109,7 +109,7 @@ export function MessageLog({
     enabled: active,
     estimateSize: () => 112,
     overscan: 5,
-    gap: 8,
+    gap: 14,
     paddingStart: 12,
     paddingEnd: 12,
     scrollMargin: margin + leadingSpace,
@@ -350,7 +350,7 @@ export function MessageLog({
         role="log"
         aria-live={enabled ? "off" : "polite"}
         aria-label={label}
-        className="flex min-h-40 flex-1 flex-col gap-2 py-3 [&>*]:shrink-0 [&>:first-child]:mt-auto"
+        className="flex min-h-40 flex-1 flex-col gap-3.5 py-3 [&>*]:shrink-0 [&>:first-child]:mt-auto"
         style={
           enabled
             ? {

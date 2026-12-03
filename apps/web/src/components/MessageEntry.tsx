@@ -273,9 +273,6 @@ export function MessageEntry({
     }
   };
 
-  // Wide enough for what the bar holds, and kept inside the message's edge.
-  const barWidth = canReact ? (onReport ? "13rem" : "10rem") : "2.75rem";
-
   return (
     <div
       ref={wrapperRef}
@@ -316,65 +313,63 @@ export function MessageEntry({
         <div
           data-bar
           data-held={barHeld || undefined}
-          style={{
-            width: barWidth,
-            left: `max(0px, calc(100% - ${barWidth}))`,
-          }}
-          className="absolute bottom-full z-20 hidden pb-1 group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex"
+          className="absolute inset-x-0 bottom-full z-20 hidden justify-end-safe group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex"
         >
-          <div className="flex w-full items-center justify-center gap-0.5 rounded-full border border-neutral-700 bg-neutral-900 px-1 py-0.5 shadow-lg">
-            {canReact && (
-              <>
-                {QUICK_REACTIONS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    tabIndex={-1}
-                    title={t("reactions.react", { emoji })}
-                    aria-label={t("reactions.react", { emoji })}
-                    aria-pressed={mineOf(emoji)}
-                    onClick={() => {
-                      pick(emoji);
+          <div className="shrink-0 pb-1">
+            <div className="flex items-center gap-0.5 rounded-full border border-neutral-700 bg-neutral-900 p-0.5 shadow-lg">
+              {canReact && (
+                <>
+                  {QUICK_REACTIONS.map((emoji) => (
+                    <button
+                      key={emoji}
+                      type="button"
+                      tabIndex={-1}
+                      title={t("reactions.react", { emoji })}
+                      aria-label={t("reactions.react", { emoji })}
+                      aria-pressed={mineOf(emoji)}
+                      onClick={() => {
+                        pick(emoji);
+                        setBarHeld(false);
+                      }}
+                      className="size-7 rounded-full text-base outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400 aria-pressed:bg-indigo-500/30"
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                  <AddReaction
+                    onPick={pick}
+                    buttonRef={addRef}
+                    className="grid size-7 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                  />
+                </>
+              )}
+              {canReact && onReport && (
+                <span
+                  aria-hidden
+                  className="mx-1 h-5 w-px shrink-0 bg-neutral-700"
+                />
+              )}
+              {onReport && (
+                <button
+                  ref={reportRef}
+                  type="button"
+                  tabIndex={-1}
+                  title={t("person.report")}
+                  aria-label={t("person.report")}
+                  onClick={() => {
+                    onReport();
+                    if (document.documentElement.hasAttribute("data-pointer"))
                       setBarHeld(false);
-                    }}
-                    className="size-7 rounded-full text-base outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400 aria-pressed:bg-indigo-500/30"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-                <AddReaction
-                  onPick={pick}
-                  buttonRef={addRef}
+                  }}
                   className="grid size-7 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
-                />
-              </>
-            )}
-            {canReact && onReport && (
-              <span
-                aria-hidden
-                className="mx-1 h-5 w-px shrink-0 bg-neutral-700"
-              />
-            )}
-            {onReport && (
-              <button
-                ref={reportRef}
-                type="button"
-                tabIndex={-1}
-                title={t("person.report")}
-                aria-label={t("person.report")}
-                onClick={() => {
-                  onReport();
-                  if (document.documentElement.hasAttribute("data-pointer"))
-                    setBarHeld(false);
-                }}
-                className="grid size-7 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
-              >
-                <TriangleAlert
-                  aria-hidden="true"
-                  className="size-[18px] fill-red-500 stroke-white stroke-[2.5] [&>path:first-child]:stroke-none"
-                />
-              </button>
-            )}
+                >
+                  <TriangleAlert
+                    aria-hidden="true"
+                    className="size-[18px] fill-red-500 stroke-white stroke-[2.5] [&>path:first-child]:stroke-none"
+                  />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

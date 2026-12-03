@@ -839,6 +839,65 @@ test("hovering a name holds virtualized chat in place as messages arrive", async
   }
 });
 
+test("reaction bars sit evenly between consecutive messages", async ({
+  browser,
+}) => {
+  const room = await isolatedRoom("Reaction spacing");
+  const redis = new Redis(E2E.redisUrl);
+  try {
+    const history = [
+      { guestId: "spacing-alice", nickname: "Alice", text: "First bubble" },
+      { guestId: "spacing-bob", nickname: "Bob", text: "Second bubble" },
+      { guestId: "spacing-bob", nickname: "Bob", text: "Third bubble" },
+    ].map((message, index) =>
+      JSON.stringify({
+        ...message,
+        id: `spacing-${index}`,
+        roomSlug: room.slug,
+        avatar: "other",
+        ipHash: "fixture",
+        sentAt: new Date(Date.now() - (3 - index) * 1000).toISOString(),
+      }),
+    );
+    await redis.rpush(`chatter:history:${room.slug}`, ...history);
+    await redis.expire(`chatter:history:${room.slug}`, 3600);
+
+    const guest = await newGuest(browser);
+    await enterRoom(guest, room.name, "Spacing Reader");
+    const log = guest.getByRole("log");
+    await waitForLayoutAnimations(guest);
+    for (const [above, below] of [
+      ["First bubble", "Second bubble"],
+      ["Second bubble", "Third bubble"],
+    ]) {
+      const previous = log.getByText(above, { exact: true });
+      const current = log.getByText(below, { exact: true });
+      await current.hover();
+      const bar = current
+        .locator("xpath=ancestor::div[@data-message][1]")
+        .locator("[data-bar] > div > div");
+      await expect(bar).toBeVisible();
+      await expect
+        .poll(async () => {
+          const [upper, menu, lower] = await Promise.all([
+            previous.boundingBox(),
+            bar.boundingBox(),
+            current.boundingBox(),
+          ]);
+          if (!upper || !menu || !lower) return Infinity;
+          return Math.abs(
+            menu.y -
+              (upper.y + upper.height) -
+              (lower.y - (menu.y + menu.height)),
+          );
+        })
+        .toBeLessThan(1);
+    }
+  } finally {
+    redis.disconnect();
+  }
+});
+
 test("empty and short virtual logs stay bottom aligned", async ({
   browser,
 }) => {
