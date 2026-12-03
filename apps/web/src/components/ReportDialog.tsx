@@ -1,5 +1,5 @@
 import { Label, Radio, RadioGroup } from "@headlessui/react";
-import { Flag, X } from "lucide-react";
+import { TriangleAlert, X } from "lucide-react";
 import { useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -112,7 +112,12 @@ export function ReportDialog({
             <Button variant="ghost" icon={X} onClick={close}>
               {t("report.cancel")}
             </Button>
-            <Button variant="primary" icon={Flag} type="submit" loading={busy}>
+            <Button
+              variant="primary"
+              icon={TriangleAlert}
+              type="submit"
+              loading={busy}
+            >
               {submitLabel ?? t("report.send")}
             </Button>
           </div>

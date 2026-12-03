@@ -55,10 +55,7 @@ async function openReport(
   await user.click(
     within(
       screen.getByText(text).closest("[data-message]") as HTMLElement,
-    ).getByRole("button", { name: "Message actions" }),
-  );
-  await user.click(
-    await screen.findByRole("menuitem", { name: "Report message" }),
+    ).getByRole("button", { name: "Report message" }),
   );
   return screen.findByRole("dialog", { name: "Report this message" });
 }
@@ -67,29 +64,66 @@ const HIDDEN = "Message hidden after being reported";
 
 describe("reporting a message", () => {
   it("is offered on other people's messages, not on the guest's own", async () => {
-    const { user } = await enter([
-      message("m1", BOB, "from bob"),
-      message("m2", ME, "from me"),
-    ]);
+    await enter([message("m1", BOB, "from bob"), message("m2", ME, "from me")]);
 
-    await user.click(
-      row("from bob").getByRole("button", { name: "Message actions" }),
-    );
     expect(
-      await screen.findByRole("menuitem", { name: "Report message" }),
-    ).toBeInTheDocument();
+      row("from bob").getByRole("button", { name: "Report message" }),
+    ).toHaveAttribute("title", "Report message");
     expect(
       within(
         screen.getByText("from me").closest("li") as HTMLElement,
-      ).queryByRole("button", { name: "Message actions" }),
+      ).queryByRole("button", { name: "Report message" }),
     ).toBeNull();
   });
 
   it("is not offered on a moderator's message", async () => {
     await enter([message("m1", BOB, "from the mod", { role: "moderator" })]);
     expect(
-      row("from the mod").queryByRole("button", { name: "Message actions" }),
+      row("from the mod").queryByRole("button", { name: "Report message" }),
     ).toBeNull();
+  });
+
+  it("opens the report dialog directly and restores keyboard focus", async () => {
+    const { user } = await enter([message("m1", BOB, "from bob")]);
+    const stop = screen
+      .getByText("from bob")
+      .closest<HTMLElement>("[data-nav-id]")!;
+    const report = row("from bob").getByRole("button", {
+      name: "Report message",
+    });
+    stop.focus();
+    await user.keyboard(
+      "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}",
+    );
+    expect(report).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(
+      await screen.findByRole("dialog", { name: "Report this message" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(report).toHaveFocus());
+  });
+
+  it("opens the report dialog with the context-menu key", async () => {
+    const { user } = await enter([message("m1", BOB, "from bob")]);
+    const stop = screen
+      .getByText("from bob")
+      .closest<HTMLElement>("[data-nav-id]")!;
+    stop.focus();
+    await user.keyboard("{ContextMenu}");
+    expect(
+      await screen.findByRole("dialog", { name: "Report this message" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("menu")).toBeNull();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(
+        row("from bob").getByRole("button", {
+          name: "Report message",
+        }),
+      ).toHaveFocus(),
+    );
   });
 
   it("asks why, and sends optional details with the message reference, never client-supplied evidence", async () => {

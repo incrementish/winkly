@@ -1,5 +1,5 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
-import { SmilePlus } from "lucide-react";
+import { SmilePlus, TriangleAlert } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -17,7 +17,6 @@ import { isTouchScreen } from "../touch";
 import { PANEL_HEIGHT, PANEL_SURFACE } from "./dropdown";
 import { EmojiPane } from "./EmojiPane";
 import { FocusSearch } from "./FocusSearch";
-import { PersonMenu } from "./PersonMenu";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 
 export interface ReactionOptions {
@@ -106,9 +105,9 @@ function toggleGifOnP(event: KeyboardEvent<HTMLElement>) {
 }
 
 // One message in a group, with what lets the guest react to it as in Teams: a bar when it is hovered or focused, with
-// quick reactions and a button to add another, and a menu button for what can be done with the person; under it each
+// quick reactions, a button to add another, and a report button; under it each
 // emoji it has been given (a click joins or leaves) beside a small button to add another. With the arrow-key stop
-// focused, R opens the full grid and the menu key opens the menu. A guest's own messages only show what others added.
+// focused, R opens the full grid and the menu key opens the report dialog. A guest's own messages only show what others added.
 export function MessageEntry({
   id,
   mine,
@@ -122,15 +121,14 @@ export function MessageEntry({
   // Absent where messages cannot be reacted to.
   reactions?: ReactionOptions;
   reacted: Reaction[];
-  // Absent where there is nobody to do anything with.
-  // Reports this message, from the menu; absent where messages cannot be reported.
+  // Absent where messages cannot be reported.
   onReport?: () => void;
   // The bubble and whatever makes it clickable or focusable.
   children: ReactNode;
 }) {
   const { t } = useTranslation();
   const addRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLButtonElement>(null);
+  const reportRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pressStart = useRef({ x: 0, y: 0 });
@@ -268,7 +266,7 @@ export function MessageEntry({
     ) {
       event.preventDefault();
       setBarHeld(true);
-      menuRef.current?.click();
+      reportRef.current?.click();
     } else {
       toggleGifOnP(event);
     }
@@ -357,16 +355,24 @@ export function MessageEntry({
               />
             )}
             {onReport && (
-              <PersonMenu
-                buttonRef={menuRef}
-                onReport={onReport}
-                onChosen={() => {
-                  // Only a touch or a click lets go of the bar; from the keyboard it is where focus comes back to.
-                  if (document.documentElement.hasAttribute("data-pointer")) {
+              <button
+                ref={reportRef}
+                type="button"
+                tabIndex={-1}
+                title={t("person.report")}
+                aria-label={t("person.report")}
+                onClick={() => {
+                  onReport();
+                  if (document.documentElement.hasAttribute("data-pointer"))
                     setBarHeld(false);
-                  }
                 }}
-              />
+                className="grid size-7 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
+              >
+                <TriangleAlert
+                  aria-hidden="true"
+                  className="size-[18px] fill-red-500 stroke-white stroke-[2.5] [&>path:first-child]:stroke-none"
+                />
+              </button>
             )}
           </div>
         </div>
