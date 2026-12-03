@@ -10,8 +10,17 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import type { Editor, JSONContent } from "@tiptap/core";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { Ban, Ellipsis, Mail, MapPin, Pencil, UserCheck } from "lucide-react";
+import {
+  ArrowLeft,
+  Ban,
+  Ellipsis,
+  Mail,
+  MapPin,
+  Pencil,
+  UserCheck,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   MEMBER_INTRODUCTION_LIMIT,
@@ -24,6 +33,8 @@ import {
 import { memberAction, type MemberRequest } from "../memberApi";
 import type { MemberSimulation } from "../memberSimulation";
 import { parseAvatar } from "../chat/avatar";
+import { messageParts } from "../chat/gifs";
+import { useComposer } from "../chat/useComposer";
 import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
@@ -32,6 +43,11 @@ import { ReportDialog } from "./ReportDialog";
 import { ProfileListField } from "./ProfileListField";
 import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
+import { Timestamp } from "./Timestamp";
+import { messagePresentation } from "./messagePresentation";
+import { ComposerBar } from "./ComposerBar";
+import { GifImage } from "./GifImage";
+import { YouTubeEmbed } from "./YouTubeEmbed";
 
 type View =
   | { kind: "inbox"; reported?: string }
@@ -42,7 +58,7 @@ type View =
       returnTo?: { target: string; scrollTop: number };
     }
   | { kind: "conversation"; target: string; scrollTop?: number };
-type Draft = { text: string; key: string };
+type Draft = { text: string; key: string; document?: JSONContent };
 type Features = {
   openProfile: (target: string) => void;
   openConversation: (target: string) => void;
@@ -237,6 +253,7 @@ export function MemberFeaturesProvider({
                     view={inlineConversation}
                     setView={navigate}
                     drafts={drafts.current}
+                    inline
                   />
                 ) : null,
               openInbox,
@@ -387,6 +404,7 @@ function MemberOverlayContent({
   setView,
   drafts,
   embedded = false,
+  inline = false,
   editableOwner = true,
   editorOnly = false,
 }: {
@@ -397,6 +415,7 @@ function MemberOverlayContent({
   setView: (view: View | null) => void;
   drafts: Map<string, Draft>;
   embedded?: boolean;
+  inline?: boolean;
   editableOwner?: boolean;
   editorOnly?: boolean;
 }) {
@@ -616,39 +635,113 @@ function MemberOverlayContent({
       </MenuItems>
     </Menu>
   );
+  const messageContent = (message: MemberMessage) => {
+    const bubble = `${messagePresentation({ mine: message.own, moderator: false, direct: false }).bubble} ${message.own ? "rounded-br-sm" : "rounded-bl-sm"}`;
+    const parts = messageParts(message.text);
+    if (!parts.some((part) => part.gif || part.youtube))
+      return (
+        <p
+          className={`whitespace-pre-wrap wrap-anywhere rounded-2xl px-3 py-2 ${bubble}`}
+        >
+          {message.text}
+        </p>
+      );
+    return (
+      <div
+        className={`flex max-w-full flex-col items-start gap-1 rounded-2xl p-1 ${bubble}`}
+      >
+        {parts.map((part, index) =>
+          part.gif ? (
+            <GifImage key={index} url={part.gif} />
+          ) : part.youtube ? (
+            <div key={index} className="w-80 max-w-full">
+              <YouTubeEmbed url={part.youtube} />
+            </div>
+          ) : part.text.trim() ? (
+            <p
+              key={index}
+              className="max-w-full whitespace-pre-wrap wrap-anywhere px-2 py-1"
+            >
+              {part.text}
+            </p>
+          ) : null,
+        )}
+      </div>
+    );
+  };
   const messageBody = (profile: MemberProfile, message: MemberMessage) => (
     <li
       key={message.key}
-      className="space-y-1 rounded border border-neutral-700 p-3"
+      data-side={message.own ? "right" : "left"}
+      className={`flex min-w-0 items-end gap-2 ${message.own ? "flex-row-reverse" : ""}`}
     >
-      <p className="text-xs text-neutral-400">
-        {message.own ? t("members.you") : profile.nickname}
-      </p>
-      <p className="whitespace-pre-wrap wrap-anywhere text-sm">
-        {message.text}
-      </p>
-      {message.expiresAt && (
-        <p className="text-xs text-neutral-400">
-          {t("members.expires", {
-            time: new Date(message.expiresAt).toLocaleString(),
-          })}
-        </p>
+      {!message.own && (
+        <button
+          type="button"
+          onClick={() => showProfile(profile)}
+          aria-label={t("person.profile", { name: profile.nickname })}
+          className="shrink-0 rounded-full"
+        >
+          <AvatarIcon
+            avatar={parseAvatar(profile.avatar)}
+            picture={profile.picture ?? undefined}
+          />
+        </button>
       )}
-      {!message.own && reportButton(profile, message)}
+      <div
+        className={`flex min-w-0 max-w-[80%] flex-col gap-1 ${message.own ? "items-end" : "items-start"}`}
+      >
+        <div
+          className={`flex max-w-full flex-wrap items-center gap-x-2 text-xs ${message.own ? "justify-end" : ""}`}
+        >
+          {!message.own && (
+            <span className="font-semibold">{profile.nickname}</span>
+          )}
+          <Timestamp sentAt={message.sentAt} className="text-neutral-500" />
+          {message.expiresAt && (
+            <span className="text-neutral-400">
+              <span aria-hidden="true" className="mr-2">
+                |
+              </span>
+              {t("members.expires", {
+                time: new Date(message.expiresAt).toLocaleString(),
+              })}
+            </span>
+          )}
+        </div>
+        {messageContent(message)}
+        {!message.own && reportButton(profile, message)}
+      </div>
     </li>
   );
+  const ConversationComposer = inline ? MemberInlineComposer : MemberComposer;
+  const backToRoom = (
+    <button
+      type="button"
+      onClick={() => setView(null)}
+      aria-label={t("dm.back")}
+      className="shrink-0 rounded-md bg-neutral-800 p-1.5 hover:bg-neutral-700"
+    >
+      <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+    </button>
+  );
   return (
-    <div className="space-y-4">
+    <div className={inline ? "flex min-h-0 flex-1 flex-col" : "space-y-4"}>
       {view.kind === "inbox" && view.reported && (
         <p role="status" className="text-sm text-green-400">
           {t("members.reportedAndBlocked", { name: view.reported })}
         </p>
       )}
-      {!embedded && view.kind === "conversation" && (
+      {!embedded && !inline && view.kind === "conversation" && (
         <Button variant="ghost" onClick={() => setView(null)}>
           {t("dm.back")}
         </Button>
       )}
+      {inline &&
+        view.kind === "conversation" &&
+        reply?.kind !== "conversation" && (
+          <div className="self-start">{backToRoom}</div>
+        )}
       {!embedded && returnTo && (
         <Button
           variant="ghost"
@@ -940,18 +1033,31 @@ function MemberOverlayContent({
       )}
       {reply?.kind === "conversation" && (
         <>
-          <div className="flex items-center justify-between gap-3">
-            {person(reply.profile)}
-            {profileActions(reply.profile)}
+          <div
+            className={`space-y-4 ${inline ? "sticky top-(--header-height) z-20 -mt-4 border-b border-neutral-700 bg-neutral-950 pb-3 pt-4" : ""}`}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-2">
+                {inline && backToRoom}
+                {person(reply.profile)}
+              </div>
+              {profileActions(reply.profile)}
+            </div>
+            {reply.profile.contact === "accepted" && (
+              <p className="text-xs text-neutral-400">
+                {t("members.expiryExplanation")}
+              </p>
+            )}
           </div>
-          {reply.profile.contact === "accepted" && (
-            <p className="text-xs text-neutral-400">
-              {t("members.expiryExplanation")}
-            </p>
-          )}
           <ul
             ref={restoreHistory}
-            className="max-h-[45dvh] space-y-2 overflow-y-auto"
+            role="log"
+            aria-label={t("dm.title", { name: reply.profile.nickname })}
+            className={
+              inline
+                ? "flex min-h-40 flex-1 flex-col gap-3.5 py-3 [&>*]:shrink-0 [&>:first-child]:mt-auto"
+                : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto py-3"
+            }
           >
             {messages
               .filter(
@@ -983,7 +1089,12 @@ function MemberOverlayContent({
           {reply.profile.contact === "none" ||
           reply.profile.contact === "accepted" ||
           reply.profile.pendingIntroduction !== null ? (
-            <MemberComposer
+            <ConversationComposer
+              key={
+                inline
+                  ? `${reply.profile.id}:${reply.profile.contact}:${reply.profile.pendingIntroduction !== null}`
+                  : undefined
+              }
               target={reply.profile.id}
               introduction={reply.profile.contact !== "accepted"}
               sentIntroduction={
@@ -1051,6 +1162,15 @@ function MemberOverlayContent({
   );
 }
 
+type MemberComposerProps = {
+  target: string;
+  introduction?: boolean;
+  sentIntroduction?: { text: string; nickname: string };
+  drafts: Map<string, Draft>;
+  busy: boolean;
+  onSend: (command: MemberCommand) => Promise<boolean>;
+};
+
 function MemberComposer({
   target,
   introduction = false,
@@ -1058,14 +1178,7 @@ function MemberComposer({
   drafts,
   busy,
   onSend,
-}: {
-  target: string;
-  introduction?: boolean;
-  sentIntroduction?: { text: string; nickname: string };
-  drafts: Map<string, Draft>;
-  busy: boolean;
-  onSend: (command: MemberCommand) => Promise<boolean>;
-}) {
+}: MemberComposerProps) {
   const { t } = useTranslation();
   const id = useId();
   const draftId = `${introduction ? "intro" : "message"}:${target}`;
@@ -1104,9 +1217,7 @@ function MemberComposer({
         <textarea
           className={`${introduction ? "block p-3" : "mt-1 p-2"} min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 text-sm disabled:resize-none disabled:cursor-not-allowed disabled:opacity-60`}
           aria-describedby={
-            introduction && !sentIntroduction
-              ? `${id}-hint ${id}-count`
-              : undefined
+            introduction && !sentIntroduction ? `${id}-hint` : undefined
           }
           maxLength={maximum}
           value={text}
@@ -1122,44 +1233,137 @@ function MemberComposer({
           {t("members.introductionExplanation")}
         </p>
       )}
-      <div
-        className={
-          introduction ? "flex items-center justify-between gap-3" : "space-y-2"
-        }
-      >
-        {!sentIntroduction && (
-          <p
-            id={`${id}-count`}
-            className="text-xs text-neutral-400 tabular-nums"
-            aria-live={introduction ? undefined : "polite"}
-          >
-            {text.length}/{maximum}
-          </p>
-        )}
-        {sentIntroduction ? (
-          <p
-            role="status"
-            className="ml-auto text-right text-sm text-neutral-400"
-          >
-            {t("members.introductionSent", {
-              name: sentIntroduction.nickname,
-            })}
-          </p>
-        ) : (
-          <Button
-            type="submit"
-            variant="primary"
-            loading={busy}
-            disabled={!draft.text.trim()}
-            aria-label={
-              introduction ? t("members.sendIntroduction") : undefined
-            }
-          >
-            {t("members.send")}
-          </Button>
-        )}
-      </div>
+      {sentIntroduction ? (
+        <p
+          role="status"
+          className="ml-auto text-right text-sm text-neutral-400"
+        >
+          {t("members.introductionSent", {
+            name: sentIntroduction.nickname,
+          })}
+        </p>
+      ) : (
+        <Button
+          type="submit"
+          variant="primary"
+          loading={busy}
+          disabled={!draft.text.trim()}
+          aria-label={introduction ? t("members.sendIntroduction") : undefined}
+        >
+          {t("members.send")}
+        </Button>
+      )}
     </form>
+  );
+}
+
+function MemberInlineComposer({
+  target,
+  introduction = false,
+  sentIntroduction,
+  drafts,
+  busy,
+  onSend,
+}: MemberComposerProps) {
+  const { t } = useTranslation();
+  const id = useId();
+  const draftId = `${target}:${introduction ? "intro" : "message"}`;
+  const [initial] = useState<Draft>(() =>
+    sentIntroduction
+      ? { text: sentIntroduction.text, key: crypto.randomUUID() }
+      : (drafts.get(draftId) ?? { text: "", key: crypto.randomUUID() }),
+  );
+  const editor = useRef<Editor | null>(null);
+  const restored = useRef<Editor | null>(null);
+  const base = useComposer(
+    undefined,
+    undefined,
+    introduction ? MEMBER_INTRODUCTION_LIMIT : MEMBER_MESSAGE_LIMIT,
+  );
+  const baseAttach = base.attach;
+  const attach = useCallback(
+    (next: Editor | null) => {
+      editor.current = next;
+      baseAttach(next);
+      if (!next || restored.current === next) return;
+      restored.current = next;
+      const lines = initial.text.split("\n");
+      next.commands.setContent(
+        initial.document ?? {
+          type: "doc",
+          content: [
+            {
+              type: "paragraph",
+              content: lines.flatMap((line, index) => [
+                ...(index ? [{ type: "hardBreak" }] : []),
+                ...(line ? [{ type: "text", text: line }] : []),
+              ]),
+            },
+          ],
+        },
+      );
+    },
+    [baseAttach, initial],
+  );
+  const composer = {
+    ...base,
+    attach,
+    setText: (text: string, message = text) => {
+      base.setText(text, message);
+      if (!sentIntroduction) {
+        const previous = drafts.get(draftId);
+        drafts.set(draftId, {
+          text: message,
+          key: previous?.text === message ? previous.key : crypto.randomUUID(),
+          document: editor.current?.getJSON(),
+        });
+      }
+    },
+  };
+  return (
+    <ComposerBar
+      composer={composer}
+      id={`member-message-${id}`}
+      label={t(introduction ? "members.introduction" : "members.message")}
+      descriptionId={
+        introduction && !sentIntroduction ? `${id}-hint` : undefined
+      }
+      sendLabel={introduction ? t("members.sendIntroduction") : undefined}
+      placeholder={t(
+        introduction
+          ? "members.introductionPlaceholder"
+          : "room.messagePlaceholder",
+      )}
+      disabled={busy || Boolean(sentIntroduction)}
+      actions={sentIntroduction ? <></> : undefined}
+      above={
+        sentIntroduction ? (
+          <p role="status" className="text-sm text-neutral-400">
+            {t("members.introductionSent", { name: sentIntroduction.nickname })}
+          </p>
+        ) : introduction ? (
+          <p id={`${id}-hint`} className="text-xs text-neutral-400">
+            {t("members.introductionExplanation")}
+          </p>
+        ) : undefined
+      }
+      onSubmit={async (event) => {
+        event.preventDefault();
+        const text = composer.message;
+        if (!text || busy || sentIntroduction) return;
+        const key = drafts.get(draftId)?.key ?? initial.key;
+        if (
+          await onSend(
+            introduction
+              ? { action: "introduction", target, text }
+              : { action: "send", target, text, key },
+          )
+        ) {
+          drafts.delete(draftId);
+          base.clear();
+        }
+      }}
+    />
   );
 }
 

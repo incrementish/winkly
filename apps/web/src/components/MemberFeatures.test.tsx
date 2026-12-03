@@ -11,6 +11,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
+import { fillBox } from "../test/app";
 import { ProfileDialog } from "./ProfileDialog";
 import { MainMenu } from "./MainMenu";
 import {
@@ -107,6 +108,98 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("shows inline conversations with messages on each side and a counter-free composer", async () => {
+    const expiresAt = new Date(Date.now() + 60000).toISOString();
+    const messages = [
+      {
+        key: "received",
+        text: "Hello from Ada",
+        own: false,
+        sentAt: new Date().toISOString(),
+        expiresAt,
+      },
+    ];
+    api.mockImplementation(async (_token: string, command: MemberCommand) => {
+      if (command.action === "unread")
+        return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "send")
+        messages.push({
+          key: command.key,
+          text: command.text,
+          own: true,
+          sentAt: new Date().toISOString(),
+          expiresAt,
+        });
+      if (command.action === "conversation")
+        return {
+          kind: "conversation",
+          profile: { ...profile, contact: "accepted" },
+          messages: [...messages],
+          nextPage: false,
+          now: Date.now(),
+        };
+      return { kind: "ok", now: Date.now() };
+    });
+    function InlineChat() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(tag)}>
+            Open conversation
+          </button>
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token="member-token" inRoom>
+        <InlineChat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
+    const received = await screen.findByText("Hello from Ada");
+    const back = screen.getByRole("button", { name: "Back to the room" });
+    expect(back.parentElement).toContainElement(
+      screen.getByRole("button", { name: "Ada" }),
+    );
+    expect(received.closest("li")).toHaveAttribute("data-side", "left");
+    const receivedExpiry = within(received.closest("li")!).getByText(
+      /Expires:/,
+    );
+    expect(receivedExpiry.parentElement?.querySelector("time")).toBeTruthy();
+    const composer = await screen.findByRole("textbox", { name: "Message" });
+    expect(composer).toHaveAttribute("contenteditable", "true");
+    expect(composer.closest(".composer-surface")).toHaveClass(
+      "sticky",
+      "bottom-0",
+    );
+    expect(
+      screen.getByRole("button", { name: "Add attachments" }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("button", { name: "Choose how to send" }),
+    ).toBeNull();
+    expect(screen.queryByText("0/2000")).not.toBeInTheDocument();
+    fillBox(composer, "x".repeat(2001));
+    expect(composer).toHaveDraft("");
+    await user.type(composer, "Hello back");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    const sent = await screen.findByText("Hello back");
+    expect(sent.closest("li")).toHaveAttribute("data-side", "right");
+    const sentExpiry = within(sent.closest("li")!).getByText(/Expires:/);
+    expect(sentExpiry.parentElement?.querySelector("time")).toBeTruthy();
+    expect(composer).toHaveDraft("");
+    expect(screen.queryByText("0/2000")).not.toBeInTheDocument();
+    await user.type(composer, "https://youtu.be/aqz-KE-bpKQ");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(
+      await screen.findByRole("button", { name: "Play video" }),
+    ).toBeVisible();
+    await user.click(back);
+    expect(screen.queryByRole("log")).not.toBeInTheDocument();
+  });
+
   it("shows Message, not Allow messages, after unblocking someone with no request", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
@@ -550,6 +643,7 @@ describe("member overlays", () => {
       name: "Introduce yourself",
     });
     expect(introduction).toHaveAttribute("maxlength", "500");
+    expect(screen.queryByText("0/500")).not.toBeInTheDocument();
     fireEvent.change(introduction, {
       target: { value: "We both enjoy hiking." },
     });
@@ -571,7 +665,7 @@ describe("member overlays", () => {
       screen.getByRole("textbox", { name: "Introduce yourself" }),
       { target: { value: "x".repeat(500) } },
     );
-    expect(screen.getByText("500/500")).toBeInTheDocument();
+    expect(screen.queryByText("500/500")).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Send message request" }),
     );

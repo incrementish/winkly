@@ -2498,6 +2498,42 @@ test("messages align with the composer and its divider", async ({
   }
 });
 
+test("long multiline drafts do not create page overflow below the composer", async ({
+  browser,
+}) => {
+  const guest = await newGuest(browser);
+  await enterRoom(guest, LOUNGE.name, "Multiline Guest");
+  const box = guest.getByRole("textbox", { name: "Message", exact: true });
+  await fillMessage(
+    box,
+    Array.from({ length: 35 }, (_, i) => `Line ${i}`).join("\n"),
+  );
+  const form = guest.locator("form[data-composer]:visible");
+  const shell = form.locator(".composer-focus");
+  await expect
+    .poll(() =>
+      shell.evaluate((element) => element.scrollHeight - element.clientHeight),
+    )
+    .toBeGreaterThan(100);
+  expect(
+    await form.evaluate(
+      (element) => element.scrollHeight - element.clientHeight,
+    ),
+  ).toBeLessThanOrEqual(2);
+  await guest.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight),
+  );
+  await expect
+    .poll(() =>
+      guest
+        .locator(".composer-surface:visible")
+        .evaluate((element) =>
+          Math.abs(window.innerHeight - element.getBoundingClientRect().bottom),
+        ),
+    )
+    .toBeLessThan(3);
+});
+
 test("the composer highlights keyboard focus but not pointer focus", async ({
   browser,
 }) => {

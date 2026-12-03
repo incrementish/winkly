@@ -254,6 +254,123 @@ describe("reloading in a room", () => {
 });
 
 describe("the admin's tools", () => {
+  it("can introduce themselves to an offline simulated member from room history", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer({ others: [] });
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [
+        message({
+          roomSlug: "admin-lab",
+          guestId: "fake-offline-member",
+          nickname: "Offline Member",
+          role: "member",
+          text: "Hello from earlier",
+        }),
+      ],
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await user.click(
+      within(await screen.findByRole("log")).getByRole("button", {
+        name: "Offline Member",
+      }),
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await user.click(
+      await within(profile).findByRole("button", { name: "Message" }),
+    );
+    const box = await screen.findByRole("textbox", {
+      name: "Introduce yourself",
+    });
+    await user.type(box, "Hello from the test lab");
+    await user.click(
+      screen.getByRole("button", { name: "Send message request" }),
+    );
+    expect(
+      await screen.findByText(
+        "Request sent. Awaiting a response from Offline Member.",
+      ),
+    ).toBeVisible();
+    expect(server.latest.emittedEvents("dm:send")).toEqual([]);
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith("/members")),
+    ).toBe(false);
+  });
+
+  it("can open an offline simulated member captured only by a mention", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer({ others: [] });
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [
+        {
+          ...message({
+            roomSlug: "admin-lab",
+            guestId: "fake-author",
+            nickname: "Other",
+            text: "Hello @Mentioned Member",
+          }),
+          mentions: [
+            {
+              guestId: "fake-mentioned-member",
+              nickname: "Mentioned Member",
+              role: "member",
+              avatar: "other",
+            },
+          ],
+        },
+      ],
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await user.click(
+      within(await screen.findByRole("log")).getByRole("button", {
+        name: "Mentioned Member",
+      }),
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    expect(
+      await within(profile).findByRole("button", { name: "Message" }),
+    ).toBeEnabled();
+  });
+
+  it("does not offer offline guest messaging", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer({ others: [] });
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [
+        message({
+          roomSlug: "admin-lab",
+          guestId: "fake-offline-guest",
+          nickname: "Offline Guest",
+          role: "guest",
+          text: "Guest from earlier",
+        }),
+      ],
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await user.click(
+      within(await screen.findByRole("log")).getByRole("button", {
+        name: "Offline Guest",
+      }),
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Profile: Offline Guest",
+    });
+    expect(
+      within(profile).getByRole("button", { name: "Message" }),
+    ).toBeDisabled();
+  });
+
   it("opens a simulated private chat from the sidebar and profile without losing drafts", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer({
@@ -286,6 +403,7 @@ describe("the admin's tools", () => {
     });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(introduction.closest(".chat-slide-forward")).not.toBeNull();
+    expect(screen.queryByText("0/500")).not.toBeInTheDocument();
     await user.type(introduction, "Private draft");
     await user.click(screen.getAllByRole("button", { name: "Test Person" })[0]);
     const profile = await screen.findByRole("dialog", {
@@ -296,7 +414,7 @@ describe("the admin's tools", () => {
     );
     expect(
       await screen.findByRole("textbox", { name: "Introduce yourself" }),
-    ).toHaveValue("Private draft");
+    ).toHaveDraft("Private draft");
     await user.click(screen.getByRole("button", { name: "Back to the room" }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
       "Room draft",
@@ -313,7 +431,7 @@ describe("the admin's tools", () => {
     );
     expect(
       await screen.findByRole("textbox", { name: "Introduce yourself" }),
-    ).toHaveValue("Private draft");
+    ).toHaveDraft("Private draft");
     expect(server.latest.emittedEvents("dm:send")).toEqual([]);
   });
 

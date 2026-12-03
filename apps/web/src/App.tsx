@@ -1034,8 +1034,28 @@ export function App({
     });
   }
   useEffect(() => {
-    memberSimulation?.setPeople(chat.members);
-  }, [memberSimulation, chat.members]);
+    if (!memberSimulation) return;
+    const present = new Set(chat.members.map((person) => person.guestId));
+    const remembered = chat.messages
+      .flatMap((message) => [
+        {
+          guestId: message.guestId,
+          nickname: message.nickname,
+          role: message.role,
+          avatar: message.avatar,
+          picture: message.picture,
+        },
+        ...(message.mentions ?? []),
+      ])
+      .filter(
+        (person) =>
+          person.role === "member" &&
+          person.guestId.startsWith("fake-") &&
+          !present.has(person.guestId) &&
+          memberSimulation.targetFor(person.guestId) === null,
+      );
+    memberSimulation.setPeople([...remembered, ...chat.members]);
+  }, [memberSimulation, chat.members, chat.messages]);
 
   const adminTools = chat.session?.admin ? (
     <Suspense fallback={null}>

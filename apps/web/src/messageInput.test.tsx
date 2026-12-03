@@ -28,14 +28,16 @@ function Harness({
   return (
     <form onSubmit={onSubmit}>
       <span id="label">Message</span>
-      <MessageInput
-        id="message"
-        labelledBy="label"
-        composer={composer}
-        placeholder="Write something"
-        disabled={false}
-        anchor={null}
-      />
+      <div className="composer-focus">
+        <MessageInput
+          id="message"
+          labelledBy="label"
+          composer={composer}
+          placeholder="Write something"
+          disabled={false}
+          anchor={null}
+        />
+      </div>
       <output aria-label="Sent as">{composer.text}</output>
       <button type="submit">Send</button>
     </form>
@@ -255,8 +257,9 @@ describe("keeping the page at its end when the box grows", () => {
   it("scrolls to the end when the guest was there before it grew", () => {
     const notify = observe();
     const { box } = setup();
+    const container = box.closest<HTMLElement>(".composer-focus")!;
     let height = 40;
-    Object.defineProperty(box, "offsetHeight", { get: () => height });
+    Object.defineProperty(container, "offsetHeight", { get: () => height });
     const root = page(2000, 1160);
 
     height = 112;
@@ -269,8 +272,9 @@ describe("keeping the page at its end when the box grows", () => {
   it("leaves the page alone when the guest had scrolled up", () => {
     const notify = observe();
     const { box } = setup();
+    const container = box.closest<HTMLElement>(".composer-focus")!;
     let height = 40;
-    Object.defineProperty(box, "offsetHeight", { get: () => height });
+    Object.defineProperty(container, "offsetHeight", { get: () => height });
     const root = page(2000, 300);
 
     height = 112;
@@ -278,5 +282,21 @@ describe("keeping the page at its end when the box grows", () => {
     notify();
 
     expect(root.scrollTop).toBe(300);
+  });
+
+  it("does not scroll the page as lines grow inside an already capped box", () => {
+    const notify = observe();
+    const { box } = setup();
+    const container = box.closest<HTMLElement>(".composer-focus")!;
+    Object.defineProperty(container, "offsetHeight", { get: () => 138 });
+    let editorHeight = 138;
+    Object.defineProperty(box, "offsetHeight", { get: () => editorHeight });
+    notify();
+    const root = page(2000, 1100);
+
+    editorHeight = 600;
+    notify();
+
+    expect(root.scrollTop).toBe(1100);
   });
 });

@@ -82,6 +82,7 @@ function pasteAsWords(
 export function MessageInput({
   id,
   labelledBy,
+  describedBy,
   composer,
   placeholder,
   disabled,
@@ -92,6 +93,7 @@ export function MessageInput({
   id: string;
   // The element that names the box.
   labelledBy: string;
+  describedBy?: string;
   composer: Composer;
   placeholder: string;
   disabled: boolean;
@@ -289,6 +291,7 @@ export function MessageInput({
         : box.setAttribute(name, value);
 
     set("aria-labelledby", labelledBy);
+    set("aria-describedby", describedBy);
     set("aria-placeholder", placeholder);
     set("aria-disabled", disabled ? "true" : undefined);
     set("aria-controls", shown ? listId : undefined);
@@ -299,6 +302,7 @@ export function MessageInput({
   }, [
     editor,
     labelledBy,
+    describedBy,
     placeholder,
     disabled,
     shown,
@@ -309,7 +313,9 @@ export function MessageInput({
 
   // The box growing pushes the page's end down; if the guest was at the end they should still be.
   useEffect(() => {
-    const box = editor?.view.dom;
+    const box =
+      editor?.view.dom.closest<HTMLElement>(".composer-focus") ??
+      editor?.view.dom;
     if (!box || typeof ResizeObserver === "undefined") return;
 
     let height = box.offsetHeight;

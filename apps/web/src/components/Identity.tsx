@@ -211,7 +211,14 @@ export function IdentityProfile({
     (value) => value.guestId === person.guestId,
   );
   const blocked = actions?.blockedIds.includes(person.guestId) ?? false;
-  if (features?.canOpenProfile(person.guestId)) {
+  const offlineSimulatedMember =
+    profile.present === false &&
+    person.role === "member" &&
+    features?.simulation?.targetFor(person.guestId) != null;
+  if (
+    features &&
+    (features.canOpenProfile(person.guestId) || offlineSimulatedMember)
+  ) {
     return (
       <button
         type="button"

@@ -24,6 +24,8 @@ interface ComposerBarProps {
   // The box's id, which is also the one the composer was made for.
   id: string;
   label: string;
+  descriptionId?: string;
+  sendLabel?: string;
   placeholder: string;
   // Turns off the box, the picker and the send button.
   disabled: boolean;
@@ -55,6 +57,8 @@ export function ComposerBar({
   composer,
   id,
   label,
+  descriptionId,
+  sendLabel,
   placeholder,
   disabled,
   textOnly = false,
@@ -161,7 +165,7 @@ export function ComposerBar({
                 ?.focus();
             }
           }}
-          className="composer-focus max-h-[calc(5*1.5rem+1rem+2px)] cursor-text overflow-y-auto rounded-md border border-neutral-700 bg-neutral-900 has-[[data-type=gif]]:max-h-[min(20rem,50dvh)] has-[[data-type=youtube]]:max-h-[min(20rem,50dvh)]"
+          className="composer-focus relative max-h-[calc(5*1.5rem+1rem+2px)] cursor-text overflow-y-auto rounded-md border border-neutral-700 bg-neutral-900 has-[[data-type=gif]]:max-h-[min(20rem,50dvh)] has-[[data-type=youtube]]:max-h-[min(20rem,50dvh)]"
         >
           <div className="flex min-w-0 items-end">
             <label id={`${id}-label`} className="sr-only">
@@ -186,6 +190,7 @@ export function ComposerBar({
               <MessageInput
                 id={id}
                 labelledBy={`${id}-label`}
+                describedBy={descriptionId}
                 composer={composer}
                 placeholder={placeholder}
                 disabled={disabled}
@@ -211,9 +216,10 @@ export function ComposerBar({
                         ? composer.text.trim()
                         : composer.message)
                     }
-                    aria-label={t(
-                      announce?.active ? "announcement.send" : "room.send",
-                    )}
+                    aria-label={
+                      sendLabel ??
+                      t(announce?.active ? "announcement.send" : "room.send")
+                    }
                     className={`${composerIconButton} ${
                       announce?.active
                         ? "enabled:text-green-400 enabled:hover:text-green-300"
