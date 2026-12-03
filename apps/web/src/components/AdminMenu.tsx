@@ -367,13 +367,16 @@ export function AdminMenu({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
+  const memberSimulation = features?.simulationFavoritesOnly
+    ? null
+    : features?.simulation;
   const enableMemberSimulation = useEffectEvent(() => {
-    if (features?.simulation && !features.simulationActive)
-      features.toggleSimulation?.();
+    if (memberSimulation && !features?.simulationActive)
+      features?.toggleSimulation?.();
   });
   useEffect(() => {
     if (crowd?.role === "member") enableMemberSimulation();
-  }, [crowd?.role, features?.simulation]);
+  }, [crowd?.role, memberSimulation]);
   const [amount, setAmount] = useState(String(DEFAULT_AMOUNT));
   const [submitted, setSubmitted] = useState(false);
   const [typingCounts, setTypingCounts] = useState({ room: "3", direct: "1" });
@@ -782,7 +785,7 @@ export function AdminMenu({
               <MenuHeading className={heading}>
                 {t("admin.members.menu")}
               </MenuHeading>
-              {!features?.simulation && (
+              {!memberSimulation && (
                 <p className="px-2 py-1 text-xs text-neutral-400">
                   {t("admin.members.enterLab")}
                 </p>
@@ -791,8 +794,10 @@ export function AdminMenu({
                 <input
                   type="checkbox"
                   role="checkbox"
-                  checked={features?.simulationActive ?? false}
-                  disabled={!features?.simulation}
+                  checked={Boolean(
+                    memberSimulation && features?.simulationActive,
+                  )}
+                  disabled={!memberSimulation}
                   className="size-4 accent-indigo-500"
                   onChange={() => features?.toggleSimulation?.()}
                   onKeyDown={(event) => {
@@ -801,7 +806,7 @@ export function AdminMenu({
                 />
                 {t("admin.members.enabled")}
               </label>
-              <MenuItem disabled={!features?.simulation}>
+              <MenuItem disabled={!memberSimulation}>
                 <button
                   className={item}
                   onClick={() => features?.openProfile("self")}
@@ -810,15 +815,15 @@ export function AdminMenu({
                   {t("members.myProfile")}
                 </button>
               </MenuItem>
-              <MenuItem disabled={!features?.simulation}>
+              <MenuItem disabled={!memberSimulation}>
                 <button className={item} onClick={() => features?.openInbox()}>
                   <MessageSquare aria-hidden="true" className="size-4" />
                   {t("members.inbox")}
                 </button>
               </MenuItem>
-              {features?.simulation && (
+              {memberSimulation && (
                 <div className="mt-2">
-                  <MemberSimulationControls simulation={features.simulation} />
+                  <MemberSimulationControls simulation={memberSimulation} />
                 </div>
               )}
             </MenuSection>

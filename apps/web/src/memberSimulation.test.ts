@@ -42,6 +42,32 @@ describe("isolated member simulation", () => {
       await simulation.request({ action: "favorites", page: 1 }),
     ).toMatchObject({ people: [] });
   });
+  it("retains favorites but clears other simulated data on leaving Test lab", async () => {
+    simulation.setPeople([
+      { ...person, role: "member" },
+      { guestId: "fake-other", nickname: "Other", role: "member" },
+    ]);
+    await simulation.request({ action: "favorite", target });
+    await simulation.request({ action: "introduction", target, text: "Hello" });
+    simulation.trigger("accept", target, "");
+    await simulation.request({ action: "block", target });
+    simulation.leaveTestLab();
+    expect(
+      await simulation.request({ action: "favorites", page: 1 }),
+    ).toMatchObject({
+      people: [{ id: target, favorite: true, blocked: false, contact: "none" }],
+    });
+    expect(
+      await simulation.request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      messages: [],
+    });
+    expect(simulation.people).toHaveLength(1);
+    simulation.reset();
+    expect(
+      await simulation.request({ action: "favorites", page: 1 }),
+    ).toMatchObject({ people: [] });
+  });
   it("does not create consent by blocking and unblocking someone without a request", async () => {
     const request = simulation.request;
     await request({ action: "block", target });

@@ -65,6 +65,7 @@ type Features = {
   openConversation: (target: string) => void;
   closeConversation: () => void;
   conversation: ReactNode;
+  conversationTarget: string | null;
   openInbox: () => void;
   openBlocked: () => void;
   request: MemberRequest;
@@ -74,6 +75,7 @@ type Features = {
   canOpenProfile: (target: string) => boolean;
   simulation: MemberSimulation | null;
   simulationActive: boolean;
+  simulationFavoritesOnly: boolean;
   toggleSimulation?: () => void;
   ownProfile: ReactNode;
   profileEditor: ReactNode;
@@ -91,6 +93,7 @@ export function MemberFeaturesProvider({
   token,
   identity = token,
   simulation = null,
+  simulationFavoritesOnly = false,
   onOpenOwnProfile,
   onOpenOverlay,
   ownId,
@@ -100,6 +103,7 @@ export function MemberFeaturesProvider({
   token: string | null;
   identity?: string | null;
   simulation?: MemberSimulation | null;
+  simulationFavoritesOnly?: boolean;
   onOpenOwnProfile?: () => void;
   onOpenOverlay?: () => void;
   ownId?: string;
@@ -143,7 +147,8 @@ export function MemberFeaturesProvider({
   if (resetVersion !== previousReset) {
     setPreviousReset(resetVersion);
     drafts.current.clear();
-    if (simulation && view) setView({ kind: "inbox" });
+    if (simulation && view)
+      setView(simulationFavoritesOnly ? null : { kind: "inbox" });
   }
   if (identity !== previousIdentity) {
     setPreviousIdentity(identity);
@@ -248,6 +253,10 @@ export function MemberFeaturesProvider({
               openProfile,
               openConversation,
               closeConversation: () => setView(null),
+              conversationTarget:
+                inlineConversation?.kind === "conversation"
+                  ? inlineConversation.target
+                  : null,
               conversation:
                 inlineConversation?.kind === "conversation" ? (
                   <MemberOverlayContent
@@ -269,6 +278,7 @@ export function MemberFeaturesProvider({
               error,
               simulation,
               simulationActive,
+              simulationFavoritesOnly,
               ownProfile: (
                 <MemberOverlayContent
                   key={resetVersion}
@@ -308,7 +318,8 @@ export function MemberFeaturesProvider({
                 target === "self" ||
                 target === ownId ||
                 (simulation
-                  ? simulationActive && simulation.targetFor(target) !== null
+                  ? (simulationActive || simulationFavoritesOnly) &&
+                    simulation.targetFor(target) !== null
                   : target.startsWith("m-")),
             }
           : null
@@ -332,7 +343,7 @@ export function MemberFeaturesProvider({
 export function MemberInboxButton() {
   const features = useMemberFeatures();
   const { t } = useTranslation();
-  if (!features) return null;
+  if (!features || features.simulationFavoritesOnly) return null;
   return (
     <Button
       variant="icon"

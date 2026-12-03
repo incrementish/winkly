@@ -195,6 +195,12 @@ describe("member overlays", () => {
         <FavoriteChat />
       </MemberFeaturesProvider>,
     );
+    const favorites = screen
+      .getByRole("button", { name: "Favorites" })
+      .closest("section")!;
+    expect(
+      await within(favorites).findByText("No favorite members yet."),
+    ).toBeVisible();
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Open Ada" }));
     await user.click(
@@ -204,9 +210,6 @@ describe("member overlays", () => {
       screen.getByRole("menuitem", { name: "Add to favorites" }),
     );
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const favorites = screen
-      .getByRole("button", { name: "Favorites" })
-      .closest("section")!;
     await user.click(
       await within(favorites).findByRole("button", { name: "Ada" }),
     );

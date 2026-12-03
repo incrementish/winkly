@@ -1,4 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
@@ -772,6 +778,117 @@ describe("the admin's tools", () => {
       "true",
     );
     expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
+  });
+
+  it("keeps simulated favorites across rooms without enabling Test lab controls", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const fake = {
+      guestId: "fake-favorite-member",
+      nickname: "Favorite Member",
+      role: "member",
+      avatar: "other",
+    };
+    const server = makeFakeServer({ others: [fake] });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await openTools(user);
+    await user.click(
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(
+      await screen.findByRole("button", { name: "Profile: Favorite Member" }),
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await user.click(
+      await within(profile).findByRole("button", {
+        name: "Actions for Favorite Member",
+      }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Add to favorites" }),
+    );
+    await user.click(within(profile).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await openTools(user);
+    await user.click(
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    );
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Join General" }),
+    );
+    await screen.findByRole("heading", { name: "General", level: 2 });
+    await user.click(
+      screen.getByRole("button", { name: "Account menu: Ada Admin" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Your profile" }));
+    const own = await screen.findByRole("dialog", { name: "Your profile" });
+    expect(
+      within(own).getByRole("button", { name: "Edit profile" }),
+    ).toBeVisible();
+    expect(within(own).queryByRole("tab", { name: "Settings" })).toBeNull();
+    await user.click(within(own).getByRole("button", { name: "Close" }));
+    const favorites = screen
+      .getByRole("button", { name: "Simulation: Favorites" })
+      .closest("section")!;
+    const page = document.documentElement;
+    const height = vi.spyOn(page, "scrollHeight", "get").mockReturnValue(3000);
+    try {
+      page.scrollTop = 100;
+      fireEvent.scroll(window);
+      await user.click(
+        await within(favorites).findByRole("button", {
+          name: "Favorite Member",
+        }),
+      );
+      expect(
+        await screen.findByRole("log", {
+          name: "Direct message with Favorite Member",
+        }),
+      ).toBeVisible();
+      expect(page.scrollTop).toBe(3000);
+      page.scrollTop = 200;
+      fireEvent.scroll(window);
+      await user.click(
+        screen.getByRole("button", { name: "Back to the room" }),
+      );
+      expect(page.scrollTop).toBe(3000);
+    } finally {
+      height.mockRestore();
+      page.scrollTop = 0;
+    }
+    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
+    await openTools(user);
+    expect(
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    ).toBeDisabled();
+    expect(screen.getByRole("menuitem", { name: "Inbox" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    expect(
+      vi
+        .mocked(fetch)
+        .mock.calls.some(([url]) => String(url).endsWith("/members")),
+    ).toBe(false);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Join Test lab" }),
+    );
+    await screen.findByRole("heading", { name: "Test lab", level: 2 });
+    const labFavorites = screen
+      .getByRole("button", { name: "Favorites" })
+      .closest("section")!;
+    expect(
+      await within(labFavorites).findByRole("button", {
+        name: "Favorite Member",
+      }),
+    ).toBeVisible();
   });
 
   it.each([

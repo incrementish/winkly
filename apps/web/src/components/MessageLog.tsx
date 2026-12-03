@@ -165,6 +165,9 @@ export function MessageLog({
     updateMargin();
   }, [contentHeight, active, pauseFollowing]);
   useLayoutEffect(() => {
+    if (active && !log.current?.closest("[inert]")) virtual.scrollToEnd();
+  }, [active, virtual]);
+  useLayoutEffect(() => {
     updateMargin();
     const observer = new ResizeObserver(() => updateMargin());
     if (log.current) observer.observe(log.current);

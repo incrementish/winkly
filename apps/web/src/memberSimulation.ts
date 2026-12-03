@@ -159,6 +159,23 @@ export function createMemberSimulation(self: Member, bio: string) {
       ? new Date(Date.now() + MEMBER_DAY_MS).toISOString()
       : null,
   });
+  const reset = (keepFavorites: boolean) => {
+    peers.forEach((peer, key) => {
+      if (keepFavorites && !peer.favorite) {
+        peers.delete(key);
+        return;
+      }
+      peer.contact = null;
+      peer.messages = [];
+      peer.blocked = peer.blockedBy = false;
+      if (!keepFavorites) peer.favorite = false;
+    });
+    ownFields = { bio, interests: [], languages: [], cityRegion: "" };
+    introductionTimes = [];
+    reports.clear();
+    resetVersion += 1;
+    changed();
+  };
   const perform = (command: MemberCommand): MemberReply => {
     const now = Date.now();
     const ok: MemberReply = { kind: "ok", now };
@@ -518,19 +535,8 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       changed();
     },
-    reset: () => {
-      peers.forEach((peer) => {
-        peer.contact = null;
-        peer.messages = [];
-        peer.blocked = peer.blockedBy = false;
-        peer.favorite = false;
-      });
-      ownFields = { bio, interests: [], languages: [], cityRegion: "" };
-      introductionTimes = [];
-      reports.clear();
-      resetVersion += 1;
-      changed();
-    },
+    reset: () => reset(false),
+    leaveTestLab: () => reset(true),
   };
 }
 

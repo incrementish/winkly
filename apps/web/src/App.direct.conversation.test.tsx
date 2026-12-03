@@ -63,6 +63,38 @@ it("counts new private messages while hovering a message", async () => {
   await waitFor(() => expect(screen.queryByText("1 new message")).toBeNull());
 });
 
+it("starts at the bottom when entering guest chats and returning to the room", async () => {
+  const { user } = await enter();
+  const page = document.documentElement;
+  const height = vi.spyOn(page, "scrollHeight", "get").mockReturnValue(3000);
+  const scroll = vi
+    .spyOn(window, "scrollTo")
+    .mockImplementation((options?: ScrollToOptions | number, y?: number) => {
+      const top =
+        typeof options === "number"
+          ? (y ?? 0)
+          : (options?.top ?? page.scrollTop);
+      page.scrollTop = Math.max(
+        0,
+        Math.min(top, page.scrollHeight - page.clientHeight),
+      );
+    });
+  try {
+    page.scrollTop = 100;
+    fireEvent.scroll(window);
+    await user.click(people().getByRole("button", { name: "Message Bob" }));
+    expect(page.scrollTop).toBe(3000);
+    page.scrollTop = 200;
+    fireEvent.scroll(window);
+    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    expect(page.scrollTop).toBe(3000);
+  } finally {
+    scroll.mockRestore();
+    height.mockRestore();
+    page.scrollTop = 0;
+  }
+});
+
 describe("private-message notification sounds", () => {
   beforeEach(() => {
     vi.spyOn(notificationSound, "playNotificationSound").mockResolvedValue();

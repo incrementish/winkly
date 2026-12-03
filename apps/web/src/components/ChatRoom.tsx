@@ -44,6 +44,7 @@ import {
 } from "../chat/roomEvents";
 import { focusMessageBox } from "../focusMessageBox";
 import { MESSAGE_READING_EVENT } from "../messageNavigation";
+import { dropHeldScroll } from "../scrollHold";
 import { NAV_STOP_CLASS, navStop, useRowNavigation } from "../rowNavigation";
 import { useKept } from "../useKept";
 import { DirectChat } from "./DirectChat";
@@ -286,6 +287,7 @@ export function ChatRoom({
   const openGuestId = direct.active?.guestId ?? null;
   const memberConversation = memberFeatures?.conversation;
   const memberConversationOpen = !!memberConversation;
+  const memberConversationTarget = memberFeatures?.conversationTarget ?? null;
   const privateOpen = !!openGuestId || memberConversationOpen;
   latestMessageIds.current =
     direct.active && !memberConversation
@@ -342,27 +344,16 @@ export function ChatRoom({
     if (atBottom.current) scrollToEnd();
   }, [messages, events, showMovements, direct.threads]);
 
-  const roomScroll = useRef<{
-    top: number;
-    atBottom: boolean;
-    pinned: boolean;
-  } | null>(null);
   useLayoutEffect(() => {
+    dropHeldScroll();
     hover.current = null;
     setPauseFollowing(false);
     setNewMessageCount(0);
-    if (openGuestId) {
-      atBottom.current = true;
-      pinned.current = true;
-      scrollToEnd();
-    } else if (roomScroll.current) {
-      document.documentElement.scrollTop = roomScroll.current.top;
-      atBottom.current = roomScroll.current.atBottom;
-      pinned.current = roomScroll.current.pinned;
-      roomScroll.current = null;
-    }
+    atBottom.current = true;
+    pinned.current = true;
+    scrollToEnd();
     setBlockFailure(undefined);
-  }, [openGuestId, memberConversationOpen]);
+  }, [openGuestId, memberConversationTarget]);
 
   async function setBlocked(guestId: string, blocked: boolean) {
     const result = await direct.setBlocked(guestId, blocked);
@@ -421,13 +412,6 @@ export function ChatRoom({
       return;
     }
     if (memberConversation) memberFeatures?.closeConversation();
-    if (!openGuestId) {
-      roomScroll.current = {
-        top: document.documentElement.scrollTop,
-        atBottom: atBottom.current,
-        pinned: pinned.current,
-      };
-    }
     direct.open(partner);
     focusMessageBox();
   }

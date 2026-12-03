@@ -210,8 +210,14 @@ export function RoomPanel({
           onSetBlocked={onSetBlocked}
         />
       </PanelSection>
-      {features && (!features.simulation || features.simulationActive) && (
-        <PanelSection title={t("members.favorites")}>
+      {features && (
+        <PanelSection
+          title={
+            features.simulationFavoritesOnly
+              ? t("admin.members.title", { title: t("members.favorites") })
+              : t("members.favorites")
+          }
+        >
           <FavoritesList
             key={`${features.favoritesRevision}:${features.revision}`}
             onOpen={onOpenFavorite}

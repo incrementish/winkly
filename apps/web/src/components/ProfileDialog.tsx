@@ -73,7 +73,10 @@ export function ProfileDialog({
   creation?: ReactNode;
 }) {
   const { t } = useTranslation();
-  const features = useMemberFeatures();
+  const memberFeatures = useMemberFeatures();
+  const features = memberFeatures?.simulationFavoritesOnly
+    ? null
+    : memberFeatures;
 
   return (
     <Modal
@@ -117,7 +120,10 @@ function ProfileBody({
   onPasswordChanged?: () => void;
 }) {
   const { t } = useTranslation();
-  const features = useMemberFeatures();
+  const memberFeatures = useMemberFeatures();
+  const features = memberFeatures?.simulationFavoritesOnly
+    ? null
+    : memberFeatures;
   const activateSimulation = useEffectEvent(() => {
     if (features?.simulation && !features.simulationActive)
       features.toggleSimulation?.();

@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
 import { LoaderCircle, LogIn, MessagesSquare, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -113,6 +114,8 @@ const ChatRoom = lazy(() =>
 
 // The server's answer when somebody else in the room already has the guest's nickname.
 const NAME_TAKEN = "nickname_taken";
+const subscribeNoSimulation = () => () => {};
+const emptySimulationSnapshot = () => 0;
 
 export function App({
   createSocket,
@@ -1015,26 +1018,57 @@ export function App({
   };
 
   const simulationIdentity =
-    settled && chat.session?.admin && chat.roomSlug === "admin-lab"
-      ? chat.session.guestId
-      : null;
+    settled && chat.session?.admin ? chat.session.guestId : null;
+  const inTestLab = Boolean(
+    simulationIdentity && chat.roomSlug === "admin-lab",
+  );
   const [simulationState, setSimulationState] = useState<{
     identity: string | null;
     value: MemberSimulation | null;
   }>({ identity: null, value: null });
-  let memberSimulation = simulationState.value;
+  let retainedSimulation = simulationState.value;
   if (simulationIdentity !== simulationState.identity) {
-    memberSimulation =
-      simulationIdentity && chat.session
+    retainedSimulation =
+      inTestLab && chat.session
         ? createMemberSimulation(chat.session, t("admin.members.bio"))
         : null;
     setSimulationState({
       identity: simulationIdentity,
-      value: memberSimulation,
+      value: retainedSimulation,
+    });
+  } else if (inTestLab && !retainedSimulation && chat.session) {
+    retainedSimulation = createMemberSimulation(
+      chat.session,
+      t("admin.members.bio"),
+    );
+    setSimulationState({
+      identity: simulationIdentity,
+      value: retainedSimulation,
     });
   }
+  useSyncExternalStore(
+    retainedSimulation?.subscribe ?? subscribeNoSimulation,
+    retainedSimulation?.snapshot ?? emptySimulationSnapshot,
+    emptySimulationSnapshot,
+  );
+  const memberSimulation =
+    inTestLab ||
+    (!account?.token &&
+      retainedSimulation?.people.some((person) => person.favorite))
+      ? retainedSimulation
+      : null;
+  const previousTestLab = useRef({ identity: simulationIdentity, inTestLab });
   useEffect(() => {
-    if (!memberSimulation) return;
+    if (
+      previousTestLab.current.inTestLab &&
+      !inTestLab &&
+      previousTestLab.current.identity === simulationIdentity
+    )
+      retainedSimulation?.leaveTestLab();
+    previousTestLab.current = { identity: simulationIdentity, inTestLab };
+  }, [inTestLab, simulationIdentity, retainedSimulation]);
+  useEffect(() => {
+    if (!memberSimulation || !inTestLab) return;
     const present = new Set(chat.members.map((person) => person.guestId));
     const remembered = chat.messages
       .flatMap((message) => [
@@ -1055,7 +1089,7 @@ export function App({
           memberSimulation.targetFor(person.guestId) === null,
       );
     memberSimulation.setPeople([...remembered, ...chat.members]);
-  }, [memberSimulation, chat.members, chat.messages]);
+  }, [memberSimulation, inTestLab, chat.members, chat.messages]);
 
   const adminTools = chat.session?.admin ? (
     <Suspense fallback={null}>
@@ -1481,11 +1515,12 @@ export function App({
     <MemberFeaturesProvider
       token={settled ? (account?.token ?? null) : null}
       identity={
-        simulationIdentity
+        memberSimulation && simulationIdentity
           ? `simulation:${simulationIdentity}`
           : (account?.username ?? account?.token ?? null)
       }
       simulation={memberSimulation}
+      simulationFavoritesOnly={Boolean(memberSimulation && !inTestLab)}
       inRoom={inRoom}
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}
