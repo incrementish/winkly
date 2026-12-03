@@ -842,7 +842,7 @@ describe("the admin's tools", () => {
       fireEvent.scroll(window);
       await user.click(
         await within(favorites).findByRole("button", {
-          name: "Favorite Member",
+          name: "Message Favorite Member",
         }),
       );
       expect(
@@ -886,7 +886,7 @@ describe("the admin's tools", () => {
       .closest("section")!;
     expect(
       await within(labFavorites).findByRole("button", {
-        name: "Favorite Member",
+        name: "Profile: Favorite Member",
       }),
     ).toBeVisible();
   });

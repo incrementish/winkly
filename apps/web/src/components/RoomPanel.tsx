@@ -3,13 +3,14 @@ import {
   DisclosureButton,
   DisclosurePanel,
 } from "@headlessui/react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, MessageSquare } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Partner } from "../chat/direct";
 import type { DirectApi, Member } from "../chat/useChat";
-import { PeopleList, ThreadSection } from "./DirectLists";
+import { PeopleList, PersonListRow, ThreadSection } from "./DirectLists";
+import { parseAvatar } from "../chat/avatar";
 import { PeopleFilterChips, usePeopleFilter } from "./PeopleFilter";
 import { SearchBox } from "./SearchBox";
 import { useMemberFeatures } from "./MemberFeatures";
@@ -65,16 +66,30 @@ function FavoritesList({ onOpen }: { onOpen: (target: string) => void }) {
       {!loading && !error && !people.length && (
         <p className="text-sm text-neutral-500">{t("members.noFavorites")}</p>
       )}
-      <ul className="space-y-1">
+      <ul className="space-y-1 text-sm">
         {people.map((person) => (
           <li key={person.id}>
-            <button
-              type="button"
-              className="w-full rounded px-2 py-1 text-left text-sm hover:bg-neutral-800"
-              onClick={() => onOpen(person.id)}
-            >
-              {person.nickname}
-            </button>
+            <PersonListRow
+              person={{
+                guestId: person.id,
+                nickname: person.nickname,
+                role: "member",
+                avatar: parseAvatar(person.avatar),
+                picture: person.picture ?? undefined,
+                age: person.age ?? undefined,
+              }}
+              actions={
+                <button
+                  type="button"
+                  onClick={() => onOpen(person.id)}
+                  aria-label={t("person.message", { name: person.nickname })}
+                  title={t("person.message", { name: person.nickname })}
+                  className="grid size-9 shrink-0 place-items-center rounded text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100"
+                >
+                  <MessageSquare aria-hidden="true" className="size-4" />
+                </button>
+              }
+            />
           </li>
         ))}
       </ul>

@@ -245,7 +245,9 @@ export function IdentityProfile({
   return (
     <span
       className={
-        nameButton ? "inline-flex min-w-0 flex-1" : "inline-flex shrink-0"
+        nameButton || listButton
+          ? "inline-flex min-w-0 flex-1"
+          : "inline-flex shrink-0"
       }
     >
       <button

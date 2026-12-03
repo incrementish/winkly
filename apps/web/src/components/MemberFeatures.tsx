@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useEffectEvent,
   useId,
   useMemo,
   useRef,
@@ -164,16 +165,32 @@ export function MemberFeaturesProvider({
       const own = target === "self" || target === ownId;
       if (simulation) setSimulationActive(true);
       if (own && onOpenOwnProfile) {
-        setView(null);
+        setView((previous) =>
+          previous?.kind === "conversation"
+            ? previous
+            : previous?.kind === "profile" && previous.returnTo
+              ? { kind: "conversation", ...previous.returnTo }
+              : null,
+        );
         onOpenOwnProfile();
         return;
       }
-      setView({
+      setView((previous) => ({
         kind: "profile",
         target: own ? "self" : (simulation?.targetFor(target) ?? target),
-      });
+        ...(inRoom && previous?.kind === "conversation"
+          ? {
+              returnTo: {
+                target: previous.target,
+                scrollTop: previous.scrollTop ?? 0,
+              },
+            }
+          : previous?.kind === "profile" && previous.returnTo
+            ? { returnTo: previous.returnTo }
+            : {}),
+      }));
     },
-    [simulation, onOpenOwnProfile, ownId],
+    [simulation, onOpenOwnProfile, ownId, inRoom],
   );
   const navigate = (next: View | null) => {
     if (next?.kind === "profile" && next.target === "self") {
@@ -182,9 +199,10 @@ export function MemberFeaturesProvider({
       setView(next);
     }
   };
+  const notifyOverlayOpen = useEffectEvent(() => onOpenOverlay?.());
   useEffect(() => {
-    if (view) onOpenOverlay?.();
-  }, [view, onOpenOverlay]);
+    if (view) notifyOverlayOpen();
+  }, [view]);
   const openInbox = useCallback(() => {
     if (simulation) setSimulationActive(true);
     setView({ kind: "inbox" });

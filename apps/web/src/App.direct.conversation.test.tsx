@@ -4,6 +4,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -41,6 +42,14 @@ it("slides between the room and a guest conversation without losing the room dra
     name: "Message to Bob",
   });
   expect(privateBox.closest(".chat-slide-forward")).not.toBeNull();
+  await user.type(privateBox, "Keep this private draft");
+  await user.click(people().getByRole("button", { name: "Profile: Bob" }));
+  const profile = await screen.findByRole("dialog", { name: "Profile: Bob" });
+  expect(privateBox).toBeInTheDocument();
+  await user.click(within(profile).getByRole("button", { name: "Close" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(privateBox).toBeVisible();
+  expect(privateBox).toHaveTextContent("Keep this private draft");
   await user.click(screen.getByRole("button", { name: "Back to the room" }));
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
     "Keep this room draft",

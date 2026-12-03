@@ -197,7 +197,10 @@ describe("direct messages", () => {
 
       expect(people().getByText("Alice")).toBeInTheDocument();
       expect(people().queryByRole("button", { name: "Alice" })).toBeNull();
-      expect(people().getAllByRole("button")).toHaveLength(10);
+      expect(
+        people().queryByRole("button", { name: "Message Alice" }),
+      ).toBeNull();
+      expect(people().getAllByRole("button")).toHaveLength(7);
     });
 
     it("chooses who to write to privately by clicking a person, and again to stop", async () => {

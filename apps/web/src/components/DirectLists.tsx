@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { DirectThread, Partner } from "../chat/direct";
 import { PLAIN_AVATAR } from "../chat/avatar";
 import type { Member } from "../chat/useChat";
-import { GenderMark } from "./Avatar";
+import { AvatarIcon, GenderMark } from "./Avatar";
 import { ThreadActions } from "./ThreadActions";
 import { IdentityName, IdentityProfile, useIdentityNames } from "./Identity";
 
@@ -50,7 +50,7 @@ function AgeBadge({ age }: { age?: number }) {
   );
 }
 
-function PersonListRow({
+export function PersonListRow({
   person,
   self = false,
   blocked = false,
@@ -109,12 +109,17 @@ function PersonListRow({
             : ""
       }`}
     >
-      <IdentityProfile person={person} listButton />
       <IdentityProfile
         person={person}
-        nameButton
+        listButton
         className={`${contentClass} hover:bg-neutral-800`}
       >
+        <AvatarIcon
+          avatar={person.avatar}
+          picture={person.picture}
+          moderator={person.role === "moderator"}
+          small
+        />
         {content}
       </IdentityProfile>
       {!self && <div className="flex shrink-0 items-center">{actions}</div>}

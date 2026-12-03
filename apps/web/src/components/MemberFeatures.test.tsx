@@ -148,12 +148,14 @@ describe("member overlays", () => {
     await user.click(
       await screen.findByRole("button", { name: "Retry loading favorites" }),
     );
-    expect(await screen.findByRole("button", { name: "Ada" })).toBeVisible();
+    expect(
+      await screen.findByRole("button", { name: "Profile: Ada" }),
+    ).toBeVisible();
     rerender(
       <MemberFeaturesProvider token="second">{panel}</MemberFeaturesProvider>,
     );
     expect(await screen.findByText("No favorite members yet.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Ada" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Profile: Ada" })).toBeNull();
   });
 
   it("adds members to the sidebar favorites and opens their conversation", async () => {
@@ -176,7 +178,7 @@ describe("member overlays", () => {
             Open guest
           </button>
           <RoomPanel
-            members={[]}
+            members={[{ guestId: "fake-ada", nickname: "Ada", role: "member" }]}
             selfGuestId="admin"
             threads={[]}
             onOpen={() => {}}
@@ -210,12 +212,55 @@ describe("member overlays", () => {
       screen.getByRole("menuitem", { name: "Add to favorites" }),
     );
     await user.click(screen.getByRole("button", { name: "Close" }));
-    await user.click(
-      await within(favorites).findByRole("button", { name: "Ada" }),
-    );
+    const favoriteProfile = await within(favorites).findByRole("button", {
+      name: "Profile: Ada",
+    });
+    expect(favoriteProfile.querySelector("[data-avatar]")).not.toBeNull();
     expect(
-      await screen.findByRole("log", { name: "Direct message with Ada" }),
-    ).toBeVisible();
+      within(favoriteProfile.closest("li")!).getAllByRole("button"),
+    ).toHaveLength(2);
+    await user.click(
+      within(favorites).getByRole("button", { name: "Message Ada" }),
+    );
+    const conversation = await screen.findByRole("log", {
+      name: "Direct message with Ada",
+    });
+    expect(conversation).toBeVisible();
+    const draft = screen.getByRole("textbox", { name: "Introduce yourself" });
+    await user.type(draft, "Keep this private draft");
+    const roomPeople = screen.getByRole("list", {
+      name: "People in this room",
+    });
+    const rowProfile = within(roomPeople).getByRole("button", {
+      name: "Profile: Ada",
+    });
+    expect(rowProfile.querySelector("[data-avatar]")).not.toBeNull();
+    expect(within(roomPeople).getAllByRole("button")).toHaveLength(2);
+    for (const dismiss of ["button", "escape"] as const) {
+      await user.click(rowProfile);
+      const modal = await screen.findByRole("dialog", {
+        name: "Simulation: Member profile",
+      });
+      expect(conversation).toBeInTheDocument();
+      if (dismiss === "button") {
+        await user.click(within(modal).getByRole("button", { name: "Close" }));
+      } else {
+        await user.keyboard("{Escape}");
+      }
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(conversation).toBeVisible();
+      expect(draft).toHaveTextContent("Keep this private draft");
+    }
+    await user.click(favoriteProfile);
+    const favoriteModal = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    expect(conversation).toBeInTheDocument();
+    await user.click(
+      within(favoriteModal).getByRole("button", { name: "Close" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(conversation).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Actions for Ada" }));
     await user.click(
       screen.getByRole("menuitem", { name: "Remove from favorites" }),
@@ -230,6 +275,11 @@ describe("member overlays", () => {
     expect(
       screen.queryByRole("menuitem", { name: "Add to favorites" }),
     ).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(conversation).toBeVisible();
+    expect(draft).toHaveTextContent("Keep this private draft");
   });
 
   it("shows inline conversations with messages on each side and a counter-free composer", async () => {
