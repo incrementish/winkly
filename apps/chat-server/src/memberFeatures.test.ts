@@ -33,6 +33,8 @@ const profile = {
   cityRegion: "",
   owner: false,
   blocked: false,
+  favorite: false,
+  favoritable: true,
   canReopen: false,
   pendingIntroduction: null,
   contact: "none",
@@ -158,6 +160,30 @@ describe("member HTTP identity and privacy", () => {
     expect(JSON.parse(String(body))).toEqual({
       actor: 7,
       command: { action: "blocked", page: 1 },
+    });
+  });
+  it("protects favorite lists and maps member IDs", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({
+        kind: "favorites",
+        people: [profile],
+        nextPage: false,
+        now: Date.now(),
+      }),
+    );
+    expect((await request({ action: "favorites", page: 1 })).status).toBe(401);
+    const result = await request(
+      { action: "favorites", page: 1, actor: 999 },
+      token(),
+    );
+    expect(result.status).toBe(200);
+    expect(memberReplySchema.parse(result.body)).toMatchObject({
+      people: [{ id: memberGuestId(8) }],
+    });
+    const body = fetch.mock.calls[0]?.[1]?.body;
+    expect(JSON.parse(String(body))).toEqual({
+      actor: 7,
+      command: { action: "favorites", page: 1 },
     });
   });
   it("rejects banned sending and surfaces invalid upstream responses", async () => {

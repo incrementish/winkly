@@ -67,6 +67,15 @@ async function perform(
           : await payload.findByID({ collection: 'users', id, depth: 0, req, disableErrors: true })
       if (!member) throw new APIError('member_not_found', 404)
       const contact = id === actor ? undefined : await findContact(actor, id)
+      const favorite =
+        id !== actor &&
+        (
+          await payload.count({
+            collection: 'member-favorites',
+            where: { key: { equals: `${actor}:${id}` } },
+            req,
+          })
+        ).totalDocs > 0
       return {
         id: String(id),
         nickname: member.displayName || member.nickname,
@@ -79,6 +88,8 @@ async function perform(
         cityRegion: member.cityRegion ?? '',
         owner: id === actor,
         blocked: Boolean(contact?.blockedBy?.some((value) => idOf(value) === actor)),
+        favorite,
+        favoritable: id !== actor,
         canReopen: Boolean(
           contact?.state === 'declined' &&
           !blockOnly(contact) &&
@@ -275,6 +286,50 @@ async function perform(
               req,
             })
         } else await setBlocked(contact, command.action === 'block')
+        break
+      }
+      case 'favorite':
+      case 'unfavorite': {
+        if (actor === target) throw new APIError('invalid_member_target', 400)
+        await profile(target)
+        const key = `${actor}:${target}`
+        const existing = (
+          await payload.find({
+            collection: 'member-favorites',
+            where: { key: { equals: key } },
+            limit: 1,
+            depth: 0,
+            req,
+          })
+        ).docs[0]
+        if (command.action === 'favorite' && !existing)
+          await payload.create({
+            collection: 'member-favorites',
+            data: { key, owner: actor, target },
+            req,
+          })
+        if (command.action === 'unfavorite' && existing)
+          await payload.delete({ collection: 'member-favorites', id: existing.id, req })
+        break
+      }
+      case 'favorites': {
+        const favorites = await payload.find({
+          collection: 'member-favorites',
+          where: { owner: { equals: actor } },
+          depth: 0,
+          limit: 25,
+          page: command.page,
+          sort: '-createdAt',
+          req,
+        })
+        reply = {
+          kind: 'favorites',
+          people: await Promise.all(
+            favorites.docs.map((favorite) => profile(idOf(favorite.target))),
+          ),
+          nextPage: favorites.hasNextPage,
+          now,
+        }
         break
       }
       case 'inbox': {

@@ -503,6 +503,10 @@ export function ChatRoom({
         blockedByIds={direct.blockedByIds}
         onSetBlocked={direct.setBlocked}
         onSetMuted={direct.setMuted}
+        onOpenFavorite={(target) => {
+          close?.();
+          memberFeatures?.openConversation(target);
+        }}
       />
     );
   }
@@ -523,7 +527,7 @@ export function ChatRoom({
           ref={root}
           aria-labelledby="room-heading"
           data-sidebar-open={sidebarOpen}
-          className={`@container grid flex-1 gap-4 [--room-sidebar-width:16rem] ${
+          className={`@container grid flex-1 gap-y-4 [--room-sidebar-width:16rem] ${
             sidebarOpen
               ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)]"
               : "md:grid-cols-1"

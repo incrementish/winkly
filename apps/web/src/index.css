@@ -740,13 +740,15 @@ html:has([data-room-search] input:focus) {
   }
 }
 
-.composer-surface {
+.composer-surface,
+.chat-header-surface {
   --composer-column-width: 100cqw;
   --composer-left-gutter: 0px;
   --composer-right-gutter: 0px;
 }
 
-.composer-surface::before {
+.composer-surface::before,
+.chat-header-surface::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -758,14 +760,21 @@ html:has([data-room-search] input:focus) {
     (100% - var(--composer-column-width)) / 2 - var(--composer-right-gutter)
   );
   background-color: var(--color-neutral-950);
-  border-top: 1px solid var(--room-border, var(--color-neutral-800));
   pointer-events: none;
 }
 
+.composer-surface::before {
+  border-top: 1px solid var(--room-border, var(--color-neutral-800));
+}
+
+.chat-header-surface::before {
+  border-bottom: 1px solid var(--color-neutral-700);
+}
+
 @media (min-width: 48rem) {
-  [data-sidebar-open="true"] .composer-surface {
-    --composer-column-width: calc(100cqw - var(--room-sidebar-width) - 1rem);
-    --composer-left-gutter: 1rem;
+  [data-sidebar-open="true"] .composer-surface,
+  [data-sidebar-open="true"] .chat-header-surface {
+    --composer-column-width: calc(100cqw - var(--room-sidebar-width));
   }
 }
 

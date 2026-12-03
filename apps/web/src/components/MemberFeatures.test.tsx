@@ -14,6 +14,7 @@ import { createMemberSimulation } from "../memberSimulation";
 import { fillBox } from "../test/app";
 import { ProfileDialog } from "./ProfileDialog";
 import { MainMenu } from "./MainMenu";
+import { RoomPanel } from "./RoomPanel";
 import {
   MemberFeaturesProvider,
   MemberInboxButton,
@@ -39,6 +40,8 @@ const profile: MemberProfile = {
   cityRegion: "",
   owner: false,
   blocked: false,
+  favorite: false,
+  favoritable: true,
   canReopen: false,
   pendingIntroduction: null,
   contact: "none",
@@ -108,6 +111,124 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("retries failed favorites and clears them when the account changes", async () => {
+    let failed = false;
+    api.mockImplementation(async (token: string, command: MemberCommand) => {
+      if (command.action === "favorites") {
+        if (!failed) {
+          failed = true;
+          throw new Error("unavailable");
+        }
+        return {
+          kind: "favorites",
+          people: token === "first" ? [profile] : [],
+          nextPage: false,
+          now: Date.now(),
+        };
+      }
+      return { kind: "unread", count: 0, now: Date.now() };
+    });
+    const panel = (
+      <RoomPanel
+        members={[]}
+        selfGuestId="me"
+        threads={[]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+      />
+    );
+    const { rerender } = render(
+      <MemberFeaturesProvider token="first">{panel}</MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Retry loading favorites" }),
+    );
+    expect(await screen.findByRole("button", { name: "Ada" })).toBeVisible();
+    rerender(
+      <MemberFeaturesProvider token="second">{panel}</MemberFeaturesProvider>,
+    );
+    expect(await screen.findByText("No favorite members yet.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Ada" })).toBeNull();
+  });
+
+  it("adds members to the sidebar favorites and opens their conversation", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-ada", nickname: "Ada", role: "member" },
+      { guestId: "fake-guest", nickname: "Guest", role: "guest" },
+    ]);
+    function FavoriteChat() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openProfile("fake-ada")}>
+            Open Ada
+          </button>
+          <button onClick={() => features?.openProfile("fake-guest")}>
+            Open guest
+          </button>
+          <RoomPanel
+            members={[]}
+            selfGuestId="admin"
+            threads={[]}
+            onOpen={() => {}}
+            onSetMuted={() => {}}
+            blockedIds={[]}
+            blockedByIds={[]}
+            onSetBlocked={() => {}}
+            onOpenFavorite={(target) => features?.openConversation(target)}
+          />
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <FavoriteChat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open Ada" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Ada" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Add to favorites" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    const favorites = screen
+      .getByRole("button", { name: "Favorites" })
+      .closest("section")!;
+    await user.click(
+      await within(favorites).findByRole("button", { name: "Ada" }),
+    );
+    expect(
+      await screen.findByRole("log", { name: "Direct message with Ada" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Actions for Ada" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: "Remove from favorites" }),
+    );
+    expect(
+      await within(favorites).findByText("No favorite members yet."),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Open guest" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Guest" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Add to favorites" }),
+    ).toBeNull();
+  });
+
   it("shows inline conversations with messages on each side and a counter-free composer", async () => {
     const expiresAt = new Date(Date.now() + 60000).toISOString();
     const messages = [
@@ -122,6 +243,12 @@ describe("member overlays", () => {
     api.mockImplementation(async (_token: string, command: MemberCommand) => {
       if (command.action === "unread")
         return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "profile")
+        return {
+          kind: "profile",
+          profile: { ...profile, contact: "accepted" },
+          now: Date.now(),
+        };
       if (command.action === "send")
         messages.push({
           key: command.key,
@@ -164,10 +291,16 @@ describe("member overlays", () => {
       screen.getByRole("button", { name: "Ada" }),
     );
     expect(received.closest("li")).toHaveAttribute("data-side", "left");
-    const receivedExpiry = within(received.closest("li")!).getByText(
-      /Expires:/,
+    const receivedDetails = within(received.closest("li")!).getByRole(
+      "tooltip",
+      { hidden: true },
     );
-    expect(receivedExpiry.parentElement?.querySelector("time")).toBeTruthy();
+    expect(receivedDetails).toHaveTextContent("Expires:");
+    expect(receivedDetails.querySelector("time")).toBeTruthy();
+    expect(received.parentElement).toHaveAttribute(
+      "aria-describedby",
+      receivedDetails.id,
+    );
     const composer = await screen.findByRole("textbox", { name: "Message" });
     expect(composer).toHaveAttribute("contenteditable", "true");
     expect(composer.closest(".composer-surface")).toHaveClass(
@@ -181,14 +314,51 @@ describe("member overlays", () => {
       screen.queryByRole("button", { name: "Choose how to send" }),
     ).toBeNull();
     expect(screen.queryByText("0/2000")).not.toBeInTheDocument();
+    await user.type(composer, "Keep this draft");
+    const history = screen.getByRole("log");
+    history.scrollTop = 42;
+    for (const dismiss of ["button", "escape", "back"] as const) {
+      await user.click(screen.getByRole("button", { name: "Ada" }));
+      const dialog = await screen.findByRole("dialog", {
+        name: "Member profile",
+      });
+      expect(
+        await within(dialog).findAllByRole("button", {
+          name: "Back to conversation",
+        }),
+      ).toHaveLength(1);
+      expect(
+        within(dialog).queryByRole("button", { name: "Message" }),
+      ).toBeNull();
+      if (dismiss === "button")
+        await user.click(within(dialog).getByRole("button", { name: "Close" }));
+      else if (dismiss === "escape") await user.keyboard("{Escape}");
+      else
+        await user.click(
+          within(dialog).getByRole("button", { name: "Back to conversation" }),
+        );
+      await waitFor(() => expect(dialog).not.toBeInTheDocument());
+      expect(screen.getByRole("log")).toBe(history);
+      expect(history.scrollTop).toBe(42);
+      expect(screen.getByRole("textbox", { name: "Message" })).toBe(composer);
+      expect(composer).toHaveDraft("Keep this draft");
+    }
+    await user.clear(composer);
     fillBox(composer, "x".repeat(2001));
     expect(composer).toHaveDraft("");
     await user.type(composer, "Hello back");
     await user.click(screen.getByRole("button", { name: "Send" }));
     const sent = await screen.findByText("Hello back");
     expect(sent.closest("li")).toHaveAttribute("data-side", "right");
-    const sentExpiry = within(sent.closest("li")!).getByText(/Expires:/);
-    expect(sentExpiry.parentElement?.querySelector("time")).toBeTruthy();
+    const sentDetails = within(sent.closest("li")!).getByRole("tooltip", {
+      hidden: true,
+    });
+    expect(sentDetails).toHaveTextContent("Expires:");
+    expect(sentDetails.querySelector("time")).toBeTruthy();
+    expect(sent.parentElement).toHaveAttribute(
+      "aria-describedby",
+      sentDetails.id,
+    );
     expect(composer).toHaveDraft("");
     expect(screen.queryByText("0/2000")).not.toBeInTheDocument();
     await user.type(composer, "https://youtu.be/aqz-KE-bpKQ");

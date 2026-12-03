@@ -42,7 +42,12 @@ export const Users: CollectionConfig = {
           where: { sender: { equals: id } },
           req,
         })
-        if ([messages, contacts, introductions].some((result) => result.errors.length))
+        const favorites = await req.payload.delete({
+          collection: 'member-favorites',
+          where: { or: [{ owner: { equals: id } }, { target: { equals: id } }] },
+          req,
+        })
+        if ([messages, contacts, introductions, favorites].some((result) => result.errors.length))
           throw new Error('Failed to remove member account data')
         await req.payload.delete({
           collection: 'profile-photos',

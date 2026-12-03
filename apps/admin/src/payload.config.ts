@@ -17,6 +17,7 @@ import {
   MemberContacts,
   MemberMessages,
   MemberMessageReports,
+  MemberFavorites,
 } from './collections/MemberFeatures'
 import { Legal } from './globals/Legal'
 import { env } from './env'
@@ -47,6 +48,7 @@ export default buildConfig({
     MemberContacts,
     MemberMessages,
     MemberMessageReports,
+    MemberFavorites,
   ],
   globals: [Legal],
   endpoints: [memberActionsEndpoint, reportNotesEndpoint],

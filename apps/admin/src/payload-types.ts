@@ -79,6 +79,7 @@ export interface Config {
     'member-contacts': MemberContact;
     'member-messages': MemberMessage;
     'member-message-reports': MemberMessageReport;
+    'member-favorites': MemberFavorite;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -98,6 +99,7 @@ export interface Config {
     'member-contacts': MemberContactsSelect<false> | MemberContactsSelect<true>;
     'member-messages': MemberMessagesSelect<false> | MemberMessagesSelect<true>;
     'member-message-reports': MemberMessageReportsSelect<false> | MemberMessageReportsSelect<true>;
+    'member-favorites': MemberFavoritesSelect<false> | MemberFavoritesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -441,6 +443,18 @@ export interface MemberMessageReport {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-favorites".
+ */
+export interface MemberFavorite {
+  id: number;
+  key: string;
+  owner: number | User;
+  target: number | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -510,6 +524,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'member-message-reports';
         value: number | MemberMessageReport;
+      } | null)
+    | ({
+        relationTo: 'member-favorites';
+        value: number | MemberFavorite;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -762,6 +780,17 @@ export interface MemberMessageReportsSelect<T extends boolean = true> {
   sentAt?: T;
   reason?: T;
   expiresAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-favorites_select".
+ */
+export interface MemberFavoritesSelect<T extends boolean = true> {
+  key?: T;
+  owner?: T;
+  target?: T;
   updatedAt?: T;
   createdAt?: T;
 }

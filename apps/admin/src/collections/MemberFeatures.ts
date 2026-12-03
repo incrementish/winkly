@@ -23,6 +23,12 @@ export const MemberIntroductions = privateCollection('member-introductions', [
   { name: 'sentAt', type: 'date', required: true, index: true },
 ])
 
+export const MemberFavorites = privateCollection('member-favorites', [
+  { name: 'key', type: 'text', required: true, unique: true },
+  member('owner'),
+  member('target'),
+])
+
 export const MemberContacts = privateCollection('member-contacts', [
   { name: 'key', type: 'text', required: true, unique: true },
   member('first'),

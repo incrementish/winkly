@@ -20,6 +20,8 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
       "reopen",
       "block",
       "unblock",
+      "favorite",
+      "unfavorite",
     ]),
     target,
   }),
@@ -49,6 +51,7 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("inbox"), page }),
   z.object({ action: z.literal("blocked"), page }),
+  z.object({ action: z.literal("favorites"), page }),
   z.object({ action: z.literal("unread") }),
   z.object({ action: z.literal("prune") }),
   z.object({
@@ -71,6 +74,8 @@ export const memberProfileSchema = z.object({
   cityRegion: z.string(),
   owner: z.boolean(),
   blocked: z.boolean(),
+  favorite: z.boolean(),
+  favoritable: z.boolean(),
   canReopen: z.boolean(),
   pendingIntroduction: z.string().nullable(),
   contact: z.enum(["none", "incoming", "accepted", "unavailable"]),
@@ -83,6 +88,12 @@ const message = z.object({
   expiresAt: z.string().datetime().nullable(),
 });
 export const memberReplySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("favorites"),
+    people: z.array(memberProfileSchema),
+    nextPage: z.boolean(),
+    now: z.number(),
+  }),
   z.object({
     kind: z.literal("blocked"),
     people: z.array(

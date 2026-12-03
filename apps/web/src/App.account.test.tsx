@@ -84,6 +84,8 @@ function stubBackend(
             blocked: false,
             canReopen: false,
             pendingIntroduction: null,
+            favorite: false,
+            favoritable: false,
             contact: "none",
           },
         });

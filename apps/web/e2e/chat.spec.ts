@@ -2453,7 +2453,7 @@ test("messages align with the composer and its divider", async ({
     .locator("xpath=ancestor::form");
   const bar = composer.locator("..");
 
-  for (const width of [390, 1280]) {
+  for (const width of [390, 1176, 1280]) {
     await alice.setViewportSize({ width, height: 844 });
     await waitForLayoutAnimations(alice);
     const formBounds = await composer.boundingBox();
@@ -2479,6 +2479,23 @@ test("messages align with the composer and its divider", async ({
       ),
     ).toBe("1px");
     const barBounds = (await bar.boundingBox())!;
+    const margins = await composer.evaluate((form) => {
+      const section = form.closest("section[aria-labelledby='room-heading']")!;
+      const sidebar = section.querySelector<HTMLElement>(
+        ":scope > aside.panel",
+      );
+      const sectionBounds = section.getBoundingClientRect();
+      const formBounds = form.getBoundingClientRect();
+      const leftEdge =
+        sidebar && getComputedStyle(sidebar).display !== "none"
+          ? sidebar.getBoundingClientRect().right
+          : sectionBounds.left;
+      return {
+        left: formBounds.left - leftEdge,
+        right: sectionBounds.right - formBounds.right,
+      };
+    });
+    expect(Math.abs(margins.left - margins.right)).toBeLessThan(1);
     expect(barBounds.y + barBounds.height).toBeLessThanOrEqual(844);
     await alice.mouse.wheel(0, -300);
     await alice.screenshot({

@@ -5,7 +5,15 @@ export const MEMBER_DAY_MS: number;
 type Target = { target: string | number };
 export type MemberCommand =
   | ({
-      action: "profile" | "accept" | "decline" | "reopen" | "block" | "unblock";
+      action:
+        | "profile"
+        | "accept"
+        | "decline"
+        | "reopen"
+        | "block"
+        | "unblock"
+        | "favorite"
+        | "unfavorite";
     } & Target)
   | ({ action: "read"; keys: string[] } & Target)
   | ({ action: "conversation"; page: number } & Target)
@@ -19,6 +27,7 @@ export type MemberCommand =
     } & Target)
   | { action: "inbox"; page: number }
   | { action: "blocked"; page: number }
+  | { action: "favorites"; page: number }
   | { action: "prune" }
   | { action: "unread" }
   | {
@@ -40,6 +49,8 @@ export interface MemberProfile {
   cityRegion: string;
   owner: boolean;
   blocked: boolean;
+  favorite: boolean;
+  favoritable: boolean;
   canReopen: boolean;
   pendingIntroduction: string | null;
   contact: "none" | "incoming" | "accepted" | "unavailable";
@@ -52,6 +63,12 @@ export interface MemberMessage {
   expiresAt: string | null;
 }
 export type MemberReply =
+  | {
+      kind: "favorites";
+      people: MemberProfile[];
+      nextPage: boolean;
+      now: number;
+    }
   | {
       kind: "blocked";
       people: {

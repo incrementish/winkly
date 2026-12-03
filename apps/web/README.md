@@ -14,6 +14,8 @@ The end-user chat client: public rooms, private messages, guest entry, member/st
 
 Member conversations use the room composer, including emoji and supported GIF and YouTube attachments. Viewing these attachments contacts the corresponding third-party services, as in room chat.
 
+Members can add or remove other members as favorites from their profile or private-chat actions menu. Favorites are private, saved to the account across devices, and accessible in the room's people sidebar even when the person is offline. Favoriting does not grant message consent; reporting remains attached to a specific message. Guests cannot be favorited.
+
 In **Admin tools → Crowd**, **Simulated account type** switches existing fake people between **Guests** and **Members** and sets the type for subsequent crowd arrivals and Fill room. Selecting members in the Test lab automatically enables the profile/inbox simulation. Click a fake person's avatar to view their profile and test consent-based messaging. Offline simulated members can also be contacted from their retained messages or mentions; opening their profile activates the simulation. No real accounts are created.
 
 Profile interests and languages use Headless UI multi-select comboboxes with removable tags, not comma-separated text fields. Interests offer localized suggestions and custom entries; languages search localized, English and native names or ISO 639-1 codes and save English names for compatibility with existing profile lists. Existing selections are preserved, including older free-text languages. Each list permits ten items, with 40 characters per custom interest.

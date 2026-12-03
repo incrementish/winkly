@@ -93,6 +93,80 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
   }
 
+  it('keeps favorites private, durable and separate from message consent', async () => {
+    const a = member(0),
+      b = member(1),
+      c = member(2)
+    expect((await call(a, { action: 'favorite', target: a })).status).toBe(400)
+    expect((await call(a, { action: 'favorite', target: b })).status).toBe(200)
+    expect((await call(a, { action: 'favorite', target: b })).status).toBe(200)
+    expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
+      favorite: true,
+      contact: 'none',
+    })
+    expect((await call(b, { action: 'profile', target: a })).body.profile.favorite).toBe(false)
+    expect((await call(c, { action: 'favorites', page: 1 })).body.people).toEqual([])
+    expect((await call(a, { action: 'favorites', page: 1 })).body.people).toMatchObject([
+      { id: String(b), favorite: true },
+    ])
+    await payload.update({ collection: 'users', id: b, data: { displayName: 'Renamed member' } })
+    expect((await call(a, { action: 'favorites', page: 1 })).body.people).toMatchObject([
+      { id: String(b), nickname: 'Renamed member' },
+    ])
+    expect(
+      (await call(a, { action: 'send', target: b, text: 'No consent', key: randomUUID() })).status,
+    ).toBe(409)
+    expect((await call(a, { action: 'unfavorite', target: b })).status).toBe(200)
+    expect((await call(a, { action: 'favorites', page: 1 })).body.people).toEqual([])
+  })
+
+  it('removes favorites when either account is deleted', async () => {
+    const a = member(0),
+      b = member(1),
+      c = member(2)
+    await call(a, { action: 'favorite', target: b })
+    await call(b, { action: 'favorite', target: c })
+    await payload.delete({ collection: 'users', id: b })
+    expect((await call(a, { action: 'favorites', page: 1 })).body.people).toEqual([])
+    expect((await payload.count({ collection: 'member-favorites' })).totalDocs).toBe(0)
+    members = members.filter((id) => id !== b)
+  })
+
+  it("paginates favorites without exposing another member's list", async () => {
+    const owner = member(0)
+    for (let i = 0; i < 19; i++) {
+      const key = randomUUID()
+      const nickname = `u${key.replaceAll('-', '').slice(0, 12)}`
+      const user = await payload.create({
+        collection: 'users',
+        data: {
+          provider: 'member-test',
+          providerUserId: key,
+          identity: `member-test:${key}`,
+          nickname,
+          nicknameKey: nickname,
+          displayName: nickname,
+          displayNameKey: nickname,
+          avatar: 'other',
+        },
+      })
+      members.push(user.id)
+    }
+    for (const target of members.slice(1)) {
+      expect((await call(owner, { action: 'favorite', target })).status).toBe(200)
+    }
+    const first = (await call(owner, { action: 'favorites', page: 1 })).body
+    const second = (await call(owner, { action: 'favorites', page: 2 })).body
+    expect(first.people).toHaveLength(25)
+    expect(first.nextPage).toBe(true)
+    expect(second.people).toHaveLength(1)
+    expect(second.nextPage).toBe(false)
+    expect(
+      new Set([...first.people, ...second.people].map((person: { id: string }) => person.id)).size,
+    ).toBe(26)
+    expect((await call(member(1), { action: 'favorites', page: 1 })).body.people).toEqual([])
+  })
+
   it('does not turn a block-only record into consent or bypass reciprocal blocks', async () => {
     const a = member(0),
       b = member(1)

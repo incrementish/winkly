@@ -79,6 +79,8 @@ function publicReply(reply: MemberReply): MemberReply {
           profile: profile(person.profile),
         })),
       };
+    case "favorites":
+      return { ...reply, people: reply.people.map(profile) };
     case "ok":
       return reply;
     case "unread":

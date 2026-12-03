@@ -4,7 +4,7 @@ import {
   DisclosurePanel,
 } from "@headlessui/react";
 import { ChevronDown } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Partner } from "../chat/direct";
@@ -12,6 +12,85 @@ import type { DirectApi, Member } from "../chat/useChat";
 import { PeopleList, ThreadSection } from "./DirectLists";
 import { PeopleFilterChips, usePeopleFilter } from "./PeopleFilter";
 import { SearchBox } from "./SearchBox";
+import { useMemberFeatures } from "./MemberFeatures";
+import { ErrorAlert } from "./ErrorAlert";
+import type { MemberProfile } from "../../../../shared/memberProtocol.mjs";
+
+function FavoritesList({ onOpen }: { onOpen: (target: string) => void }) {
+  const { t } = useTranslation();
+  const features = useMemberFeatures();
+  const request = features?.request;
+  const [people, setPeople] = useState<MemberProfile[]>([]);
+  const [page, setPage] = useState(1);
+  const [nextPage, setNextPage] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!request) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    void request({ action: "favorites", page }, controller.signal)
+      .then((result) => {
+        if (result.kind !== "favorites") throw new Error("unavailable");
+        setPeople((previous) =>
+          page === 1 ? result.people : [...previous, ...result.people],
+        );
+        setNextPage(result.nextPage);
+      })
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted)
+          setError(failure instanceof Error ? failure.message : "unavailable");
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [request, page, retry]);
+
+  return (
+    <div className="panel-list">
+      <ErrorAlert code={error} />
+      {error && (
+        <button
+          type="button"
+          className="text-sm underline"
+          onClick={() => setRetry((value) => value + 1)}
+        >
+          {t("members.retryFavorites")}
+        </button>
+      )}
+      {!loading && !error && !people.length && (
+        <p className="text-sm text-neutral-500">{t("members.noFavorites")}</p>
+      )}
+      <ul className="space-y-1">
+        {people.map((person) => (
+          <li key={person.id}>
+            <button
+              type="button"
+              className="w-full rounded px-2 py-1 text-left text-sm hover:bg-neutral-800"
+              onClick={() => onOpen(person.id)}
+            >
+              {person.nickname}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {nextPage && !error && (
+        <button
+          type="button"
+          disabled={loading}
+          className="px-2 py-1 text-sm underline disabled:opacity-50"
+          onClick={() => setPage((value) => value + 1)}
+        >
+          {t("members.moreFavorites")}
+        </button>
+      )}
+    </div>
+  );
+}
 
 // One part of the panel, which opens and closes. The open ones share the height of the panel equally (see `panel-section`
 // in index.css), and the closed ones are only their heading.
@@ -55,6 +134,7 @@ export function RoomPanel({
   blockedIds,
   blockedByIds,
   onSetBlocked,
+  onOpenFavorite,
 }: {
   roomSlug?: string;
   members: Member[];
@@ -68,8 +148,10 @@ export function RoomPanel({
   blockedIds: string[];
   blockedByIds: string[];
   onSetBlocked: (guestId: string, blocked: boolean) => void;
+  onOpenFavorite: (target: string) => void;
 }) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
   const filter = usePeopleFilter(
     members,
     roomSlug ? `people:${roomSlug}` : undefined,
@@ -128,6 +210,14 @@ export function RoomPanel({
           onSetBlocked={onSetBlocked}
         />
       </PanelSection>
+      {features && (!features.simulation || features.simulationActive) && (
+        <PanelSection title={t("members.favorites")}>
+          <FavoritesList
+            key={`${features.favoritesRevision}:${features.revision}`}
+            onOpen={onOpenFavorite}
+          />
+        </PanelSection>
+      )}
     </div>
   );
 }

@@ -32,6 +32,7 @@ type Peer = {
   id: string;
   blocked: boolean;
   blockedBy: boolean;
+  favorite: boolean;
   contact: Contact | null;
   messages: (MemberMessage & { read: boolean })[];
 };
@@ -86,6 +87,8 @@ export function createMemberSimulation(self: Member, bio: string) {
       : ownFields),
     owner: !peer,
     blocked: peer?.blocked ?? false,
+    favorite: peer?.favorite ?? false,
+    favoritable: peer?.person.role === "member",
     canReopen: Boolean(
       peer &&
       visible(peer) &&
@@ -248,6 +251,18 @@ export function createMemberSimulation(self: Member, bio: string) {
           now,
         };
       }
+      case "favorites": {
+        const page = paginate(
+          all.filter((peer) => peer.favorite),
+          command.page,
+        );
+        return {
+          kind: "favorites",
+          people: page.values.map((peer) => profile(peer)),
+          nextPage: page.nextPage,
+          now,
+        };
+      }
       case "conversation": {
         const peer = peerFor(command.target);
         if (!visible(peer)) throw unavailable();
@@ -308,6 +323,13 @@ export function createMemberSimulation(self: Member, bio: string) {
       case "unblock":
         block(peerFor(command.target), true, command.action === "block");
         break;
+      case "favorite":
+      case "unfavorite": {
+        const peer = peerFor(command.target);
+        if (peer.person.role !== "member") throw unavailable();
+        peer.favorite = command.action === "favorite";
+        break;
+      }
       case "send": {
         const peer = peerFor(command.target);
         requireAccepted(peer);
@@ -425,6 +447,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           if (previous) {
             if (JSON.stringify(previous.person) !== JSON.stringify(person)) {
               previous.person = { ...person };
+              if (person.role !== "member") previous.favorite = false;
               updated = true;
             }
           } else {
@@ -433,6 +456,7 @@ export function createMemberSimulation(self: Member, bio: string) {
               id: `m-${crypto.randomUUID().replaceAll("-", "")}`,
               blocked: false,
               blockedBy: false,
+              favorite: false,
               contact: null,
               messages: [],
             });
@@ -499,6 +523,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         peer.contact = null;
         peer.messages = [];
         peer.blocked = peer.blockedBy = false;
+        peer.favorite = false;
       });
       ownFields = { bio, interests: [], languages: [], cityRegion: "" };
       introductionTimes = [];

@@ -22,6 +22,26 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("only favorites simulated members and resets favorites with the simulation", async () => {
+    simulation.setPeople([
+      { ...person, role: "member" },
+      { guestId: "fake-guest", nickname: "Guest", role: "guest" },
+    ]);
+    const guest = simulation.people.find((peer) => peer.nickname === "Guest")!;
+    await expect(
+      simulation.request({ action: "favorite", target: guest.id }),
+    ).rejects.toThrow();
+    await simulation.request({ action: "favorite", target });
+    expect(
+      await simulation.request({ action: "favorites", page: 1 }),
+    ).toMatchObject({
+      people: [{ id: target, favorite: true }],
+    });
+    simulation.reset();
+    expect(
+      await simulation.request({ action: "favorites", page: 1 }),
+    ).toMatchObject({ people: [] });
+  });
   it("does not create consent by blocking and unblocking someone without a request", async () => {
     const request = simulation.request;
     await request({ action: "block", target });

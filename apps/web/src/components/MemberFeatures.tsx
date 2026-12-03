@@ -19,6 +19,7 @@ import {
   Mail,
   MapPin,
   Pencil,
+  Star,
   UserCheck,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -76,6 +77,8 @@ type Features = {
   toggleSimulation?: () => void;
   ownProfile: ReactNode;
   profileEditor: ReactNode;
+  favoritesRevision: number;
+  refreshFavorites: () => void;
 };
 const Context = createContext<Features | null>(null);
 const EMPTY_MESSAGES: MemberMessage[] = [];
@@ -132,6 +135,7 @@ export function MemberFeaturesProvider({
   const [simulationActive, setSimulationActive] = useState(false);
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [favoritesRevision, setFavoritesRevision] = useState(0);
   const drafts = useRef(new Map<string, Draft>());
   const [previousIdentity, setPreviousIdentity] = useState(identity);
   const resetVersion = simulation?.resetVersion ?? 0;
@@ -147,6 +151,7 @@ export function MemberFeaturesProvider({
     setSimulationActive(false);
     setUnread(0);
     setError(null);
+    setFavoritesRevision((value) => value + 1);
     drafts.current.clear();
   }
   const openProfile = useCallback(
@@ -290,6 +295,9 @@ export function MemberFeaturesProvider({
                   editorOnly
                 />
               ),
+              favoritesRevision,
+              refreshFavorites: () =>
+                setFavoritesRevision((value) => value + 1),
               toggleSimulation: simulation
                 ? () => {
                     setSimulationActive(!simulationActive);
@@ -379,7 +387,13 @@ function MemberOverlay({
   return (
     <Modal
       title={simulation ? t("admin.members.title", { title }) : title}
-      onClose={() => setView(null)}
+      onClose={() =>
+        setView(
+          view.kind === "profile" && view.returnTo
+            ? { kind: "conversation", ...view.returnTo }
+            : null,
+        )
+      }
       closable
       size="wide"
     >
@@ -420,6 +434,8 @@ function MemberOverlayContent({
   editorOnly?: boolean;
 }) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
+  const messageDetailsId = useId();
   const [profileMenuButton, setProfileMenuButton] =
     useSharedRef<HTMLButtonElement>();
   const returnTo = view.kind === "profile" ? view.returnTo : undefined;
@@ -547,6 +563,8 @@ function MemberOverlayContent({
     setError(null);
     try {
       await request(command);
+      if (command.action === "favorite" || command.action === "unfavorite")
+        features?.refreshFavorites();
       if (!active.current) return true;
       if (
         command.action === "report" ||
@@ -579,20 +597,35 @@ function MemberOverlayContent({
           }
         : {}),
     });
-  const person = (profile: MemberProfile) => (
-    <Button
-      variant="ghost"
-      className="justify-start"
-      onClick={() => showProfile(profile)}
-    >
-      <AvatarIcon
-        avatar={parseAvatar(profile.avatar)}
-        picture={profile.picture ?? undefined}
-        small
-      />
-      {profile.nickname}
-    </Button>
-  );
+  const person = (profile: MemberProfile) => {
+    const content = (
+      <>
+        <AvatarIcon
+          avatar={parseAvatar(profile.avatar)}
+          picture={profile.picture ?? undefined}
+          small
+        />
+        {profile.nickname}
+      </>
+    );
+    return inline ? (
+      <button
+        type="button"
+        className="control-command justify-start hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400"
+        onClick={() => showProfile(profile)}
+      >
+        {content}
+      </button>
+    ) : (
+      <Button
+        variant="ghost"
+        className="justify-start"
+        onClick={() => showProfile(profile)}
+      >
+        {content}
+      </Button>
+    );
+  };
   const reportButton = (profile: MemberProfile, message: MemberMessage) => (
     <Button variant="inline" onClick={() => setReport({ profile, message })}>
       {t("report.title")}
@@ -613,6 +646,27 @@ function MemberOverlayContent({
         className={`z-50 w-48 max-w-[calc(100vw-1rem)] ${MENU_SURFACE}`}
       >
         <ReturnFocus to={profileMenuButton} />
+        {profile.favoritable && (
+          <MenuItem disabled={busy}>
+            <button
+              type="button"
+              onClick={() =>
+                void act({
+                  action: profile.favorite ? "unfavorite" : "favorite",
+                  target: profile.id,
+                })
+              }
+              className={`${MENU_ITEM} gap-2 px-3 py-2`}
+            >
+              <Star aria-hidden="true" className="size-4" />
+              {t(
+                profile.favorite
+                  ? "members.removeFavorite"
+                  : "members.addFavorite",
+              )}
+            </button>
+          </MenuItem>
+        )}
         <MenuItem disabled={busy}>
           <button
             type="button"
@@ -691,25 +745,33 @@ function MemberOverlayContent({
       <div
         className={`flex min-w-0 max-w-[80%] flex-col gap-1 ${message.own ? "items-end" : "items-start"}`}
       >
+        {!message.own && (
+          <span className="text-xs font-semibold">{profile.nickname}</span>
+        )}
         <div
-          className={`flex max-w-full flex-wrap items-center gap-x-2 text-xs ${message.own ? "justify-end" : ""}`}
+          tabIndex={0}
+          aria-describedby={`${messageDetailsId}-${encodeURIComponent(message.key)}`}
+          className="group relative max-w-full rounded-2xl focus-visible:outline-2 focus-visible:outline-indigo-400"
         >
-          {!message.own && (
-            <span className="font-semibold">{profile.nickname}</span>
-          )}
-          <Timestamp sentAt={message.sentAt} className="text-neutral-500" />
-          {message.expiresAt && (
-            <span className="text-neutral-400">
-              <span aria-hidden="true" className="mr-2">
-                |
+          {messageContent(message)}
+          <div
+            id={`${messageDetailsId}-${encodeURIComponent(message.key)}`}
+            role="tooltip"
+            className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max max-w-[min(20rem,80vw)] flex-wrap items-center gap-x-2 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-300 shadow-lg group-hover:flex group-focus-within:flex ${message.own ? "right-0 justify-end" : "left-0"}`}
+          >
+            <Timestamp sentAt={message.sentAt} />
+            {message.expiresAt && (
+              <span>
+                <span aria-hidden="true" className="mr-2">
+                  |
+                </span>
+                {t("members.expires", {
+                  time: new Date(message.expiresAt).toLocaleString(),
+                })}
               </span>
-              {t("members.expires", {
-                time: new Date(message.expiresAt).toLocaleString(),
-              })}
-            </span>
-          )}
+            )}
+          </div>
         </div>
-        {messageContent(message)}
         {!message.own && reportButton(profile, message)}
       </div>
     </li>
@@ -720,7 +782,7 @@ function MemberOverlayContent({
       type="button"
       onClick={() => setView(null)}
       aria-label={t("dm.back")}
-      className="shrink-0 rounded-md bg-neutral-800 p-1.5 hover:bg-neutral-700"
+      className="grid size-9 shrink-0 place-items-center rounded-md bg-neutral-800 hover:bg-neutral-700"
     >
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />
     </button>
@@ -742,20 +804,6 @@ function MemberOverlayContent({
         reply?.kind !== "conversation" && (
           <div className="self-start">{backToRoom}</div>
         )}
-      {!embedded && returnTo && (
-        <Button
-          variant="ghost"
-          onClick={() =>
-            setView({
-              kind: "conversation",
-              target: returnTo.target,
-              scrollTop: returnTo.scrollTop,
-            })
-          }
-        >
-          {t("members.backToConversation")}
-        </Button>
-      )}
       {(error || loadError) && (
         <div>
           <ErrorAlert code={error ?? loadError} />
@@ -952,18 +1000,24 @@ function MemberOverlayContent({
                 </div>
               )}
               {!reply.profile.owner &&
-                !reply.profile.blocked &&
-                (reply.profile.contact !== "unavailable" ||
-                  reply.profile.pendingIntroduction !== null) && (
+                (returnTo ||
+                  (!reply.profile.blocked &&
+                    (reply.profile.contact !== "unavailable" ||
+                      reply.profile.pendingIntroduction !== null))) && (
                   <Button
                     onClick={() =>
                       setView({
                         kind: "conversation",
-                        target: reply.profile.id,
+                        target: returnTo?.target ?? reply.profile.id,
+                        ...(returnTo && { scrollTop: returnTo.scrollTop }),
                       })
                     }
                   >
-                    {t("members.message")}
+                    {t(
+                      returnTo
+                        ? "members.backToConversation"
+                        : "members.message",
+                    )}
                   </Button>
                 )}
               {!reply.profile.owner &&
@@ -1034,7 +1088,7 @@ function MemberOverlayContent({
       {reply?.kind === "conversation" && (
         <>
           <div
-            className={`space-y-4 ${inline ? "sticky top-(--header-height) z-20 -mt-4 border-b border-neutral-700 bg-neutral-950 pb-3 pt-4" : ""}`}
+            className={`space-y-4 ${inline ? "chat-header-surface sticky top-(--header-height) z-20 -mt-4 bg-neutral-950 pb-3 pt-4" : ""}`}
           >
             <div className="flex items-center justify-between gap-3">
               <div className="flex min-w-0 items-center gap-2">
