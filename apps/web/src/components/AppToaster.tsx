@@ -41,10 +41,10 @@ export function showToastPreview(kind: ToastPreview, t: TFunction) {
     duration: kind === "loading" ? Infinity : 5000,
     classNames: {
       toast:
-        "relative flex w-full items-start gap-3 rounded-md border border-neutral-600 bg-neutral-900 p-4 text-sm text-neutral-100 shadow-lg data-[type=success]:border-emerald-400/50 data-[type=info]:border-sky-400/50 data-[type=warning]:border-amber-400/50 data-[type=error]:border-red-400/50",
+        "relative flex w-full items-center gap-2 rounded-md border border-neutral-600 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 shadow-lg data-[type=success]:border-emerald-400/50 data-[type=info]:border-sky-400/50 data-[type=warning]:border-amber-400/50 data-[type=error]:border-red-400/50",
       content: "min-w-0 flex-1",
       title: "wrap-break-word",
-      icon: "mt-0.5 shrink-0",
+      icon: "size-6! shrink-0",
       actionButton:
         "button-outline shrink-0 rounded-md bg-neutral-800 px-3 py-1.5 text-sm hover:bg-neutral-700",
     },
@@ -52,7 +52,7 @@ export function showToastPreview(kind: ToastPreview, t: TFunction) {
       <Button
         variant="icon"
         icon={X}
-        className="size-11 shrink-0 sm:size-8"
+        className="size-8 shrink-0"
         aria-label={t("notice.dismiss")}
         title={t("notice.dismiss")}
         onClick={() => toast.dismiss(id)}
@@ -101,12 +101,12 @@ function SettingsErrorToast({
   return (
     <div
       role="alert"
-      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-md border border-red-400/40 bg-neutral-900 p-4 text-sm text-neutral-100 shadow-lg"
+      className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-md border border-red-400/40 bg-neutral-900 px-3 py-2 text-sm text-neutral-100 shadow-lg"
     >
-      <p className="flex min-w-0 items-start gap-2">
+      <p className="flex min-w-0 items-center gap-2">
         <TriangleAlert
           aria-hidden="true"
-          className="mt-0.5 size-4 shrink-0 text-red-300"
+          className="size-6 shrink-0 text-red-300"
         />
         <span className="min-w-0 wrap-break-word">
           {t(`notifications.${status}`)}
@@ -115,14 +115,14 @@ function SettingsErrorToast({
       <Button
         variant="icon"
         icon={X}
-        className="size-11 sm:size-8"
+        className="size-8"
         aria-label={t("notice.dismiss")}
         title={t("notice.dismiss")}
         onClick={() => toast.dismiss(SETTINGS_ERROR_ID)}
       />
       <Button
         icon={RotateCw}
-        className="min-h-11 justify-self-start sm:min-h-8"
+        className="min-h-8 justify-self-start"
         onClick={() => {
           onRetry();
           toast.dismiss(SETTINGS_ERROR_ID);
@@ -152,28 +152,33 @@ export function AppToaster() {
   const { t } = useTranslation();
   const offset = {
     top: "calc(var(--header-height, 3.5625rem) + 0.75rem)",
-    right: "var(--page-gutter, 1rem)",
-    left: "var(--page-gutter, 1rem)",
+    right: "calc(var(--header-inline-offset, 0px) + var(--page-gutter, 1rem))",
+    left: "calc(var(--header-inline-offset, 0px) + var(--page-gutter, 1rem))",
   };
   return (
     <Toaster
       position="top-right"
+      style={{
+        width:
+          "min(20rem, calc(100vw - var(--offset-left) - var(--offset-right)))",
+        left: "auto",
+      }}
       expand
       offset={offset}
       mobileOffset={offset}
       containerAriaLabel={t("admin.toasts.title")}
       icons={{
-        success: <CircleCheck className="size-4 text-emerald-300" />,
-        info: <Info className="size-4 text-sky-300" />,
-        warning: <TriangleAlert className="size-4 text-amber-300" />,
-        error: <TriangleAlert className="size-4 text-red-300" />,
+        success: <CircleCheck className="size-6 text-emerald-300" />,
+        info: <Info className="size-6 text-sky-300" />,
+        warning: <TriangleAlert className="size-6 text-amber-300" />,
+        error: <TriangleAlert className="size-6 text-red-300" />,
         loading: (
-          <LoaderCircle className="size-4 animate-spin text-neutral-300 motion-reduce:animate-none" />
+          <LoaderCircle className="size-6 animate-spin text-neutral-300 motion-reduce:animate-none" />
         ),
       }}
       toastOptions={{
         unstyled: true,
-        classNames: { toast: "w-full", content: "w-full" },
+        classNames: { toast: "w-full!", content: "w-full" },
       }}
     />
   );

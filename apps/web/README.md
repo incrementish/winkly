@@ -70,7 +70,7 @@ a whole-site availability guarantee. The admin link defaults to `http://localhos
 Settings offer private-message, warning and join sounds, shared volume and previews. Guests keep preferences locally;
 members and staff use authenticated `GET/PATCH /me/notifications`. Successful saves stay quiet. Load/save failures remain
 inline while Settings is open; closing it shows a persistent Sonner error with retry/dismiss actions. The global
-`AppToaster` keeps multiple notifications expanded in separate rows below the header, including on informational pages.
+`AppToaster` keeps multiple notifications expanded in separate rows below the header, aligned with its content edge on both full-width chat and centered pages. Toasts are capped at 320px wide and shrink to fit smaller screens. Icons are 24px and vertically centered with the text.
 
 Admin tools include localized message, success, info, warning, error, loading, action and promise previews. Preview
 cleanup never dismisses a real settings error. These notification previews do not mutate server state.

@@ -15,20 +15,34 @@ export function HeaderFrame({
   children: ReactNode;
 }) {
   const header = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const page = document.documentElement;
     const previous = page.style.getPropertyValue("--header-height");
+    const previousOffset = page.style.getPropertyValue(
+      "--header-inline-offset",
+    );
     const measure = () => {
       const height = header.current?.getBoundingClientRect().height;
       if (height) page.style.setProperty("--header-height", `${height}px`);
+      const left = content.current?.getBoundingClientRect().left;
+      if (left !== undefined)
+        page.style.setProperty(
+          "--header-inline-offset",
+          `${Math.max(0, left)}px`,
+        );
     };
     measure();
     const observer = new ResizeObserver(measure);
     if (header.current) observer.observe(header.current);
+    if (content.current) observer.observe(content.current);
     return () => {
       observer.disconnect();
       if (previous) page.style.setProperty("--header-height", previous);
       else page.style.removeProperty("--header-height");
+      if (previousOffset)
+        page.style.setProperty("--header-inline-offset", previousOffset);
+      else page.style.removeProperty("--header-inline-offset");
     };
   }, []);
   return (
@@ -37,6 +51,7 @@ export function HeaderFrame({
         className={`border-b border-[var(--room-border,var(--color-neutral-800))] ${roomSlug ? "bg-[var(--room-tint,var(--color-neutral-950))]" : "site-header-surface"}`}
       >
         <header
+          ref={content}
           data-room-header={roomSlug ? "" : undefined}
           className={`relative mx-auto flex min-h-14 items-center justify-between gap-2 px-(--page-gutter) sm:gap-3 ${wide ? "max-w-none" : "max-w-5xl"}`}
         >
