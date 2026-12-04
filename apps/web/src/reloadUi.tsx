@@ -17,14 +17,7 @@ const DIALOGS = [
   "sound",
   "settings",
 ] as const;
-const MENUS = [
-  "main",
-  "rooms",
-  "admin",
-  "search",
-  "attachments",
-  "people",
-] as const;
+const MENUS = ["main", "rooms", "search", "attachments", "people"] as const;
 const PICKER_TABS = ["emoji", "gifs", "youtube"] as const;
 export type PickerTab = (typeof PICKER_TABS)[number];
 export type ReloadDialog = (typeof DIALOGS)[number];
@@ -35,6 +28,8 @@ function readUi(search: string) {
   return {
     dialog: DIALOGS.find((value) => value === params.get("dialog")) ?? null,
     menu: MENUS.find((value) => value === params.get("menu")) ?? null,
+    adminTools:
+      params.get("tools") === "admin" || params.get("menu") === "admin",
     room: params.get("room")?.slice(0, 200) ?? null,
     picker: PICKER_TABS.find((value) => value === params.get("picker")) ?? null,
   };
@@ -57,7 +52,13 @@ export function useReloadUi(ready = true) {
       navigated &&
       (navigationType === "POP" || before.pathname !== location.pathname);
     const next = reset
-      ? { dialog: null, menu: null, room: null, picker: null }
+      ? {
+          dialog: null,
+          menu: null,
+          room: null,
+          picker: null,
+          adminTools: deferredState.adminTools,
+        }
       : deferredState;
     if (reset) setState(next);
     const params = new URLSearchParams(location.search);
@@ -65,6 +66,8 @@ export function useReloadUi(ready = true) {
     params.delete("menu");
     params.delete("room");
     params.delete("picker");
+    params.delete("tools");
+    if (next.adminTools) params.set("tools", "admin");
     if (next.dialog) params.set("dialog", next.dialog);
     if (next.menu && !next.dialog) params.set("menu", next.menu);
     if (next.dialog === "join" && next.room) params.set("room", next.room);
@@ -81,6 +84,8 @@ export function useReloadUi(ready = true) {
 
   return {
     ...state,
+    setAdminTools: (adminTools: boolean) =>
+      setState((value) => ({ ...value, adminTools })),
     setDialog: (dialog: ReloadDialog | null, room?: string) =>
       setState((value) => ({
         ...value,

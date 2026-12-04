@@ -144,6 +144,8 @@
   },
   "admin": {
     "open": "Admin tools",
+    "move": "Move Admin tools",
+    "moveHint": "Drag this header to move the panel, or use the arrow keys while it is focused.",
     "members": {
       "menu": "Profile and inbox testing",
       "enabled": "Simulate member profiles",
@@ -217,6 +219,9 @@
       },
       "title": "Crowd",
       "accountType": "Simulated account type",
+      "accountTypeHint": "Only newly added people use this account type.",
+      "add": "Add people",
+      "available": "Available places: {count}",
       "guests": "Guests",
       "members": "Members",
       "count": "{people} of {target}",
@@ -227,7 +232,7 @@
       "pause": "Pause",
       "resume": "Carry on",
       "stop": "Stop and send them away",
-      "amount": "Number of people (1–{max})",
+      "amount": "People to add",
       "set": "Change"
     },
     "people": "People",

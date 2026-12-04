@@ -10,8 +10,14 @@ const SLUG = "admin-lab";
 function setup(options: { seats?: number } = {}) {
   const fakes = new Map<string, FakeMember[]>();
   const states: CrowdState[] = [];
+  let lock = Promise.resolve();
   const host = {
     fakes,
+    withRoomLock: <T>(_slug: string, task: () => Promise<T>): Promise<T> => {
+      const next = lock.then(task);
+      lock = next.then(() => {});
+      return next;
+    },
     seatsLeft: vi.fn(async () => options.seats ?? Infinity),
     say: vi.fn(async (_slug: string, _who: FakeMember, _text: string) => {}),
     typing: vi.fn((_slug: string, _who: FakeMember, _active: boolean) => {}),
@@ -24,7 +30,6 @@ function setup(options: { seats?: number } = {}) {
       ) => {},
     ),
     joined: vi.fn(async () => {}),
-    updated: vi.fn(async () => {}),
     left: vi.fn(async () => {}),
     changed: vi.fn((_slug: string, state: CrowdState) => {
       states.push(state);
@@ -46,29 +51,112 @@ afterEach(() => {
 });
 
 describe("the crowd of a test room", () => {
-  it("converts existing fake people without replacing identities and uses the selected role for new crowd members", async () => {
-    const { crowd, host, fakes } = setup();
+  it("keeps existing people's roles when the role for future arrivals changes", async () => {
+    const { crowd, fakes } = setup();
     await crowd.start(SLUG, 2);
     await settle();
     const ids = fakes.get(SLUG)?.map((person) => person.guestId);
     await crowd.setRole(SLUG, "member");
     expect(fakes.get(SLUG)?.map((person) => person.guestId)).toEqual(ids);
-    expect(fakes.get(SLUG)?.every((person) => person.role === "member")).toBe(
+    expect(fakes.get(SLUG)?.every((person) => person.role === "guest")).toBe(
       true,
     );
-    expect(host.updated).toHaveBeenCalledWith(SLUG);
     await crowd.setPeople(SLUG, 4);
     await settle();
     expect(fakes.get(SLUG)).toHaveLength(4);
-    expect(fakes.get(SLUG)?.every((person) => person.role === "member")).toBe(
-      true,
-    );
+    expect(fakes.get(SLUG)?.map((person) => person.role)).toEqual([
+      "guest",
+      "guest",
+      "member",
+      "member",
+    ]);
     await crowd.setRole(SLUG, "guest");
+    expect(fakes.get(SLUG)?.map((person) => person.role)).toEqual([
+      "guest",
+      "guest",
+      "member",
+      "member",
+    ]);
+  });
+
+  it("adds mixed batches without changing or removing existing people, including while paused", async () => {
+    const { crowd, fakes } = setup();
+    await crowd.add(SLUG, 2, "member");
+    await settle();
+    const existing = [...(fakes.get(SLUG) ?? [])];
+    crowd.pause(SLUG);
+    await crowd.add(SLUG, 3, "guest");
+    await settle();
+    expect(fakes.get(SLUG)?.slice(0, 2)).toEqual(existing);
+    expect(fakes.get(SLUG)?.map((person) => person.role)).toEqual([
+      "member",
+      "member",
+      "guest",
+      "guest",
+      "guest",
+    ]);
+    expect(crowd.state(SLUG)).toMatchObject({
+      status: "paused",
+      people: 5,
+      target: 5,
+    });
+  });
+
+  it("keeps the requested role for overlapping batches and reserves their seats", async () => {
+    const { crowd, host, fakes } = setup();
+    host.seatsLeft.mockImplementation(
+      async () => 5 - (fakes.get(SLUG)?.length ?? 0),
+    );
+    const results = await Promise.all([
+      crowd.add(SLUG, 2, "member"),
+      crowd.add(SLUG, 3, "guest"),
+      crowd.add(SLUG, 1, "member"),
+    ]);
+    expect(results).toEqual([undefined, undefined, "room_full"]);
+    await settle();
+    expect(fakes.get(SLUG)?.map((person) => person.role)).toEqual([
+      "member",
+      "member",
+      "guest",
+      "guest",
+      "guest",
+    ]);
+    expect(crowd.state(SLUG)).toMatchObject({ people: 5, target: 5 });
+  });
+
+  it("starts a guest batch after stopping members without reusing the old account type", async () => {
+    const { crowd, fakes } = setup();
+    await crowd.add(SLUG, 10, "member");
+    await settle();
+    await crowd.stop(SLUG);
+    await crowd.add(SLUG, 5, "guest");
+    await settle();
+    expect(fakes.get(SLUG)).toHaveLength(5);
     expect(fakes.get(SLUG)?.every((person) => person.role === "guest")).toBe(
       true,
     );
   });
 
+  it("does not bring somebody in after being stopped during a seat check", async () => {
+    const { crowd, host, fakes } = setup();
+    await crowd.start(SLUG, 2);
+    await settle();
+    let finish: ((seats: number) => void) | undefined;
+    host.seatsLeft.mockImplementation(
+      () =>
+        new Promise<number>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await crowd.setPeople(SLUG, 3);
+    await settle();
+    expect(finish).toBeDefined();
+    await crowd.stop(SLUG);
+    finish?.(10);
+    await settle();
+    expect(fakes.get(SLUG)).toEqual([]);
+    expect(crowd.state(SLUG)).toMatchObject({ status: "stopped", people: 0 });
+  });
   it("can select member accounts before starting and resets the selection when the room is discarded", async () => {
     const { crowd, fakes } = setup();
     await crowd.setRole(SLUG, "member");

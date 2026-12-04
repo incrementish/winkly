@@ -144,6 +144,8 @@
   },
   "admin": {
     "open": "Admin-Werkzeuge",
+    "move": "Admin-Werkzeuge verschieben",
+    "moveHint": "Ziehe diese Titelleiste, um das Fenster zu verschieben, oder verwende die Pfeiltasten, solange sie fokussiert ist.",
     "members": {
       "menu": "Profil und Posteingang testen",
       "enabled": "Mitgliederprofile simulieren",
@@ -217,6 +219,9 @@
       },
       "title": "Menschenmenge",
       "accountType": "Simulierter Kontotyp",
+      "accountTypeHint": "Dieser Kontotyp gilt nur für neu hinzugefügte Personen.",
+      "add": "Personen hinzufügen",
+      "available": "Freie Plätze: {count}",
       "guests": "Gäste",
       "members": "Mitglieder",
       "count": "{people} von {target}",
@@ -227,7 +232,7 @@
       "pause": "Pause",
       "resume": "Weiter",
       "stop": "Stoppen und wegschicken",
-      "amount": "Anzahl Personen (1–{max})",
+      "amount": "Hinzuzufügende Personen",
       "set": "Ändern"
     },
     "people": "Personen",

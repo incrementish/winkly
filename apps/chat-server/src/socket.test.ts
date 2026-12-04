@@ -6399,7 +6399,7 @@ describe("admin tools", () => {
       expect((await alone).members).toHaveLength(1);
     });
 
-    it("changes existing fake people to members and applies the selection to added and filled people", async () => {
+    it("keeps existing roles and applies the default account type only to new people", async () => {
       const { socket } = await signIn(7, "Ada Admin");
       await emit(socket, "room:join", { slug: "admin-lab" });
       const started = waitFor<Presence>(
@@ -6411,35 +6411,24 @@ describe("admin tools", () => {
       const before = (await started).members.filter((person) =>
         person.guestId.startsWith("fake-"),
       );
-      const changed = waitFor<Presence>(
-        socket,
-        "room:presence",
-        (next) =>
-          next.members.length === 3 &&
-          next.members
-            .filter((person) => person.guestId.startsWith("fake-"))
-            .every((person) => person.role === "member"),
-      );
       expect(
         await emit(socket, "admin:crowd:role", { role: "member" }),
       ).toEqual({ ok: true });
-      const after = (await changed).members.filter((person) =>
-        person.guestId.startsWith("fake-"),
-      );
-      expect(after.map((person) => person.guestId)).toEqual(
-        before.map((person) => person.guestId),
-      );
       const added = waitFor<Presence>(
         socket,
         "room:presence",
         (next) => next.members.length === 4,
       );
       await emit(socket, "admin:fake:add");
-      expect(
-        (await added).members
-          .filter((person) => person.guestId.startsWith("fake-"))
-          .every((person) => person.role === "member"),
-      ).toBe(true);
+      const after = (await added).members.filter((person) =>
+        person.guestId.startsWith("fake-"),
+      );
+      expect(after.slice(0, 2)).toEqual(before);
+      expect(after.map((person) => person.role)).toEqual([
+        "guest",
+        "guest",
+        "member",
+      ]);
       const filled = waitFor<Presence>(
         socket,
         "room:presence",
@@ -6449,11 +6438,111 @@ describe("admin tools", () => {
       expect(
         (await filled).members
           .filter((person) => person.guestId.startsWith("fake-"))
+          .slice(2)
           .every((person) => person.role === "member"),
       ).toBe(true);
       expect(
         await emit(socket, "admin:crowd:role", { role: "moderator" }),
       ).toEqual({ ok: false, error: "invalid_role" });
+    });
+
+    it("adds mixed batches without replacing existing people and rejects batches that do not fit", async () => {
+      const { socket, port } = await signIn(7, "Ada Admin");
+      await emit(socket, "room:join", { slug: "admin-lab" });
+      const members = waitFor<Presence>(
+        socket,
+        "room:presence",
+        (next) => next.members.length === 3,
+      );
+      expect(
+        await emit(socket, "admin:crowd:add", { people: 2, role: "member" }),
+      ).toEqual({ ok: true });
+      const before = (await members).members.filter((person) =>
+        person.guestId.startsWith("fake-"),
+      );
+      const mixed = waitFor<Presence>(
+        socket,
+        "room:presence",
+        (next) => next.members.length === 6,
+      );
+      expect(
+        await emit(socket, "admin:crowd:add", { people: 3, role: "guest" }),
+      ).toEqual({ ok: true });
+      const after = (await mixed).members.filter((person) =>
+        person.guestId.startsWith("fake-"),
+      );
+      expect(after.slice(0, 2)).toEqual(before);
+      expect(after.map((person) => person.role)).toEqual([
+        "member",
+        "member",
+        "guest",
+        "guest",
+        "guest",
+      ]);
+      expect(
+        await emit(socket, "admin:crowd:add", { people: 6, role: "guest" }),
+      ).toEqual({ ok: false, error: "room_full" });
+      expect(
+        await emit(socket, "admin:crowd:add", { people: 1, role: "moderator" }),
+      ).toEqual({ ok: false, error: "invalid_role" });
+      expect(
+        await emit(socket, "admin:crowd:add", { people: "1", role: "guest" }),
+      ).toEqual({ ok: false, error: "invalid_people" });
+      await emit(socket, "admin:crowd:stop");
+      const guests = waitFor<Presence>(
+        socket,
+        "room:presence",
+        (next) => next.members.length === 6,
+      );
+      await emit(socket, "admin:crowd:role", { role: "member" });
+      await emit(socket, "admin:crowd:add", { people: 5, role: "guest" });
+      expect(
+        (await guests).members
+          .filter((person) => person.guestId.startsWith("fake-"))
+          .every((person) => person.role === "guest"),
+      ).toBe(true);
+      const moderator = await signIn(8, "Grace", port);
+      expect(
+        await emit(moderator.socket, "admin:crowd:add", {
+          people: 1,
+          role: "guest",
+          slug: "admin-lab",
+        }),
+      ).toEqual({ ok: false, error: "forbidden" });
+    });
+
+    it("reserves capacity for overlapping batches and manual fills", async () => {
+      const { socket } = await signIn(7, "Ada Admin");
+      await emit(socket, "room:join", { slug: "admin-lab" });
+      await emit(socket, "admin:room:limit", { maxMembers: 5 });
+      const responses = await Promise.all([
+        emit(socket, "admin:crowd:add", { people: 3, role: "member" }),
+        emit(socket, "admin:crowd:add", { people: 3, role: "guest" }),
+      ]);
+      expect(responses).toEqual([
+        { ok: true },
+        { ok: false, error: "room_full" },
+      ]);
+      const full = waitFor<Presence>(
+        socket,
+        "room:presence",
+        (next) => next.members.length === 6,
+      );
+      expect(await emit(socket, "admin:fake:fill", { role: "guest" })).toEqual({
+        ok: true,
+      });
+      const people = (await full).members.filter((person) =>
+        person.guestId.startsWith("fake-"),
+      );
+      expect(people.filter((person) => person.role === "member")).toHaveLength(
+        3,
+      );
+      expect(people.filter((person) => person.role === "guest")).toHaveLength(
+        2,
+      );
+      expect(
+        await emit(socket, "admin:crowd:add", { people: 1, role: "member" }),
+      ).toEqual({ ok: false, error: "room_full" });
     });
 
     it("is told how it stands to an admin who comes into the room", async () => {

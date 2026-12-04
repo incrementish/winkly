@@ -24,7 +24,7 @@ export function MemberSimulationControls({
   );
   const [text, setText] = useState(t("admin.members.introductionText"));
   const [error, setError] = useState<string | null>(null);
-  const people = simulation.people;
+  const people = simulation.people.filter((person) => person.favoritable);
   const selected = people.some((person) => person.id === peer)
     ? peer
     : (people[0]?.id ?? "");

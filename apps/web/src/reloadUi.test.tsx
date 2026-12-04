@@ -34,6 +34,12 @@ function Page() {
         {location.search}
       </output>
       <output aria-label="Dialog">{ui.dialog ?? "closed"}</output>
+      <output aria-label="Admin tools">
+        {ui.adminTools ? "open" : "closed"}
+      </output>
+      <button onClick={() => ui.setAdminTools(!ui.adminTools)}>
+        Toggle tools
+      </button>
       <button onClick={() => ui.setDialog("profile")}>Profile</button>
       <button onClick={() => navigate("/about")}>About</button>
       <button onClick={() => navigate(-1)}>Back</button>
@@ -41,7 +47,7 @@ function Page() {
       <button
         onClick={() => {
           ui.setMenu("rooms");
-          ui.closeMenu("admin");
+          ui.closeMenu("main");
         }}
       >
         Switch menus
@@ -51,9 +57,52 @@ function Page() {
 }
 
 describe("reload UI state", () => {
+  it.each(["tools=admin", "menu=admin"])(
+    "restores persistent admin tools from %s independently of menus, dialogs and navigation",
+    async (flag) => {
+      render(
+        <MemoryRouter initialEntries={[`/?${flag}`]}>
+          <Page />
+        </MemoryRouter>,
+      );
+      expect(screen.getByLabelText("Admin tools")).toHaveTextContent("open");
+      await waitFor(() =>
+        expect(screen.getByLabelText("Address")).toHaveTextContent(
+          "/?tools=admin",
+        ),
+      );
+      fireEvent.click(screen.getByText("Switch menus"));
+      await waitFor(() =>
+        expect(screen.getByLabelText("Address")).toHaveTextContent(
+          "menu=rooms",
+        ),
+      );
+      expect(screen.getByLabelText("Admin tools")).toHaveTextContent("open");
+      fireEvent.click(screen.getByText("Profile"));
+      await waitFor(() =>
+        expect(screen.getByLabelText("Address")).toHaveTextContent(
+          "dialog=profile",
+        ),
+      );
+      expect(screen.getByLabelText("Admin tools")).toHaveTextContent("open");
+      fireEvent.click(screen.getByText("About"));
+      await waitFor(() =>
+        expect(screen.getByLabelText("Address")).toHaveTextContent(
+          "/about?tools=admin",
+        ),
+      );
+      expect(screen.getByLabelText("Dialog")).toHaveTextContent("closed");
+      fireEvent.click(screen.getByText("Toggle tools"));
+      await waitFor(() =>
+        expect(screen.getByLabelText("Address")).toHaveTextContent(/^\/about$/),
+      );
+      expect(screen.getByLabelText("Admin tools")).toHaveTextContent("closed");
+    },
+  );
+
   it("does not let a closing menu clear a newly opened menu", async () => {
     render(
-      <MemoryRouter initialEntries={["/?menu=admin"]}>
+      <MemoryRouter initialEntries={["/?menu=main"]}>
         <Page />
       </MemoryRouter>,
     );

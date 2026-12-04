@@ -1,0 +1,199 @@
+import { Portal } from "@headlessui/react";
+import { FlaskConical, GripHorizontal, X } from "lucide-react";
+import {
+  Fragment,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useTranslation } from "react-i18next";
+
+type Position = { x: number; y: number };
+
+function constrain(panel: HTMLDivElement, next: Position): Position {
+  const root = document.documentElement;
+  const bounds = panel.getBoundingClientRect();
+  const header =
+    Number.parseFloat(
+      getComputedStyle(root).getPropertyValue("--header-height"),
+    ) || 56;
+  return {
+    x: Math.max(8, Math.min(next.x, root.clientWidth - bounds.width - 8)),
+    y: Math.max(
+      header + 8,
+      Math.min(next.y, root.clientHeight - bounds.height - 8),
+    ),
+  };
+}
+
+export function AdminToolsPanel({
+  open,
+  onToggle,
+  withinDialog = false,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  withinDialog?: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const handle = useRef<HTMLButtonElement>(null);
+  const keyboardOpen = useRef(false);
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const drag = useRef<{
+    pointer: number;
+    start: Position;
+    origin: Position;
+  } | null>(null);
+  const [position, setPosition] = useState<Position | null>(null);
+  const Container = withinDialog ? Portal : Fragment;
+
+  useLayoutEffect(() => {
+    if (!open || !panel) return;
+    const fit = () => {
+      const bounds = panel.getBoundingClientRect();
+      const next = constrain(panel, { x: bounds.left, y: bounds.top });
+      setPosition((previous) =>
+        previous?.x === next.x && previous.y === next.y ? previous : next,
+      );
+    };
+    fit();
+    if (keyboardOpen.current) {
+      handle.current?.focus({ preventScroll: true });
+      keyboardOpen.current = false;
+    }
+    const observer = new ResizeObserver(fit);
+    observer.observe(panel);
+    observer.observe(document.documentElement);
+    window.addEventListener("resize", fit);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", fit);
+      drag.current = null;
+    };
+  }, [open, panel]);
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        aria-label={t("admin.open")}
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        onClick={(event) => {
+          keyboardOpen.current = !open && event.detail === 0;
+          onToggle();
+        }}
+        className="control-icon button-outline size-9 aria-expanded:bg-neutral-700"
+      >
+        <FlaskConical aria-hidden="true" className="size-5" />
+      </button>
+      {open && (
+        <Container>
+          <div
+            ref={setPanel}
+            id={id}
+            role="region"
+            aria-label={t("admin.open")}
+            className="glass-surface glass-menu fixed z-30 flex w-md max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))] flex-col overflow-hidden rounded-lg [color-scheme:dark]"
+            style={{
+              top: position?.y ?? "calc(var(--header-height,3.5rem) + 0.5rem)",
+              left: position?.x,
+              right: position ? undefined : "var(--page-gutter,1rem)",
+              maxHeight:
+                "max(0px, calc(100dvh - var(--header-height,3.5rem) - 1rem))",
+            }}
+          >
+            <div className="relative z-10 flex shrink-0 items-center border-b border-neutral-700">
+              <button
+                ref={handle}
+                type="button"
+                aria-label={t("admin.move")}
+                aria-describedby={`${id}-instructions`}
+                className="flex min-h-11 min-w-0 flex-1 touch-none cursor-grab items-center gap-2 px-3 py-2 text-left text-sm font-semibold select-none active:cursor-grabbing"
+                onPointerDown={(event) => {
+                  if (!event.isPrimary || event.button !== 0) return;
+                  const bounds = panel?.getBoundingClientRect();
+                  if (!bounds) return;
+                  drag.current = {
+                    pointer: event.pointerId,
+                    start: { x: event.clientX, y: event.clientY },
+                    origin: { x: bounds.left, y: bounds.top },
+                  };
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                onPointerMove={(event) => {
+                  const current = drag.current;
+                  if (!current || !panel || event.pointerId !== current.pointer)
+                    return;
+                  setPosition(
+                    constrain(panel, {
+                      x: current.origin.x + event.clientX - current.start.x,
+                      y: current.origin.y + event.clientY - current.start.y,
+                    }),
+                  );
+                }}
+                onPointerUp={(event) => {
+                  if (drag.current?.pointer !== event.pointerId) return;
+                  drag.current = null;
+                  event.currentTarget.releasePointerCapture(event.pointerId);
+                }}
+                onLostPointerCapture={() => {
+                  drag.current = null;
+                }}
+                onKeyDown={(event) => {
+                  const steps: Record<string, Position> = {
+                    ArrowLeft: { x: -1, y: 0 },
+                    ArrowRight: { x: 1, y: 0 },
+                    ArrowUp: { x: 0, y: -1 },
+                    ArrowDown: { x: 0, y: 1 },
+                  };
+                  const step = steps[event.key];
+                  const bounds = panel?.getBoundingClientRect();
+                  if (!step || !bounds || !panel) return;
+                  event.preventDefault();
+                  const distance = event.shiftKey ? 40 : 10;
+                  setPosition(
+                    constrain(panel, {
+                      x: bounds.left + step.x * distance,
+                      y: bounds.top + step.y * distance,
+                    }),
+                  );
+                }}
+              >
+                <GripHorizontal
+                  aria-hidden="true"
+                  className="size-5 shrink-0 text-neutral-400"
+                />
+                {t("admin.open")}
+              </button>
+              <button
+                type="button"
+                aria-label={t("room.closePanel")}
+                className="control-icon button-outline m-2 size-8 shrink-0"
+                onClick={() => {
+                  trigger.current?.focus({ preventScroll: true });
+                  onToggle();
+                }}
+              >
+                <X aria-hidden="true" className="size-4" />
+              </button>
+            </div>
+            <p id={`${id}-instructions`} className="sr-only">
+              {t("admin.moveHint")}
+            </p>
+            <div className="relative z-10 min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2">
+              {children}
+            </div>
+          </div>
+        </Container>
+      )}
+    </>
+  );
+}

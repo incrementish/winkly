@@ -86,6 +86,24 @@ async function newGuest(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
+async function openAdminTools(page: Page) {
+  const toggle = page.getByRole("button", { name: "Admin tools", exact: true });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true")
+    await toggle.click();
+  const panel = page.getByRole("region", { name: "Admin tools", exact: true });
+  for (const section of await panel.locator("details").all()) {
+    if (
+      await section.evaluate(
+        (element) =>
+          !element.hasAttribute("open") &&
+          !element.parentElement?.closest("details"),
+      )
+    )
+      await section.locator("summary").first().click();
+  }
+  return panel;
+}
+
 function trackPollingConnection(page: Page) {
   let url: string | undefined;
   page.on("request", (request) => {
@@ -3770,16 +3788,13 @@ for (const viewport of [
       await page.getByLabel("Password", { exact: true }).fill(password);
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
       const tools = page.getByRole("button", { name: "Admin tools" });
-      await tools.click();
+      const panel = await openAdminTools(page);
       for (const name of ["Add a person", "Add a person", "Fill the room"]) {
-        await page.getByRole("menuitem", { name }).click();
-        await expect(page.getByRole("menu")).toBeVisible();
+        await panel.getByRole("button", { name }).click();
+        await expect(panel).toBeVisible();
       }
-      await page
-        .getByRole("heading", { name: "Public rooms" })
-        .click({ position: { x: 1, y: 1 } });
-      await expect(page.getByRole("menu")).toHaveCount(0);
-      await tools.click();
+      await page.getByRole("banner").click({ position: { x: 1, y: 1 } });
+      await expect(panel).toBeVisible();
       await page
         .getByRole("checkbox", { name: "Queue when rooms are full" })
         .check();
@@ -3793,7 +3808,7 @@ for (const viewport of [
         path: test.info().outputPath(`admin-queue-tools-${viewport.width}.png`),
         animations: "disabled",
       });
-      await page.keyboard.press("Escape");
+      await tools.click();
       await page.getByRole("button", { name: "Join Test lab" }).click();
       const dialog = page.getByRole("dialog", { name: "Queue for Test lab" });
       await expect(dialog.getByRole("status")).toContainText("Position 4");
@@ -3812,18 +3827,18 @@ for (const viewport of [
         animations: "disabled",
       });
       const queueTools = dialog.getByRole("button", { name: "Admin tools" });
-      await queueTools.click();
-      const advance = dialog.getByRole("menuitem", { name: "Advance queue" });
+      await openAdminTools(page);
+      const advance = panel.getByRole("button", { name: "Advance queue" });
       await advance.click();
       await expect(dialog.getByRole("status")).toContainText("Position 3");
-      await expect(dialog.getByRole("menu")).toBeVisible();
-      await page.keyboard.press("Escape");
-      await expect(dialog.getByRole("menu")).toHaveCount(0);
+      await expect(panel).toBeVisible();
+      await queueTools.click();
+      await expect(panel).toHaveCount(0);
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await page.getByRole("button", { name: "Join Test lab" }).click();
       await expect(dialog.getByRole("status")).toContainText("Position 4");
-      await queueTools.click();
+      await openAdminTools(page);
       for (const position of [3, 2, 1]) {
         await advance.click();
         await expect(dialog.getByRole("status")).toContainText(
@@ -3833,13 +3848,12 @@ for (const viewport of [
       await advance.click();
       await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
       await expect(dialog).toHaveCount(0);
-      await tools.click();
+      await openAdminTools(page);
       await page
         .getByRole("checkbox", { name: "Queue when rooms are full" })
         .uncheck();
-      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "Fill the room" }).click();
       await tools.click();
-      await page.getByRole("menuitem", { name: "Fill the room" }).click();
       await leaveRoom(page);
       await page.getByRole("button", { name: "Join Test lab" }).click();
       await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
@@ -3875,14 +3889,14 @@ test("the Test lab crowd previews private and room typing counts", async ({
     await page.getByRole("button", { name: "Join Test lab" }).click();
     await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
     const tools = page.getByRole("button", { name: "Admin tools" });
-    await tools.click();
+    const panel = await openAdminTools(page);
     const roomLimit = page.getByRole("spinbutton", { name: "Room limit" });
     if ((await roomLimit.inputValue()) !== "20") {
       await roomLimit.fill("20");
       await page.getByRole("button", { name: "Save room limit" }).click();
     }
     await page
-      .getByRole("menuitem", { name: "Fill the room", exact: true })
+      .getByRole("button", { name: "Fill the room", exact: true })
       .click();
     const preview = page.getByRole("button", {
       name: "Simulate typing",
@@ -3893,28 +3907,25 @@ test("the Test lab crowd previews private and room typing counts", async ({
       page.getByRole("button", { name: "Stop simulated typing" }),
     ).toHaveCount(0);
     await preview.click();
-    await page.keyboard.press("Escape");
+    await tools.click();
     await expect(
       page.getByRole("status", { name: "Typing activity" }),
     ).toHaveText(/^.+ and 3 others are typing$/);
-    await tools.click();
+    await openAdminTools(page);
     await page
-      .getByRole("menuitem", { name: "Remove everybody", exact: true })
+      .getByRole("button", { name: "Remove everybody", exact: true })
       .click();
     await expect(preview).toBeDisabled();
-    await page
-      .getByRole("textbox", { name: "Number of people (1–20)" })
-      .fill("19");
-    await page.getByRole("button", { name: "Start the crowd" }).click();
-    await expect(page.getByRole("menu")).toContainText("19 of 19", {
+    await page.getByRole("textbox", { name: "People to add" }).fill("19");
+    await page.getByRole("button", { name: "Add people" }).click();
+    await expect(panel).toContainText("19 of 19", {
       timeout: 15_000,
     });
-    await page.getByRole("menuitem", { name: "Pause", exact: true }).click();
+    await page.getByRole("button", { name: "Pause", exact: true }).click();
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 800 });
-      if ((await tools.getAttribute("aria-expanded")) !== "true")
-        await tools.click();
-      await expect(page.getByRole("menu")).toBeVisible();
+      await openAdminTools(page);
+      await expect(panel).toBeVisible();
       await page.getByRole("spinbutton", { name: "Typing to you" }).fill("7");
       await page
         .getByRole("spinbutton", { name: "Typing to the room" })
@@ -3922,12 +3933,12 @@ test("the Test lab crowd previews private and room typing counts", async ({
       await page
         .getByRole("button", { name: "Simulate typing", exact: true })
         .click();
-      await expect(page.getByRole("menu")).toBeVisible();
+      await expect(panel).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath(`crowd-typing-controls-${width}.png`),
         animations: "disabled",
       });
-      await page.keyboard.press("Escape");
+      await tools.click();
       const activity = page.getByRole("status", { name: "Typing activity" });
       await expect(activity).toHaveText(/and 12 others are typing$/);
       await expect(
@@ -3942,7 +3953,7 @@ test("the Test lab crowd previews private and room typing counts", async ({
         path: testInfo.outputPath(`crowd-typing-${width}.png`),
         animations: "disabled",
       });
-      await tools.click();
+      await openAdminTools(page);
       await page.getByRole("spinbutton", { name: "Typing to you" }).fill("0");
       await page
         .getByRole("spinbutton", { name: "Typing to the room" })
@@ -3950,7 +3961,7 @@ test("the Test lab crowd previews private and room typing counts", async ({
       await page
         .getByRole("button", { name: "Simulate typing", exact: true })
         .click();
-      await page.keyboard.press("Escape");
+      await tools.click();
       await expect(activity).toHaveText(/are typing$/);
       await expect(activity).not.toContainText("others");
       const stableNames = await activity.innerText();
@@ -3980,7 +3991,7 @@ test("the Test lab crowd previews private and room typing counts", async ({
     await page
       .getByRole("button", { name: "Simulate typing", exact: true })
       .click();
-    await page.keyboard.press("Escape");
+    await tools.click();
     await expect(
       page.getByRole("status", { name: "Typing activity" }),
     ).toHaveText(/and 12 others are typing$/);
@@ -3993,9 +4004,7 @@ test("the Test lab crowd previews private and room typing counts", async ({
     await expect(
       page.getByRole("button", { name: "Stop simulated typing" }),
     ).toHaveCount(0);
-    await page
-      .getByRole("menuitem", { name: "Stop and send them away" })
-      .click();
+    await page.getByRole("button", { name: "Stop and send them away" }).click();
   } finally {
     await payload.remove("admins", accountId);
   }

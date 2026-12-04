@@ -41,6 +41,7 @@ export interface CrowdHost {
   fakes: Map<string, FakeMember[]>;
   // How many more people the room has room for.
   seatsLeft: (slug: string) => Promise<number>;
+  withRoomLock: <T>(slug: string, task: () => Promise<T>) => Promise<T>;
   say: (slug: string, who: FakeMember, text: string) => Promise<void>;
   typing: (slug: string, who: FakeMember, active: boolean) => void;
   react: (
@@ -53,7 +54,6 @@ export interface CrowdHost {
   joined: (slug: string, who: FakeMember) => Promise<void>;
   left: (slug: string, who: FakeMember) => Promise<void>;
   changed: (slug: string, state: CrowdState) => void;
-  updated: (slug: string) => Promise<void>;
 }
 
 // How often each kind of person writes (mean seconds between messages) and how likely they are to react to what they read.
@@ -75,6 +75,7 @@ interface Bot {
 
 interface Run {
   target: number;
+  pending: FakeMember["role"][];
   paused: boolean;
   filling: boolean;
   bots: Map<string, Bot>;
@@ -255,12 +256,12 @@ export function createCrowd(
     });
   }
 
-  async function addBot(slug: string, run: Run) {
+  async function addBot(slug: string, run: Run, role: FakeMember["role"]) {
     const taken = new Set(
       (host.fakes.get(slug) ?? []).map((who) => who.nickname.toLowerCase()),
     );
     const bot: Bot = {
-      who: makeMember(taken, roles.get(slug) ?? "guest"),
+      who: makeMember(taken, role),
       persona: makePersona(),
       timers: new Set(),
     };
@@ -305,10 +306,16 @@ export function createCrowd(
     run.filling = true;
 
     try {
-      while (runs.get(slug) === run && run.bots.size < run.target) {
-        if ((await host.seatsLeft(slug)) <= 0) break;
-
-        await addBot(slug, run);
+      while (runs.get(slug) === run && run.pending.length > 0) {
+        const added = await host.withRoomLock(slug, async () => {
+          const seats = await host.seatsLeft(slug);
+          if (runs.get(slug) !== run || seats <= 0) return false;
+          const role = run.pending.shift();
+          if (!role) return false;
+          await addBot(slug, run, role);
+          return true;
+        });
+        if (!added) break;
 
         if (rampMs > 0) {
           await new Promise<void>((resolve) =>
@@ -334,13 +341,53 @@ export function createCrowd(
     }
   }
 
+  function runFor(slug: string): Run {
+    const run = runs.get(slug) ?? {
+      target: 0,
+      pending: [],
+      paused: false,
+      filling: false,
+      bots: new Map<string, Bot>(),
+      recent: [],
+    };
+    runs.set(slug, run);
+    return run;
+  }
+
+  function setTarget(slug: string, run: Run, people: number) {
+    run.target = people;
+    const pending = Math.max(0, people - run.bots.size);
+    run.pending = run.pending.slice(0, pending);
+    while (run.pending.length < pending)
+      run.pending.push(roles.get(slug) ?? "guest");
+  }
+
   return {
     state: stateOf,
-    async setRole(slug: string, role: FakeMember["role"]): Promise<void> {
+    setRole(slug: string, role: FakeMember["role"]): void {
       roles.set(slug, role);
-      for (const person of host.fakes.get(slug) ?? []) person.role = role;
       announce(slug);
-      await host.updated(slug);
+    },
+
+    async add(
+      slug: string,
+      people: number,
+      role: FakeMember["role"],
+    ): Promise<string | void> {
+      return host.withRoomLock(slug, async () => {
+        const current = runs.get(slug);
+        const pending = current?.pending.length ?? 0;
+        const reserved = (current?.bots.size ?? 0) + pending;
+        if (reserved + people > MAX_CROWD) return "invalid_people";
+        if (people > (await host.seatsLeft(slug)) - pending) return "room_full";
+
+        const run = runFor(slug);
+        roles.set(slug, role);
+        run.pending.push(...Array<FakeMember["role"]>(people).fill(role));
+        run.target = run.bots.size + run.pending.length;
+        announce(slug);
+        fillInBackground(slug, run);
+      });
     },
 
     // Starts the crowd, or changes how many it should be and carries on if it was paused.
@@ -349,15 +396,8 @@ export function createCrowd(
         return "room_full";
       }
 
-      const run = runs.get(slug) ?? {
-        target: people,
-        paused: false,
-        filling: false,
-        bots: new Map<string, Bot>(),
-        recent: [],
-      };
-
-      run.target = people;
+      const run = runFor(slug);
+      setTarget(slug, run, people);
       run.paused = false;
       runs.set(slug, run);
       announce(slug);
@@ -371,7 +411,7 @@ export function createCrowd(
 
       if (!run) return "not_running";
 
-      run.target = people;
+      setTarget(slug, run, people);
       announce(slug);
       await trim(slug, run);
       fillInBackground(slug, run);
@@ -440,6 +480,7 @@ export function createCrowd(
       if (!run?.bots.has(guestId)) return;
 
       forget(slug, run, guestId);
+      run.target = run.bots.size + run.pending.length;
       announce(slug);
     },
 

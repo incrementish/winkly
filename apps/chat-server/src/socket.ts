@@ -594,7 +594,7 @@ export function createSocketServer(
         announceFake(slug, "joined", who);
         await emitPresence(slug);
       },
-      updated: emitPresence,
+      withRoomLock,
       left: async (slug, who) => {
         if (
           crowdTyping
@@ -1880,8 +1880,9 @@ export function createSocketServer(
     // How many more people the room has room for; a room with no limit takes five at a time.
     async function freeSeats(slug: string): Promise<number> {
       const seats = await seatsLeft(slug);
-
-      return Number.isFinite(seats) ? seats : 5;
+      const state = crowd.state(slug);
+      const pending = Math.max(0, state.target - state.people);
+      return Number.isFinite(seats) ? Math.max(0, seats - pending) : 5;
     }
 
     async function addFake(
@@ -1907,20 +1908,29 @@ export function createSocketServer(
       await emitPresence(slug);
     }
 
-    adminTool("admin:fake:add", (slug, payload) => {
-      const role =
-        (payload as { role?: unknown } | null)?.role ?? crowd.state(slug).role;
-      if (role !== "guest" && role !== "member") return "invalid_role";
-      return addFake(slug, 1, role);
-    });
+    adminTool("admin:fake:add", (slug, payload) =>
+      withRoomLock(slug, async () => {
+        const role =
+          (payload as { role?: unknown } | null)?.role ??
+          crowd.state(slug).role;
+        if (role !== "guest" && role !== "member") return "invalid_role";
+        return addFake(slug, 1, role);
+      }),
+    );
 
-    adminTool("admin:fake:fill", async (slug) => {
-      const seats = await freeSeats(slug);
+    adminTool("admin:fake:fill", (slug, payload) =>
+      withRoomLock(slug, async () => {
+        const role =
+          (payload as { role?: unknown } | null)?.role ??
+          crowd.state(slug).role;
+        if (role !== "guest" && role !== "member") return "invalid_role";
+        const seats = await freeSeats(slug);
 
-      if (seats <= 0) return "room_full";
+        if (seats <= 0) return "room_full";
 
-      return addFake(slug, seats, crowd.state(slug).role);
-    });
+        return addFake(slug, seats, role);
+      }),
+    );
 
     adminTool("admin:fake:remove", async (slug) => {
       const made = fakeMembers.get(slug) ?? [];
@@ -1940,12 +1950,14 @@ export function createSocketServer(
       await emitPresence(slug);
     });
 
-    adminTool("admin:fake:clear", async (slug) => {
-      stopCrowdTyping(slug);
-      await crowd.stop(slug);
-      fakeMembers.delete(slug);
-      await emitPresence(slug);
-    });
+    adminTool("admin:fake:clear", (slug) =>
+      withRoomLock(slug, async () => {
+        stopCrowdTyping(slug);
+        await crowd.stop(slug);
+        fakeMembers.delete(slug);
+        await emitPresence(slug);
+      }),
+    );
 
     // A crowd takes no more than the room holds.
     const peopleOf = (slug: string, payload: unknown) => {
@@ -1966,16 +1978,31 @@ export function createSocketServer(
       return crowd.setRole(slug, role);
     });
 
+    adminTool("admin:crowd:add", (slug, payload) => {
+      const people = peopleOf(slug, payload);
+      if (
+        !people ||
+        typeof (payload as { people?: unknown } | null)?.people !== "number"
+      )
+        return "invalid_people";
+      const role = (payload as { role?: unknown } | null)?.role;
+      if (role !== "guest" && role !== "member") return "invalid_role";
+      return crowd.add(slug, people, role);
+    });
     adminTool("admin:crowd:start", (slug, payload) => {
       const people = peopleOf(slug, payload);
 
-      return people ? crowd.start(slug, people) : "invalid_people";
+      return people
+        ? withRoomLock(slug, () => crowd.start(slug, people))
+        : "invalid_people";
     });
 
     adminTool("admin:crowd:people", (slug, payload) => {
       const people = peopleOf(slug, payload);
 
-      return people ? crowd.setPeople(slug, people) : "invalid_people";
+      return people
+        ? withRoomLock(slug, () => crowd.setPeople(slug, people))
+        : "invalid_people";
     });
 
     adminTool("admin:crowd:typing", (slug, payload) => {
@@ -2021,10 +2048,12 @@ export function createSocketServer(
       return crowd.pause(slug);
     });
     adminTool("admin:crowd:resume", (slug) => crowd.resume(slug));
-    adminTool("admin:crowd:stop", (slug) => {
-      stopCrowdTyping(slug);
-      return crowd.stop(slug);
-    });
+    adminTool("admin:crowd:stop", (slug) =>
+      withRoomLock(slug, async () => {
+        stopCrowdTyping(slug);
+        return crowd.stop(slug);
+      }),
+    );
 
     socket.on("admin:kick", async (payload: unknown, ack?: Ack) => {
       const reply = ackOf(ack);

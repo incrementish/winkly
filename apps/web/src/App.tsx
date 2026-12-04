@@ -255,10 +255,11 @@ export function App({
         reloadUi.menu === "people") &&
         !chat.roomSlug) ||
       (reloadUi.menu === "search" && chat.direct.active) ||
-      (reloadUi.menu === "people" && chat.direct.active) ||
-      (reloadUi.menu === "admin" && !chat.session?.admin)
+      (reloadUi.menu === "people" && chat.direct.active)
     )
       reloadUi.setMenu(null);
+    if (reloadUi.adminTools && !chat.session?.admin)
+      reloadUi.setAdminTools(false);
   }, [
     settled,
     chat.session,
@@ -1094,6 +1095,9 @@ export function App({
   const adminTools = chat.session?.admin ? (
     <Suspense fallback={null}>
       <AdminMenu
+        open={reloadUi.adminTools}
+        onToggle={() => reloadUi.setAdminTools(!reloadUi.adminTools)}
+        withinDialog={Boolean(chat.queue)}
         room={testRoom}
         queueTest={chat.session.queueTest ?? { enabled: false, ahead: 0 }}
         crowd={chat.crowd?.roomSlug === testRoom?.slug ? chat.crowd : null}

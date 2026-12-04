@@ -144,6 +144,8 @@
   },
   "admin": {
     "open": "Admin-værktøjer",
+    "move": "Flyt admin-værktøjer",
+    "moveHint": "Træk i denne overskrift for at flytte panelet, eller brug piletasterne, mens den har fokus.",
     "members": {
       "menu": "Test af profil og indbakke",
       "enabled": "Simuler medlemsprofiler",
@@ -217,6 +219,9 @@
       },
       "title": "Menneskemængde",
       "accountType": "Simuleret kontotype",
+      "accountTypeHint": "Kontotypen bruges kun til personer, du tilføjer.",
+      "add": "Tilføj personer",
+      "available": "Ledige pladser: {count}",
       "guests": "Gæster",
       "members": "Medlemmer",
       "count": "{people} af {target}",
@@ -227,7 +232,7 @@
       "pause": "Pause",
       "resume": "Fortsæt",
       "stop": "Stop og send dem væk",
-      "amount": "Antal personer (1–{max})",
+      "amount": "Personer, der skal tilføjes",
       "set": "Skift"
     },
     "people": "Personer",

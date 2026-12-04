@@ -337,7 +337,7 @@ export function MemberFeaturesProvider({
                 target === ownId ||
                 (simulation
                   ? (simulationActive || simulationFavoritesOnly) &&
-                    simulation.targetFor(target) !== null
+                    simulation.isMember(target)
                   : target.startsWith("m-")),
             }
           : null

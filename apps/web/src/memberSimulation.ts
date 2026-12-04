@@ -445,6 +445,12 @@ export function createMemberSimulation(self: Member, bio: string) {
         : (peers.get(target)?.id ??
           [...peers.values()].find((peer) => peer.id === target)?.id ??
           null),
+    isMember: (target: string) =>
+      [...peers.values()].some(
+        (peer) =>
+          (peer.person.guestId === target || peer.id === target) &&
+          peer.person.role === "member",
+      ),
     setPeople: (people: Member[]) => {
       let updated = false;
       const currentOwner = people.find(
