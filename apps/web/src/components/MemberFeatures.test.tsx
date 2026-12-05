@@ -513,8 +513,8 @@ describe("member overlays", () => {
       await screen.findByRole("button", { name: "Actions for Guest" }),
     );
     expect(
-      screen.queryByRole("menuitem", { name: "Add to favorites" }),
-    ).toBeNull();
+      screen.getByRole("menuitem", { name: "Add to favorites" }),
+    ).toBeVisible();
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

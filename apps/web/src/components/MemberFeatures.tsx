@@ -81,6 +81,7 @@ type Features = {
   simulation: MemberSimulation | null;
   simulationActive: boolean;
   simulationFavoritesOnly: boolean;
+  guestMode: boolean;
   toggleSimulation?: () => void;
   ownProfile: ReactNode;
   profileEditor: ReactNode;
@@ -93,6 +94,8 @@ export const useMemberFeatures = () => useContext(Context);
 const subscribeNone = () => () => {};
 const zero = () => 0;
 const OWN_PROFILE: View = { kind: "profile", target: "self" };
+const GUEST_ID =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
 export function MemberFeaturesProvider({
   token,
@@ -103,6 +106,7 @@ export function MemberFeaturesProvider({
   onOpenOverlay,
   ownId,
   inRoom = false,
+  guest = false,
   children,
 }: {
   token: string | null;
@@ -113,6 +117,8 @@ export function MemberFeaturesProvider({
   onOpenOverlay?: () => void;
   ownId?: string;
   inRoom?: boolean;
+  // The token stands in for a guest, whose conversations last only as long as the session.
+  guest?: boolean;
   children: ReactNode;
 }) {
   const revision = useSyncExternalStore(
@@ -301,6 +307,7 @@ export function MemberFeaturesProvider({
               simulation,
               simulationActive,
               simulationFavoritesOnly,
+              guestMode: guest && !simulation,
               ownProfile: (
                 <MemberOverlayContent
                   key={resetVersion}
@@ -342,7 +349,7 @@ export function MemberFeaturesProvider({
                 (simulation
                   ? (simulationActive || simulationFavoritesOnly) &&
                     simulation.isMember(target)
-                  : target.startsWith("m-")),
+                  : target.startsWith("m-") || GUEST_ID.test(target)),
             }
           : null
       }

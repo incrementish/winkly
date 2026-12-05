@@ -25,12 +25,6 @@ export const MEMBER_SCENARIOS = [
   "expire",
 ] as const;
 export type MemberScenario = (typeof MEMBER_SCENARIOS)[number];
-// A guest has direct messages, not member messages, so blocking is all that can be tried on one.
-export const GUEST_SCENARIOS = [
-  "block",
-  "unblock",
-] as const satisfies readonly MemberScenario[];
-
 type Contact = {
   state: "pending" | "accepted" | "declined";
   incoming: boolean;
@@ -99,7 +93,7 @@ export function createMemberSimulation(self: Member, bio: string) {
     owner: !peer,
     blocked: peer?.blocked ?? false,
     favorite: peer?.favorite ?? false,
-    favoritable: peer?.person.role === "member",
+    favoritable: Boolean(peer),
     canReopen: Boolean(
       peer &&
       visible(peer) &&
@@ -360,7 +354,6 @@ export function createMemberSimulation(self: Member, bio: string) {
       case "favorite":
       case "unfavorite": {
         const peer = peerFor(command.target);
-        if (peer.person.role !== "member") throw unavailable();
         peer.favorite = command.action === "favorite";
         break;
       }
@@ -490,9 +483,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       [...peers.values()].find((peer) => peer.id === target)?.person,
     isMember: (target: string) =>
       [...peers.values()].some(
-        (peer) =>
-          (peer.person.guestId === target || peer.id === target) &&
-          peer.person.role === "member",
+        (peer) => peer.person.guestId === target || peer.id === target,
       ),
     setPeople: (people: Member[], remembered: Member[] = []) => {
       let updated = false;
@@ -521,7 +512,6 @@ export function createMemberSimulation(self: Member, bio: string) {
           if (previous) {
             if (JSON.stringify(previous.person) !== JSON.stringify(person)) {
               previous.person = { ...person };
-              if (person.role !== "member") previous.favorite = false;
               updated = true;
             }
           } else {

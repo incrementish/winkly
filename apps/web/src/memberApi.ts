@@ -18,7 +18,10 @@ export async function memberAction(
   const response = await fetch(`${CHAT_SERVER_URL}/members`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${token}`,
+      // A guest has no token: what stands in for it is their id and resume secret, as "guest:<id>.<secret>".
+      Authorization: token.startsWith("guest:")
+        ? `Guest ${token.slice(6)}`
+        : `Bearer ${token}`,
       "Content-Type": "application/json",
     },
     body: JSON.stringify(command),

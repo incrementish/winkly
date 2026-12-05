@@ -14,6 +14,15 @@ import { log } from "./log.js";
 import { memberIdOfTag } from "./members.js";
 import { isReactionEmoji } from "./reactions.js";
 import { verifyToken } from "./tokens.js";
+import { redis } from "./redis.js";
+import { verifyResume } from "./resume.js";
+import {
+  ContactError,
+  guestContactAction,
+  mergeBlocked,
+  mergeInbox,
+  type ContactDirectory,
+} from "./guestContacts.js";
 
 export async function requestMemberAction(
   command: MemberCommand,
@@ -90,12 +99,110 @@ function publicReply(reply: MemberReply): MemberReply {
   }
 }
 
-export function createMemberFeaturesRouter(secret: string) {
+export interface GuestSnapshot {
+  nickname: string;
+  avatar: string;
+  picture: string | null;
+  age: number | null;
+}
+
+// Somebody connected as a guest, as they are shown now; undefined when they are not connected.
+export type GuestLookup = (
+  guestId: string,
+) => Promise<GuestSnapshot | undefined>;
+
+const snapshotKey = (guestId: string) => `chatter:gc:p:${guestId}`;
+const SNAPSHOT_TTL_SECONDS = 2 * 24 * 60 * 60;
+
+// A guest who has gone is still shown as they were, for the conversations they had.
+export function createContactDirectory(lookup?: GuestLookup): ContactDirectory {
+  return {
+    async party(id) {
+      if (id.startsWith("m-")) {
+        const memberId = await memberIdOfTag(id);
+        if (!memberId) return undefined;
+        const { profile } = await requestMemberAction(
+          { action: "profile", target: memberId },
+          memberId,
+        ).then((reply) => {
+          if (reply.kind !== "profile") throw new Error("Unexpected reply");
+          return reply;
+        });
+        return {
+          nickname: profile.nickname,
+          avatar: profile.avatar,
+          picture: profile.picture,
+          age: profile.age,
+          bio: profile.bio,
+          interests: profile.interests,
+          languages: profile.languages,
+          cityRegion: profile.cityRegion,
+        };
+      }
+      const live = await lookup?.(id);
+      if (live) {
+        await redis.set(
+          snapshotKey(id),
+          JSON.stringify(live),
+          "EX",
+          SNAPSHOT_TTL_SECONDS,
+        );
+      }
+      const known =
+        live ??
+        (await redis
+          .get(snapshotKey(id))
+          .then((raw) =>
+            raw ? (JSON.parse(raw) as GuestSnapshot) : undefined,
+          ));
+      return known
+        ? {
+            nickname: known.nickname,
+            avatar: known.avatar,
+            picture: known.picture,
+            age: known.age,
+            bio: "",
+            interests: [],
+            languages: [],
+            cityRegion: "",
+          }
+        : undefined;
+    },
+  };
+}
+
+const GUEST_ID =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+export function createMemberFeaturesRouter(
+  secret: string,
+  options: { guests?: GuestLookup } = {},
+) {
   const router = express.Router();
+  const directory = createContactDirectory(options.guests);
   router.post(
     "/members",
-    (req, res, next) => {
+    async (req, res, next) => {
       const header = req.get("authorization") ?? "";
+      if (header.startsWith("Guest ")) {
+        const separator = header.indexOf(".");
+        const guestId = header.slice(6, separator);
+        const guestSecret = header.slice(separator + 1);
+        try {
+          if (
+            separator > 0 &&
+            GUEST_ID.test(guestId) &&
+            (await verifyResume(guestId, guestSecret))
+          ) {
+            res.locals.guestId = guestId;
+            return next();
+          }
+        } catch (error) {
+          log.error("Guest authentication failed", error);
+          return void res.status(503).json({ error: "unavailable" });
+        }
+        return void res.status(401).json({ error: "invalid_token" });
+      }
       const claims = header.startsWith("Bearer ")
         ? verifyToken(header.slice(7), { secret })
         : undefined;
@@ -111,6 +218,8 @@ export function createMemberFeaturesRouter(secret: string) {
       legacyHeaders: false,
       message: { error: "member_message_limit" },
       keyGenerator: (_req, res) => {
+        const guest: unknown = res.locals.guestId;
+        if (typeof guest === "string") return `guest:${guest}`;
         const actor: unknown = res.locals.memberId;
         if (typeof actor !== "number")
           throw new Error("Missing authenticated member identity");
@@ -119,8 +228,9 @@ export function createMemberFeaturesRouter(secret: string) {
     }),
     express.json({ limit: "16kb" }),
     async (req, res) => {
+      const guest: unknown = res.locals.guestId;
       const actor: unknown = res.locals.memberId;
-      if (typeof actor !== "number")
+      if (typeof guest !== "string" && typeof actor !== "number")
         return void res.status(401).json({ error: "invalid_token" });
       const parsed = memberCommandSchema.safeParse(req.body);
       if (!parsed.success || parsed.data.action === "prune")
@@ -132,12 +242,33 @@ export function createMemberFeaturesRouter(secret: string) {
         if (command.action === "send" || command.action === "introduction") {
           if (!req.ip) throw new Error("Missing member request address");
           const bans = await Promise.all([
-            isBanned(hashMember(actor)),
+            typeof actor === "number"
+              ? isBanned(hashMember(actor))
+              : Promise.resolve(false),
             isBanned(hashIdentifier(req.ip)),
           ]);
           if (bans.some(Boolean))
             return void res.status(403).json({ error: "banned" });
         }
+        const inGuestStore = (value: string) =>
+          GUEST_ID.test(value) ||
+          (typeof guest === "string" && value.startsWith("m-"));
+        if (typeof guest === "string") {
+          // Keeps the guest's own profile, as other people see it, to hand to somebody after they have gone.
+          await directory.party(guest);
+          return void res.json(
+            await guestContactAction(guest, command, directory),
+          );
+        }
+        if (typeof actor !== "number") throw new Error("Missing identity");
+        if (
+          "target" in command &&
+          typeof command.target === "string" &&
+          inGuestStore(command.target)
+        )
+          return void res.json(
+            await guestContactAction(memberGuestId(actor), command, directory),
+          );
         if ("target" in command) {
           if (typeof command.target !== "string")
             return void res
@@ -151,9 +282,35 @@ export function createMemberFeaturesRouter(secret: string) {
             return void res.status(404).json({ error: "member_not_found" });
           command = { ...command, target };
         }
-        res.json(publicReply(await requestMemberAction(command, actor)));
+        const reply = publicReply(await requestMemberAction(command, actor));
+        // Conversations with guests are kept apart, so the lists and the count take them in.
+        if (
+          command.action === "inbox" ||
+          command.action === "blocked" ||
+          command.action === "unread"
+        ) {
+          const extra = await guestContactAction(
+            memberGuestId(actor),
+            command,
+            directory,
+          );
+          if (reply.kind === "inbox" && extra.kind === "inbox")
+            return void res.json(mergeInbox(reply, extra));
+          if (reply.kind === "blocked" && extra.kind === "blocked")
+            return void res.json(mergeBlocked(reply, extra));
+          if (reply.kind === "unread" && extra.kind === "unread")
+            return void res.json({
+              ...reply,
+              count: reply.count + extra.count,
+            });
+        }
+        res.json(reply);
       } catch (error) {
-        if (error instanceof MemberFeatureError && error.status < 500)
+        if (
+          (error instanceof MemberFeatureError ||
+            error instanceof ContactError) &&
+          error.status < 500
+        )
           return void res.status(error.status).json({ error: error.message });
         log.error("Member request failed", error);
         res.status(503).json({ error: "unavailable" });

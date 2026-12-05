@@ -6,7 +6,10 @@ import { z } from "zod";
 
 import { env } from "./env.js";
 import { createAccountsRouter } from "./accounts.js";
-import { createMemberFeaturesRouter } from "./memberFeatures.js";
+import {
+  createMemberFeaturesRouter,
+  type GuestLookup,
+} from "./memberFeatures.js";
 import { createDevOAuthRouter } from "./devOAuth.js";
 import { getCachedLegal } from "./legal.js";
 import { rememberModerator } from "./names.js";
@@ -54,6 +57,8 @@ export function createApp(
     authRateLimit?: { max: number; windowMs: number };
     // Called when an account has been deleted, so whatever is connected as it can be cut off.
     onAccountRemoved?: (userId: number) => unknown;
+    // Who a connected guest is shown as, for their private conversations.
+    guests?: GuestLookup;
   } = {},
 ): express.Express {
   const authTokenSecret = options.authTokenSecret ?? env.AUTH_TOKEN_SECRET;
@@ -191,7 +196,11 @@ export function createApp(
   );
 
   // Accounts: signing in with a provider, making the account, and the account's own data (see accounts.ts).
-  app.use(createMemberFeaturesRouter(authTokenSecret ?? ""));
+  app.use(
+    createMemberFeaturesRouter(authTokenSecret ?? "", {
+      guests: options.guests,
+    }),
+  );
   app.use(
     createAccountsRouter({
       authTokenSecret: authTokenSecret ?? "",

@@ -5,7 +5,6 @@ import {
   MEMBER_MESSAGE_LIMIT,
 } from "../../../../shared/memberProtocol.mjs";
 import {
-  GUEST_SCENARIOS,
   MEMBER_SCENARIOS,
   type MemberScenario,
   type MemberSimulation,
@@ -15,10 +14,8 @@ import { ErrorAlert } from "./ErrorAlert";
 
 export function MemberSimulationControls({
   simulation,
-  onGuestBlock,
 }: {
   simulation: MemberSimulation;
-  onGuestBlock?: (guestId: string, blocked: boolean) => void;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -26,23 +23,25 @@ export function MemberSimulationControls({
   const [scenario, setScenario] = useState<MemberScenario>(
     "receive-introduction",
   );
-  const [text, setText] = useState(t("admin.members.introductionText"));
+  // Until somebody edits it, the text suits the action.
+  const [typed, setTyped] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const people = simulation.here;
   const selected = people.some((person) => person.id === peer)
     ? peer
-    : (people.find((person) => person.favoritable)?.id ?? people[0]?.id ?? "");
-  // Guests have no private member messages, only direct messages, which they can block.
-  const guest = people.some(
-    (person) => person.id === selected && !person.favoritable,
-  );
-  const scenarios = guest ? GUEST_SCENARIOS : MEMBER_SCENARIOS;
-  const action = scenarios.find((value) => value === scenario) ?? scenarios[0];
+    : (people[0]?.id ?? "");
+  const action = scenario;
   const textScenario =
-    !guest &&
-    (scenario === "receive-introduction" || scenario === "receive-message");
+    action === "receive-introduction" || action === "receive-message";
+  const text =
+    typed ??
+    t(
+      action === "receive-message"
+        ? "admin.members.replyText"
+        : "admin.members.introductionText",
+    );
   const limit =
-    scenario === "receive-introduction"
+    action === "receive-introduction"
       ? MEMBER_INTRODUCTION_LIMIT
       : MEMBER_MESSAGE_LIMIT;
   return (
@@ -72,10 +71,7 @@ export function MemberSimulationControls({
           event.preventDefault();
           setError(null);
           try {
-            if (guest) {
-              const guestId = simulation.personFor(selected)?.guestId;
-              if (guestId) onGuestBlock?.(guestId, action === "block");
-            } else simulation.trigger(scenario, selected, text);
+            simulation.trigger(action, selected, text);
           } catch (failure) {
             setError(
               failure instanceof Error ? failure.message : "unavailable",
@@ -92,22 +88,16 @@ export function MemberSimulationControls({
             disabled={!people.length}
             onChange={(event) => {
               setPeer(event.target.value);
+              setTyped(null);
               setError(null);
             }}
           >
             {people.map((person) => (
               <option role="option" key={person.id} value={person.id}>
-                {person.favoritable
-                  ? person.nickname
-                  : t("admin.members.guest", { name: person.nickname })}
+                {person.nickname}
               </option>
             ))}
           </select>
-          {guest && (
-            <p className="text-xs text-neutral-400">
-              {t("admin.members.guestHint")}
-            </p>
-          )}
         </label>
         <label className="block space-y-1 text-sm">
           <span>{t("admin.members.scenario")}</span>
@@ -124,17 +114,11 @@ export function MemberSimulationControls({
                 return;
               }
               setScenario(next);
-              setText(
-                t(
-                  next === "receive-message"
-                    ? "admin.members.replyText"
-                    : "admin.members.introductionText",
-                ),
-              );
+              setTyped(null);
               setError(null);
             }}
           >
-            {scenarios.map((value) => (
+            {MEMBER_SCENARIOS.map((value) => (
               <option role="option" key={value} value={value}>
                 {t(`admin.members.scenarios.${value}`)}
               </option>
@@ -151,7 +135,7 @@ export function MemberSimulationControls({
                 rows={4}
                 maxLength={limit}
                 value={text}
-                onChange={(event) => setText(event.target.value)}
+                onChange={(event) => setTyped(event.target.value)}
               />
             </label>
             <p className="text-xs text-neutral-400" aria-live="polite">

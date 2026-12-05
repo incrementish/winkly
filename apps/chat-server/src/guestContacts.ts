@@ -1,0 +1,630 @@
+import crypto from "node:crypto";
+
+import {
+  MEMBER_DAY_MS,
+  MEMBER_INTRODUCTION_QUOTA,
+  MEMBER_INTRODUCTION_WINDOW_MS,
+  MEMBER_REACTION_KINDS,
+  type MemberCommand,
+  type MemberProfile,
+  type MemberReply,
+} from "../../../shared/memberProtocol.mjs";
+import { redis } from "./redis.js";
+
+// Private conversations with a guest in them. They follow the member inbox's rules (an introduction, acceptance before
+// more is sent, blocks, reports, reactions, expiry), but a guest has no account to keep them in, so they live in Redis
+// and go with the session instead of in the admin's database. Everybody is named by their public id: a guest's, or a
+// member's tag.
+
+export class ContactError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+export interface PartyInfo {
+  nickname: string;
+  avatar: string | null;
+  picture: string | null;
+  age: number | null;
+  bio: string;
+  interests: string[];
+  languages: string[];
+  cityRegion: string;
+}
+
+export interface ContactDirectory {
+  // Who somebody is shown as; undefined when nobody by that id is known.
+  party(id: string): Promise<PartyInfo | undefined>;
+}
+
+interface StoredMessage {
+  key: string;
+  text: string;
+  sender: string;
+  sentAt: number;
+  expiresAt: number;
+  readAt?: number;
+  reactions: string[];
+}
+
+interface StoredReport {
+  key: string;
+  reporter: string;
+  sender: string;
+  reason: string;
+  note: string | null;
+  reportedAt: number;
+}
+
+interface Contact {
+  a: string;
+  b: string;
+  initiator: string;
+  state: "pending" | "accepted" | "declined";
+  introduction: string | null;
+  introducedAt: number | null;
+  introductionExpiresAt: number | null;
+  blockedBy: string[];
+  updatedAt: number;
+  messages: StoredMessage[];
+  reports: StoredReport[];
+}
+
+const TTL_SECONDS = 2 * 24 * 60 * 60;
+const PAGE = 25;
+const MESSAGE_PAGE = 50;
+const MAX_CONTACTS = 300;
+const MAX_STORED_MESSAGES = 500;
+const MAX_FAVORITES = 200;
+
+const pairOf = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
+const contactKey = (x: string, y: string) =>
+  `chatter:gc:c:${pairOf(x, y).join("|")}`;
+const indexKey = (id: string) => `chatter:gc:i:${id}`;
+const favoritesKey = (id: string) => `chatter:gc:f:${id}`;
+const introductionsKey = (id: string) => `chatter:gc:q:${id}`;
+const sendsKey = (id: string) => `chatter:gc:r:${id}`;
+const iso = (time: number) => new Date(time).toISOString();
+const unavailable = () => new ContactError("member_contact_unavailable", 409);
+const blocked = (contact: Contact) => contact.blockedBy.length > 0;
+// Block-only records have no real introduction.
+const blockOnly = (contact: Contact) => contact.introducedAt === null;
+const otherOf = (contact: Contact, actor: string) =>
+  contact.a === actor ? contact.b : contact.a;
+const introductionKey = (contact: Contact) =>
+  `intro-${contact.introducedAt ?? 0}`;
+
+const RELEASE = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) end return 0`;
+
+async function withLock<T>(pair: string, run: () => Promise<T>): Promise<T> {
+  const key = `chatter:gc:l:${pair}`;
+  const token = crypto.randomUUID();
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if ((await redis.set(key, token, "PX", 5000, "NX")) === "OK") {
+      try {
+        return await run();
+      } finally {
+        await redis.eval(RELEASE, 1, key, token);
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+  throw new ContactError("unavailable", 503);
+}
+
+async function load(x: string, y: string): Promise<Contact | undefined> {
+  const raw = await redis.get(contactKey(x, y));
+  return raw ? (JSON.parse(raw) as Contact) : undefined;
+}
+
+async function save(contact: Contact, now: number): Promise<void> {
+  contact.updatedAt = now;
+  contact.messages = contact.messages.slice(-MAX_STORED_MESSAGES);
+  await redis
+    .multi()
+    .set(
+      contactKey(contact.a, contact.b),
+      JSON.stringify(contact),
+      "EX",
+      TTL_SECONDS,
+    )
+    .zadd(indexKey(contact.a), now, contact.b)
+    .zadd(indexKey(contact.b), now, contact.a)
+    .expire(indexKey(contact.a), TTL_SECONDS)
+    .expire(indexKey(contact.b), TTL_SECONDS)
+    .exec();
+}
+
+async function contactsOf(actor: string): Promise<Contact[]> {
+  const others = await redis.zrevrange(indexKey(actor), 0, MAX_CONTACTS - 1);
+  const loaded = await Promise.all(others.map((other) => load(actor, other)));
+  return loaded.filter((value): value is Contact => value !== undefined);
+}
+
+const liveMessages = (contact: Contact, now: number) =>
+  contact.messages.filter((message) => message.expiresAt > now);
+
+function introductionOf(contact: Contact, actor: string) {
+  return {
+    key: introductionKey(contact),
+    text: contact.introduction ?? "",
+    own: contact.initiator === actor,
+    sentAt: iso(contact.introducedAt ?? contact.updatedAt),
+    expiresAt: contact.introductionExpiresAt
+      ? iso(contact.introductionExpiresAt)
+      : null,
+    reactions: [],
+  };
+}
+
+export async function guestContactAction(
+  actor: string,
+  command: MemberCommand,
+  directory: ContactDirectory,
+): Promise<MemberReply> {
+  const targetOf = () => {
+    if (!("target" in command) || typeof command.target !== "string")
+      return actor;
+    return command.target === "self" ? actor : command.target;
+  };
+  const target = targetOf();
+  if (target === actor || !("target" in command))
+    return perform(actor, target, command, directory);
+  return withLock(pairOf(actor, target).join("|"), () =>
+    perform(actor, target, command, directory),
+  );
+}
+
+async function perform(
+  actor: string,
+  target: string,
+  command: MemberCommand,
+  directory: ContactDirectory,
+): Promise<MemberReply> {
+  const now = Date.now();
+  const ok: MemberReply = { kind: "ok", now };
+  const contact = target === actor ? undefined : await load(actor, target);
+  const favoritable = (other: string) => other !== actor;
+
+  const profile = async (
+    id: string,
+    known = id === actor ? undefined : contact,
+  ): Promise<MemberProfile> => {
+    const info = await directory.party(id);
+    if (!info) throw new ContactError("member_not_found", 404);
+    const value = id === actor ? undefined : (known ?? (await load(actor, id)));
+    return {
+      id,
+      nickname: info.nickname,
+      avatar: info.avatar,
+      picture: info.picture,
+      age: info.age,
+      bio: info.bio,
+      interests: info.interests,
+      languages: info.languages,
+      cityRegion: info.cityRegion,
+      owner: id === actor,
+      blocked: Boolean(value?.blockedBy.includes(actor)),
+      favorite:
+        id !== actor && (await redis.zscore(favoritesKey(actor), id)) !== null,
+      favoritable: favoritable(id),
+      canReopen: Boolean(
+        value?.state === "declined" &&
+        !blockOnly(value) &&
+        value.initiator !== actor &&
+        !blocked(value),
+      ),
+      pendingIntroduction:
+        value?.state === "pending" &&
+        !blockOnly(value) &&
+        value.initiator === actor &&
+        !blocked(value)
+          ? value.introduction
+          : null,
+      contact:
+        value && blocked(value)
+          ? "unavailable"
+          : !value || blockOnly(value)
+            ? "none"
+            : value.state === "accepted"
+              ? "accepted"
+              : value.state === "pending" && value.initiator !== actor
+                ? "incoming"
+                : "unavailable",
+    };
+  };
+  const requireContact = () => {
+    if (!contact || blockOnly(contact)) throw unavailable();
+    return contact;
+  };
+  const setBlocked = async (value: Contact, on: boolean) => {
+    value.blockedBy = on
+      ? [...new Set([...value.blockedBy, actor])]
+      : value.blockedBy.filter((id) => id !== actor);
+    if (on && value.state === "pending") {
+      value.state = "declined";
+      value.introduction = null;
+    }
+    await save(value, now);
+  };
+  const newContact = (initiator: string): Contact => ({
+    a: pairOf(actor, target)[0]!,
+    b: pairOf(actor, target)[1]!,
+    initiator,
+    state: "declined",
+    introduction: null,
+    introducedAt: null,
+    introductionExpiresAt: null,
+    blockedBy: [],
+    updatedAt: now,
+    messages: [],
+    reports: [],
+  });
+
+  switch (command.action) {
+    case "profile":
+      return { kind: "profile", profile: await profile(target), now };
+    case "unread": {
+      let count = 0;
+      for (const value of await contactsOf(actor)) {
+        if (blocked(value) || blockOnly(value)) continue;
+        if (value.state === "pending" && value.initiator !== actor) count++;
+        if (value.state === "accepted")
+          count += liveMessages(value, now).filter(
+            (message) =>
+              message.sender !== actor && message.readAt === undefined,
+          ).length;
+      }
+      return { kind: "unread", count, now };
+    }
+    case "save-profile":
+      throw new ContactError("forbidden", 403);
+    case "prune":
+      throw new ContactError("forbidden", 403);
+    case "introduction": {
+      if (
+        actor === target ||
+        (contact && (blocked(contact) || !blockOnly(contact)))
+      )
+        throw unavailable();
+      await profile(target);
+      await redis.zremrangebyscore(
+        introductionsKey(actor),
+        0,
+        now - MEMBER_INTRODUCTION_WINDOW_MS,
+      );
+      if (
+        (await redis.zcard(introductionsKey(actor))) >=
+        MEMBER_INTRODUCTION_QUOTA
+      )
+        throw new ContactError("member_introduction_limit", 429);
+      const value = contact ?? newContact(actor);
+      value.initiator = actor;
+      value.state = "pending";
+      value.introduction = command.text;
+      value.introducedAt = now;
+      value.introductionExpiresAt = null;
+      await save(value, now);
+      await redis
+        .multi()
+        .zadd(introductionsKey(actor), now, crypto.randomUUID())
+        .expire(introductionsKey(actor), TTL_SECONDS)
+        .exec();
+      return ok;
+    }
+    case "accept":
+    case "decline":
+    case "reopen": {
+      const value = requireContact();
+      if (
+        value.initiator === actor ||
+        blocked(value) ||
+        (command.action === "reopen"
+          ? value.state !== "declined"
+          : value.state !== "pending")
+      )
+        throw unavailable();
+      if (command.action === "decline") {
+        value.state = "declined";
+        value.introduction = null;
+        value.introductionExpiresAt = null;
+      } else {
+        value.state = "accepted";
+        value.introductionExpiresAt = value.introduction
+          ? now + MEMBER_DAY_MS
+          : null;
+      }
+      await save(value, now);
+      return ok;
+    }
+    case "block":
+    case "unblock": {
+      if (actor === target)
+        throw new ContactError("invalid_member_target", 400);
+      await profile(target);
+      if (!contact) {
+        if (command.action === "block") {
+          const value = newContact(target);
+          value.blockedBy = [actor];
+          await save(value, now);
+        }
+      } else await setBlocked(contact, command.action === "block");
+      return ok;
+    }
+    case "favorite":
+    case "unfavorite": {
+      if (actor === target)
+        throw new ContactError("invalid_member_target", 400);
+      await profile(target);
+      if (command.action === "favorite") {
+        if (!favoritable(target)) throw unavailable();
+        await redis
+          .multi()
+          .zadd(favoritesKey(actor), "NX", now, target)
+          .zremrangebyrank(favoritesKey(actor), 0, -MAX_FAVORITES - 1)
+          .expire(favoritesKey(actor), TTL_SECONDS)
+          .exec();
+      } else await redis.zrem(favoritesKey(actor), target);
+      return ok;
+    }
+    case "favorites": {
+      const start = (command.page - 1) * PAGE;
+      const ids = await redis.zrevrange(
+        favoritesKey(actor),
+        start,
+        start + PAGE,
+      );
+      const people: MemberProfile[] = [];
+      for (const id of ids.slice(0, PAGE)) {
+        try {
+          people.push(await profile(id, await load(actor, id)));
+        } catch (error) {
+          if (!(error instanceof ContactError)) throw error;
+        }
+      }
+      return { kind: "favorites", people, nextPage: ids.length > PAGE, now };
+    }
+    case "inbox": {
+      const visible = (await contactsOf(actor)).filter(
+        (value) =>
+          !blocked(value) &&
+          !blockOnly(value) &&
+          (value.state === "accepted" ||
+            (value.state === "pending" && value.initiator !== actor)),
+      );
+      const start = (command.page - 1) * PAGE;
+      const shown = visible.slice(start, start + PAGE);
+      const requests = [];
+      const conversations = [];
+      for (const value of shown) {
+        const id = otherOf(value, actor);
+        try {
+          const person = await profile(id, value);
+          if (value.state === "pending")
+            requests.push({
+              profile: person,
+              message: introductionOf(value, actor),
+            });
+          else conversations.push(person);
+        } catch (error) {
+          if (!(error instanceof ContactError)) throw error;
+        }
+      }
+      return {
+        kind: "inbox",
+        requests,
+        conversations,
+        nextPage: visible.length > start + PAGE,
+        now,
+      };
+    }
+    case "blocked": {
+      const mine = (await contactsOf(actor)).filter((value) =>
+        value.blockedBy.includes(actor),
+      );
+      const start = (command.page - 1) * PAGE;
+      const people = [];
+      for (const value of mine.slice(start, start + PAGE)) {
+        const id = otherOf(value, actor);
+        try {
+          const report = value.reports
+            .filter((entry) => entry.reporter === actor && entry.sender === id)
+            .at(-1);
+          people.push({
+            profile: await profile(id, value),
+            report: report
+              ? {
+                  reason: report.reason,
+                  note: report.note,
+                  reportedAt: iso(report.reportedAt),
+                }
+              : null,
+          });
+        } catch (error) {
+          if (!(error instanceof ContactError)) throw error;
+        }
+      }
+      return {
+        kind: "blocked",
+        people,
+        nextPage: mine.length > start + PAGE,
+        now,
+      } as MemberReply;
+    }
+    case "conversation": {
+      if (target === actor) throw unavailable();
+      if (!contact || blockOnly(contact) || contact.state !== "accepted") {
+        if (contact && blocked(contact)) throw unavailable();
+        return {
+          kind: "conversation",
+          profile: await profile(target),
+          messages:
+            command.page === 1 &&
+            contact?.state === "pending" &&
+            !blockOnly(contact) &&
+            contact.introduction
+              ? [introductionOf(contact, actor)]
+              : [],
+          nextPage: false,
+          now,
+        };
+      }
+      if (blocked(contact)) throw unavailable();
+      const messages = liveMessages(contact, now).sort(
+        (x, y) => y.sentAt - x.sentAt,
+      );
+      const start = (command.page - 1) * MESSAGE_PAGE;
+      const intro =
+        command.page === 1 &&
+        contact.introduction &&
+        contact.introductionExpiresAt &&
+        contact.introductionExpiresAt > now
+          ? [introductionOf(contact, actor)]
+          : [];
+      return {
+        kind: "conversation",
+        profile: await profile(target),
+        messages: [
+          ...intro,
+          ...messages.slice(start, start + MESSAGE_PAGE).map((message) => ({
+            key: message.key,
+            text: message.text,
+            own: message.sender === actor,
+            sentAt: iso(message.sentAt),
+            expiresAt: iso(message.expiresAt),
+            reactions: message.reactions.slice(0, MEMBER_REACTION_KINDS),
+          })),
+        ].sort((x, y) => Date.parse(x.sentAt) - Date.parse(y.sentAt)),
+        nextPage: messages.length > start + MESSAGE_PAGE,
+        now,
+      };
+    }
+    case "send": {
+      const value = requireContact();
+      if (value.state !== "accepted" || blocked(value)) throw unavailable();
+      const previous = value.messages.find(
+        (message) => message.key === command.key,
+      );
+      if (previous) {
+        if (previous.sender !== actor || previous.text !== command.text)
+          throw unavailable();
+        return ok;
+      }
+      await redis.zremrangebyscore(sendsKey(actor), 0, now - 5000);
+      if ((await redis.zcard(sendsKey(actor))) >= 5)
+        throw new ContactError("member_message_limit", 429);
+      value.messages.push({
+        key: command.key,
+        text: command.text,
+        sender: actor,
+        sentAt: now,
+        expiresAt: now + MEMBER_DAY_MS,
+        reactions: [],
+      });
+      await save(value, now);
+      await redis
+        .multi()
+        .zadd(sendsKey(actor), now, command.key)
+        .expire(sendsKey(actor), 60)
+        .exec();
+      return ok;
+    }
+    case "react": {
+      const value = requireContact();
+      if (value.state !== "accepted" || blocked(value)) throw unavailable();
+      // Only the recipient reacts, as in the rooms.
+      const message = liveMessages(value, now).find(
+        (entry) => entry.key === command.key && entry.sender !== actor,
+      );
+      if (!message) throw unavailable();
+      if (
+        !message.reactions.includes(command.emoji) &&
+        message.reactions.length >= MEMBER_REACTION_KINDS
+      )
+        throw new ContactError("invalid_member_request", 400);
+      message.reactions = message.reactions.includes(command.emoji)
+        ? message.reactions.filter((emoji) => emoji !== command.emoji)
+        : [...message.reactions, command.emoji];
+      await save(value, now);
+      return ok;
+    }
+    case "read": {
+      const value = requireContact();
+      if (value.state !== "accepted" || blocked(value)) throw unavailable();
+      let changed = false;
+      for (const message of liveMessages(value, now)) {
+        if (
+          command.keys.includes(message.key) &&
+          message.sender !== actor &&
+          message.readAt === undefined
+        ) {
+          message.readAt = now;
+          changed = true;
+        }
+      }
+      if (changed) await save(value, now);
+      return ok;
+    }
+    case "report": {
+      const value = requireContact();
+      const existing = value.reports.find(
+        (entry) => entry.key === command.key && entry.reporter === actor,
+      );
+      if (existing) {
+        if (existing.sender !== target) throw unavailable();
+        await setBlocked(value, true);
+        return ok;
+      }
+      const intro = introductionOf(value, actor);
+      const reported =
+        command.key === intro.key
+          ? !intro.own &&
+            intro.text &&
+            (!value.introductionExpiresAt || value.introductionExpiresAt > now)
+            ? value.initiator
+            : undefined
+          : liveMessages(value, now).find(
+              (message) =>
+                message.key === command.key && message.sender !== actor,
+            )?.sender;
+      if (!reported) throw unavailable();
+      value.reports.push({
+        key: command.key,
+        reporter: actor,
+        sender: reported,
+        reason: command.reason,
+        note: command.note || null,
+        reportedAt: now,
+      });
+      await setBlocked(value, true);
+      return ok;
+    }
+  }
+}
+
+export function mergeInbox(
+  first: Extract<MemberReply, { kind: "inbox" }>,
+  second: Extract<MemberReply, { kind: "inbox" }>,
+): MemberReply {
+  return {
+    ...first,
+    requests: [...first.requests, ...second.requests],
+    conversations: [...first.conversations, ...second.conversations],
+    nextPage: first.nextPage || second.nextPage,
+  };
+}
+
+export function mergeBlocked(
+  first: Extract<MemberReply, { kind: "blocked" }>,
+  second: Extract<MemberReply, { kind: "blocked" }>,
+): MemberReply {
+  return {
+    ...first,
+    people: [...first.people, ...second.people],
+    nextPage: first.nextPage || second.nextPage,
+  };
+}

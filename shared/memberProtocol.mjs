@@ -11,7 +11,12 @@ export const MEMBER_REACTION_KINDS = 20;
 
 const target = z.union([
   z.number().int().positive(),
-  z.string().regex(/^(self|m-[a-f0-9]{32})$/),
+  // A guest's id is a UUID; guests have private conversations like members, but only for the length of their session.
+  z
+    .string()
+    .regex(
+      /^(self|m-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/,
+    ),
 ]);
 const text = (maximum) => z.string().trim().min(1).max(maximum);
 const page = z.number().int().min(1).max(10000).default(1);

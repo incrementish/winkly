@@ -3625,6 +3625,12 @@ describe("direct messages", () => {
     to: { guestId: string },
     text = "hello",
   ) => emit(from.socket, "dm:send", { toGuestId: to.guestId, text });
+  // Hearing from somebody is agreed to by the one who hears; the two can then write to each other.
+  const respond = (
+    from: { socket: Socket },
+    to: { guestId: string },
+    action: "accept" | "decline" | "reopen" = "accept",
+  ) => emit(from.socket, "dm:respond", { guestId: to.guestId, action });
 
   describe("partner presence", () => {
     it("watches online partners across rooms without exposing their room or private profile", async () => {
@@ -3977,6 +3983,7 @@ describe("direct messages", () => {
         toAvatar: "other",
         text: "hello Bob",
         sentAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/),
+        introduction: true,
       };
       expect(await heardByBob).toEqual(expected);
       expect(await heardByAlice).toEqual(expected);
@@ -4037,6 +4044,7 @@ describe("direct messages", () => {
 
       expect(await send(alice, bob)).toEqual({ ok: true });
       await vi.waitFor(() => expect(bob.received).toHaveLength(1));
+      await respond(bob, alice);
       expect(await send(bob, alice)).toEqual({ ok: true });
       await vi.waitFor(() => expect(alice.received).toHaveLength(2));
       expect(recordMessage).not.toHaveBeenCalled();
@@ -4290,11 +4298,157 @@ describe("direct messages", () => {
     });
   });
 
+  describe("consent", () => {
+    const UNAVAILABLE = { ok: false, error: "member_contact_unavailable" };
+
+    it("allows one introduction, then waits for the answer", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+
+      expect(await send(alice, bob, "Hi, I like hiking too.")).toEqual({
+        ok: true,
+      });
+      expect(await send(alice, bob, "Hello?")).toEqual(UNAVAILABLE);
+      // Nor can the one who was written to write first.
+      expect(await send(bob, alice, "Hi")).toEqual(UNAVAILABLE);
+      await settle();
+      expect(bob.received).toHaveLength(1);
+      expect(bob.received[0]).toMatchObject({ introduction: true });
+    });
+
+    it("limits an introduction, like any message, to 500 characters", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+
+      expect(await send(alice, bob, "x".repeat(501))).toEqual({
+        ok: false,
+        error: "invalid_message",
+      });
+      expect(await send(alice, bob, "x".repeat(500))).toEqual({ ok: true });
+    });
+
+    it("lets both write once the one introduced to accepts, and tells the other", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+      await send(alice, bob, "Hi");
+      const told = waitFor<{ guestId: string; state: string }>(
+        alice.socket,
+        "dm:contact",
+      );
+
+      expect(await respond(bob, alice)).toEqual({ ok: true });
+
+      expect(await told).toEqual({ guestId: bob.guestId, state: "accepted" });
+      expect(await send(alice, bob, "Great")).toEqual({ ok: true });
+      expect(await send(bob, alice, "Hello")).toEqual({ ok: true });
+      await vi.waitFor(() => expect(bob.received).toHaveLength(3));
+      expect(bob.received[2]).not.toHaveProperty("introduction");
+    });
+
+    it("lets somebody who accepts an introduction write first", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+      await send(alice, bob, "Hi");
+      await respond(bob, alice);
+
+      expect(await send(bob, alice, "Hello")).toEqual({ ok: true });
+    });
+
+    it("tells somebody turned away only that it is unavailable, and keeps them out until it is reopened", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+      await send(alice, bob, "Hi");
+      const told = waitFor<{ state: string }>(alice.socket, "dm:contact");
+
+      await respond(bob, alice, "decline");
+
+      expect(await told).toMatchObject({ state: "unavailable" });
+      expect(await send(alice, bob, "Please?")).toEqual(UNAVAILABLE);
+      expect(await send(bob, alice, "No")).toEqual(UNAVAILABLE);
+      await respond(bob, alice, "reopen");
+      expect(await send(bob, alice, "Still no")).toEqual(UNAVAILABLE);
+      await respond(bob, alice);
+      expect(await send(alice, bob, "Thanks")).toEqual({ ok: true });
+    });
+
+    it("takes an answer back when they decline after accepting", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+      await send(alice, bob, "Hi");
+      await respond(bob, alice);
+      await respond(bob, alice, "decline");
+
+      expect(await send(alice, bob, "Hello")).toEqual(UNAVAILABLE);
+    });
+
+    it("does not count an introduction that was refused, or a first message after accepting", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+      await send(alice, bob, "Hi");
+      await send(alice, bob, "Again");
+      await respond(bob, alice);
+
+      expect(await send(bob, alice, "Hello")).toEqual({ ok: true });
+      // Only Alice's introduction counted, and Bob's reply to it did not.
+      expect(await send(alice, bob, "Hello")).toEqual({ ok: true });
+    });
+
+    it("lets a moderator write to anybody, and anybody answer", async () => {
+      const { port } = await startServer({ authTokenSecret: SECRET });
+      const token = signToken(
+        { sub: 7, name: "Ada Mod", role: "moderator" },
+        { secret: SECRET, ttlMs: 3_600_000 },
+      );
+      const ada = await inRoom({ token }, "general", port);
+      const bob = await inRoom({ nickname: "Bob" }, "general", port);
+
+      expect(await send(ada, bob, "Please keep it friendly")).toEqual({
+        ok: true,
+      });
+      expect(await send(ada, bob, "Thanks")).toEqual({ ok: true });
+      expect(await send(bob, ada, "Sorry")).toEqual({ ok: true });
+      await vi.waitFor(() => expect(bob.received).toHaveLength(3));
+      expect(bob.received[0]).not.toHaveProperty("introduction");
+    });
+
+    it("restores what a guest agreed to after they reconnect", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+      const bob = await inRoom({ nickname: "Bob" });
+      await send(alice, bob, "Hi");
+
+      expect(
+        await emit(bob.socket, "dm:restore", {
+          accepted: [alice.guestId],
+          declined: [],
+          partners: [alice.guestId],
+        }),
+      ).toEqual({ ok: true });
+
+      expect(await send(alice, bob, "Hello")).toEqual({ ok: true });
+    });
+
+    it("refuses answers about nobody or in no way", async () => {
+      const alice = await inRoom({ nickname: "Alice" });
+
+      for (const payload of [
+        { guestId: "", action: "accept" },
+        { guestId: alice.guestId, action: "accept" },
+        { guestId: "someone", action: "befriend" },
+      ]) {
+        expect(await emit(alice.socket, "dm:respond", payload)).toEqual({
+          ok: false,
+          error: "invalid_request",
+        });
+      }
+    });
+  });
+
   describe("limits", () => {
     it("shares the flood limit with room messages", async () => {
       const advance = clock();
       const alice = await inRoom({ nickname: "Alice" });
       const bob = await inRoom({ nickname: "Bob" });
+      await respond(bob, alice);
 
       for (let n = 0; n < 3; n += 1) {
         await emit(alice.socket, "message:send", { text: `room ${n}` });
@@ -4315,6 +4469,7 @@ describe("direct messages", () => {
       const advance = clock();
       const alice = await inRoom({ nickname: "Alice" });
       const bob = await inRoom({ nickname: "Bob" });
+      await respond(bob, alice);
       for (let n = 0; n < 5; n += 1) await send(alice, bob);
 
       advance(RATE_WINDOW_MS);
@@ -4326,6 +4481,7 @@ describe("direct messages", () => {
       const advance = clock();
       const alice = await inRoom({ nickname: "Alice" });
       const bob = await inRoom({ nickname: "Bob" });
+      await respond(bob, alice);
       for (let n = 0; n < 4; n += 1) await send(alice, bob);
       await emit(alice.socket, "dm:send", {
         toGuestId: "nobody-here",
@@ -4385,6 +4541,7 @@ describe("direct messages", () => {
       it("allows another once the oldest is an hour old", () => {
         const data = {
           recentMessageTimes: [],
+          dmAccepted: [],
           dmPartners: Array.from(
             { length: MEMBER_INTRODUCTION_QUOTA },
             (_, n) => `p${n}`,
@@ -4407,6 +4564,7 @@ describe("direct messages", () => {
         await start(alice, others, advance);
 
         advance(FLOOD_WINDOW_MS);
+        await respond(others[0], alice);
 
         expect((await send(alice, others[0], "and another")).ok).toBe(true);
       });

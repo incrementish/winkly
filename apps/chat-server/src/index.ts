@@ -10,6 +10,7 @@ import {
   enforceBans,
   enforceMembers,
   enforceModerators,
+  liveGuestProfile,
   removeAccountConnections,
   roomOccupancy,
 } from "./socket.js";
@@ -25,6 +26,7 @@ const httpServer = http.createServer(
   createApp({
     occupancy: () => roomOccupancy(io),
     onAccountRemoved: (userId) => removeAccountConnections(io, userId),
+    guests: (guestId) => liveGuestProfile(io, guestId),
   }),
 );
 const io = createSocketServer(httpServer);

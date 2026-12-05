@@ -39,20 +39,21 @@ describe("isolated member simulation", () => {
     ]);
   });
 
-  it("only favorites simulated members and resets favorites with the simulation", async () => {
+  it("favorites guests like members and resets favorites with the simulation", async () => {
     simulation.setPeople([
       { ...person, role: "member" },
       { guestId: "fake-guest", nickname: "Guest", role: "guest" },
     ]);
     const guest = simulation.people.find((peer) => peer.nickname === "Guest")!;
-    await expect(
-      simulation.request({ action: "favorite", target: guest.id }),
-    ).rejects.toThrow();
+    await simulation.request({ action: "favorite", target: guest.id });
     await simulation.request({ action: "favorite", target });
     expect(
       await simulation.request({ action: "favorites", page: 1 }),
     ).toMatchObject({
-      people: [{ id: target, favorite: true }],
+      people: expect.arrayContaining([
+        expect.objectContaining({ id: target, favorite: true }),
+        expect.objectContaining({ id: guest.id, favorite: true }),
+      ]),
     });
     simulation.reset();
     expect(

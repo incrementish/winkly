@@ -159,6 +159,10 @@ interface SocketData {
   // Who this connection has messaged, and when it started those conversations, for the new-conversation limit.
   dmPartners: string[];
   dmStartTimes: number[];
+  // Who this connection has agreed to hear from, and who it has turned away. Only the one written to decides, so each
+  // connection keeps its own answers and is trusted about nobody else's.
+  dmAccepted: string[];
+  dmDeclined: string[];
   // When this guest last got a message through, for slow mode.
   lastMessageAt?: number;
 }
@@ -252,7 +256,11 @@ export function directMessageWaitMs(
 ): number {
   const flood = floodWaitMs(data, now);
 
-  if (data.dmPartners.includes(toGuestId)) return flood;
+  if (
+    data.dmPartners.includes(toGuestId) ||
+    data.dmAccepted.includes(toGuestId)
+  )
+    return flood;
 
   const { recent, waitMs } = slidingWindow(
     data.dmStartTimes,
@@ -919,6 +927,8 @@ export function createSocketServer(
       blockedGuestIds: [],
       dmPartners: [],
       dmStartTimes: [],
+      dmAccepted: [],
+      dmDeclined: [],
     } satisfies SocketData;
     next();
   });
@@ -1343,6 +1353,28 @@ export function createSocketServer(
         return reply({ ok: false, error: "blocked_by_recipient" });
       }
 
+      // Somebody new is written to once, as an introduction, and again only after they accept; a moderator may
+      // write to anyone. A guest who is not there (a test room's) answers in the test controls, so only the first
+      // message to one is an introduction.
+      const peer = recipient ? (recipientData as SocketData) : undefined;
+      const agreed =
+        data.role === "moderator" ||
+        recipientData.role === "moderator" ||
+        data.dmAccepted.includes(toGuestId) ||
+        !!peer?.dmAccepted.includes(data.guestId);
+      const introduction =
+        !agreed && (!!peer || !data.dmPartners.includes(toGuestId));
+
+      if (
+        peer &&
+        !agreed &&
+        (peer.dmDeclined.includes(data.guestId) ||
+          peer.dmPartners.includes(data.guestId) ||
+          data.dmPartners.includes(toGuestId))
+      ) {
+        return reply({ ok: false, error: "member_contact_unavailable" });
+      }
+
       // The lookup took time, so the limits are checked again; everything after this is synchronous, so two messages
       // sent back to back cannot both pass.
       const now = Date.now();
@@ -1353,7 +1385,7 @@ export function createSocketServer(
       data.recentMessageTimes.push(now);
 
       if (!data.dmPartners.includes(toGuestId)) {
-        data.dmStartTimes.push(now);
+        if (introduction) data.dmStartTimes.push(now);
         data.dmPartners = [...data.dmPartners, toGuestId].slice(
           -MAX_REMEMBERED_PARTNERS,
         );
@@ -1374,13 +1406,14 @@ export function createSocketServer(
           : { toPicture: recipientData.picture }),
         text,
         sentAt: new Date(now).toISOString(),
+        ...(introduction ? { introduction: true } : {}),
       };
 
       recipient?.emit("dm:new", message);
       socket.emit("dm:new", message);
       reply({ ok: true });
 
-      if (fake && slug) answerAsFake(slug, fake);
+      if (fake && slug && !introduction) answerAsFake(slug, fake);
     });
 
     // Somebody who is not there answers a private message after a moment, if they and the guest are still in the room.
@@ -1580,6 +1613,87 @@ export function createSocketServer(
       reply({ ok: true });
 
       if (was) await tellBlocked(guestId, "dm:unblocked");
+    });
+
+    // Whether to hear from somebody who introduced themselves, and whether to hear from them again once turned away.
+    // They are told how it stands, but not that it was a no: a turned-away guest is only told it is unavailable.
+    socket.on("dm:respond", async (payload: unknown, ack?: Ack) => {
+      const reply = ackOf(ack);
+      const guestId = stringField(payload, "guestId");
+      const action = stringField(payload, "action");
+
+      if (
+        !guestId ||
+        guestId.length > MAX_GUEST_ID_LENGTH ||
+        guestId === data.guestId ||
+        (action !== "accept" && action !== "decline" && action !== "reopen")
+      ) {
+        return reply({ ok: false, error: "invalid_request" });
+      }
+
+      const now = Date.now();
+      const wait = reactionWaitMs(data, now);
+
+      if (wait > 0) {
+        return reply({ ok: false, error: "rate_limited", retryAfterMs: wait });
+      }
+
+      data.reactionTimes.push(now);
+      const without = (ids: string[]) => ids.filter((id) => id !== guestId);
+      const add = (ids: string[]) =>
+        [...without(ids), guestId].slice(-MAX_REMEMBERED_PARTNERS);
+
+      if (action === "accept") {
+        data.dmAccepted = add(data.dmAccepted);
+        data.dmDeclined = without(data.dmDeclined);
+      } else if (action === "decline") {
+        data.dmDeclined = add(data.dmDeclined);
+        data.dmAccepted = without(data.dmAccepted);
+      } else {
+        data.dmDeclined = without(data.dmDeclined);
+      }
+
+      reply({ ok: true });
+
+      try {
+        (await findGuest(guestId))?.emit("dm:contact", {
+          guestId: data.guestId,
+          state:
+            action === "accept"
+              ? "accepted"
+              : action === "decline"
+                ? "unavailable"
+                : "pending",
+        });
+      } catch (error) {
+        log.error("Failed to tell a guest about their request", error);
+      }
+    });
+
+    // After a reconnect the guest's client, which kept the conversations, says again who it agreed to hear from and who
+    // it has written to.
+    socket.on("dm:restore", (payload: unknown, ack?: Ack) => {
+      const ids = (field: string) => {
+        const value = (payload as Record<string, unknown> | null | undefined)?.[
+          field
+        ];
+
+        return Array.isArray(value)
+          ? value
+              .filter(
+                (id): id is string =>
+                  typeof id === "string" &&
+                  id.length > 0 &&
+                  id.length <= MAX_GUEST_ID_LENGTH,
+              )
+              .slice(-MAX_REMEMBERED_PARTNERS)
+          : [];
+      };
+
+      data.dmAccepted = ids("accepted");
+      data.dmDeclined = ids("declined");
+      data.dmPartners = ids("partners");
+      ackOf(ack)({ ok: true });
     });
 
     // A guest or a member changes who they are shown as: the name, the avatar and the age, each only when it is in the
@@ -2416,6 +2530,21 @@ export async function roomOccupancy(io: Server): Promise<Map<string, number>> {
   }
 
   return counts;
+}
+
+// How a connected guest is shown, for the private conversations they have through the member commands.
+export async function liveGuestProfile(io: Server, guestId: string) {
+  const found = (await io.in(guestKey(guestId)).fetchSockets()).find(
+    (member) => (member.data as SocketData).guestId === guestId,
+  );
+  const data = found?.data as SocketData | undefined;
+  if (!data || data.role !== "guest") return undefined;
+  return {
+    nickname: data.nickname,
+    avatar: data.avatar,
+    picture: data.picture ?? null,
+    age: data.age ?? null,
+  };
 }
 
 // Cuts off whatever is connected as an account that has just been deleted.

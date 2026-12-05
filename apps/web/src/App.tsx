@@ -1113,12 +1113,6 @@ export function App({
             : 0
         }
         onTool={(event, payload) => void chat.adminTool(event, payload)}
-        onGuestBlock={(guestId, blocked) => {
-          const person = chat.members.find(
-            (member) => member.guestId === guestId,
-          );
-          if (person) chat.simulateDirectBlock(person, blocked);
-        }}
         onAdvance={
           chat.queue &&
           chat.session.queueTest?.enabled &&
@@ -1522,13 +1516,21 @@ export function App({
       </ReloadUiContext>
     </IdentityProvider>
   );
+  // A guest's conversations are asked for with the id and secret of their connection.
+  const guestCredential =
+    chat.session?.role === "guest" && chat.session.resumeSecret
+      ? `guest:${chat.session.guestId}.${chat.session.resumeSecret}`
+      : null;
   return (
     <MemberFeaturesProvider
-      token={settled ? (account?.token ?? null) : null}
+      token={settled ? (account?.token ?? guestCredential) : null}
+      guest={!account?.token && Boolean(guestCredential)}
       identity={
         memberSimulation && simulationIdentity
           ? `simulation:${simulationIdentity}`
-          : (account?.username ?? account?.token ?? null)
+          : (account?.username ??
+            account?.token ??
+            (guestCredential ? `guest:${chat.session?.guestId}` : null))
       }
       simulation={memberSimulation}
       simulationFavoritesOnly={Boolean(memberSimulation && !inTestLab)}

@@ -1,0 +1,169 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const store = vi.hoisted(() => {
+  const strings = new Map<string, string>();
+  const sets = new Map<string, Map<string, number>>();
+  const zset = (key: string) => {
+    if (!sets.has(key)) sets.set(key, new Map());
+    return sets.get(key)!;
+  };
+  const sorted = (key: string) =>
+    [...zset(key)].sort((x, y) => y[1] - x[1]).map(([member]) => member);
+  const api: Record<string, unknown> = {
+    strings,
+    sets,
+    get: async (key: string) => strings.get(key) ?? null,
+    set: async (key: string, value: string, ...args: unknown[]) => {
+      if (args.includes("NX") && strings.has(key)) return null;
+      strings.set(key, value);
+      return "OK";
+    },
+    eval: async (_script: string, _count: number, key: string) => {
+      strings.delete(key);
+      return 1;
+    },
+    zadd: async (key: string, ...args: unknown[]) => {
+      const rest = args.filter((arg) => arg !== "NX");
+      if (args.includes("NX") && zset(key).has(String(rest[1]))) return 0;
+      zset(key).set(String(rest[1]), Number(rest[0]));
+      return 1;
+    },
+    zscore: async (key: string, member: string) =>
+      zset(key).get(member)?.toString() ?? null,
+    zrem: async (key: string, member: string) => zset(key).delete(member),
+    zcard: async (key: string) => zset(key).size,
+    zrevrange: async (key: string, start: number, stop: number) =>
+      sorted(key).slice(start, stop + 1),
+    zremrangebyscore: async (key: string, min: number, max: number) => {
+      for (const [member, score] of zset(key))
+        if (score >= min && score <= max) zset(key).delete(member);
+    },
+    zremrangebyrank: async () => 0,
+    expire: async () => 1,
+  };
+  api.multi = () => {
+    const calls: (() => Promise<unknown>)[] = [];
+    const chain: Record<string, unknown> = {
+      exec: async () => {
+        for (const call of calls) await call();
+      },
+    };
+    for (const name of ["set", "zadd", "expire", "zremrangebyrank"] as const) {
+      chain[name] = (...args: unknown[]) => {
+        calls.push(() =>
+          (api[name] as (...values: unknown[]) => Promise<unknown>)(...args),
+        );
+        return chain;
+      };
+    }
+    return chain;
+  };
+  return api;
+});
+
+vi.mock("./redis.js", () => ({ redis: store }));
+
+import { guestContactAction, type ContactDirectory } from "./guestContacts.js";
+
+const ALICE = "11111111-1111-1111-1111-111111111111";
+const BOB = "22222222-2222-2222-2222-222222222222";
+const MEMBER = `m-${"a".repeat(32)}`;
+const info = (nickname: string) => ({
+  nickname,
+  avatar: null,
+  picture: null,
+  age: null,
+  bio: "",
+  interests: [],
+  languages: [],
+  cityRegion: "",
+});
+const directory: ContactDirectory = {
+  party: async (id) =>
+    ({ [ALICE]: info("Alice"), [BOB]: info("Bob"), [MEMBER]: info("Mia") })[id],
+};
+const run = (actor: string, command: Record<string, unknown>) =>
+  guestContactAction(actor, command as never, directory);
+
+beforeEach(() => {
+  (store.strings as Map<string, string>).clear();
+  (store.sets as Map<string, unknown>).clear();
+});
+
+describe("private conversations with guests", () => {
+  it("needs an introduction to be accepted before more is sent", async () => {
+    await run(ALICE, { action: "introduction", target: BOB, text: "hi" });
+    await expect(
+      run(ALICE, {
+        action: "send",
+        target: BOB,
+        text: "x",
+        key: crypto.randomUUID(),
+      }),
+    ).rejects.toThrow("member_contact_unavailable");
+
+    const inbox = await run(BOB, { action: "inbox", page: 1 });
+    expect(inbox).toMatchObject({
+      kind: "inbox",
+      requests: [{ profile: { id: ALICE, contact: "incoming" } }],
+    });
+    expect(await run(BOB, { action: "unread" })).toMatchObject({ count: 1 });
+
+    await run(BOB, { action: "accept", target: ALICE });
+    await run(ALICE, {
+      action: "send",
+      target: BOB,
+      text: "more",
+      key: crypto.randomUUID(),
+    });
+    const conversation = await run(BOB, {
+      action: "conversation",
+      target: ALICE,
+      page: 1,
+    });
+    expect(conversation).toMatchObject({
+      kind: "conversation",
+      messages: [{ text: "hi" }, { text: "more", own: false }],
+    });
+  });
+
+  it("works between a guest and a member", async () => {
+    await run(MEMBER, { action: "introduction", target: ALICE, text: "hello" });
+    expect(await run(ALICE, { action: "unread" })).toMatchObject({ count: 1 });
+    await run(ALICE, { action: "accept", target: MEMBER });
+    expect(
+      await run(MEMBER, { action: "profile", target: ALICE }),
+    ).toMatchObject({ profile: { contact: "accepted", favoritable: false } });
+  });
+
+  it("stops everything when blocked, and lists the block", async () => {
+    await run(ALICE, { action: "introduction", target: BOB, text: "hi" });
+    await run(BOB, { action: "block", target: ALICE });
+    await expect(run(BOB, { action: "accept", target: ALICE })).rejects.toThrow(
+      "member_contact_unavailable",
+    );
+    expect(await run(BOB, { action: "inbox", page: 1 })).toMatchObject({
+      requests: [],
+    });
+    expect(await run(BOB, { action: "blocked", page: 1 })).toMatchObject({
+      people: [{ profile: { id: ALICE, blocked: true } }],
+    });
+    await expect(
+      run(ALICE, { action: "introduction", target: BOB, text: "again" }),
+    ).rejects.toThrow("member_contact_unavailable");
+    await run(BOB, { action: "unblock", target: ALICE });
+    expect(await run(BOB, { action: "profile", target: ALICE })).toMatchObject({
+      profile: { blocked: false },
+    });
+  });
+
+  it("refuses people nobody knows", async () => {
+    await expect(
+      run(ALICE, {
+        action: "introduction",
+        target: "33333333-3333-3333-3333-333333333333",
+        text: "hi",
+      }),
+    ).rejects.toThrow("member_not_found");
+  });
+});

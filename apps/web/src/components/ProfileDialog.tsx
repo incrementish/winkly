@@ -74,9 +74,10 @@ export function ProfileDialog({
 }) {
   const { t } = useTranslation();
   const memberFeatures = useMemberFeatures();
-  const features = memberFeatures?.simulationFavoritesOnly
-    ? null
-    : memberFeatures;
+  const features =
+    memberFeatures?.simulationFavoritesOnly || memberFeatures?.guestMode
+      ? null
+      : memberFeatures;
 
   return (
     <Modal
@@ -121,9 +122,10 @@ function ProfileBody({
 }) {
   const { t } = useTranslation();
   const memberFeatures = useMemberFeatures();
-  const features = memberFeatures?.simulationFavoritesOnly
-    ? null
-    : memberFeatures;
+  const features =
+    memberFeatures?.simulationFavoritesOnly || memberFeatures?.guestMode
+      ? null
+      : memberFeatures;
   const activateSimulation = useEffectEvent(() => {
     if (features?.simulation && !features.simulationActive)
       features.toggleSimulation?.();
