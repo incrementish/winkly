@@ -1172,7 +1172,7 @@ describe("member overlays", () => {
     expect(screen.queryByText("500/500")).toBeNull();
     expect(
       screen.queryByText(
-        "One request per person, up to 5 in 24 hours. Chat after they accept.",
+        "One request per person, up to 20 an hour. Chat after they accept.",
       ),
     ).toBeNull();
     expect(

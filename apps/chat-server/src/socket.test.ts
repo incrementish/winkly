@@ -16,6 +16,10 @@ import {
   publicIdentityTag,
   splitMentions,
 } from "../../../shared/mentionResolution.mjs";
+import {
+  MEMBER_INTRODUCTION_QUOTA,
+  MEMBER_INTRODUCTION_WINDOW_MS,
+} from "../../../shared/memberProtocol.mjs";
 
 const {
   isBanned,
@@ -4344,50 +4348,63 @@ describe("direct messages", () => {
         return people;
       }
 
-      // Five messages fit in the flood window, so five conversations can be started at once.
-      async function startFive(
+      // Five messages fit in the flood window, so conversations are started five at a time.
+      async function start(
         alice: Awaited<ReturnType<typeof inRoom>>,
         others: Awaited<ReturnType<typeof inRoom>>[],
+        advance: (ms: number) => void,
       ) {
-        for (const other of others.slice(0, 5)) {
+        for (const [n, other] of others
+          .slice(0, MEMBER_INTRODUCTION_QUOTA)
+          .entries()) {
+          if (n > 0 && n % 5 === 0) advance(FLOOD_WINDOW_MS);
           expect((await send(alice, other)).ok).toBe(true);
         }
       }
 
-      it("allows five new conversations a minute, then says how long to wait", async () => {
+      it("allows twenty new conversations an hour, then says how long to wait", async () => {
         const advance = clock();
         const alice = await inRoom({ nickname: "Alice" });
-        const others = await guests(6);
-        await startFive(alice, others);
+        const others = await guests(MEMBER_INTRODUCTION_QUOTA + 1);
+        await start(alice, others, advance);
 
         advance(FLOOD_WINDOW_MS);
-        const refused = await send(alice, others[5]);
+        const refused = await send(alice, others[MEMBER_INTRODUCTION_QUOTA]);
 
         expect(refused).toEqual({
           ok: false,
           error: "rate_limited",
-          retryAfterMs: 60_000 - FLOOD_WINDOW_MS,
+          retryAfterMs:
+            MEMBER_INTRODUCTION_WINDOW_MS -
+            FLOOD_WINDOW_MS * (MEMBER_INTRODUCTION_QUOTA / 5),
         });
-        expect(others[5].received).toEqual([]);
+        expect(others[MEMBER_INTRODUCTION_QUOTA].received).toEqual([]);
       });
 
-      // Tested on the rule itself: moving the clock a whole minute would make the live connections time out.
-      it("allows another once the oldest is a minute old", () => {
+      // Tested on the rule itself: moving the clock a whole hour would make the live connections time out.
+      it("allows another once the oldest is an hour old", () => {
         const data = {
           recentMessageTimes: [],
-          dmPartners: ["a", "b", "c", "d", "e"],
-          dmStartTimes: [1_000, 1_001, 1_002, 1_003, 1_004],
+          dmPartners: Array.from(
+            { length: MEMBER_INTRODUCTION_QUOTA },
+            (_, n) => `p${n}`,
+          ),
+          dmStartTimes: Array.from(
+            { length: MEMBER_INTRODUCTION_QUOTA },
+            (_, n) => 1_000 + n,
+          ),
         } as unknown as Parameters<typeof directMessageWaitMs>[0];
+        const expires = 1_000 + MEMBER_INTRODUCTION_WINDOW_MS;
 
-        expect(directMessageWaitMs(data, "f", 60_999)).toBe(1);
-        expect(directMessageWaitMs(data, "f", 61_000)).toBe(0);
+        expect(directMessageWaitMs(data, "f", expires - 1)).toBe(1);
+        expect(directMessageWaitMs(data, "f", expires)).toBe(0);
       });
 
       it("does not count more messages in a conversation already started", async () => {
         const advance = clock();
         const alice = await inRoom({ nickname: "Alice" });
-        const others = await guests(5);
-        await startFive(alice, others);
+        const others = await guests(MEMBER_INTRODUCTION_QUOTA);
+        await start(alice, others, advance);
 
         advance(FLOOD_WINDOW_MS);
 
@@ -4397,19 +4414,21 @@ describe("direct messages", () => {
       it("does not count a message that never arrived", async () => {
         const advance = clock();
         const alice = await inRoom({ nickname: "Alice" });
-        const others = await guests(6);
-        for (let n = 0; n < 6; n += 1) {
+        const others = await guests(MEMBER_INTRODUCTION_QUOTA + 1);
+        for (let n = 0; n < MEMBER_INTRODUCTION_QUOTA + 1; n += 1) {
           await emit(alice.socket, "dm:send", {
             toGuestId: `nobody-${n}`,
             text: "hi",
           });
         }
 
-        await startFive(alice, others);
+        await start(alice, others, advance);
         advance(FLOOD_WINDOW_MS);
 
-        // Exactly five counted: the sixth is the one refused.
-        expect((await send(alice, others[5])).ok).toBe(false);
+        // Exactly twenty counted: the next is the one refused.
+        expect((await send(alice, others[MEMBER_INTRODUCTION_QUOTA])).ok).toBe(
+          false,
+        );
       });
     });
   });

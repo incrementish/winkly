@@ -4,6 +4,8 @@ import { reportNoteSchema, reportReasonSchema } from "./reportDetails.mjs";
 export const MEMBER_INTRODUCTION_LIMIT = 500;
 export const MEMBER_MESSAGE_LIMIT = 2000;
 export const MEMBER_DAY_MS = 24 * 60 * 60 * 1000;
+export const MEMBER_INTRODUCTION_QUOTA = 20;
+export const MEMBER_INTRODUCTION_WINDOW_MS = 60 * 60 * 1000;
 // As many different emoji as one message can carry, as in the rooms.
 export const MEMBER_REACTION_KINDS = 20;
 

@@ -6,6 +6,8 @@ import { memberActionsEndpoint } from '@/memberActions'
 import { reportNotesEndpoint } from '@/reportNotes'
 import {
   MEMBER_DAY_MS,
+  MEMBER_INTRODUCTION_QUOTA,
+  MEMBER_INTRODUCTION_WINDOW_MS,
   memberReplySchema,
   type MemberCommand,
 } from '../../../../shared/memberProtocol.mjs'
@@ -347,24 +349,43 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     ).toBe(1)
   })
 
-  it('enforces five introductions atomically and releases a slot at exactly 24 hours', async () => {
+  it('enforces the hourly introduction quota atomically and releases a slot after an hour', async () => {
     const a = member(0)
+    for (let i = members.length; i < MEMBER_INTRODUCTION_QUOTA + 3; i++) {
+      const key = randomUUID()
+      const nickname = `u${key.replaceAll('-', '').slice(0, 12)}`
+      const user = await payload.create({
+        collection: 'users',
+        data: {
+          provider: 'member-test',
+          providerUserId: key,
+          identity: `member-test:${key}`,
+          nickname,
+          nicknameKey: nickname,
+          displayName: nickname,
+          displayNameKey: nickname,
+          avatar: 'other',
+        },
+      })
+      members.push(user.id)
+    }
     const results = await Promise.all(
       members
-        .slice(1, 7)
+        .slice(1, MEMBER_INTRODUCTION_QUOTA + 2)
         .map((target) =>
           call(a, { action: 'introduction', target, text: 'A personal introduction.' }),
         ),
     )
-    expect(results.filter((value) => value.status === 200)).toHaveLength(5)
+    expect(results.filter((value) => value.status === 200)).toHaveLength(MEMBER_INTRODUCTION_QUOTA)
     expect(results.filter((value) => value.status === 429)).toHaveLength(1)
+    const next = member(MEMBER_INTRODUCTION_QUOTA + 2)
     await payload.delete({ collection: 'users', id: member(1) })
     expect(
-      (await call(a, { action: 'introduction', target: member(7), text: 'Still limited.' })).status,
+      (await call(a, { action: 'introduction', target: next, text: 'Still limited.' })).status,
     ).toBe(429)
-    vi.setSystemTime(now + MEMBER_DAY_MS)
+    vi.setSystemTime(now + MEMBER_INTRODUCTION_WINDOW_MS)
     expect(
-      (await call(a, { action: 'introduction', target: member(7), text: 'Now allowed.' })).status,
+      (await call(a, { action: 'introduction', target: next, text: 'Now allowed.' })).status,
     ).toBe(200)
   })
 

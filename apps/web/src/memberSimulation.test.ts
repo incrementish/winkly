@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MEMBER_DAY_MS } from "../../../shared/memberProtocol.mjs";
+import {
+  MEMBER_DAY_MS,
+  MEMBER_INTRODUCTION_QUOTA,
+} from "../../../shared/memberProtocol.mjs";
 import { createMemberSimulation } from "./memberSimulation";
 
 const person = {
@@ -418,12 +421,12 @@ describe("isolated member simulation", () => {
       }),
     ).rejects.toThrow("invalid_request");
     simulation.setPeople(
-      Array.from({ length: 6 }, (_, index) => ({
+      Array.from({ length: MEMBER_INTRODUCTION_QUOTA + 1 }, (_, index) => ({
         guestId: `fake-${index}`,
         nickname: `Fake ${index}`,
       })),
     );
-    for (const peer of simulation.people.slice(0, 5)) {
+    for (const peer of simulation.people.slice(0, MEMBER_INTRODUCTION_QUOTA)) {
       await simulation.request({
         action: "introduction",
         target: peer.id,
@@ -434,8 +437,8 @@ describe("isolated member simulation", () => {
     await expect(
       simulation.request({
         action: "introduction",
-        target: simulation.people[5].id,
-        text: "Sixth introduction.",
+        target: simulation.people[MEMBER_INTRODUCTION_QUOTA].id,
+        text: "Over the limit.",
       }),
     ).rejects.toThrow("member_introduction_limit");
     simulation.trigger("reopen", target, "");

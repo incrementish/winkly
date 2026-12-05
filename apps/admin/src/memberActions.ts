@@ -2,6 +2,8 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import {
   MEMBER_DAY_MS,
+  MEMBER_INTRODUCTION_QUOTA,
+  MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
   memberCommandSchema,
   memberReplySchema,
@@ -221,12 +223,13 @@ async function perform(
           where: {
             and: [
               { sender: { equals: actor } },
-              { sentAt: { greater_than: expires(now - MEMBER_DAY_MS) } },
+              { sentAt: { greater_than: expires(now - MEMBER_INTRODUCTION_WINDOW_MS) } },
             ],
           },
           req,
         })
-        if (count.totalDocs >= 5) throw new APIError('member_introduction_limit', 429)
+        if (count.totalDocs >= MEMBER_INTRODUCTION_QUOTA)
+          throw new APIError('member_introduction_limit', 429)
         const data = {
           initiator: actor,
           state: 'pending' as const,

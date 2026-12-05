@@ -1,5 +1,7 @@
 import {
   MEMBER_DAY_MS,
+  MEMBER_INTRODUCTION_QUOTA,
+  MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
   memberCommandSchema,
   memberReplySchema,
@@ -329,9 +331,9 @@ export function createMemberSimulation(self: Member, bio: string) {
         const peer = peerFor(command.target);
         if (!visible(peer) || peer.contact) throw unavailable();
         introductionTimes = introductionTimes.filter(
-          (time) => time > now - MEMBER_DAY_MS,
+          (time) => time > now - MEMBER_INTRODUCTION_WINDOW_MS,
         );
-        if (introductionTimes.length >= 5)
+        if (introductionTimes.length >= MEMBER_INTRODUCTION_QUOTA)
           throw new Error("member_introduction_limit");
         peer.contact = {
           state: "pending",

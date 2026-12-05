@@ -48,6 +48,10 @@ import {
 import { MAX_MESSAGE_LENGTH, slidingWindow } from "./limits.js";
 import { handleProfileUpdate } from "./socketProfile.js";
 import { profilePhotoKey } from "../../../shared/profilePhotos.mjs";
+import {
+  MEMBER_INTRODUCTION_QUOTA,
+  MEMBER_INTRODUCTION_WINDOW_MS,
+} from "../../../shared/memberProtocol.mjs";
 import { splitMentions } from "../../../shared/mentionResolution.mjs";
 import { claimGuestAccount, PasswordAccountError } from "./passwordAccounts.js";
 import { withProfileLock } from "./profileLock.js";
@@ -90,8 +94,9 @@ const DISCONNECT_GRACE_MS = 2 * 60_000;
 const RATE_LIMIT_MAX_MESSAGES = 5;
 const RATE_LIMIT_WINDOW_MS = 5_000;
 // Starting a conversation reaches somebody new, so it is limited more tightly than messages in one already going.
-const NEW_CONVERSATIONS_PER_WINDOW = 5;
-const NEW_CONVERSATION_WINDOW_MS = 60_000;
+// Members' introductions use the same quota.
+const NEW_CONVERSATIONS_PER_WINDOW = MEMBER_INTRODUCTION_QUOTA;
+const NEW_CONVERSATION_WINDOW_MS = MEMBER_INTRODUCTION_WINDOW_MS;
 // Bounds what one connection can make the server remember.
 const MAX_BLOCKED = 100;
 const MAX_REMEMBERED_PARTNERS = 200;

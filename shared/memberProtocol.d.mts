@@ -2,6 +2,8 @@ import type { z } from "zod";
 export const MEMBER_INTRODUCTION_LIMIT: number;
 export const MEMBER_MESSAGE_LIMIT: number;
 export const MEMBER_DAY_MS: number;
+export const MEMBER_INTRODUCTION_QUOTA: number;
+export const MEMBER_INTRODUCTION_WINDOW_MS: number;
 export const MEMBER_REACTION_KINDS: number;
 type Target = { target: string | number };
 export type MemberCommand =
