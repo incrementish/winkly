@@ -6354,6 +6354,7 @@ describe("admin tools", () => {
   it("takes a private message to somebody who is not there, and has them answer", async () => {
     const { socket } = await signIn(7, "Ada Admin");
     await emit(socket, "room:join", { slug: "admin-lab" });
+    await emit(socket, "admin:moderator:act", { enabled: true });
     const present = waitFor<Presence>(
       socket,
       "room:presence",

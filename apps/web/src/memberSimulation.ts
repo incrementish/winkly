@@ -389,7 +389,10 @@ export function createMemberSimulation(self: Member, bio: string) {
       case "react": {
         const peer = peerFor(command.target);
         requireAccepted(peer);
-        const received = peer.messages.find(
+        const received = [
+          ...(peer.contact?.introduction ? [peer.contact.introduction] : []),
+          ...peer.messages,
+        ].find(
           (value) =>
             value.key === command.key && !value.own && live(value, now),
         );
@@ -544,7 +547,10 @@ export function createMemberSimulation(self: Member, bio: string) {
           if (!parsed.success || !("text" in parsed.data))
             throw new Error("invalid_request");
           if (scenario === "receive-introduction") {
-            if (!visible(peer) || peer.contact) throw unavailable();
+            if (!visible(peer)) throw unavailable();
+            // Somebody already chatting with the admin cannot introduce themselves again; an unanswered or declined request is replaced.
+            if (peer.contact?.state === "accepted") throw unavailable();
+            peer.messages = [];
             peer.contact = {
               state: "pending",
               incoming: true,

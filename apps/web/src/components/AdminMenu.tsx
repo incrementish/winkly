@@ -398,6 +398,7 @@ export function AdminMenu({
   crowd,
   previewPeople = crowd?.people ?? 0,
   queueTest,
+  actAsModerator,
   onTool,
   onAdvance,
 }: {
@@ -411,6 +412,7 @@ export function AdminMenu({
   crowd: CrowdState | null;
   previewPeople?: number;
   queueTest: QueueTestSettings;
+  actAsModerator: boolean;
   onTool: (event: string, payload?: unknown) => void;
   onAdvance?: () => Promise<unknown>;
 }) {
@@ -456,6 +458,18 @@ export function AdminMenu({
     >
       {room && (
         <AdminSection defaultOpen title={t("admin.sections.people")}>
+          <label className="flex items-center gap-2 py-1 text-sm">
+            <input
+              type="checkbox"
+              role="checkbox"
+              checked={actAsModerator}
+              className="size-4 accent-indigo-500"
+              onChange={() =>
+                use("admin:moderator:act", { enabled: !actAsModerator })
+              }
+            />
+            {t("admin.members.actAsModerator")}
+          </label>
           <AdminGroup>
             <label className="block space-y-1 text-xs text-neutral-400">
               <span>{t("admin.crowd.accountType")}</span>

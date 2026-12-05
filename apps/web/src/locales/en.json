@@ -150,6 +150,7 @@
     "moveHint": "Drag this header to move the panel, or use the arrow keys while it is focused.",
     "members": {
       "menu": "Profile and inbox testing",
+      "actAsModerator": "Use moderator powers here (no approval needed)",
       "enabled": "Simulate member profiles",
       "title": "Simulation: {title}",
       "disclosure": "Simulation only. Nothing is saved or sent to real people. Leaving the Test lab or reloading resets everything.",

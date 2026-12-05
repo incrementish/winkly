@@ -150,6 +150,7 @@
     "moveHint": "Ziehe diese Titelleiste, um das Fenster zu verschieben, oder verwende die Pfeiltasten, solange sie fokussiert ist.",
     "members": {
       "menu": "Profil und Posteingang testen",
+      "actAsModerator": "Moderatorrechte hier nutzen (keine Genehmigung nötig)",
       "enabled": "Mitgliederprofile simulieren",
       "title": "Simulation: {title}",
       "disclosure": "Nur eine Simulation. Nichts wird gespeichert oder an echte Personen gesendet. Beim Verlassen des Testlabors oder Neuladen wird alles zurückgesetzt.",

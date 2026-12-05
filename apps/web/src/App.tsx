@@ -1101,6 +1101,7 @@ export function App({
         room={testRoom}
         roomSlug={chat.roomSlug}
         queueTest={chat.session.queueTest ?? { enabled: false, ahead: 0 }}
+        actAsModerator={chat.session.actAsModerator === true}
         crowd={chat.crowd?.roomSlug === testRoom?.slug ? chat.crowd : null}
         previewPeople={
           chat.roomSlug === testRoom?.slug

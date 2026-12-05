@@ -585,6 +585,22 @@ describe("member overlays", () => {
     );
     expect(received.closest("li")).toHaveAttribute("data-side", "left");
     const receivedRow = received.closest("li")!;
+    const messageLog = received.closest('[role="log"]') as HTMLElement;
+    const hoverPill =
+      receivedRow.querySelector<HTMLElement>("[data-bar] > div")!;
+    messageLog.style.overflowX = "hidden";
+    Object.defineProperty(messageLog, "clientWidth", {
+      configurable: true,
+      value: 300,
+    });
+    messageLog.getBoundingClientRect = () =>
+      ({ left: 40, right: 340 }) as DOMRect;
+    hoverPill.getBoundingClientRect = () => {
+      const width = Number.parseFloat(hoverPill.style.maxWidth) || 400;
+      return { left: 250, right: 250 + width } as DOMRect;
+    };
+    fireEvent.pointerEnter(receivedRow.querySelector("[data-message]")!);
+    await waitFor(() => expect(hoverPill.style.maxWidth).toBe("284px"));
     expect(receivedRow).toHaveTextContent("Expires:");
     expect(receivedRow.querySelector("time")).toBeTruthy();
     expect(
@@ -645,6 +661,9 @@ describe("member overlays", () => {
     const sentRow = sent.closest("li")!;
     expect(sentRow).toHaveTextContent("Expires:");
     expect(sentRow.querySelector("time")).toBeTruthy();
+    expect(
+      sentRow.querySelector("[data-bar] > div > div")?.children,
+    ).toHaveLength(1);
     // Nobody reacts to or reports their own message.
     expect(
       within(sentRow).queryByRole("button", { name: "Report message" }),

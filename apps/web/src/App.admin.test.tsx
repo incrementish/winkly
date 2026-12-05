@@ -10,14 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { saveModerator, saveSession } from "./session";
-import {
-  ROOMS,
-  setup,
-  stubRooms,
-  message,
-  fillBox,
-  selectText,
-} from "./test/app";
+import { ROOMS, setup, stubRooms, message, fillBox } from "./test/app";
 import { FakeSocket, makeFakeServer } from "./test/fakeSocket";
 import type { MemberScenario } from "./memberSimulation";
 
@@ -396,9 +389,6 @@ describe("the admin's tools", () => {
     const { user } = setup(server);
     await enterTestLab(user);
     await openTools(user);
-    await user.click(
-      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
-    );
     await user.keyboard("{Escape}");
     const roomBox = await screen.findByRole("textbox", { name: "Message" });
     fillBox(roomBox, "Room draft");
@@ -445,7 +435,7 @@ describe("the admin's tools", () => {
     expect(server.latest.emittedEvents("dm:send")).toEqual([]);
   });
 
-  it("selects member names in the room composer while avatars open profiles and sends obey consent", async () => {
+  it("opens a private chat with the same introduction step when a name is selected in the room", async () => {
     stubLogin("admin-token", "Ada Admin");
     const fake = {
       guestId: "fake-inline-member",
@@ -457,90 +447,16 @@ describe("the admin's tools", () => {
     const { user } = setup(server);
     await enterTestLab(user);
     await openTools(user);
-    await user.click(
-      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
-    );
     await user.keyboard("{Escape}");
     const people = within(
       await screen.findByRole("list", { name: "People in this room" }),
     );
-    await user.click(people.getByRole("button", { name: /^Test Person/ }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await user.click(
+      people.getByRole("button", { name: /^Message Test Person/ }),
+    );
     expect(
-      await screen.findByRole("textbox", { name: "Message to Test Person" }),
+      await screen.findByRole("textbox", { name: "Introduce yourself" }),
     ).toHaveAttribute("contenteditable", "true");
-    expect(screen.getByText("0/500")).toBeVisible();
-    await user.click(
-      people.getByRole("button", { name: "Profile: Test Person" }),
-    );
-    const profile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
-    });
-    await user.click(within(profile).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(
-      screen.getByRole("button", { name: "Stop writing privately" }),
-    );
-    act(() =>
-      server.latest.serverEmit(
-        "message:new",
-        message({
-          ...fake,
-          roomSlug: "admin-lab",
-          text: "Hello from the room",
-        }),
-      ),
-    );
-    const author = within(screen.getByRole("log")).getByText("Test Person");
-    await user.click(author);
-    expect(screen.queryByRole("dialog")).toBeNull();
-    let box = screen.getByRole("textbox", { name: "Message to Test Person" });
-    const introduction = "Hello! What do you like about hiking?";
-    await user.type(box, introduction);
-    await user.click(screen.getByRole("button", { name: "Send" }));
-    await screen.findByText("Awaiting a response from Test Person.");
-    expect(screen.getByText(introduction)).toBeVisible();
-    expect(box).toHaveTextContent(/^$/);
-    expect(box).toHaveAttribute("contenteditable", "false");
-    await simulateMemberAction(user, "accept");
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(box).toHaveAttribute("contenteditable", "true"));
-    expect(screen.getByText("0/2000")).toBeVisible();
-    const followUp = "A".repeat(2000);
-    fillBox(box, followUp);
-    expect(box).toHaveTextContent(followUp);
-    await user.click(screen.getByRole("button", { name: "Send" }));
-    await waitFor(() => expect(box).toHaveTextContent(/^$/));
-    await user.click(screen.getByRole("button", { name: "Open private chat" }));
-    const conversation = await screen.findByRole("dialog", {
-      name: "Simulation: Messages",
-    });
-    await within(conversation).findByText(followUp);
-    await user.click(
-      within(conversation).getByRole("button", { name: "Close" }),
-    );
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    box = screen.getByRole("textbox", { name: "Message to Test Person" });
-    fillBox(box, "Keep this longer draft".repeat(40));
-    await simulateMemberAction(user, "block");
-    await user.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(box).toHaveAttribute("contenteditable", "false"),
-    );
-    expect(box).toHaveTextContent("Keep this longer draft".repeat(40));
-    await user.click(
-      screen.getByRole("button", { name: "Stop writing privately" }),
-    );
-    box = screen.getByRole("textbox", { name: "Message" });
-    expect(box).toHaveTextContent("Keep this longer draft".repeat(40));
-    expect(box).toHaveAttribute("contenteditable", "true");
-    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-    await user.click(box);
-    selectText(box, 0, "Keep this longer draft".repeat(40).length);
-    await user.keyboard("{Backspace}");
-    await user.type(box, "Back in the room");
-    expect(box).toHaveTextContent(/^Back in the room$/);
-    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
     expect(server.latest.emittedEvents("dm:send")).toEqual([]);
     expect(server.latest.emittedEvents("message:send")).toEqual([]);
     expect(server.latest.emittedEvents("chat:typing")).not.toContainEqual(
@@ -818,9 +734,6 @@ describe("the admin's tools", () => {
     const { user } = setup(server);
     await enterTestLab(user);
     await openTools(user);
-    await user.click(
-      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
-    );
     await user.keyboard("{Escape}");
     await user.click(
       await screen.findByRole("button", { name: "Profile: Favorite Member" }),
@@ -1526,7 +1439,7 @@ describe("the crowd", () => {
     expect(screen.getByRole("region", { name: "Admin tools" })).toBeVisible();
   });
 
-  it("keeps guests on live DMs when a mixed crowd enables member simulation", async () => {
+  it("sends mixed-crowd guests through the same approval as members", async () => {
     stubLogin("admin-token", "Ada Admin");
     const { user, server } = setup(
       makeFakeServer({
@@ -1573,13 +1486,8 @@ describe("the crowd", () => {
       screen.getByRole("button", { name: "Message Mixed Guest" }),
     );
     expect(
-      await screen.findByRole("log", {
-        name: "Direct message with Mixed Guest",
-      }),
+      await screen.findByRole("textbox", { name: "Introduce yourself" }),
     ).toBeVisible();
-    expect(
-      screen.queryByRole("textbox", { name: "Introduce yourself" }),
-    ).toBeNull();
   });
 
   it("keeps batch selections independent of server updates and accounts for pending arrivals", async () => {

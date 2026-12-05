@@ -44,6 +44,8 @@ export const MemberContacts = privateCollection('member-contacts', [
   { name: 'introducedAt', type: 'date', index: true },
   { name: 'acceptedAt', type: 'date' },
   { name: 'introductionExpiresAt', type: 'date', index: true },
+  // The emoji the recipient gave the introduction, as a list of strings.
+  { name: 'introductionReactions', type: 'json' },
   { name: 'blockedBy', type: 'relationship', relationTo: 'users', hasMany: true },
 ])
 

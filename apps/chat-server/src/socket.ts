@@ -948,6 +948,11 @@ export function createSocketServer(
     let claiming = false;
     let claimed = false;
     let queueTest = { enabled: false, ahead: 0 };
+    // An admin in a test room is treated like anybody else, unless they choose to be a moderator there.
+    let actAsModerator = false;
+    const moderating = () =>
+      data.role === "moderator" &&
+      (!data.admin || actAsModerator || !isAdminRoom(data.roomSlug ?? ""));
 
     // First, so the slot reserved in the middleware is always given back.
     socket.on("disconnect", () => {
@@ -1358,7 +1363,7 @@ export function createSocketServer(
       // message to one is an introduction.
       const peer = recipient ? (recipientData as SocketData) : undefined;
       const agreed =
-        data.role === "moderator" ||
+        moderating() ||
         recipientData.role === "moderator" ||
         data.dmAccepted.includes(toGuestId) ||
         !!peer?.dmAccepted.includes(data.guestId);
@@ -1950,6 +1955,17 @@ export function createSocketServer(
           notifyQueue(slug);
           drainQueue(slug);
         }
+      },
+      { inTestRoom: false },
+    );
+
+    adminTool(
+      "admin:moderator:act",
+      (_slug, payload) => {
+        const enabled = (payload as { enabled?: unknown } | null)?.enabled;
+        if (typeof enabled !== "boolean") return "invalid_request";
+        actAsModerator = enabled;
+        socket.emit("admin:moderator:state", { enabled });
       },
       { inTestRoom: false },
     );

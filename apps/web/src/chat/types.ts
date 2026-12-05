@@ -27,6 +27,8 @@ export interface Session {
   admin?: boolean;
   adminRooms?: Room[];
   queueTest?: QueueTestSettings;
+  // Whether the admin uses moderator powers in the test rooms; off unless they choose it.
+  actAsModerator?: boolean;
 }
 
 export interface Member {

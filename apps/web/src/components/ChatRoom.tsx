@@ -15,7 +15,7 @@ import {
   PopoverButton,
   PopoverPanel,
 } from "@headlessui/react";
-import { ArrowLeft, Megaphone, PanelRight, Users } from "lucide-react";
+import { Megaphone, PanelRight, Users } from "lucide-react";
 import { useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
 
@@ -49,6 +49,12 @@ import { NAV_STOP_CLASS, navStop, useRowNavigation } from "../rowNavigation";
 import { useKept } from "../useKept";
 import { DirectChat } from "./DirectChat";
 import { BlockedTag } from "./DirectLists";
+import { AvatarIcon } from "./Avatar";
+import {
+  CHAT_PERSON_BUTTON_CLASS,
+  ChatBackButton,
+  ChatHeader,
+} from "./ChatHeader";
 import { ComposerBar } from "./ComposerBar";
 import { Timestamp } from "./Timestamp";
 import { ErrorAlert } from "./ErrorAlert";
@@ -185,7 +191,13 @@ export function ChatRoom({
     direct.threads,
   );
   // A moderator can send what is written as an announcement to everybody.
-  const isModerator = session.role === "moderator";
+  const isModerator =
+    session.role === "moderator" &&
+    !(
+      session.admin &&
+      !session.actAsModerator &&
+      session.adminRooms?.some((room) => room.slug === roomSlug)
+    );
   const [announce, setAnnounce] = useState(false);
   const [announceFailure, setAnnounceFailure] = useState<
     AnnounceResult & { ok: false }
@@ -525,41 +537,6 @@ export function ChatRoom({
             <div
               className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 pt-4 empty:hidden ${privateOpen ? "chat-slide-forward" : ""}`}
             >
-              {direct.active && !memberConversation && (
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={closeConversation}
-                    aria-label={t("dm.back")}
-                    className="rounded-md bg-neutral-800 p-1.5 hover:bg-neutral-700"
-                  >
-                    <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-                  </button>
-                  <IdentityProfile person={direct.active} />
-                  <h3 className="min-w-0 truncate text-lg font-semibold">
-                    <IdentityProfile person={direct.active} nameButton>
-                      <IdentityName person={direct.active} />
-                    </IdentityProfile>
-                  </h3>
-                  {direct.blockedIds.includes(direct.active.guestId) && (
-                    <BlockedTag />
-                  )}
-                  <div className="ml-auto">
-                    <ThreadActions
-                      thread={direct.active}
-                      name={names.label(direct.active)}
-                      blocked={direct.blockedIds.includes(
-                        direct.active.guestId,
-                      )}
-                      onSetMuted={direct.setMuted}
-                      onSetBlocked={(guestId, blocked) =>
-                        void setBlocked(guestId, blocked)
-                      }
-                    />
-                  </div>
-                </div>
-              )}
-
               {direct.active && !memberConversation && blockFailure && (
                 <ErrorAlert
                   code={blockFailure.error}
@@ -575,6 +552,42 @@ export function ChatRoom({
 
             {(direct.active || memberConversation) && (
               <div className="chat-slide-forward flex flex-1 flex-col">
+                {direct.active && !memberConversation && (
+                  <ChatHeader
+                    back={<ChatBackButton onClick={closeConversation} />}
+                    person={
+                      <>
+                        <IdentityProfile
+                          person={direct.active}
+                          className={CHAT_PERSON_BUTTON_CLASS}
+                        >
+                          <AvatarIcon
+                            avatar={direct.active.avatar}
+                            picture={direct.active.picture}
+                            small
+                          />
+                          <IdentityName person={direct.active} />
+                        </IdentityProfile>
+                        {direct.blockedIds.includes(direct.active.guestId) && (
+                          <BlockedTag />
+                        )}
+                      </>
+                    }
+                    actions={
+                      <ThreadActions
+                        thread={direct.active}
+                        name={names.label(direct.active)}
+                        blocked={direct.blockedIds.includes(
+                          direct.active.guestId,
+                        )}
+                        onSetMuted={direct.setMuted}
+                        onSetBlocked={(guestId, blocked) =>
+                          void setBlocked(guestId, blocked)
+                        }
+                      />
+                    }
+                  />
+                )}
                 {direct.active && !memberConversation && (
                   <DirectChat
                     key={direct.active.guestId}

@@ -150,6 +150,7 @@
     "moveHint": "Træk i denne overskrift for at flytte panelet, eller brug piletasterne, mens den har fokus.",
     "members": {
       "menu": "Test af profil og indbakke",
+      "actAsModerator": "Brug moderatorrettigheder her (ingen godkendelse nødvendig)",
       "enabled": "Simuler medlemsprofiler",
       "title": "Simulation: {title}",
       "disclosure": "Kun simulation. Intet gemmes eller sendes til rigtige personer. Alt nulstilles, når du forlader testlaboratoriet eller genindlæser siden.",

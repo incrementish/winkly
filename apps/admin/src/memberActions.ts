@@ -149,7 +149,7 @@ async function perform(
       own: idOf(value.initiator) === actor,
       sentAt: value.introducedAt ?? value.createdAt,
       expiresAt: value.introductionExpiresAt ?? null,
-      reactions: [],
+      reactions: reactionsOf(value.introductionReactions),
     })
     let reply: MemberReply = ok
     switch (command.action) {
@@ -543,6 +543,29 @@ async function perform(
         const value = requireContact()
         if (value.state !== 'accepted' || blocked(value)) throw unavailable()
         // Only the recipient reacts, as in the rooms, where nobody reacts to their own message.
+        if (command.key === `intro-${value.id}`) {
+          if (
+            idOf(value.initiator) === actor ||
+            !value.introduction ||
+            !value.introductionExpiresAt ||
+            Date.parse(value.introductionExpiresAt) <= now
+          )
+            throw unavailable()
+          const current = reactionsOf(value.introductionReactions)
+          if (!current.includes(command.emoji) && current.length >= MEMBER_REACTION_KINDS)
+            throw new APIError('invalid_member_request', 400)
+          await payload.update({
+            collection: 'member-contacts',
+            id: value.id,
+            data: {
+              introductionReactions: current.includes(command.emoji)
+                ? current.filter((emoji) => emoji !== command.emoji)
+                : [...current, command.emoji],
+            },
+            req,
+          })
+          break
+        }
         const message = (
           await payload.find({
             collection: 'member-messages',

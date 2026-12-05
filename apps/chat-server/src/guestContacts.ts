@@ -68,6 +68,8 @@ interface Contact {
   introduction: string | null;
   introducedAt: number | null;
   introductionExpiresAt: number | null;
+  // The emoji the recipient gave the introduction.
+  introductionReactions?: string[];
   blockedBy: string[];
   updatedAt: number;
   messages: StoredMessage[];
@@ -157,7 +159,10 @@ function introductionOf(contact: Contact, actor: string) {
     expiresAt: contact.introductionExpiresAt
       ? iso(contact.introductionExpiresAt)
       : null,
-    reactions: [],
+    reactions: (contact.introductionReactions ?? []).slice(
+      0,
+      MEMBER_REACTION_KINDS,
+    ),
   };
 }
 
@@ -537,6 +542,26 @@ async function perform(
       const value = requireContact();
       if (value.state !== "accepted" || blocked(value)) throw unavailable();
       // Only the recipient reacts, as in the rooms.
+      if (command.key === introductionKey(value)) {
+        if (
+          value.initiator === actor ||
+          !value.introduction ||
+          !value.introductionExpiresAt ||
+          value.introductionExpiresAt <= now
+        )
+          throw unavailable();
+        const current = value.introductionReactions ?? [];
+        if (
+          !current.includes(command.emoji) &&
+          current.length >= MEMBER_REACTION_KINDS
+        )
+          throw new ContactError("invalid_member_request", 400);
+        value.introductionReactions = current.includes(command.emoji)
+          ? current.filter((emoji) => emoji !== command.emoji)
+          : [...current, command.emoji];
+        await save(value, now);
+        return ok;
+      }
       const message = liveMessages(value, now).find(
         (entry) => entry.key === command.key && entry.sender !== actor,
       );

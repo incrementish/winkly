@@ -14,7 +14,6 @@ import {
 import type { Editor, JSONContent } from "@tiptap/core";
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import {
-  ArrowLeft,
   Ban,
   Ellipsis,
   Mail,
@@ -38,6 +37,11 @@ import { parseAvatar } from "../chat/avatar";
 import { messageParts } from "../chat/gifs";
 import { useComposer } from "../chat/useComposer";
 import { AvatarIcon } from "./Avatar";
+import {
+  CHAT_PERSON_BUTTON_CLASS,
+  ChatBackButton,
+  ChatHeader,
+} from "./ChatHeader";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Notice } from "./Notice";
@@ -147,7 +151,8 @@ export function MemberFeaturesProvider({
     [simulation, token],
   );
   const [view, setView] = useState<View | null>(null);
-  const [simulationActive, setSimulationActive] = useState(false);
+  // On by default: fake people must go through the same approval flow as real ones.
+  const [simulationActive, setSimulationActive] = useState(true);
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [favoritesRevision, setFavoritesRevision] = useState(0);
@@ -164,7 +169,7 @@ export function MemberFeaturesProvider({
   if (identity !== previousIdentity) {
     setPreviousIdentity(identity);
     setView(null);
-    setSimulationActive(false);
+    setSimulationActive(true);
     setUnread(0);
     setError(null);
     setFavoritesRevision((value) => value + 1);
@@ -685,7 +690,7 @@ function MemberOverlayContent({
     return inline ? (
       <button
         type="button"
-        className="control-command justify-start hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400"
+        className={CHAT_PERSON_BUTTON_CLASS}
         onClick={() => showProfile(profile)}
       >
         {content}
@@ -798,11 +803,8 @@ function MemberOverlayContent({
     );
   };
   const messageBody = (profile: MemberProfile, message: MemberMessage) => {
-    // Only what is stored as a message can be reacted to: the introduction cannot, and nothing before it is accepted.
-    const reactable =
-      profile.contact === "accepted" &&
-      !denied &&
-      !message.key.startsWith("intro-");
+    // Nothing can be reacted to before the contact is accepted.
+    const reactable = profile.contact === "accepted" && !denied;
     // Only the recipient reacts, so what a message has is its recipient's.
     const reacted: Reaction[] = message.reactions.map((emoji) => ({
       emoji,
@@ -846,20 +848,20 @@ function MemberOverlayContent({
               </span>
             )}
             <Timestamp sentAt={message.sentAt} className="text-neutral-500" />
-            {message.expiresAt && (
-              <span className="text-neutral-500">
-                {t("members.expires", {
-                  time: new Date(message.expiresAt).toLocaleString([], {
-                    dateStyle: "short",
-                    timeStyle: "short",
-                  }),
-                })}
-              </span>
-            )}
           </div>
           <MessageEntry
             id={message.key}
             mine={message.own}
+            info={
+              message.expiresAt
+                ? t("members.expires", {
+                    time: new Date(message.expiresAt).toLocaleString([], {
+                      dateStyle: "short",
+                      timeStyle: "short",
+                    }),
+                  })
+                : undefined
+            }
             reactions={
               reactable
                 ? {
@@ -891,16 +893,7 @@ function MemberOverlayContent({
     );
   };
   const ConversationComposer = inline ? MemberInlineComposer : MemberComposer;
-  const backToRoom = (
-    <button
-      type="button"
-      onClick={() => setView(null)}
-      aria-label={t("dm.back")}
-      className="grid size-9 shrink-0 place-items-center rounded-md bg-neutral-800 hover:bg-neutral-700"
-    >
-      <ArrowLeft aria-hidden="true" className="h-4 w-4" />
-    </button>
-  );
+  const backToRoom = <ChatBackButton onClick={() => setView(null)} />;
   const conversationLost =
     view.kind === "conversation" && reply?.kind !== "conversation";
   const lostContact = conversationLost && contact && (
@@ -1218,22 +1211,33 @@ function MemberOverlayContent({
       )}
       {reply?.kind === "conversation" && (
         <>
-          <div
-            className={`space-y-4 ${inline ? "chat-header-surface sticky top-(--header-height) z-20 -mt-4 bg-neutral-950 pb-3 pt-4" : ""}`}
-          >
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-2">
-                {inline && backToRoom}
-                {person(reply.profile)}
+          {inline ? (
+            <ChatHeader
+              back={backToRoom}
+              person={person(reply.profile)}
+              actions={profileActions(reply.profile)}
+            >
+              {reply.profile.contact === "accepted" && (
+                <p className="text-xs text-neutral-400">
+                  {t("members.expiryExplanation")}
+                </p>
+              )}
+            </ChatHeader>
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2">
+                  {person(reply.profile)}
+                </div>
+                {profileActions(reply.profile)}
               </div>
-              {profileActions(reply.profile)}
+              {reply.profile.contact === "accepted" && (
+                <p className="text-xs text-neutral-400">
+                  {t("members.expiryExplanation")}
+                </p>
+              )}
             </div>
-            {reply.profile.contact === "accepted" && (
-              <p className="text-xs text-neutral-400">
-                {t("members.expiryExplanation")}
-              </p>
-            )}
-          </div>
+          )}
           <ul
             ref={restoreHistory}
             role="log"

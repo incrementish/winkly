@@ -498,6 +498,16 @@ export function useChat(
           });
         });
 
+        socket.on("admin:moderator:state", (next: unknown) => {
+          if (!isCurrent() || !isRecord(next)) return;
+          const enabled = next.enabled === true;
+          setSession((previous) =>
+            previous?.admin
+              ? { ...previous, actAsModerator: enabled }
+              : previous,
+          );
+        });
+
         socket.on("admin:queue:state", (next: unknown) => {
           if (
             !isCurrent() ||

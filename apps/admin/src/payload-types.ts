@@ -401,6 +401,15 @@ export interface MemberContact {
   introducedAt?: string | null;
   acceptedAt?: string | null;
   introductionExpiresAt?: string | null;
+  introductionReactions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   blockedBy?: (number | User)[] | null;
   updatedAt: string;
   createdAt: string;
@@ -756,6 +765,7 @@ export interface MemberContactsSelect<T extends boolean = true> {
   introducedAt?: T;
   acceptedAt?: T;
   introductionExpiresAt?: T;
+  introductionReactions?: T;
   blockedBy?: T;
   updatedAt?: T;
   createdAt?: T;
