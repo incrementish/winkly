@@ -186,6 +186,32 @@ describe("member HTTP identity and privacy", () => {
       command: { action: "favorites", page: 1 },
     });
   });
+  it("forwards an emoji reaction for the authenticated member and refuses anything else", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ kind: "ok", now: Date.now() }));
+    const key = "received-message";
+    for (const emoji of ["not an emoji", "😀😀", ""]) {
+      const refused = await request(
+        { action: "react", target: memberGuestId(8), key, emoji },
+        token(),
+      );
+      expect(refused).toEqual({
+        status: 400,
+        body: { error: "invalid_member_request" },
+      });
+    }
+    expect(fetch).not.toHaveBeenCalled();
+    const accepted = await request(
+      { action: "react", target: memberGuestId(8), key, emoji: "👍", actor: 9 },
+      token(),
+    );
+    expect(accepted.status).toBe(200);
+    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
+      actor: 7,
+      command: { action: "react", target: 8, key, emoji: "👍" },
+    });
+  });
   it("rejects banned sending and surfaces invalid upstream responses", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
       Response.json({

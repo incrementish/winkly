@@ -62,6 +62,8 @@ export const MemberMessages = privateCollection('member-messages', [
   { name: 'sentAt', type: 'date', required: true },
   { name: 'expiresAt', type: 'date', required: true, index: true },
   { name: 'readAt', type: 'date' },
+  // The emoji the recipient gave the message, as a list of strings.
+  { name: 'reactions', type: 'json' },
 ])
 
 export const MemberMessageReports: CollectionConfig = {

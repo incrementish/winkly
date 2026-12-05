@@ -1089,7 +1089,7 @@ export function App({
           !present.has(person.guestId) &&
           memberSimulation.targetFor(person.guestId) === null,
       );
-    memberSimulation.setPeople([...remembered, ...chat.members]);
+    memberSimulation.setPeople(chat.members, remembered);
   }, [memberSimulation, inTestLab, chat.members, chat.messages]);
 
   const adminTools = chat.session?.admin ? (
@@ -1113,6 +1113,12 @@ export function App({
             : 0
         }
         onTool={(event, payload) => void chat.adminTool(event, payload)}
+        onGuestBlock={(guestId, blocked) => {
+          const person = chat.members.find(
+            (member) => member.guestId === guestId,
+          );
+          if (person) chat.simulateDirectBlock(person, blocked);
+        }}
         onAdvance={
           chat.queue &&
           chat.session.queueTest?.enabled &&

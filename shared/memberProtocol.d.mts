@@ -2,6 +2,7 @@ import type { z } from "zod";
 export const MEMBER_INTRODUCTION_LIMIT: number;
 export const MEMBER_MESSAGE_LIMIT: number;
 export const MEMBER_DAY_MS: number;
+export const MEMBER_REACTION_KINDS: number;
 type Target = { target: string | number };
 export type MemberCommand =
   | ({
@@ -17,6 +18,7 @@ export type MemberCommand =
     } & Target)
   | ({ action: "read"; keys: string[] } & Target)
   | ({ action: "conversation"; page: number } & Target)
+  | ({ action: "react"; key: string; emoji: string } & Target)
   | ({ action: "introduction"; text: string } & Target)
   | ({ action: "send"; text: string; key: string } & Target)
   | ({
@@ -61,6 +63,8 @@ export interface MemberMessage {
   own: boolean;
   sentAt: string;
   expiresAt: string | null;
+  // The emoji the recipient has given it.
+  reactions: string[];
 }
 export type MemberReply =
   | {

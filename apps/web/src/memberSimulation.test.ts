@@ -22,6 +22,20 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("lists only the people in the room as here, while still knowing people who left", () => {
+    simulation.setPeople([{ ...person, role: "member" }]);
+    expect(simulation.here.map((peer) => peer.nickname)).toEqual(["Ada"]);
+    simulation.setPeople(
+      [{ guestId: "fake-new", nickname: "New", role: "member" }],
+      [{ ...person, role: "member" }],
+    );
+    expect(simulation.here.map((peer) => peer.nickname)).toEqual(["New"]);
+    expect(simulation.people.map((peer) => peer.nickname).sort()).toEqual([
+      "Ada",
+      "New",
+    ]);
+  });
+
   it("only favorites simulated members and resets favorites with the simulation", async () => {
     simulation.setPeople([
       { ...person, role: "member" },

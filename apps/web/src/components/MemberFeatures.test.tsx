@@ -26,7 +26,15 @@ import type {
 } from "../../../../shared/memberProtocol.mjs";
 
 const api = vi.hoisted(() => vi.fn());
-vi.mock("../memberApi", () => ({ memberAction: api }));
+// Replies go through the schema as in the real client, which fills in what an older reply leaves out.
+vi.mock("../memberApi", async () => {
+  const { memberReplySchema } =
+    await import("../../../../shared/memberProtocol.mjs");
+  return {
+    memberAction: async (...args: unknown[]) =>
+      memberReplySchema.parse(await api(...args)),
+  };
+});
 const tag = `m-${"a".repeat(32)}`;
 const profile: MemberProfile = {
   id: tag,
@@ -111,6 +119,238 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("reacts to a received private message with the bar the rooms have, and only the recipient does", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-react", nickname: "Reacting person" },
+    ]);
+    const target = simulation.people[0].id;
+    simulation.trigger("receive-introduction", target, "Hello there.");
+    await simulation.request({ action: "accept", target });
+    simulation.trigger("receive-message", target, "A message to react to.");
+    await simulation.request({
+      action: "send",
+      target,
+      text: "My own message.",
+      key: crypto.randomUUID(),
+    });
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <Chat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Inbox" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Reacting person" }),
+    );
+    const received = (
+      await screen.findByText("A message to react to.")
+    ).closest("li")!;
+    const own = screen.getByText("My own message.").closest("li")!;
+    expect(
+      within(own).queryByRole("button", { name: "React with 👍" }),
+    ).toBeNull();
+    // The introduction is a request, not a stored message: it can be reported but not reacted to.
+    const introduction = screen.getByText("Hello there.").closest("li")!;
+    expect(
+      within(introduction).getByRole("button", { name: "Report message" }),
+    ).toBeInTheDocument();
+    expect(
+      within(introduction).queryByRole("button", { name: "React with 👍" }),
+    ).toBeNull();
+    await user.click(
+      within(received).getByRole("button", { name: "React with 👍" }),
+    );
+    const chip = await within(received).findByRole("button", {
+      name: /^👍 1: You/,
+    });
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+    await user.click(chip);
+    await waitFor(() =>
+      expect(
+        within(received).queryByRole("button", { name: /^👍 1/ }),
+      ).toBeNull(),
+    );
+  });
+
+  it("tells the member they blocked the person, with Unblock, and brings the chat back after", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-blocked", nickname: "Quiet person" },
+    ]);
+    const target = simulation.people[0].id;
+    simulation.trigger("receive-introduction", target, "Hello there.");
+    await simulation.request({ action: "accept", target });
+    simulation.trigger("receive-message", target, "Said before the block.");
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <Chat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Inbox" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Quiet person" }),
+    );
+    await screen.findByText("Said before the block.");
+    await act(async () => {
+      await simulation.request({ action: "block", target });
+    });
+    const notice = await screen.findByRole("alert", {}, { timeout: 4500 });
+    await waitFor(() =>
+      expect(notice).toHaveTextContent("You have blocked Quiet person."),
+    );
+    expect(screen.getByText("Said before the block.")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    await user.click(within(notice).getByRole("button", { name: "Unblock" }));
+    expect(
+      await screen.findByRole("textbox", { name: "Message" }),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("brings the composer back in the room when the person who blocked the member unblocks them", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-block", nickname: "Blocking person" },
+    ]);
+    const target = simulation.people[0].id;
+    simulation.trigger("receive-introduction", target, "Hello there.");
+    await simulation.request({ action: "accept", target });
+    simulation.trigger("receive-message", target, "Said before the block.");
+    function InlineChat() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(target)}>
+            Open conversation
+          </button>
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <StrictMode>
+        <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+          <InlineChat />
+        </MemberFeaturesProvider>
+      </StrictMode>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
+    const first = await screen.findByRole("textbox", { name: "Message" });
+    expect(first).toBeVisible();
+    await user.type(first, "Unsent words");
+    act(() => simulation.trigger("block", target, ""));
+    const notice = await screen.findByRole("alert", {}, { timeout: 4500 });
+    await waitFor(() =>
+      expect(notice).toHaveTextContent(
+        "You have been blocked by Blocking person.",
+      ),
+    );
+    expect(screen.getByText("Said before the block.")).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    act(() => simulation.trigger("unblock", target, ""));
+    const back = await screen.findByRole(
+      "textbox",
+      { name: "Message" },
+      { timeout: 4500 },
+    );
+    expect(back).toBeVisible();
+    expect(back).toHaveDraft("Unsent words");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("explains in a notice that a request blocked while pending stays declined, even after the unblock", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-declined", nickname: "Declining person" },
+    ]);
+    const target = simulation.people[0].id;
+    await simulation.request({
+      action: "introduction",
+      target,
+      text: "Hello, may I write?",
+    });
+    simulation.trigger("block", target, "");
+    simulation.trigger("unblock", target, "");
+    function InlineChat() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(target)}>
+            Open conversation
+          </button>
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <InlineChat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
+    expect(
+      await screen.findByText(
+        "You cannot message Declining person unless they allow it.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+  });
+
+  it("shows a reaction the other person gave to a message the member sent", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([{ guestId: "fake-react", nickname: "Kind person" }]);
+    const target = simulation.people[0].id;
+    simulation.trigger("receive-introduction", target, "Hello there.");
+    await simulation.request({ action: "accept", target });
+    await simulation.request({
+      action: "send",
+      target,
+      text: "Please react to this.",
+      key: crypto.randomUUID(),
+    });
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <Chat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Inbox" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Kind person" }),
+    );
+    const own = (await screen.findByText("Please react to this.")).closest(
+      "li",
+    )!;
+    expect(within(own).queryByRole("img", { name: /👍/ })).toBeNull();
+    act(() => simulation.trigger("receive-reaction", target, ""));
+    const chip = await within(own).findByRole("img", {
+      name: /^👍 1: Kind person/,
+    });
+    expect(chip).toBeVisible();
+    // The sender cannot add to it.
+    expect(within(own).queryByRole("button", { name: /^👍 1/ })).toBeNull();
+  });
+
   it("retries failed favorites and clears them when the account changes", async () => {
     let failed = false;
     api.mockImplementation(async (token: string, command: MemberCommand) => {
@@ -344,16 +584,15 @@ describe("member overlays", () => {
       screen.getByRole("button", { name: "Ada" }),
     );
     expect(received.closest("li")).toHaveAttribute("data-side", "left");
-    const receivedDetails = within(received.closest("li")!).getByRole(
-      "tooltip",
-      { hidden: true },
-    );
-    expect(receivedDetails).toHaveTextContent("Expires:");
-    expect(receivedDetails.querySelector("time")).toBeTruthy();
-    expect(received.parentElement).toHaveAttribute(
-      "aria-describedby",
-      receivedDetails.id,
-    );
+    const receivedRow = received.closest("li")!;
+    expect(receivedRow).toHaveTextContent("Expires:");
+    expect(receivedRow.querySelector("time")).toBeTruthy();
+    expect(
+      within(receivedRow).getByRole("button", { name: "Report message" }),
+    ).toBeInTheDocument();
+    expect(
+      within(receivedRow).getByRole("button", { name: "React with 👍" }),
+    ).toBeInTheDocument();
     const composer = await screen.findByRole("textbox", { name: "Message" });
     expect(composer).toHaveAttribute("contenteditable", "true");
     expect(composer.closest(".composer-surface")).toHaveClass(
@@ -403,15 +642,16 @@ describe("member overlays", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
     const sent = await screen.findByText("Hello back");
     expect(sent.closest("li")).toHaveAttribute("data-side", "right");
-    const sentDetails = within(sent.closest("li")!).getByRole("tooltip", {
-      hidden: true,
-    });
-    expect(sentDetails).toHaveTextContent("Expires:");
-    expect(sentDetails.querySelector("time")).toBeTruthy();
-    expect(sent.parentElement).toHaveAttribute(
-      "aria-describedby",
-      sentDetails.id,
-    );
+    const sentRow = sent.closest("li")!;
+    expect(sentRow).toHaveTextContent("Expires:");
+    expect(sentRow.querySelector("time")).toBeTruthy();
+    // Nobody reacts to or reports their own message.
+    expect(
+      within(sentRow).queryByRole("button", { name: "Report message" }),
+    ).toBeNull();
+    expect(
+      within(sentRow).queryByRole("button", { name: "React with 👍" }),
+    ).toBeNull();
     expect(composer).toHaveDraft("");
     expect(screen.queryByText("0/2000")).not.toBeInTheDocument();
     await user.type(composer, "https://youtu.be/aqz-KE-bpKQ");
@@ -464,6 +704,9 @@ describe("member overlays", () => {
   it.each(["request", "conversation"] as const)(
     "reports and blocks a received %s, then shows its reason and explanation in blocked people",
     async (kind) => {
+      // A request in the inbox has a link; a message in a conversation has the bar every message has.
+      const reportLabel =
+        kind === "request" ? "Report this message" : "Report message";
       const simulation = createMemberSimulation(
         { guestId: "admin", nickname: "Admin" },
         "Demo",
@@ -500,7 +743,7 @@ describe("member overlays", () => {
           await screen.findByRole("button", { name: "Reported person" }),
         );
       await user.click(
-        await screen.findByRole("button", { name: "Report this message" }),
+        await screen.findByRole("button", { name: reportLabel }),
       );
       let report = await screen.findByRole("dialog", {
         name: "Report this message",
@@ -514,9 +757,7 @@ describe("member overlays", () => {
       expect(
         await simulation.request({ action: "profile", target }),
       ).toMatchObject({ profile: { blocked: false } });
-      await user.click(
-        screen.getByRole("button", { name: "Report this message" }),
-      );
+      await user.click(screen.getByRole("button", { name: reportLabel }));
       report = await screen.findByRole("dialog", {
         name: "Report this message",
       });
@@ -781,7 +1022,7 @@ describe("member overlays", () => {
     expect(api).not.toHaveBeenCalled();
   });
 
-  it("keeps drafts on network errors but hides denied conversations until consent is restored", async () => {
+  it("keeps drafts on network errors and keeps a refused conversation on screen, without a way to write, until consent is restored", async () => {
     let failure: string | null = null;
     api.mockImplementation(async (_token: string, command: MemberCommand) => {
       if (command.action === "unread")
@@ -822,16 +1063,31 @@ describe("member overlays", () => {
     expect(screen.getByText("Previously received.")).toBeInTheDocument();
     expect(composer).toHaveValue("Keep this draft.");
     failure = "member_contact_unavailable";
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    await waitFor(() => {
-      expect(screen.queryByText("Previously received.")).toBeNull();
-      expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
-    });
-    failure = null;
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByRole("textbox", { name: "Message" })).toHaveValue(
-      "Keep this draft.",
+    await waitFor(
+      () => {
+        expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+        expect(screen.getByRole("alert")).toHaveTextContent(
+          "You have been blocked by Ada.",
+        );
+      },
+      { timeout: 4500 },
     );
+    // What was said stays; only the way to write is taken away.
+    expect(screen.getByText("Previously received.")).toBeVisible();
+    expect(screen.getByRole("log")).toContainElement(
+      screen.getByText("Previously received."),
+    );
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "React with 👍" })).toBeNull();
+    failure = null;
+    expect(
+      await screen.findByRole(
+        "textbox",
+        { name: "Message" },
+        { timeout: 4500 },
+      ),
+    ).toHaveValue("Keep this draft.");
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("keeps chat mounted and both chat and introduction drafts when closing and reopening", async () => {
@@ -925,9 +1181,7 @@ describe("member overlays", () => {
     expect(
       screen.queryByRole("button", { name: "Send message request" }),
     ).toBeNull();
-    expect(
-      screen.queryByText(/You cannot send another message request/),
-    ).toBeNull();
+    expect(screen.queryByText(/You cannot message/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByText("Open member"));
     fireEvent.click(await screen.findByRole("button", { name: "Message" }));

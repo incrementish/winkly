@@ -419,6 +419,15 @@ export interface MemberMessage {
   sentAt: string;
   expiresAt: string;
   readAt?: string | null;
+  reactions?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -764,6 +773,7 @@ export interface MemberMessagesSelect<T extends boolean = true> {
   sentAt?: T;
   expiresAt?: T;
   readAt?: T;
+  reactions?: T;
   updatedAt?: T;
   createdAt?: T;
 }

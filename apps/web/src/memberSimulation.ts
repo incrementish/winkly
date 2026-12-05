@@ -1,5 +1,6 @@
 import {
   MEMBER_DAY_MS,
+  MEMBER_REACTION_KINDS,
   memberCommandSchema,
   memberReplySchema,
   type MemberCommand,
@@ -18,9 +19,15 @@ export const MEMBER_SCENARIOS = [
   "block",
   "unblock",
   "receive-message",
+  "receive-reaction",
   "expire",
 ] as const;
 export type MemberScenario = (typeof MEMBER_SCENARIOS)[number];
+// A guest has direct messages, not member messages, so blocking is all that can be tried on one.
+export const GUEST_SCENARIOS = [
+  "block",
+  "unblock",
+] as const satisfies readonly MemberScenario[];
 
 type Contact = {
   state: "pending" | "accepted" | "declined";
@@ -59,6 +66,8 @@ export function createMemberSimulation(self: Member, bio: string) {
     }
   >();
   const listeners = new Set<() => void>();
+  // Who is in the room now: the people kept for their old messages are not.
+  let hereIds = new Set<string>();
   let version = 0;
   let resetVersion = 0;
   let introductionTimes: number[] = [];
@@ -158,6 +167,7 @@ export function createMemberSimulation(self: Member, bio: string) {
     expiresAt: expires
       ? new Date(Date.now() + MEMBER_DAY_MS).toISOString()
       : null,
+    reactions: [],
   });
   const reset = (keepFavorites: boolean) => {
     peers.forEach((peer, key) => {
@@ -326,7 +336,12 @@ export function createMemberSimulation(self: Member, bio: string) {
         peer.contact = {
           state: "pending",
           incoming: false,
-          introduction: message(command.text, true, false),
+          introduction: message(
+            command.text,
+            true,
+            false,
+            `intro-${crypto.randomUUID()}`,
+          ),
         };
         introductionTimes.push(now);
         break;
@@ -374,6 +389,23 @@ export function createMemberSimulation(self: Member, bio: string) {
           ...message(command.text, true, true, command.key),
           read: true,
         });
+        break;
+      }
+      case "react": {
+        const peer = peerFor(command.target);
+        requireAccepted(peer);
+        const received = peer.messages.find(
+          (value) =>
+            value.key === command.key && !value.own && live(value, now),
+        );
+        if (!received) throw unavailable();
+        if (received.reactions.includes(command.emoji))
+          received.reactions = received.reactions.filter(
+            (emoji) => emoji !== command.emoji,
+          );
+        else if (received.reactions.length >= MEMBER_REACTION_KINDS)
+          throw new Error("invalid_member_request");
+        else received.reactions = [...received.reactions, command.emoji];
         break;
       }
       case "read": {
@@ -439,20 +471,37 @@ export function createMemberSimulation(self: Member, bio: string) {
     get people() {
       return [...peers.values()].map((peer) => profile(peer));
     },
+    // The people in the room now, as the room lists them.
+    get here() {
+      return [...peers.values()]
+        .filter((peer) => hereIds.has(peer.person.guestId))
+        .map((peer) => profile(peer));
+    },
     targetFor: (target: string) =>
       target === "self"
         ? "self"
         : (peers.get(target)?.id ??
           [...peers.values()].find((peer) => peer.id === target)?.id ??
           null),
+    // Who a person in the list is, as the room knows them.
+    personFor: (target: string): Member | undefined =>
+      [...peers.values()].find((peer) => peer.id === target)?.person,
     isMember: (target: string) =>
       [...peers.values()].some(
         (peer) =>
           (peer.person.guestId === target || peer.id === target) &&
           peer.person.role === "member",
       ),
-    setPeople: (people: Member[]) => {
+    setPeople: (people: Member[], remembered: Member[] = []) => {
       let updated = false;
+      const here = new Set(people.map((person) => person.guestId));
+      if (
+        here.size !== hereIds.size ||
+        [...here].some((guestId) => !hereIds.has(guestId))
+      ) {
+        hereIds = here;
+        updated = true;
+      }
       const currentOwner = people.find(
         (person) => person.guestId === self.guestId,
       );
@@ -463,7 +512,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         owner = { ...currentOwner };
         updated = true;
       }
-      people
+      [...remembered, ...people]
         .filter((person) => person.guestId.startsWith("fake-"))
         .forEach((person) => {
           const previous = peers.get(person.guestId);
@@ -507,7 +556,12 @@ export function createMemberSimulation(self: Member, bio: string) {
             peer.contact = {
               state: "pending",
               incoming: true,
-              introduction: message(parsed.data.text, false, false),
+              introduction: message(
+                parsed.data.text,
+                false,
+                false,
+                `intro-${crypto.randomUUID()}`,
+              ),
             };
           } else {
             requireAccepted(peer);
@@ -516,6 +570,16 @@ export function createMemberSimulation(self: Member, bio: string) {
               read: false,
             });
           }
+          break;
+        }
+        case "receive-reaction": {
+          requireAccepted(peer);
+          const sent = [...peer.messages]
+            .reverse()
+            .find((value) => value.own && live(value, Date.now()));
+          if (!sent) throw unavailable();
+          if (!sent.reactions.includes("👍"))
+            sent.reactions = [...sent.reactions, "👍"];
           break;
         }
         case "accept":

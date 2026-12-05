@@ -4,6 +4,8 @@ import { reportNoteSchema, reportReasonSchema } from "./reportDetails.mjs";
 export const MEMBER_INTRODUCTION_LIMIT = 500;
 export const MEMBER_MESSAGE_LIMIT = 2000;
 export const MEMBER_DAY_MS = 24 * 60 * 60 * 1000;
+// As many different emoji as one message can carry, as in the rooms.
+export const MEMBER_REACTION_KINDS = 20;
 
 const target = z.union([
   z.number().int().positive(),
@@ -31,6 +33,12 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     keys: z.array(z.string().min(1).max(100)).max(51),
   }),
   z.object({ action: z.literal("conversation"), target, page }),
+  z.object({
+    action: z.literal("react"),
+    target,
+    key: z.string().min(1).max(100),
+    emoji: z.string().min(1).max(64),
+  }),
   z.object({
     action: z.literal("introduction"),
     target,
@@ -86,6 +94,11 @@ const message = z.object({
   own: z.boolean(),
   sentAt: z.string().datetime(),
   expiresAt: z.string().datetime().nullable(),
+  // The emoji the recipient has given it; only the recipient can react.
+  reactions: z
+    .array(z.string().min(1).max(64))
+    .max(MEMBER_REACTION_KINDS)
+    .default([]),
 });
 export const memberReplySchema = z.discriminatedUnion("kind", [
   z.object({

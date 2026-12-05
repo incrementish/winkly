@@ -962,6 +962,12 @@ export function useChat(
 
   const clearError = useCallback(() => setError(null), []);
 
+  // The admin's way to try a guest blocking them: the same thing the server tells when somebody does.
+  const simulateDirectBlock = useCallback(
+    (person: Member, blocked: boolean) => receiveDirectBlock(person, blocked),
+    [receiveDirectBlock],
+  );
+
   // One of the admin's testing tools (see the chat-server's adminRooms.ts).
   const adminTool = useCallback(
     async (event: string, payload?: unknown): Promise<ActionResult> => {
@@ -1025,6 +1031,7 @@ export function useChat(
     disconnect,
     clearError,
     adminTool,
+    simulateDirectBlock,
     crowd,
     adminCounts,
   };

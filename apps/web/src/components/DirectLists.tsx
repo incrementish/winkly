@@ -12,26 +12,43 @@ import { IdentityName, IdentityProfile, useIdentityNames } from "./Identity";
 const nameClass = (role: Partner["role"]) =>
   role === "moderator" ? "font-bold text-green-400" : undefined;
 
-// Marks somebody the guest has blocked, in words as well as the icon.
-export function BlockedTag() {
+// Marks somebody the guest has blocked, in words as well as the icon; with `compact` it is only the symbol, and the
+// words are for the tooltip and screen readers, where a row has no room for them.
+export function BlockedTag({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
+  const label = t("dm.blockedTag");
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded bg-red-500/15 px-1.5 py-0.5 text-xs font-semibold text-red-300">
-      <Ban aria-hidden="true" className="h-3 w-3" />
-      {t("dm.blockedTag")}
+    <span
+      title={compact ? label : undefined}
+      className={
+        compact
+          ? "inline-flex shrink-0 text-red-300"
+          : "inline-flex shrink-0 items-center gap-1 rounded bg-red-500/15 px-1.5 py-0.5 text-xs font-semibold text-red-300"
+      }
+    >
+      <Ban aria-hidden="true" className={compact ? "h-3.5 w-3.5" : "h-3 w-3"} />
+      <span className={compact ? "sr-only" : undefined}>{label}</span>
     </span>
   );
 }
 
 // Marks somebody who has blocked the guest: nothing written to them gets through.
-export function BlockedByTag() {
+export function BlockedByTag({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation();
+  const label = t("dm.blockedByTag");
 
   return (
-    <span className="inline-flex shrink-0 items-center gap-1 rounded bg-neutral-700 px-1.5 py-0.5 text-xs font-semibold text-neutral-300">
-      <Ban aria-hidden="true" className="h-3 w-3" />
-      {t("dm.blockedByTag")}
+    <span
+      title={compact ? label : undefined}
+      className={
+        compact
+          ? "inline-flex shrink-0 text-neutral-400"
+          : "inline-flex shrink-0 items-center gap-1 rounded bg-neutral-700 px-1.5 py-0.5 text-xs font-semibold text-neutral-300"
+      }
+    >
+      <Ban aria-hidden="true" className={compact ? "h-3.5 w-3.5" : "h-3 w-3"} />
+      <span className={compact ? "sr-only" : undefined}>{label}</span>
     </span>
   );
 }
@@ -66,34 +83,40 @@ export function PersonListRow({
   actions?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const showTrailing = unread > 0 || (!self && person.age !== undefined);
   const content = (
     <>
-      <span className={`min-w-0 ${nameClass(person.role) ?? ""}`}>
+      {/* The name takes what is left, so that the symbols after it sit at the right edge. */}
+      <span
+        className={`min-w-0 ${self ? "" : "flex-1"} ${nameClass(person.role) ?? ""}`}
+      >
         <IdentityName person={person} />
       </span>
       {!self && <GenderMark avatar={person.avatar} picture={person.picture} />}
       {self && (
         <span className="shrink-0 text-neutral-500">({t("room.you")})</span>
       )}
-      {blocked && <BlockedTag />}
-      {blockedBy && !blocked && <BlockedByTag />}
-      <span className="ml-auto flex shrink-0 items-center gap-2">
-        {unread > 0 && (
-          <>
-            <span
-              aria-hidden="true"
-              className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
-            >
-              {unread}
-            </span>
-            <span className="sr-only">
-              {" "}
-              {t("dm.unread", { count: unread })}
-            </span>
-          </>
-        )}
-        {!self && <AgeBadge age={person.age} />}
-      </span>
+      {blocked && <BlockedTag compact />}
+      {blockedBy && !blocked && <BlockedByTag compact />}
+      {showTrailing && (
+        <span className="ml-auto flex shrink-0 items-center gap-2">
+          {unread > 0 && (
+            <>
+              <span
+                aria-hidden="true"
+                className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
+              >
+                {unread}
+              </span>
+              <span className="sr-only">
+                {" "}
+                {t("dm.unread", { count: unread })}
+              </span>
+            </>
+          )}
+          {!self && <AgeBadge age={person.age} />}
+        </span>
+      )}
     </>
   );
   const contentClass =

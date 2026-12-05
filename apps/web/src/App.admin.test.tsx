@@ -82,8 +82,6 @@ async function simulateMemberAction(
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   }
   await openTools(user);
-  if (!screen.queryByRole("combobox", { name: "Simulated action" }))
-    await user.click(screen.getByRole("button", { name: "Test controls" }));
   await user.selectOptions(
     screen.getByRole("combobox", { name: "Simulated action" }),
     scenario,
@@ -617,7 +615,6 @@ describe("the admin's tools", () => {
     expect(within(profile).queryByRole("button", { name: "Inbox" })).toBeNull();
     await user.click(within(profile).getByRole("button", { name: "Close" }));
     await openTools(user);
-    await user.click(screen.getByRole("button", { name: "Test controls" }));
     const scenario = screen.getByRole("combobox", { name: "Simulated action" });
     expect(
       within(scenario).queryByRole("option", { name: /follow/i }),
@@ -655,7 +652,6 @@ describe("the admin's tools", () => {
     await user.click(within(own).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await openTools(user);
-    await user.click(screen.getByRole("button", { name: "Test controls" }));
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("region", { name: "Admin tools" })).toBeVisible();

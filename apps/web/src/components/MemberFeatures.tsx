@@ -40,12 +40,16 @@ import { useComposer } from "../chat/useComposer";
 import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
+import { Notice } from "./Notice";
 import { Modal } from "./Modal";
 import { ReportDialog } from "./ReportDialog";
 import { ProfileListField } from "./ProfileListField";
 import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 import { Timestamp } from "./Timestamp";
+import { MessageEntry } from "./MessageEntry";
+import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
+import type { Reaction } from "../chat/reactions";
 import { messagePresentation } from "./messagePresentation";
 import { ComposerBar } from "./ComposerBar";
 import { GifImage } from "./GifImage";
@@ -380,6 +384,16 @@ export function MemberInboxButton() {
   );
 }
 
+// What a reaction of the member's own is told apart by.
+const SELF_REACTOR = "self";
+
+// Failures a retry cannot fix; the view polls on its own and recovers once the person is reachable again.
+const PERMANENT_LOAD_ERRORS = [
+  "member_contact_unavailable",
+  "member_not_found",
+  "invalid_token",
+];
+
 function commandFor(view: View, page = 1): MemberCommand {
   if (view.kind === "inbox") return { action: "inbox", page };
   if (view.kind === "blocked") return { action: "blocked", page };
@@ -464,13 +478,37 @@ function MemberOverlayContent({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
-  const messageDetailsId = useId();
   const [profileMenuButton, setProfileMenuButton] =
     useSharedRef<HTMLButtonElement>();
   const returnTo = view.kind === "profile" ? view.returnTo : undefined;
   const [reply, setReply] = useState<MemberReply | null>(null);
+  // Who the conversation is with, kept when an error clears the reply.
+  const [contact, setContact] = useState<MemberProfile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // The person has stopped the conversation, which is still shown as last seen.
+  const denied =
+    view.kind === "conversation" &&
+    reply?.kind === "conversation" &&
+    loadError === "member_contact_unavailable";
+  // Whether the member did the stopping, which decides what the notice offers; unknown until asked.
+  const [blockedByMe, setBlockedByMe] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (!denied || view.kind !== "conversation") {
+      setBlockedByMe(null);
+      return;
+    }
+    const controller = new AbortController();
+    request({ action: "profile", target: view.target }, controller.signal)
+      .then((value) => {
+        if (!controller.signal.aborted)
+          setBlockedByMe(value.kind === "profile" && value.profile.blocked);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setBlockedByMe(false);
+      });
+    return () => controller.abort();
+  }, [denied, request, view]);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
@@ -511,6 +549,7 @@ function MemberOverlayContent({
         offset.current = value.now - Date.now();
         setClock(value.now);
         setReply(value);
+        if (value.kind === "conversation") setContact(value.profile);
         setLoadError(null);
         if (view.kind === "conversation" && value.kind === "conversation") {
           const keys =
@@ -534,12 +573,11 @@ function MemberOverlayContent({
           const code =
             failure instanceof Error ? failure.message : "unavailable";
           setLoadError(code);
-          if (
-            code === "member_contact_unavailable" ||
-            code === "member_not_found" ||
-            code === "invalid_token"
-          )
-            setReply(null);
+          // A conversation that is refused stays as it was last seen; only the way to write is taken away.
+          const keep =
+            code === "member_contact_unavailable" &&
+            view.kind === "conversation";
+          if (PERMANENT_LOAD_ERRORS.includes(code) && !keep) setReply(null);
         }
       }
     },
@@ -752,59 +790,99 @@ function MemberOverlayContent({
       </div>
     );
   };
-  const messageBody = (profile: MemberProfile, message: MemberMessage) => (
-    <li
-      key={message.key}
-      data-side={message.own ? "right" : "left"}
-      className={`flex min-w-0 items-end gap-2 ${message.own ? "flex-row-reverse" : ""}`}
-    >
-      {!message.own && (
-        <button
-          type="button"
-          onClick={() => showProfile(profile)}
-          aria-label={t("person.profile", { name: profile.nickname })}
-          className="shrink-0 rounded-full"
-        >
-          <AvatarIcon
-            avatar={parseAvatar(profile.avatar)}
-            picture={profile.picture ?? undefined}
-          />
-        </button>
-      )}
-      <div
-        className={`flex min-w-0 max-w-[80%] flex-col gap-1 ${message.own ? "items-end" : "items-start"}`}
+  const messageBody = (profile: MemberProfile, message: MemberMessage) => {
+    // Only what is stored as a message can be reacted to: the introduction cannot, and nothing before it is accepted.
+    const reactable =
+      profile.contact === "accepted" &&
+      !denied &&
+      !message.key.startsWith("intro-");
+    // Only the recipient reacts, so what a message has is its recipient's.
+    const reacted: Reaction[] = message.reactions.map((emoji) => ({
+      emoji,
+      users: [
+        message.own
+          ? { guestId: profile.id, nickname: profile.nickname }
+          : { guestId: SELF_REACTOR, nickname: t("members.you") },
+      ],
+    }));
+    const appearance = messagePresentation({
+      mine: message.own,
+      moderator: false,
+      direct: false,
+    });
+    return (
+      <li
+        key={message.key}
+        data-side={message.own ? "right" : "left"}
+        className={`flex min-w-0 items-end gap-2 ${message.own ? "flex-row-reverse" : ""}`}
       >
         {!message.own && (
-          <span className="text-xs font-semibold">{profile.nickname}</span>
+          <button
+            type="button"
+            onClick={() => showProfile(profile)}
+            aria-label={t("person.profile", { name: profile.nickname })}
+            className="shrink-0 rounded-full"
+          >
+            <AvatarIcon
+              avatar={parseAvatar(profile.avatar)}
+              picture={profile.picture ?? undefined}
+            />
+          </button>
         )}
         <div
-          tabIndex={0}
-          aria-describedby={`${messageDetailsId}-${encodeURIComponent(message.key)}`}
-          className="group relative max-w-full rounded-2xl focus-visible:outline-2 focus-visible:outline-indigo-400"
+          className={`flex min-w-0 max-w-[80%] flex-col gap-1 ${message.own ? "items-end" : "items-start"}`}
         >
-          {messageContent(message)}
-          <div
-            id={`${messageDetailsId}-${encodeURIComponent(message.key)}`}
-            role="tooltip"
-            className={`pointer-events-none absolute bottom-full z-10 mb-1 hidden w-max max-w-[min(20rem,80vw)] flex-wrap items-center gap-x-2 rounded-md border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs text-neutral-300 shadow-lg group-hover:flex group-focus-within:flex ${message.own ? "right-0 justify-end" : "left-0"}`}
-          >
-            <Timestamp sentAt={message.sentAt} />
+          <div className="flex max-w-full flex-wrap items-center gap-x-2 text-xs">
+            {!message.own && (
+              <span className={`font-semibold ${appearance.label}`}>
+                {profile.nickname}
+              </span>
+            )}
+            <Timestamp sentAt={message.sentAt} className="text-neutral-500" />
             {message.expiresAt && (
-              <span>
-                <span aria-hidden="true" className="mr-2">
-                  |
-                </span>
+              <span className="text-neutral-500">
                 {t("members.expires", {
-                  time: new Date(message.expiresAt).toLocaleString(),
+                  time: new Date(message.expiresAt).toLocaleString([], {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  }),
                 })}
               </span>
             )}
           </div>
+          <MessageEntry
+            id={message.key}
+            mine={message.own}
+            reactions={
+              reactable
+                ? {
+                    ownIds: [SELF_REACTOR],
+                    onReact: (key, emoji) =>
+                      void act({
+                        action: "react",
+                        target: profile.id,
+                        key,
+                        emoji,
+                      }),
+                  }
+                : undefined
+            }
+            reacted={reacted}
+            onReport={
+              message.own ? undefined : () => setReport({ profile, message })
+            }
+          >
+            <div
+              {...navStop(message.key, true)}
+              className={`max-w-full rounded-2xl ${NAV_STOP_CLASS}`}
+            >
+              {messageContent(message)}
+            </div>
+          </MessageEntry>
         </div>
-        {!message.own && reportButton(profile, message)}
-      </div>
-    </li>
-  );
+      </li>
+    );
+  };
   const ConversationComposer = inline ? MemberInlineComposer : MemberComposer;
   const backToRoom = (
     <button
@@ -815,6 +893,18 @@ function MemberOverlayContent({
     >
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />
     </button>
+  );
+  const conversationLost =
+    view.kind === "conversation" && reply?.kind !== "conversation";
+  const lostContact = conversationLost && contact && (
+    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+      <AvatarIcon
+        avatar={parseAvatar(contact.avatar)}
+        picture={contact.picture ?? undefined}
+        small
+      />
+      <span className="truncate">{contact.nickname}</span>
+    </span>
   );
   return (
     <div className={inline ? "flex min-h-0 flex-1 flex-col" : "space-y-4"}>
@@ -828,23 +918,26 @@ function MemberOverlayContent({
           {t("dm.back")}
         </Button>
       )}
-      {inline &&
-        view.kind === "conversation" &&
-        reply?.kind !== "conversation" && (
-          <div className="self-start">{backToRoom}</div>
-        )}
-      {(error || loadError) && (
-        <div>
-          <ErrorAlert code={error ?? loadError} />
-          <Button
-            variant="link"
-            onClick={() => {
-              setError(null);
-              void refresh();
-            }}
-          >
-            {t("members.retry")}
-          </Button>
+      {!inline && lostContact}
+      {inline && conversationLost && (
+        <div className="flex min-w-0 items-center gap-2 pb-3">
+          {backToRoom}
+          {lostContact}
+        </div>
+      )}
+      {(error || (loadError && !denied)) && (
+        <div className="space-y-2 pb-3">
+          <ErrorAlert
+            code={error ?? loadError}
+            onDismiss={error ? () => setError(null) : undefined}
+          />
+          {!error &&
+            loadError &&
+            !PERMANENT_LOAD_ERRORS.includes(loadError) && (
+              <Button variant="link" onClick={() => void refresh()}>
+                {t("members.retry")}
+              </Button>
+            )}
         </div>
       )}
       {!reply && !loadError && <p role="status">{t("members.loading")}</p>}
@@ -1053,7 +1146,9 @@ function MemberOverlayContent({
                 reply.profile.contact === "unavailable" &&
                 reply.profile.pendingIntroduction === null && (
                   <p className="text-sm text-neutral-400">
-                    {t("members.contactUnavailable")}
+                    {t("members.contactUnavailable", {
+                      name: reply.profile.nickname,
+                    })}
                   </p>
                 )}
             </>
@@ -1138,8 +1233,8 @@ function MemberOverlayContent({
             aria-label={t("dm.title", { name: reply.profile.nickname })}
             className={
               inline
-                ? "flex min-h-40 flex-1 flex-col gap-3.5 py-3 [&>*]:shrink-0 [&>:first-child]:mt-auto"
-                : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto py-3"
+                ? "flex min-h-40 flex-1 flex-col gap-3.5 pb-3 pt-8 [&>*]:shrink-0 [&>:first-child]:mt-auto"
+                : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto pb-3 pt-8"
             }
           >
             {messages
@@ -1151,7 +1246,7 @@ function MemberOverlayContent({
               )
               .map((message) => messageBody(reply.profile, message))}
           </ul>
-          {reply.profile.contact === "incoming" && (
+          {reply.profile.contact === "incoming" && !denied && (
             <div className="flex gap-2">
               {(["accept", "decline"] as const).map((action) => (
                 <Button
@@ -1169,9 +1264,45 @@ function MemberOverlayContent({
               ))}
             </div>
           )}
-          {reply.profile.contact === "none" ||
-          reply.profile.contact === "accepted" ||
-          reply.profile.pendingIntroduction !== null ? (
+          {denied ? (
+            blockedByMe !== null && (
+              <div
+                className={
+                  inline
+                    ? "sticky bottom-0 z-10 bg-neutral-950 pb-3 pt-2"
+                    : undefined
+                }
+              >
+                <Notice
+                  role="alert"
+                  tone="error"
+                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+                >
+                  <span>
+                    {t(
+                      blockedByMe ? "members.youBlocked" : "members.blockedBy",
+                      { name: reply.profile.nickname },
+                    )}
+                  </span>
+                  {blockedByMe && (
+                    <Button
+                      disabled={busy}
+                      onClick={() =>
+                        void act({
+                          action: "unblock",
+                          target: reply.profile.id,
+                        })
+                      }
+                    >
+                      {t("members.unblock")}
+                    </Button>
+                  )}
+                </Notice>
+              </div>
+            )
+          ) : reply.profile.contact === "none" ||
+            reply.profile.contact === "accepted" ||
+            reply.profile.pendingIntroduction !== null ? (
             <ConversationComposer
               key={
                 inline
@@ -1194,9 +1325,19 @@ function MemberOverlayContent({
             />
           ) : (
             reply.profile.contact !== "incoming" && (
-              <p className="text-sm text-neutral-400">
-                {t("members.contactUnavailable")}
-              </p>
+              <div
+                className={
+                  inline
+                    ? "sticky bottom-0 z-10 bg-neutral-950 pb-3 pt-2"
+                    : undefined
+                }
+              >
+                <Notice role="status" tone="neutral">
+                  {t("members.contactUnavailable", {
+                    name: reply.profile.nickname,
+                  })}
+                </Notice>
+              </div>
             )
           )}
         </>

@@ -399,6 +399,7 @@ export function AdminMenu({
   previewPeople = crowd?.people ?? 0,
   queueTest,
   onTool,
+  onGuestBlock,
   onAdvance,
 }: {
   open: boolean;
@@ -412,6 +413,8 @@ export function AdminMenu({
   previewPeople?: number;
   queueTest: QueueTestSettings;
   onTool: (event: string, payload?: unknown) => void;
+  // Makes a guest in the room block or unblock the admin, as far as the admin's direct messages show it.
+  onGuestBlock?: (guestId: string, blocked: boolean) => void;
   onAdvance?: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
@@ -782,7 +785,10 @@ export function AdminMenu({
             <MessageSquare aria-hidden="true" className="size-4" />
             {t("members.inbox")}
           </button>
-          <MemberSimulationControls simulation={memberSimulation} />
+          <MemberSimulationControls
+            simulation={memberSimulation}
+            onGuestBlock={onGuestBlock}
+          />
         </AdminSection>
       )}
     </AdminToolsPanel>

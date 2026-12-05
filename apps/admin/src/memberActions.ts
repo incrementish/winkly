@@ -2,6 +2,7 @@ import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import {
   MEMBER_DAY_MS,
+  MEMBER_REACTION_KINDS,
   memberCommandSchema,
   memberReplySchema,
   type MemberCommand,
@@ -24,6 +25,12 @@ const other = (contact: MemberContact, actor: number) =>
 function checkBulk(result: { errors: unknown[] }) {
   if (result.errors.length) throw new Error('Member storage operation failed')
 }
+const reactionsOf = (value: unknown): string[] =>
+  Array.isArray(value)
+    ? value
+        .filter((emoji): emoji is string => typeof emoji === 'string')
+        .slice(0, MEMBER_REACTION_KINDS)
+    : []
 
 async function perform(
   req: PayloadRequest,
@@ -140,6 +147,7 @@ async function perform(
       own: idOf(value.initiator) === actor,
       sentAt: value.introducedAt ?? value.createdAt,
       expiresAt: value.introductionExpiresAt ?? null,
+      reactions: [],
     })
     let reply: MemberReply = ok
     switch (command.action) {
@@ -470,6 +478,7 @@ async function perform(
               own: idOf(message.sender) === actor,
               sentAt: message.sentAt,
               expiresAt: message.expiresAt,
+              reactions: reactionsOf(message.reactions),
             })),
           ].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt)),
           nextPage: messages.hasNextPage,
@@ -523,6 +532,42 @@ async function perform(
           collection: 'member-contacts',
           id: value.id,
           data: { state: 'accepted' },
+          req,
+        })
+        break
+      }
+      case 'react': {
+        const value = requireContact()
+        if (value.state !== 'accepted' || blocked(value)) throw unavailable()
+        // Only the recipient reacts, as in the rooms, where nobody reacts to their own message.
+        const message = (
+          await payload.find({
+            collection: 'member-messages',
+            where: {
+              and: [
+                { key: { equals: command.key } },
+                { contact: { equals: value.id } },
+                { recipient: { equals: actor } },
+                { expiresAt: { greater_than: expires(now) } },
+              ],
+            },
+            depth: 0,
+            limit: 1,
+            req,
+          })
+        ).docs[0]
+        if (!message) throw unavailable()
+        const current = reactionsOf(message.reactions)
+        if (!current.includes(command.emoji) && current.length >= MEMBER_REACTION_KINDS)
+          throw new APIError('invalid_member_request', 400)
+        await payload.update({
+          collection: 'member-messages',
+          id: message.id,
+          data: {
+            reactions: current.includes(command.emoji)
+              ? current.filter((emoji) => emoji !== command.emoji)
+              : [...current, command.emoji],
+          },
           req,
         })
         break

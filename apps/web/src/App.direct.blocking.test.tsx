@@ -160,9 +160,13 @@ describe("direct messages", () => {
           screen.getByRole("textbox", { name: "Message to Bob" }),
         ).toBeLocked();
         expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+        // It is said once, in the messages, and not again above the box.
         expect(
-          screen.getByText("Bob has blocked you, so you can't write to them."),
-        ).toBeInTheDocument();
+          screen.queryByText(
+            "Bob has blocked you, so you can't write to them.",
+          ),
+        ).toBeNull();
+        expect(screen.getAllByText(/Bob has blocked you/)).toHaveLength(1);
       });
 
       it("cannot be chosen to write to, in the people list or by clicking their message", async () => {

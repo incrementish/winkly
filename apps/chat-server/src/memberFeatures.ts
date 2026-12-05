@@ -12,6 +12,7 @@ import { hashIdentifier, hashMember, memberGuestId } from "./identity.js";
 import { isBanned } from "./bans.js";
 import { log } from "./log.js";
 import { memberIdOfTag } from "./members.js";
+import { isReactionEmoji } from "./reactions.js";
 import { verifyToken } from "./tokens.js";
 
 export async function requestMemberAction(
@@ -123,6 +124,8 @@ export function createMemberFeaturesRouter(secret: string) {
         return void res.status(401).json({ error: "invalid_token" });
       const parsed = memberCommandSchema.safeParse(req.body);
       if (!parsed.success || parsed.data.action === "prune")
+        return void res.status(400).json({ error: "invalid_member_request" });
+      if (parsed.data.action === "react" && !isReactionEmoji(parsed.data.emoji))
         return void res.status(400).json({ error: "invalid_member_request" });
       try {
         let command = parsed.data;

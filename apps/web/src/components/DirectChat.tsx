@@ -158,11 +158,9 @@ export function DirectChat({
         }
         label={t("dm.label", { name: partnerName })}
         placeholder={
-          blockedBy
-            ? t("dm.blockedByPlaceholder", { name: partnerName })
-            : blocked
-              ? t("dm.blockedPlaceholder", { name: partnerName })
-              : t("room.messagePlaceholder")
+          blocked
+            ? t("dm.blockedPlaceholder", { name: partnerName })
+            : t("room.messagePlaceholder")
         }
         disabled={!present || blocked || blockedBy}
         onSubmit={handleSubmit}
@@ -181,12 +179,6 @@ export function DirectChat({
         }
         above={
           <>
-            {blockedBy && (
-              <Notice role="status" tone="neutral" icon={Ban}>
-                {t("dm.blockedByWrite", { name: partnerName })}
-              </Notice>
-            )}
-
             {blocked && (
               <Notice role="status" tone="error" icon={Ban}>
                 {t("dm.blocked", { name: partnerName })}
