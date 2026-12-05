@@ -1,4 +1,5 @@
-import { Check, Copy } from "lucide-react";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Check, Copy, Ellipsis } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -11,19 +12,99 @@ import { Modal } from "./Modal";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { ThreadActions } from "./ThreadActions";
+import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
+import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 
 const IdentityContext = createContext(createIdentityDirectory([]));
 export const IdentityProvider = IdentityContext.Provider;
 export const useIdentityNames = () => useContext(IdentityContext);
-const IdentityActions = createContext<{
+type IdentityActionHandlers = {
   selfGuestId: string;
   onMessage: (person: Partner) => void;
   onSetBlocked: (guestId: string, blocked: boolean) => Promise<ActionResult>;
   onSetMuted: (guestId: string, muted: boolean) => void;
   blockedIds: string[];
   threads: DirectThread[];
-} | null>(null);
+};
+const IdentityActions = createContext<IdentityActionHandlers | null>(null);
 export const IdentityActionsProvider = IdentityActions.Provider;
+export const useIdentityActions = () => useContext(IdentityActions);
+
+const messageActionItem = `${MENU_ITEM} gap-2 px-3 py-2 wrap-anywhere`;
+
+export function MessagePersonActions({
+  person,
+  present,
+}: {
+  person: Partner;
+  present: boolean;
+}) {
+  const { t } = useTranslation();
+  const names = useIdentityNames();
+  const actions = useIdentityActions();
+  const [button, setButton] = useSharedRef<HTMLButtonElement>();
+
+  if (!actions || actions.selfGuestId === person.guestId) return null;
+
+  const name = names.label(person);
+  const thread = actions.threads.find(
+    (candidate) => candidate.guestId === person.guestId,
+  );
+  const blocked = actions.blockedIds.includes(person.guestId);
+
+  return (
+    <Menu>
+      <MenuButton
+        ref={setButton}
+        aria-label={t("person.actions", { name })}
+        title={t("person.actions", { name })}
+        tabIndex={-1}
+        className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
+      >
+        <Ellipsis aria-hidden="true" className="size-4" />
+      </MenuButton>
+      <MenuItems
+        modal={false}
+        anchor={{ to: "bottom end", gap: 3, padding: 8 }}
+        className={`z-50 w-48 max-w-[calc(100vw-1rem)] ${MENU_SURFACE}`}
+      >
+        <ReturnFocus to={button} />
+        <MenuItem disabled={!present}>
+          <button
+            type="button"
+            onClick={() => actions.onMessage(person)}
+            className={messageActionItem}
+          >
+            {t("person.message", { name })}
+          </button>
+        </MenuItem>
+        <MenuItem disabled={!present && !thread}>
+          <button
+            type="button"
+            onClick={() => actions.onMessage(person)}
+            className={messageActionItem}
+          >
+            {t("person.openChat")}
+          </button>
+        </MenuItem>
+        {person.role !== "moderator" && (
+          <MenuItem>
+            <button
+              type="button"
+              aria-label={t(blocked ? "dm.unblock" : "dm.block", { name })}
+              onClick={() =>
+                void actions.onSetBlocked(person.guestId, !blocked)
+              }
+              className={messageActionItem}
+            >
+              {t(blocked ? "dm.unblockAction" : "dm.blockAction")}
+            </button>
+          </MenuItem>
+        )}
+      </MenuItems>
+    </Menu>
+  );
+}
 
 export function IdentityName({ person }: { person: PublicPerson }) {
   const names = useIdentityNames();
@@ -183,6 +264,7 @@ export function IdentityProfile({
   listButton = false,
   nameButton = false,
   className,
+  onSelect,
 }: {
   person: Partner & { present?: boolean };
   children?: ReactNode;
@@ -190,6 +272,7 @@ export function IdentityProfile({
   listButton?: boolean;
   nameButton?: boolean;
   className?: string;
+  onSelect?: () => void;
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
@@ -202,7 +285,7 @@ export function IdentityProfile({
   const buttonClass =
     className ??
     (nameButton
-      ? "inline-flex min-w-0 text-left hover:underline outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
+      ? "inline-flex min-w-0 cursor-pointer text-left hover:underline outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
       : listButton
         ? "grid size-9 shrink-0 place-items-center rounded outline-none hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
         : "inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-indigo-400");
@@ -228,7 +311,8 @@ export function IdentityProfile({
         className={buttonClass}
         onClick={(event) => {
           event.stopPropagation();
-          features.openProfile(person.guestId);
+          if (onSelect) onSelect();
+          else features.openProfile(person.guestId);
         }}
       >
         {children ?? (
@@ -258,6 +342,10 @@ export function IdentityProfile({
         aria-haspopup="dialog"
         onClick={(event) => {
           event.stopPropagation();
+          if (onSelect) {
+            onSelect();
+            return;
+          }
           setFailure(null);
           setOpen(true);
         }}

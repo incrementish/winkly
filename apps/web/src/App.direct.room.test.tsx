@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { focusMessageBox } from "./focusMessageBox";
@@ -84,37 +84,6 @@ describe("direct messages", () => {
 
   describe("in the room's own chat", () => {
     const roomLog = () => within(screen.getByRole("log"));
-    const clickMessage = (
-      user: ReturnType<typeof setup>["user"],
-      name: string,
-    ) => {
-      // The name above the message, which on a private message says who it is to or from.
-      const names = Array.from(
-        screen
-          .getByRole("log")
-          .querySelectorAll<HTMLElement>('span[class*="hover:underline"]'),
-      ).filter((element) => element.textContent?.endsWith(name));
-
-      return user.click(names.at(-1)!);
-    };
-    // Who the box writes to is shown above it; people are chosen in the panel.
-    const writingTo = (name?: string) => {
-      const destination = screen.queryByRole("button", {
-        name: "Open private chat",
-      });
-      return destination && name
-        ? within(destination).queryByText(name)
-        : destination;
-    };
-    const chooseRecipient = (
-      user: ReturnType<typeof setup>["user"],
-      name: string,
-    ) =>
-      user.click(
-        within(
-          screen.getByRole("list", { name: "People in this room" }),
-        ).getByRole("button", { name: new RegExp(`^${name}`) }),
-      );
 
     it("shows a received message marked as direct, without opening the conversation", async () => {
       const { server } = await enter();
@@ -137,77 +106,6 @@ describe("direct messages", () => {
         roomLog().getByText("Direct message to Carol"),
       ).toBeInTheDocument();
       expect(roomLog().getByText("hello Carol")).toBeInTheDocument();
-    });
-
-    it("keeps the guest in the room and writes privately from the room's input when the message is clicked", async () => {
-      const { user, server } = await enter();
-      receive(server, dm({ text: "psst" }));
-
-      await clickMessage(user, "Bob");
-
-      expect(pane("Bob")).toBeNull();
-      expect(writingTo("Bob")).toBeInTheDocument();
-
-      await user.type(
-        screen.getByRole("textbox", { name: "Message to Bob" }),
-        "hey",
-      );
-      await user.click(screen.getByRole("button", { name: "Send" }));
-
-      await waitFor(() =>
-        expect(server.latest.emittedEvents("dm:send")).toEqual([
-          { toGuestId: "guest-bob", text: "hey" },
-        ]),
-      );
-      expect(server.latest.emittedEvents("message:send")).toEqual([]);
-    });
-
-    it("opens the private conversation from the compact composer destination", async () => {
-      const { user } = await enter();
-      await chooseRecipient(user, "Bob");
-      const destination = within(
-        screen.getByRole("button", { name: "Open private chat" }),
-      ).getByText("Bob");
-      expect(destination.closest("form[data-composer]")).toBeNull();
-      const surface = destination.closest(".composer-surface");
-      expect(surface).not.toBeNull();
-      const controls = within(surface as HTMLElement);
-      expect(
-        controls.getByRole("button", { name: "Stop writing privately" }),
-      ).toBeVisible();
-      expect(
-        controls.getByRole("button", { name: "Open private chat" }),
-      ).toContainElement(destination);
-      await user.click(destination);
-      expect(pane("Bob")).toBeInTheDocument();
-    });
-
-    it("sends to everybody by default, and to one person when chosen from the sidebar", async () => {
-      const { user, server } = await enter();
-
-      expect(writingTo()).toBeNull();
-      expect(
-        screen.getByRole("textbox", { name: "Message" }),
-      ).toBeInTheDocument();
-      await chooseRecipient(user, "Carol");
-      expect(writingTo("Carol")).toBeInTheDocument();
-      await user.type(
-        screen.getByRole("textbox", { name: "Message to Carol" }),
-        "psst",
-      );
-      await user.click(screen.getByRole("button", { name: "Send" }));
-      await waitFor(() =>
-        expect(server.latest.emittedEvents("dm:send")).toEqual([
-          { toGuestId: "guest-carol", text: "psst" },
-        ]),
-      );
-
-      await chooseRecipient(user, "Carol");
-
-      expect(writingTo()).toBeNull();
-      expect(
-        screen.getByRole("textbox", { name: "Message" }),
-      ).toBeInTheDocument();
     });
 
     it("narrows the people in the panel by name, avatar and moderators", async () => {
@@ -308,13 +206,15 @@ describe("direct messages", () => {
       expect(female).not.toHaveAttribute("aria-describedby");
       expect(female).toHaveAttribute("aria-pressed", "false");
       expect(
-        panel.getByRole("button", { name: /^Ada Mod/ }),
+        panel.getByRole("button", { name: "Profile: Ada Mod" }),
       ).toBeInTheDocument();
       await user.click(panel.getByRole("button", { name: "Moderator" }));
 
       present(server, [bob]);
       expect(panel.queryByRole("button", { name: "Moderator" })).toBeNull();
-      expect(panel.getByRole("button", { name: /^Bob/ })).toBeInTheDocument();
+      expect(
+        panel.getByRole("button", { name: "Profile: Bob" }),
+      ).toBeInTheDocument();
       present(server, [ada]);
       expect(panel.getByRole("button", { name: "Moderator" })).toHaveAttribute(
         "aria-pressed",
@@ -322,28 +222,6 @@ describe("direct messages", () => {
       );
     });
 
-    it("changes who the guest writes to from the menu on another person's message", async () => {
-      const { user, server } = await enter();
-      await chooseRecipient(user, "Carol");
-      receive(server, dm({ text: "psst" }));
-
-      await clickMessage(user, "Bob");
-
-      expect(writingTo("Bob")).toBeInTheDocument();
-      expect(pane("Bob")).toBeNull();
-    });
-
-    it("chooses the person when their name is clicked, without opening a menu", async () => {
-      const { user, server } = await enter();
-      act(() =>
-        server.latest.serverEmit("message:new", message({ text: "hello" })),
-      );
-
-      await clickMessage(user, "Bob");
-
-      expect(screen.queryByRole("menu")).toBeNull();
-      expect(writingTo("Bob")).toBeInTheDocument();
-    });
     it("does not carry pending editor focus into a new page", async () => {
       const previous = await enter();
       let pendingFocus: FrameRequestCallback | undefined;
@@ -422,9 +300,6 @@ describe("direct messages", () => {
 
       await user.keyboard("{Home}");
       expect(rows()[0]).toHaveFocus();
-
-      await user.keyboard("{ArrowDown}{Enter} ");
-      expect(writingTo()).toBeNull();
     });
 
     it("returns to the newest message when the chat is tabbed back into", async () => {
@@ -450,111 +325,6 @@ describe("direct messages", () => {
       await user.tab({ shift: true });
 
       expect(rows()[1]).toHaveFocus();
-    });
-
-    it("puts the cursor in the message box after choosing somebody with the keyboard", async () => {
-      const { user, server } = await enter();
-      receive(server, dm({ text: "psst" }));
-
-      screen
-        .getByRole("log")
-        .querySelector<HTMLElement>("[data-nav-id]")!
-        .focus();
-      await user.keyboard("{ContextMenu}");
-      await user.keyboard("{ArrowDown}{Enter}");
-
-      await waitFor(() =>
-        expect(
-          screen.getByRole("textbox", { name: "Message to Bob" }),
-        ).toHaveFocus(),
-      );
-    });
-
-    it("leaves the cursor alone when somebody was chosen by a tap", async () => {
-      const { user, server } = await enter();
-      receive(server, dm({ text: "psst" }));
-      document.documentElement.setAttribute("data-pointer", "touch");
-
-      try {
-        await clickMessage(user, "Bob");
-        await new Promise((resolve) => setTimeout(resolve, 100));
-
-        expect(
-          screen.getByRole("textbox", { name: "Message to Bob" }),
-        ).not.toHaveFocus();
-      } finally {
-        document.documentElement.removeAttribute("data-pointer");
-      }
-    });
-
-    it("has a button next to the recipient that goes back to writing to everybody", async () => {
-      const { user, server } = await enter();
-      receive(server, dm({ text: "psst" }));
-
-      expect(
-        screen.queryByRole("button", { name: /Stop writing privately/ }),
-      ).toBeNull();
-
-      await clickMessage(user, "Bob");
-      expect(writingTo("Bob")).toBeInTheDocument();
-
-      await user.click(
-        screen.getByRole("button", {
-          name: "Stop writing privately",
-        }),
-      );
-
-      expect(writingTo()).toBeNull();
-      expect(
-        screen.getByRole("textbox", { name: "Message" }),
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByRole("button", { name: /Stop writing privately/ }),
-      ).toBeNull();
-    });
-
-    it("puts the cursor in the message box when somebody was chosen with the mouse", async () => {
-      const { user, server } = await enter();
-      receive(server, dm({ text: "psst" }));
-      document.documentElement.setAttribute("data-pointer", "mouse");
-
-      try {
-        await clickMessage(user, "Bob");
-
-        await waitFor(() =>
-          expect(
-            screen.getByRole("textbox", { name: "Message to Bob" }),
-          ).toHaveFocus(),
-        );
-      } finally {
-        document.documentElement.removeAttribute("data-pointer");
-      }
-    });
-
-    it("lets the guest choose a moderator by their message, but not themselves", async () => {
-      const { user, server } = await enter();
-      act(() => {
-        server.latest.serverEmit(
-          "message:new",
-          message({ guestId: ME, nickname: "Alice", text: "mine" }),
-        );
-        server.latest.serverEmit(
-          "message:new",
-          message({
-            guestId: ada.guestId,
-            nickname: "Ada Mod",
-            role: "moderator",
-            text: "official",
-          }),
-        );
-      });
-
-      // Nothing of the guest's own is a name to click.
-      expect(roomLog().queryByText("Alice")).toBeNull();
-
-      await clickMessage(user, "Ada Mod");
-
-      expect(writingTo("Ada Mod")).toBeInTheDocument();
     });
   });
 });

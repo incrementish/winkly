@@ -63,9 +63,7 @@ describe("typing indicators", () => {
     async (audience) => {
       const { user, server } = await enterWithPeople();
       if (audience === "private")
-        await user.click(
-          screen.getByRole("button", { name: "Open private chat with Bob" }),
-        );
+        await user.click(screen.getByRole("button", { name: "Message Bob" }));
       const target =
         audience === "room" ? { roomSlug: "general" } : { toGuestId: ME };
       act(() => {
@@ -202,9 +200,7 @@ describe("typing indicators", () => {
         toGuestId: ME,
       });
     });
-    await user.click(
-      screen.getByRole("button", { name: "Open private chat with Bob" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Message Bob" }));
     expect(
       screen.getByRole("status", { name: "Typing activity" }),
     ).toHaveTextContent(/^Bob is typing$/);
@@ -273,9 +269,7 @@ describe("typing indicators", () => {
       event: "chat:typing",
       payload: { active: true, toGuestId: bob.guestId },
     });
-    await user.click(
-      screen.getByRole("button", { name: "Open private chat with Bob" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Message Bob" }));
     const privateBox = await screen.findByRole("textbox", {
       name: "Message to Bob",
     });

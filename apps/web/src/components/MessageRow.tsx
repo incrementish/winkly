@@ -16,7 +16,12 @@ import { MentionedText } from "./Mentions";
 import { Timestamp } from "./Timestamp";
 import { messagePresentation } from "./messagePresentation";
 import { MessageEffectsContext } from "./messageEffects";
-import { IdentityName, IdentityProfile } from "./Identity";
+import {
+  IdentityName,
+  IdentityProfile,
+  MessagePersonActions,
+  useIdentityActions,
+} from "./Identity";
 
 export interface GroupMessage {
   id: string;
@@ -30,9 +35,8 @@ export interface GroupMessage {
 
 // What somebody wrote in a row, in a room or between two people: their name once, the time of the last message, and
 // each message in a bubble of its own. What others say sits on the left with their avatar, what the guest says on the
-// right; a moderator's words keep their green, bold look either way. With `onSelect` a click on the name or the avatar
-// chooses the person to write to (from the keyboard, Enter on a message does); `nav` makes every message a stop for the
-// arrow keys (see rowNavigation.ts).
+// right; a moderator's words keep their green, bold look either way. Clicking a name chooses who to message, and
+// `nav` makes every message a stop for the arrow keys (see rowNavigation.ts).
 function MessageGroupView({
   guestId,
   mine,
@@ -86,6 +90,7 @@ function MessageGroupView({
   const person = guestId
     ? { guestId, nickname, role, avatar, picture }
     : undefined;
+  const identityActions = useIdentityActions();
   const effects = useContext(MessageEffectsContext);
   const groupRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -102,6 +107,10 @@ function MessageGroupView({
   const moderator = role === "moderator";
   const appearance = messagePresentation({ mine, moderator, direct: !!direct });
   const last = messages[messages.length - 1];
+  const personActions =
+    person && !mine && identityActions ? (
+      <MessagePersonActions person={person} present={!gone} />
+    ) : undefined;
   // What the name and the avatar do when clicked: choosing the person (not for somebody who cannot be written to now)
   // and, always, having seen what they wrote. Only the first looks like something that can be clicked.
 
@@ -231,7 +240,19 @@ function MessageGroupView({
               } ${appearance.label}`}
             >
               {person ? (
-                <IdentityProfile person={person} nameButton tabIndex={-1}>
+                <IdentityProfile
+                  person={person}
+                  nameButton
+                  tabIndex={-1}
+                  onSelect={
+                    identityActions
+                      ? () => {
+                          onSeen?.();
+                          identityActions.onMessage(person);
+                        }
+                      : undefined
+                  }
+                >
                   {direct ? direct.label : <IdentityName person={person} />}
                 </IdentityProfile>
               ) : (
@@ -277,6 +298,7 @@ function MessageGroupView({
               reactions={reactable ? reactions : undefined}
               reacted={message.reactions ?? []}
               onReport={onReport && !mine ? () => onReport(message) : undefined}
+              actions={personActions}
             >
               <div className="relative">
                 {!mine && index === messages.length - 1 && (

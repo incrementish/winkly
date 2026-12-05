@@ -9,17 +9,15 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App } from "./test/app";
+import { App, anyPicture, stubRooms } from "./test/app";
 import { ProfileDialog } from "./components/ProfileDialog";
 import { MainMenu } from "./components/MainMenu";
 import {
   AccountSection,
   CreateAccountDialog,
 } from "./components/AccountSection";
-import { anyPicture } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
-const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 const birthDateFor = (age: number) =>
   `${new Date().getUTCFullYear() - age}-01-01`;
 
@@ -379,10 +377,7 @@ describe("account password changes", () => {
 });
 
 beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => ROOMS })),
-  );
+  stubRooms();
 });
 
 async function enter(server = makeFakeServer()) {
@@ -651,7 +646,7 @@ describe("others' ages", () => {
 
     expect(people.getByText("41 years old")).toBeInTheDocument();
     expect(
-      people.getByRole("button", { name: "Open private chat with Carol" }),
+      people.getByRole("button", { name: "Message Carol" }),
     ).toBeInTheDocument();
   });
 
@@ -663,10 +658,10 @@ describe("others' ages", () => {
     await user.click(
       within(
         screen.getByRole("list", { name: "People in this room" }),
-      ).getByRole("button", { name: "Open private chat with Bob" }),
+      ).getByRole("button", { name: "Message Bob" }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Direct message with Bob" }),
+      await screen.findByRole("log", { name: "Direct message with Bob" }),
     ).toBeInTheDocument();
 
     act(() =>
@@ -680,7 +675,7 @@ describe("others' ages", () => {
     );
 
     expect(
-      await screen.findByRole("heading", {
+      await screen.findByRole("log", {
         name: "Direct message with Robert",
       }),
     ).toBeInTheDocument();

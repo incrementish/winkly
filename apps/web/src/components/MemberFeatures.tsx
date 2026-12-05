@@ -804,7 +804,10 @@ function MemberOverlayContent({
   };
   const messageBody = (profile: MemberProfile, message: MemberMessage) => {
     // Nothing can be reacted to before the contact is accepted.
-    const reactable = profile.contact === "accepted" && !denied;
+    const reactable =
+      profile.contact === "accepted" &&
+      !denied &&
+      !message.key.startsWith("intro-");
     // Only the recipient reacts, so what a message has is its recipient's.
     const reacted: Reaction[] = message.reactions.map((emoji) => ({
       emoji,

@@ -193,7 +193,8 @@ async function perform(
   const now = Date.now();
   const ok: MemberReply = { kind: "ok", now };
   const contact = target === actor ? undefined : await load(actor, target);
-  const favoritable = (other: string) => other !== actor;
+  const favoritable = (other: string) =>
+    other !== actor && other.startsWith("m-");
 
   const profile = async (
     id: string,

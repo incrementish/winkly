@@ -7,22 +7,16 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { App } from "./test/app";
+import { App, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
-const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 const ME = { guestId: "guest-me", nickname: "Alice" };
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const CAROL = { guestId: "guest-carol", nickname: "Carol" };
 
-beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => ROOMS })),
-  );
-});
+beforeEach(() => stubRooms());
 
 const message = (
   id: string,

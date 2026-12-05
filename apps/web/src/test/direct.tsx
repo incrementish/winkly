@@ -97,6 +97,6 @@ export async function threadAction(
 export const receive = (server: Server, message: unknown) =>
   act(() => server.latest.serverEmit("dm:new", message));
 export const pane = (name: string) =>
-  screen.queryByRole("heading", { name: `Direct message with ${name}` });
+  screen.queryByRole("log", { name: `Direct message with ${name}` });
 export const log = (name: string) =>
   within(screen.getByRole("log", { name: `Direct message with ${name}` }));

@@ -9,20 +9,14 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App } from "./test/app";
+import { App, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 import { saveShowMovements } from "./preferences";
 
-const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const CAROL = { guestId: "guest-carol", nickname: "Carol" };
 
-beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => ROOMS })),
-  );
-});
+beforeEach(() => stubRooms());
 
 async function enter() {
   const server = makeFakeServer({ others: [BOB, CAROL] });
@@ -338,8 +332,8 @@ describe("choosing the person to write to", () => {
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Open private chat" }),
-    ).toHaveTextContent("Bob");
+      screen.getByRole("button", { name: "Back to the room" }),
+    ).toBeInTheDocument();
     await waitFor(() =>
       expect(
         screen.getByRole("textbox", { name: "Message to Bob" }),
@@ -385,9 +379,7 @@ describe("choosing the person to write to", () => {
     await user.click(row.getByText("Bob"));
     await waitFor(() => expect(writingTo()).toBeInTheDocument());
 
-    await user.click(
-      screen.getByRole("button", { name: "Stop writing privately" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Back to the room" }));
     await waitFor(() => expect(writingTo()).toBeNull());
 
     await user.click(rows()[0].querySelector<HTMLElement>("[data-avatar]")!);
@@ -454,7 +446,7 @@ describe("in a private conversation", () => {
     await user.click(
       within(screen.getByRole("list", { name: "Direct messages" })).getByRole(
         "button",
-        { name: /^Bob/ },
+        { name: "Message Bob" },
       ),
     );
     const log = within(

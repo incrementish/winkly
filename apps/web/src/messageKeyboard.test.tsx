@@ -1,20 +1,14 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { App } from "./test/app";
+import { App, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
-const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const ME = { guestId: "guest-me", nickname: "Alice" };
 
-beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => ROOMS })),
-  );
-});
+beforeEach(() => stubRooms());
 
 async function enter() {
   const server = makeFakeServer({ others: [BOB] });
@@ -65,7 +59,7 @@ describe("the keyboard in the messages", () => {
     stopOf("from bob").focus();
 
     const seen: (string | null)[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       await user.keyboard("{ArrowRight}");
       const here = document.activeElement as HTMLElement;
       seen.push(here.getAttribute("aria-label"));
@@ -79,11 +73,12 @@ describe("the keyboard in the messages", () => {
       "Add reaction",
       "Actions for Bob",
     ]);
+    expect(seen[6]).toBe("Report message");
     // Then the reactions under the message, and no further.
-    expect(seen[6]).toContain("🔥");
-    expect(seen[7]).toBe(seen[6]);
+    expect(seen[7]).toContain("🔥");
+    expect(seen[8]).toBe(seen[7]);
 
-    for (let i = 0; i < 7; i++) await user.keyboard("{ArrowLeft}");
+    for (let i = 0; i < 8; i++) await user.keyboard("{ArrowLeft}");
     expect(stopOf("from bob")).toHaveFocus();
   });
 

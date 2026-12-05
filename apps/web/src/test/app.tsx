@@ -58,6 +58,18 @@ export function stubRooms(
         if (path === "/auth/providers") return Response.json({ providers: [] });
         if (path === "/legal") return new Response(null, { status: 404 });
       }
+      if (request.method === "POST" && path === "/members") {
+        const command = (await request.json()) as { action?: string };
+        if (command.action === "unread")
+          return Response.json({ kind: "unread", count: 0, now: Date.now() });
+        if (command.action === "favorites")
+          return Response.json({
+            kind: "favorites",
+            people: [],
+            nextPage: false,
+            now: Date.now(),
+          });
+      }
       throw new Error(`Unexpected mocked request: ${request.method} ${path}`);
     },
   );

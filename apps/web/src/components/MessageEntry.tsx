@@ -116,6 +116,7 @@ export function MessageEntry({
   reacted,
   onReport,
   info,
+  actions,
   children,
 }: {
   id: string;
@@ -127,6 +128,7 @@ export function MessageEntry({
   onReport?: () => void;
   // Shown at the start of the hover bar, like when the message goes away.
   info?: ReactNode;
+  actions?: ReactNode;
   // The bubble and whatever makes it clickable or focusable.
   children: ReactNode;
 }) {
@@ -191,7 +193,7 @@ export function MessageEntry({
     </div>
   );
 
-  if (!canReact && !onReport && !info) {
+  if (!canReact && !onReport && !info && !actions) {
     if (!reactions) {
       return (
         <div
@@ -367,13 +369,15 @@ export function MessageEntry({
               {info && (
                 <span
                   className={`min-w-0 max-w-full truncate px-2 py-1 text-xs text-neutral-400 ${
-                    canReact || onReport ? "border-b border-neutral-700" : ""
+                    canReact || onReport || actions
+                      ? "border-b border-neutral-700"
+                      : ""
                   }`}
                 >
                   {info}
                 </span>
               )}
-              {(canReact || onReport) && (
+              {(canReact || onReport || actions) && (
                 <div className="flex items-center justify-end gap-0.5 p-0.5">
                   {canReact && (
                     <>
@@ -401,7 +405,8 @@ export function MessageEntry({
                       />
                     </>
                   )}
-                  {canReact && onReport && (
+                  {actions}
+                  {(canReact || actions) && onReport && (
                     <span
                       aria-hidden
                       className="mx-1 h-5 w-px shrink-0 bg-neutral-700"

@@ -25,6 +25,7 @@ import * as migration_20261202_211019_remove_member_follows from './20261202_211
 import * as migration_20261202_231353_report_explanations from './20261202_231353_report_explanations'
 import * as migration_20261203_214934_member_favorites from './20261203_214934_member_favorites'
 import * as migration_20261205_161735_member_message_reactions from './20261205_161735_member_message_reactions'
+import * as migration_20261205_221234_member_introduction_reactions from './20261205_221234_member_introduction_reactions'
 
 export const migrations = [
   {
@@ -161,5 +162,10 @@ export const migrations = [
     up: migration_20261205_161735_member_message_reactions.up,
     down: migration_20261205_161735_member_message_reactions.down,
     name: '20261205_161735_member_message_reactions',
+  },
+  {
+    up: migration_20261205_221234_member_introduction_reactions.up,
+    down: migration_20261205_221234_member_introduction_reactions.down,
+    name: '20261205_221234_member_introduction_reactions',
   },
 ]

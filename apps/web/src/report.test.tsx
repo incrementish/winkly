@@ -93,7 +93,7 @@ describe("reporting a message", () => {
     });
     stop.focus();
     await user.keyboard(
-      "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}",
+      "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}",
     );
     expect(report).toHaveFocus();
     await user.keyboard("{Enter}");

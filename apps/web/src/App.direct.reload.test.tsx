@@ -12,6 +12,7 @@ import {
   enter,
   people,
   threads,
+  threadAction,
   receive,
   pane,
   log,
@@ -26,7 +27,7 @@ describe("direct messages", () => {
   it("returns from a private chat without leaving, with leaving available only in the room menu", async () => {
     const { user, server } = await enter();
     receive(server, dm());
-    await user.click(threads().getByRole("button", { name: /^Bob/ }));
+    await user.click(threads().getByRole("button", { name: "Message Bob" }));
     expect(
       screen.queryByRole("button", { name: "Leave room" }),
     ).not.toBeInTheDocument();
@@ -49,7 +50,7 @@ describe("direct messages", () => {
     it("says in the conversation, with the time, when the other person leaves the room", async () => {
       const { user, server } = await enter();
       receive(server, dm());
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       present(server, [carol, ada]);
 
@@ -64,7 +65,7 @@ describe("direct messages", () => {
     it("says so again, as a new message, when they come back", async () => {
       const { user, server } = await enter();
       receive(server, dm());
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
       present(server, [carol, ada]);
 
       present(server, [bob, carol, ada]);
@@ -78,7 +79,7 @@ describe("direct messages", () => {
     it("keeps the order of what was said and what happened", async () => {
       const { user, server } = await enter();
       receive(server, dm({ text: "before" }));
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
       present(server, [carol, ada]);
       present(server, [bob, carol, ada]);
       receive(server, dm({ text: "after" }));
@@ -96,7 +97,7 @@ describe("direct messages", () => {
     it("does not repeat itself when the list of people changes for somebody else", async () => {
       const { user, server } = await enter();
       receive(server, dm());
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       present(server, [carol, ada]);
       present(server, [carol]);
@@ -113,7 +114,7 @@ describe("direct messages", () => {
       present(server, []);
 
       expect(
-        threads().queryByRole("button", { name: /^Carol/ }),
+        threads().queryByRole("button", { name: "Message Carol" }),
       ).not.toBeInTheDocument();
     });
 
@@ -124,7 +125,7 @@ describe("direct messages", () => {
       present(server, [carol, ada]);
 
       expect(
-        threads().getByRole("button", { name: /^Bob/ }),
+        threads().getByRole("button", { name: "Message Bob" }),
       ).not.toHaveAccessibleName(/unread/);
     });
 
@@ -136,7 +137,7 @@ describe("direct messages", () => {
       await screen.findByRole("heading", { name: "Public rooms" });
       await user.click(screen.getByRole("button", { name: "Join General" }));
       await screen.findByRole("log", { name: "General" });
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(statuses()).toHaveLength(0);
     });
@@ -149,7 +150,7 @@ describe("direct messages", () => {
       await screen.findByRole("heading", { name: "Public rooms" });
       await user.click(screen.getByRole("button", { name: "Join Music" }));
       await screen.findByRole("log", { name: "Music" });
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(statuses()).toHaveLength(0);
     });
@@ -161,9 +162,7 @@ describe("direct messages", () => {
       receive(server, dm({ text: "from Bob" }));
       receive(server, fromMe(bob, "from me"));
 
-      await user.click(
-        people().getByRole("button", { name: "Open private chat with Bob" }),
-      );
+      await user.click(people().getByRole("button", { name: "Message Bob" }));
 
       const theirs = log("Bob").getByText("from Bob").closest("li");
       const mine = log("Bob").getByText("from me").closest("li");
@@ -202,7 +201,7 @@ describe("direct messages", () => {
       receive(first.server, fromMe(bob, "my answer"));
 
       const { user } = await reload(first);
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(log("Bob").getByText("before the reload")).toBeInTheDocument();
       expect(log("Bob").getByText("my answer")).toBeInTheDocument();
@@ -213,7 +212,7 @@ describe("direct messages", () => {
       receive(first.server, fromMe(bob, "my answer"));
 
       const { user } = await reload(first);
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(log("Bob").getByText("my answer").closest("li")).toHaveAttribute(
         "data-side",
@@ -227,18 +226,13 @@ describe("direct messages", () => {
 
       await reload(first);
 
-      expect(
-        threads().getByRole("button", { name: /^Bob/ }),
-      ).toHaveAccessibleName(/1 unread message/);
+      expect(threads().getByText(/1 unread message/)).toBeInTheDocument();
     });
 
     it("keeps who was blocked, and tells the new connection", async () => {
       const first = await enter();
-      await first.user.click(
-        people().getByRole("button", { name: "Open private chat with Bob" }),
-      );
-      await first.user.click(screen.getByRole("button", { name: "Block Bob" }));
-      await screen.findByRole("button", { name: "Unblock Bob" });
+      receive(first.server, dm());
+      await threadAction(first.user, "Bob", "Block Bob");
 
       const { server } = await reload(first);
 
@@ -254,7 +248,7 @@ describe("direct messages", () => {
       receive(first.server, dm());
 
       const { user } = await reload(first);
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(
         log("Bob").queryByText("Bob went offline."),
@@ -275,7 +269,9 @@ describe("direct messages", () => {
       async function openBob() {
         const first = await enter();
         receive(first.server, dm({ text: "before the reload" }));
-        await first.user.click(threads().getByRole("button", { name: /^Bob/ }));
+        await first.user.click(
+          threads().getByRole("button", { name: "Message Bob" }),
+        );
         return first;
       }
 
@@ -305,7 +301,7 @@ describe("direct messages", () => {
         await reloadWith(first, [carol]);
 
         expect(
-          threads().getByRole("button", { name: /^Bob/ }),
+          threads().getByRole("button", { name: "Message Bob" }),
         ).toBeInTheDocument();
       });
 
@@ -379,7 +375,7 @@ describe("direct messages", () => {
       receive(first.server, dm({ text: "before" }));
 
       const { user } = await reload(first);
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       const lines = log("Bob")
         .getAllByRole("listitem")
@@ -408,7 +404,7 @@ describe("direct messages", () => {
 
       for (const name of ["Bob", "Carol"]) {
         await user.click(
-          threads().getByRole("button", { name: new RegExp(`^${name}`) }),
+          threads().getByRole("button", { name: `Message ${name}` }),
         );
         expect(
           log(name).getByText("Alice is back online."),
@@ -428,7 +424,7 @@ describe("direct messages", () => {
         expect(sessionStorage.getItem(DIRECT)).toContain("rejoined"),
       );
       const { user } = await reload(second);
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(log("Bob").getAllByText("Alice is back online.")).toHaveLength(2);
     });
@@ -444,7 +440,7 @@ describe("direct messages", () => {
 
       const { user } = setup(makeFakeServer({ refuseResume: true }));
       await screen.findByRole("log", { name: "General" });
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(
         log("Bob").queryByText("Alice is back online."),
@@ -510,7 +506,7 @@ describe("direct messages", () => {
 
       const { user } = setup();
       await screen.findByRole("list", { name: "Direct messages" });
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(log("Bob").getByText("still here")).toBeInTheDocument();
       expect(log("Bob").queryByText("broken")).not.toBeInTheDocument();
@@ -522,7 +518,7 @@ describe("direct messages", () => {
     it("keeps conversations usable when the guest goes to another room", async () => {
       const { user, server } = await enter();
       receive(server, dm());
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
       await user.type(
         screen.getByRole("textbox", { name: "Message to Bob" }),
         "unfinished reply",
@@ -537,12 +533,12 @@ describe("direct messages", () => {
       await screen.findByRole("log", { name: "Music" });
 
       expect(
-        threads().getByRole("button", { name: /^Bob/ }),
+        threads().getByRole("button", { name: "Message Bob" }),
       ).toBeInTheDocument();
       expect(
         people().queryByRole("button", { name: "Bob" }),
       ).not.toBeInTheDocument();
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
       const box = screen.getByRole("textbox", { name: "Message to Bob" });
       expect(box).toHaveAttribute("contenteditable", "true");
       expect(box).toHaveDraft("unfinished reply");
@@ -559,7 +555,7 @@ describe("direct messages", () => {
     it("closes an open conversation when the guest leaves the room", async () => {
       const { user, server } = await enter();
       receive(server, dm());
-      await user.click(threads().getByRole("button", { name: /^Bob/ }));
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       await leaveRoom(user);
       await screen.findByRole("heading", { name: "Public rooms" });

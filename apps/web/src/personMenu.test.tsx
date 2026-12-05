@@ -1,20 +1,14 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
-import { App } from "./test/app";
+import { App, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
-const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 const ME = { guestId: "guest-me", nickname: "Alice" };
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 
-beforeEach(() => {
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async () => ({ ok: true, json: async () => ROOMS })),
-  );
-});
+beforeEach(() => stubRooms());
 
 async function enter() {
   const server = makeFakeServer({ others: [BOB] });
@@ -162,6 +156,10 @@ describe("the options button of a message", () => {
     expect(options).toHaveFocus();
 
     await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("button", { name: "Report message" }),
+    ).toHaveFocus();
+    await user.keyboard("{ArrowLeft}");
     expect(options).toHaveFocus();
 
     await user.keyboard("{Enter}");
@@ -175,14 +173,17 @@ describe("the options button of a message", () => {
     expect(stop).toHaveFocus();
   });
 
-  it("opens with the menu key when the message has the keyboard focus", async () => {
+  it("opens the report dialog with the menu key when the message has keyboard focus", async () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
 
     screen.getByText("from bob").closest<HTMLElement>("[data-nav-id]")!.focus();
     await user.keyboard("{ContextMenu}");
 
-    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("dialog", { name: "Report this message" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("is also on private messages in the room's log, for the person they are with", async () => {

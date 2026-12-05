@@ -43,7 +43,21 @@ function stubFetch() {
 
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (input: string) => {
+    vi.fn(async (input: string, init?: RequestInit) => {
+      const path = new URL(input).pathname;
+      if (init?.method === "POST" && path === "/members") {
+        const request = new Request(input, init);
+        const command = (await request.json()) as { action?: string };
+        if (command.action === "unread")
+          return Response.json({ kind: "unread", count: 0, now: Date.now() });
+        if (command.action === "favorites")
+          return Response.json({
+            kind: "favorites",
+            people: [],
+            nextPage: false,
+            now: Date.now(),
+          });
+      }
       if (input.includes("api.giphy.com")) {
         const url = new URL(input);
         calls.push(url);
@@ -691,7 +705,13 @@ describe("GIFs", () => {
     const { user } = await enter();
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => ({ ok: false, status: 429 })),
+      vi.fn(async (input: string, init?: RequestInit) => {
+        const path = new URL(input).pathname;
+        if (init?.method === "POST" && path === "/members")
+          return Response.json({ kind: "unread", count: 0, now: Date.now() });
+        if (input.includes("api.giphy.com")) return { ok: false, status: 429 };
+        return { ok: true, json: async () => ROOMS };
+      }),
     );
 
     await openPicker(user);
@@ -917,8 +937,8 @@ describe("a GIF in a message", () => {
       .getByRole("img", { name: "GIF" })
       .closest<HTMLElement>("[data-nav-id]")!;
     stop.focus();
-    // The four quick emoji, the full set and the options menu come first.
-    await user.keyboard("{ArrowRight>7/}");
+    // The quick emoji, the full set, the options and report buttons come first.
+    await user.keyboard("{ArrowRight>8/}");
     expect(log.getByRole("button", { name: "Play again" })).toHaveFocus();
 
     await user.keyboard("{Enter}");
