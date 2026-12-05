@@ -1099,6 +1099,7 @@ export function App({
         onToggle={() => reloadUi.setAdminTools(!reloadUi.adminTools)}
         withinDialog={Boolean(chat.queue)}
         room={testRoom}
+        roomSlug={chat.roomSlug}
         queueTest={chat.session.queueTest ?? { enabled: false, ahead: 0 }}
         crowd={chat.crowd?.roomSlug === testRoom?.slug ? chat.crowd : null}
         previewPeople={

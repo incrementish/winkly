@@ -150,7 +150,6 @@
       "menu": "Profil und Posteingang testen",
       "enabled": "Mitgliederprofile simulieren",
       "title": "Simulation: {title}",
-      "enterLab": "Betritt das Testlabor, um Mitgliederprofile und Nachrichten zu simulieren.",
       "disclosure": "Nur eine Simulation. Nichts wird gespeichert oder an echte Personen gesendet. Beim Verlassen des Testlabors oder Neuladen wird alles zurückgesetzt.",
       "controls": "Teststeuerung",
       "instructions": "Handle als die ausgewählte fiktive Person. Akzeptiere oder lehne eine von dir gesendete Vorstellung ab; Antworten erfordern ein akzeptiertes Gespräch. Setze die Simulation zurück, um neu zu beginnen. Deaktiviere Mitgliederprofile simulieren in den Admin-Werkzeugen, um Live-Direktnachrichten für Gäste zu testen.",
@@ -235,7 +234,35 @@
       "amount": "Hinzuzufügende Personen",
       "set": "Ändern"
     },
-    "people": "Personen",
+    "sections": {
+      "people": "Simulierte Personen",
+      "capacity": "Raumkapazität",
+      "previews": "Vorschauen"
+    },
+    "groups": {
+      "quiet": {
+        "title": "Stille Personen",
+        "hint": "Treten sofort bei und schreiben nie."
+      },
+      "crowd": {
+        "hint": "Treten nach und nach bei und schreiben von selbst."
+      },
+      "typing": {
+        "hint": "Zeigt Schreibanzeigen. Benötigt Personen, die schon im Raum sind."
+      },
+      "limit": {
+        "hint": "Die höchste Personenzahl, die der Raum erlaubt."
+      },
+      "queue": {
+        "hint": "Was ein Gast sieht, wenn der Raum voll ist."
+      },
+      "toasts": {
+        "hint": "Nur für dich sichtbar. Nichts wird gesendet."
+      },
+      "kick": {
+        "hint": "Zeigt dir die Nachricht, die eine entfernte Person erhält."
+      }
+    },
     "addPerson": "Person hinzufügen",
     "addMember": "Mitglied hinzufügen",
     "fillRoom": "Raum füllen",

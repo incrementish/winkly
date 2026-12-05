@@ -150,7 +150,6 @@
       "menu": "Profile and inbox testing",
       "enabled": "Simulate member profiles",
       "title": "Simulation: {title}",
-      "enterLab": "Enter the Test lab to simulate member profiles and messages.",
       "disclosure": "Simulation only. Nothing is saved or sent to real people. Leaving the Test lab or reloading resets everything.",
       "controls": "Test controls",
       "instructions": "Act as the selected fake person. Accept or decline an introduction you sent; replies require an accepted conversation. Reset to start again. Turn off Simulate member profiles in Admin tools to test live guest DMs.",
@@ -235,7 +234,35 @@
       "amount": "People to add",
       "set": "Change"
     },
-    "people": "People",
+    "sections": {
+      "people": "Simulated people",
+      "capacity": "Room capacity",
+      "previews": "Previews"
+    },
+    "groups": {
+      "quiet": {
+        "title": "Quiet people",
+        "hint": "Join at once and never write."
+      },
+      "crowd": {
+        "hint": "Join gradually and chat on their own."
+      },
+      "typing": {
+        "hint": "Shows typing indicators. Needs people already in the room."
+      },
+      "limit": {
+        "hint": "The most people the room allows."
+      },
+      "queue": {
+        "hint": "What a guest sees when the room is full."
+      },
+      "toasts": {
+        "hint": "Shown only to you. Nothing is sent."
+      },
+      "kick": {
+        "hint": "Shows you the message a removed person gets."
+      }
+    },
     "addPerson": "Add a person",
     "addMember": "Add a member",
     "fillRoom": "Fill the room",

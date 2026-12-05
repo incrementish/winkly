@@ -796,15 +796,15 @@ describe("the admin's tools", () => {
     await within(fresh).findByText("No accepted conversations yet.");
   });
 
-  it("keeps simulation controls unavailable outside the Test lab", async () => {
+  it("leaves out the member simulation tools outside the Test lab", async () => {
     stubLogin("admin-token", "Ada Admin");
     const { user } = setup();
     await signInAndJoin(user);
     await openTools(user);
     expect(
-      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Inbox" })).toBeDisabled();
+      screen.queryByRole("checkbox", { name: "Simulate member profiles" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
     expect(
       screen.getByRole("banner").querySelector('button[aria-label="Inbox"]'),
     ).toBeNull();
@@ -896,9 +896,9 @@ describe("the admin's tools", () => {
     ).toBeNull();
     await openTools(user);
     expect(
-      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
-    ).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Inbox" })).toBeDisabled();
+      screen.queryByRole("checkbox", { name: "Simulate member profiles" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
     expect(
       vi
         .mocked(fetch)
@@ -968,11 +968,9 @@ describe("the admin's tools", () => {
       within(panel).getByRole("button", { name: "Save simulated queue" }),
     ).not.toBeVisible();
     await user.click(
-      within(panel).getByRole("button", { name: "Queue testing" }),
+      within(panel).getByRole("button", { name: "Room capacity" }),
     );
-    await user.click(
-      within(panel).getByRole("button", { name: "Notifications" }),
-    );
+    await user.click(within(panel).getByRole("button", { name: "Previews" }));
     expect(
       within(panel).getByRole("button", { name: "Save simulated queue" }),
     ).toBeVisible();
@@ -980,7 +978,7 @@ describe("the admin's tools", () => {
       within(panel).getByRole("button", { name: "Success" }),
     ).toBeVisible();
     await user.click(
-      within(panel).getByRole("button", { name: "Queue testing" }),
+      within(panel).getByRole("button", { name: "Room capacity" }),
     );
     expect(
       within(panel).getByRole("button", { name: "Save simulated queue" }),

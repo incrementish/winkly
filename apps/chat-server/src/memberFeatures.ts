@@ -17,6 +17,7 @@ import { verifyToken } from "./tokens.js";
 export async function requestMemberAction(
   command: MemberCommand,
   actor?: number,
+  timeoutMs = 10000,
 ) {
   const response = await fetch(`${env.PAYLOAD_URL}/api/member-actions`, {
     method: "POST",
@@ -25,7 +26,7 @@ export async function requestMemberAction(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({ actor, command }),
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {
     const body: unknown = await response.json();
@@ -165,7 +166,8 @@ export function startMemberFeaturesPrune(): NodeJS.Timeout {
     if (pruning) return;
     pruning = true;
     try {
-      await requestMemberAction({ action: "prune" });
+      // The first call at startup can wait on the admin's cold start (a dev compile takes over 10s).
+      await requestMemberAction({ action: "prune" }, undefined, 60000);
     } catch (error) {
       log.error("Failed to prune member messages and evidence", error);
     } finally {

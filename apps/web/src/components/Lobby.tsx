@@ -292,7 +292,7 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
                   </div>
                   <span
                     aria-hidden="true"
-                    className="grid aspect-square shrink-0 self-stretch place-items-center text-neutral-500"
+                    className="grid shrink-0 place-items-center text-neutral-500"
                   >
                     <ChevronRight className="size-8 transition group-hover:text-(--room-accent) group-focus-within:text-(--room-accent) motion-safe:group-hover:translate-x-1 motion-safe:group-focus-within:translate-x-1" />
                   </span>

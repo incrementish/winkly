@@ -86,11 +86,12 @@ export function AdminToolsPanel({
         aria-label={t("admin.open")}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
+        data-open={open ? "" : undefined}
         onClick={(event) => {
           keyboardOpen.current = !open && event.detail === 0;
           onToggle();
         }}
-        className="control-icon button-outline size-9 aria-expanded:bg-neutral-700"
+        className="control-icon button-outline size-9"
       >
         <FlaskConical aria-hidden="true" className="size-5" />
       </button>

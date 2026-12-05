@@ -150,7 +150,6 @@
       "menu": "Test af profil og indbakke",
       "enabled": "Simuler medlemsprofiler",
       "title": "Simulation: {title}",
-      "enterLab": "Gå ind i testlaboratoriet for at simulere medlemsprofiler og beskeder.",
       "disclosure": "Kun simulation. Intet gemmes eller sendes til rigtige personer. Alt nulstilles, når du forlader testlaboratoriet eller genindlæser siden.",
       "controls": "Testkontroller",
       "instructions": "Handl som den valgte fiktive person. Accepter eller afvis en introduktion, du har sendt; svar kræver en accepteret samtale. Nulstil for at starte igen. Slå Simuler medlemsprofiler fra i Admin-værktøjer for at teste gæsters livebeskeder.",
@@ -235,7 +234,35 @@
       "amount": "Personer, der skal tilføjes",
       "set": "Skift"
     },
-    "people": "Personer",
+    "sections": {
+      "people": "Simulerede personer",
+      "capacity": "Rumkapacitet",
+      "previews": "Forhåndsvisninger"
+    },
+    "groups": {
+      "quiet": {
+        "title": "Stille personer",
+        "hint": "Kommer ind med det samme og skriver aldrig."
+      },
+      "crowd": {
+        "hint": "Kommer ind efterhånden og skriver af sig selv."
+      },
+      "typing": {
+        "hint": "Viser skriveindikatorer. Kræver personer, der allerede er i rummet."
+      },
+      "limit": {
+        "hint": "Det højeste antal personer, rummet tillader."
+      },
+      "queue": {
+        "hint": "Det, en gæst ser, når rummet er fuldt."
+      },
+      "toasts": {
+        "hint": "Kun vist for dig. Intet sendes."
+      },
+      "kick": {
+        "hint": "Viser dig den besked, en fjernet person får."
+      }
+    },
     "addPerson": "Tilføj en person",
     "addMember": "Tilføj et medlem",
     "fillRoom": "Fyld rummet",
