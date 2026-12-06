@@ -43,7 +43,10 @@ import {
   type TimelineItem,
 } from "../chat/roomEvents";
 import { focusMessageBox } from "../focusMessageBox";
-import { MESSAGE_READING_EVENT } from "../messageNavigation";
+import {
+  MESSAGE_READING_EVENT,
+  REACTION_FOLLOW_EVENT,
+} from "../messageNavigation";
 import { dropHeldScroll } from "../scrollHold";
 import { NAV_STOP_CLASS, navStop, useRowNavigation } from "../rowNavigation";
 import { useKept } from "../useKept";
@@ -242,8 +245,17 @@ export function ChatRoom({
       atBottom.current = false;
       pinned.current = false;
     };
+    const followedReaction = () => {
+      if (hover.current) hover.current.top = document.documentElement.scrollTop;
+      atBottom.current = true;
+      pinned.current = true;
+    };
     element?.addEventListener(MESSAGE_READING_EVENT, reading);
-    return () => element?.removeEventListener(MESSAGE_READING_EVENT, reading);
+    element?.addEventListener(REACTION_FOLLOW_EVENT, followedReaction);
+    return () => {
+      element?.removeEventListener(MESSAGE_READING_EVENT, reading);
+      element?.removeEventListener(REACTION_FOLLOW_EVENT, followedReaction);
+    };
   }, []);
   useEffect(() => {
     const page = document.documentElement;
@@ -501,6 +513,7 @@ export function ChatRoom({
         blockedByIds={direct.blockedByIds}
         onSetBlocked={direct.setBlocked}
         onSetMuted={direct.setMuted}
+        onRemoveChat={direct.hideChat}
         onOpenFavorite={(target) => {
           close?.();
           memberFeatures?.openConversation(target);

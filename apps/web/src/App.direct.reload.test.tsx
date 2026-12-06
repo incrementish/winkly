@@ -262,7 +262,7 @@ describe("direct messages", () => {
       async function reloadWith(before: Entered, others: unknown[]) {
         before.unmount();
         const result = setup(makeFakeServer({ others }));
-        await screen.findByRole("list", { name: "Direct messages" });
+        await screen.findByRole("list", { name: "Private chats" });
         return result;
       }
 
@@ -334,7 +334,7 @@ describe("direct messages", () => {
         await reloadWith(first, [bob]);
 
         expect(
-          screen.queryByRole("heading", { name: /^Direct message with/ }),
+          screen.queryByRole("heading", { name: /^Private chat with/ }),
         ).toBeNull();
       });
 
@@ -355,7 +355,7 @@ describe("direct messages", () => {
         await screen.findByRole("log", { name: "Music" });
 
         expect(
-          screen.queryByRole("heading", { name: /^Direct message with/ }),
+          screen.queryByRole("heading", { name: /^Private chat with/ }),
         ).toBeNull();
       });
 
@@ -474,7 +474,7 @@ describe("direct messages", () => {
       setup();
 
       expect(
-        await screen.findByText("No direct messages yet."),
+        await screen.findByText("No private chats yet."),
       ).toBeInTheDocument();
     });
 
@@ -505,7 +505,7 @@ describe("direct messages", () => {
       window.history.replaceState(null, "", "/rooms/general");
 
       const { user } = setup();
-      await screen.findByRole("list", { name: "Direct messages" });
+      await screen.findByRole("list", { name: "Private chats" });
       await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(log("Bob").getByText("still here")).toBeInTheDocument();
@@ -579,7 +579,7 @@ describe("direct messages", () => {
       await joinRoom(user);
       await screen.findByRole("log", { name: "General" });
 
-      expect(screen.getByText("No direct messages yet.")).toBeInTheDocument();
+      expect(screen.getByText("No private chats yet.")).toBeInTheDocument();
     });
   });
 });

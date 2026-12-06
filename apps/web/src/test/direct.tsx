@@ -83,7 +83,7 @@ export async function enter(others = [bob, carol, ada]) {
 export const people = () =>
   within(screen.getByRole("list", { name: "People in this room" }));
 export const threads = () =>
-  within(screen.getByRole("list", { name: "Direct messages" }));
+  within(screen.getByRole("list", { name: "Private chats" }));
 export async function threadAction(
   user: UserEvent,
   name: string,
@@ -97,6 +97,6 @@ export async function threadAction(
 export const receive = (server: Server, message: unknown) =>
   act(() => server.latest.serverEmit("dm:new", message));
 export const pane = (name: string) =>
-  screen.queryByRole("log", { name: `Direct message with ${name}` });
+  screen.queryByRole("log", { name: `Private chat with ${name}` });
 export const log = (name: string) =>
-  within(screen.getByRole("log", { name: `Direct message with ${name}` }));
+  within(screen.getByRole("log", { name: `Private chat with ${name}` }));

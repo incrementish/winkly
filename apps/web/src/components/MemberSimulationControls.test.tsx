@@ -24,6 +24,15 @@ describe("test controls", () => {
     expect(screen.getByRole("option", { name: "Guesty" })).toBeInTheDocument();
     const action = screen.getByRole("combobox", { name: "Simulated action" });
     expect(within(action).getAllByRole("option").length).toBeGreaterThan(4);
+    expect(
+      within(action).getByRole("option", {
+        name: "Receive a message request",
+        selected: true,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(action).getByRole("option", { name: "Receive a message" }),
+    ).toBeInTheDocument();
     expect(simulation.isMember("fake-guest")).toBe(true);
     await user.click(screen.getByRole("button", { name: "Trigger action" }));
     expect(

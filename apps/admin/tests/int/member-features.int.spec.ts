@@ -95,6 +95,38 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
   }
 
+  it('hides private chats per account until a new message, without deleting history', async () => {
+    const a = member(0),
+      b = member(1)
+    await call(a, { action: 'introduction', target: b, text: 'Hello' })
+    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toMatchObject([
+      { profile: { id: String(b), pendingIntroduction: 'Hello' } },
+    ])
+    expect((await call(b, { action: 'private-chats', page: 1 })).body.chats).toMatchObject([
+      { profile: { id: String(a), contact: 'incoming' } },
+    ])
+    expect((await call(a, { action: 'hide-chat', target: b })).status).toBe(200)
+    await call(b, { action: 'accept', target: a })
+    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toEqual([])
+    expect((await call(b, { action: 'private-chats', page: 1 })).body.chats).toHaveLength(1)
+    expect(
+      (await call(a, { action: 'conversation', target: b, page: 1 })).body.messages,
+    ).toMatchObject([{ text: 'Hello' }])
+    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toEqual([])
+    await call(b, { action: 'send', target: a, text: 'Reply', key: randomUUID() })
+    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toHaveLength(1)
+    expect(
+      (await call(a, { action: 'conversation', target: b, page: 1 })).body.messages,
+    ).toMatchObject([{ text: 'Hello' }, { text: 'Reply' }])
+    await call(a, { action: 'hide-chat', target: b })
+    const key = randomUUID()
+    await call(a, { action: 'send', target: b, text: 'New', key })
+    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toHaveLength(1)
+    await call(a, { action: 'hide-chat', target: b })
+    await call(a, { action: 'send', target: b, text: 'New', key })
+    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toEqual([])
+  })
+
   it('keeps favorites private, durable and separate from message consent', async () => {
     const a = member(0),
       b = member(1),

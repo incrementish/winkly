@@ -38,6 +38,8 @@ type Peer = {
   favorite: boolean;
   contact: Contact | null;
   messages: (MemberMessage & { read: boolean })[];
+  hidden?: boolean;
+  activityAt?: string;
 };
 
 const unavailable = () => new Error("member_contact_unavailable");
@@ -173,6 +175,8 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       peer.contact = null;
       peer.messages = [];
+      peer.hidden = false;
+      peer.activityAt = undefined;
       peer.blocked = peer.blockedBy = false;
       if (!keepFavorites) peer.favorite = false;
     });
@@ -245,6 +249,37 @@ export function createMemberSimulation(self: Member, bio: string) {
           nextPage: page.nextPage,
           now,
         };
+      }
+      case "private-chats": {
+        const page = paginate(
+          all
+            .filter(
+              (peer) =>
+                visible(peer) &&
+                !peer.hidden &&
+                peer.contact &&
+                peer.contact.state !== "declined",
+            )
+            .sort((a, b) =>
+              (b.activityAt ?? "").localeCompare(a.activityAt ?? ""),
+            ),
+          command.page,
+        );
+        return {
+          kind: "private-chats",
+          chats: page.values.map((peer) => ({
+            profile: profile(peer),
+            activityAt: peer.activityAt ?? peer.contact!.introduction!.sentAt,
+          })),
+          nextPage: page.nextPage,
+          now,
+        };
+      }
+      case "hide-chat": {
+        const peer = peerFor(command.target);
+        if (!peer.contact) throw unavailable();
+        peer.hidden = true;
+        break;
       }
       case "blocked": {
         const page = paginate(
@@ -339,6 +374,8 @@ export function createMemberSimulation(self: Member, bio: string) {
             `intro-${crypto.randomUUID()}`,
           ),
         };
+        peer.hidden = false;
+        peer.activityAt = new Date(now).toISOString();
         introductionTimes.push(now);
         break;
       }
@@ -384,6 +421,8 @@ export function createMemberSimulation(self: Member, bio: string) {
           ...message(command.text, true, true, command.key),
           read: true,
         });
+        peer.hidden = false;
+        peer.activityAt = new Date(now).toISOString();
         break;
       }
       case "react": {
@@ -568,6 +607,8 @@ export function createMemberSimulation(self: Member, bio: string) {
               read: false,
             });
           }
+          peer.hidden = false;
+          peer.activityAt = new Date().toISOString();
           break;
         }
         case "receive-reaction": {

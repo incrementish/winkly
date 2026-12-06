@@ -9,7 +9,8 @@ import { useTranslation } from "react-i18next";
 
 import type { Partner } from "../chat/direct";
 import type { DirectApi, Member } from "../chat/useChat";
-import { PeopleList, PersonListRow, ThreadSection } from "./DirectLists";
+import { PeopleList, PersonListRow } from "./DirectLists";
+import { PrivateChatsList } from "./PrivateChatsList";
 import { parseAvatar } from "../chat/avatar";
 import { PeopleFilterChips, usePeopleFilter } from "./PeopleFilter";
 import { SearchBox } from "./SearchBox";
@@ -150,6 +151,7 @@ export function RoomPanel({
   blockedByIds,
   onSetBlocked,
   onOpenFavorite,
+  onRemoveChat,
 }: {
   roomSlug?: string;
   members: Member[];
@@ -164,6 +166,7 @@ export function RoomPanel({
   blockedByIds: string[];
   onSetBlocked: (guestId: string, blocked: boolean) => void;
   onOpenFavorite: (target: string) => void;
+  onRemoveChat?: (target: string) => void;
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
@@ -176,9 +179,6 @@ export function RoomPanel({
   ).length;
   // The search is for the conversations too: by who they are with.
   const needle = filter.query.trim().toLowerCase();
-  const shownThreads = threads.filter((thread) =>
-    thread.nickname.toLowerCase().includes(needle),
-  );
 
   return (
     <div className="flex h-full flex-col gap-5">
@@ -214,15 +214,15 @@ export function RoomPanel({
       </PanelSection>
 
       <PanelSection title={t("dm.heading")}>
-        <ThreadSection
-          className="min-h-0 flex-1"
-          showHeading={false}
-          threads={shownThreads}
-          searching={needle !== ""}
+        <PrivateChatsList
+          threads={threads}
+          needle={needle}
           blockedIds={blockedIds}
           onOpen={onOpen}
+          onOpenMember={onOpenFavorite}
           onSetMuted={onSetMuted}
           onSetBlocked={onSetBlocked}
+          onRemoveChat={onRemoveChat}
         />
       </PanelSection>
       {features && (

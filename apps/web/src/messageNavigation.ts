@@ -1,5 +1,6 @@
 export const MESSAGE_REVEAL_EVENT = "chatter:reveal-message";
 export const MESSAGE_READING_EVENT = "chatter:reading-messages";
+export const REACTION_FOLLOW_EVENT = "chatter:reaction-follow";
 
 export interface MessageReveal {
   id: string;

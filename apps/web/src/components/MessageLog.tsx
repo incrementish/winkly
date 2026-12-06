@@ -283,6 +283,7 @@ export function MessageLog({
         {...props}
         ref={log}
         data-hover-paused={pauseFollowing}
+        data-virtualized={enabled || undefined}
         onPointerOver={(event) => {
           props.onPointerOver?.(event);
           if (

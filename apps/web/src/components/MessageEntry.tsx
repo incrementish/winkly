@@ -18,6 +18,7 @@ import { PANEL_HEIGHT, PANEL_SURFACE } from "./dropdown";
 import { EmojiPane } from "./EmojiPane";
 import { FocusSearch } from "./FocusSearch";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
+import { useReactionFollow } from "./useReactionFollow";
 
 export interface ReactionOptions {
   // Every id this guest has had, to tell which reactions are theirs.
@@ -136,6 +137,11 @@ export function MessageEntry({
   const addRef = useRef<HTMLButtonElement>(null);
   const reportRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const followReaction = useReactionFollow(
+    wrapperRef,
+    reacted,
+    reactions?.ownIds ?? [],
+  );
   const pillRef = useRef<HTMLDivElement>(null);
   const pressTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const pressStart = useRef({ x: 0, y: 0 });
@@ -229,7 +235,10 @@ export function MessageEntry({
     const reaction = reacted.find((candidate) => candidate.emoji === emoji);
     return reaction ? isMine(reaction) : false;
   };
-  const pick = (emoji: string) => reactions?.onReact(id, emoji);
+  const pick = (emoji: string) => {
+    followReaction(emoji);
+    reactions?.onReact(id, emoji);
+  };
 
   const cancelPress = () => clearTimeout(pressTimer.current);
 

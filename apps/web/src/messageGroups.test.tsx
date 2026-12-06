@@ -440,17 +440,17 @@ describe("in a private conversation", () => {
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toHaveAttribute("data-kind", "direct");
     expect(
-      within(rows()[0]).getAllByText("Direct message from Bob"),
+      within(rows()[0]).getAllByText("Private message from Bob"),
     ).toHaveLength(1);
 
     await user.click(
-      within(screen.getByRole("list", { name: "Direct messages" })).getByRole(
+      within(screen.getByRole("list", { name: "Private chats" })).getByRole(
         "button",
         { name: "Message Bob" },
       ),
     );
     const log = within(
-      await screen.findByRole("log", { name: "Direct message with Bob" }),
+      await screen.findByRole("log", { name: "Private chat with Bob" }),
     );
 
     expect(
@@ -463,7 +463,7 @@ describe("in a private conversation", () => {
   it("keeps private messages clickable for somebody online outside the room", async () => {
     const { user, server } = await enter();
     act(() => server.latest.serverEmit("dm:new", dm("psst", 1)));
-    const label = () => within(rows()[0]).getByText("Direct message from Bob");
+    const label = () => within(rows()[0]).getByText("Private message from Bob");
 
     expect(label()).toHaveClass("cursor-pointer", "hover:underline");
 

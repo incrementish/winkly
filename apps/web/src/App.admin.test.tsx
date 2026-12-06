@@ -302,7 +302,7 @@ describe("the admin's tools", () => {
       people.getByRole("button", { name: "Message Test Person" }),
     );
     const introduction = await screen.findByRole("textbox", {
-      name: "Introduce yourself",
+      name: "Your first message",
     });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(introduction.closest(".chat-slide-forward")).not.toBeNull();
@@ -316,7 +316,7 @@ describe("the admin's tools", () => {
       within(profile).getByRole("button", { name: "Back to conversation" }),
     );
     expect(
-      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+      await screen.findByRole("textbox", { name: "Your first message" }),
     ).toHaveDraft("Private draft");
     await user.click(screen.getByRole("button", { name: "Back to the room" }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
@@ -333,7 +333,7 @@ describe("the admin's tools", () => {
       within(reopenedProfile).getByRole("button", { name: "Message" }),
     );
     expect(
-      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+      await screen.findByRole("textbox", { name: "Your first message" }),
     ).toHaveDraft("Private draft");
     expect(server.latest.emittedEvents("dm:send")).toEqual([]);
   });
@@ -358,7 +358,7 @@ describe("the admin's tools", () => {
       people.getByRole("button", { name: /^Message Test Person/ }),
     );
     expect(
-      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+      await screen.findByRole("textbox", { name: "Your first message" }),
     ).toHaveAttribute("contenteditable", "true");
     expect(server.latest.emittedEvents("dm:send")).toEqual([]);
     expect(server.latest.emittedEvents("message:send")).toEqual([]);
@@ -554,7 +554,7 @@ describe("the admin's tools", () => {
       );
       expect(
         await screen.findByRole("log", {
-          name: "Direct message with Favorite Member",
+          name: "Private chat with Favorite Member",
         }),
       ).toBeVisible();
       expect(page.scrollTop).toBe(3000);
@@ -1247,14 +1247,14 @@ describe("the crowd", () => {
       screen.getByRole("button", { name: "Message Mixed Member" }),
     );
     expect(
-      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+      await screen.findByRole("textbox", { name: "Your first message" }),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Back to the room" }));
     await user.click(
       screen.getByRole("button", { name: "Message Mixed Guest" }),
     );
     expect(
-      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+      await screen.findByRole("textbox", { name: "Your first message" }),
     ).toBeVisible();
   });
 

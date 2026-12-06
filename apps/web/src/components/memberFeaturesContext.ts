@@ -24,6 +24,7 @@ interface MemberFeatures {
   openBlocked: () => void;
   request: MemberRequest;
   revision: number;
+  chatsRevision: number;
   unread: number;
   error: string | null;
   canOpenProfile: (target: string) => boolean;

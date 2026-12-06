@@ -425,10 +425,7 @@ export function MemberOverlayContent({
   };
   const messageBody = (profile: MemberProfile, message: MemberMessage) => {
     // Nothing can be reacted to before the contact is accepted.
-    const reactable =
-      profile.contact === "accepted" &&
-      !denied &&
-      !message.key.startsWith("intro-");
+    const reactable = profile.contact === "accepted" && !denied;
     // Only the recipient reacts, so what a message has is its recipient's.
     const reacted: Reaction[] = message.reactions.map((emoji) => ({
       emoji,
@@ -868,7 +865,13 @@ export function MemberOverlayContent({
               .map((message) => messageBody(reply.profile, message))}
           </ul>
           {reply.profile.contact === "incoming" && !denied && (
-            <div className="flex gap-2">
+            <div
+              className={
+                inline
+                  ? "composer-surface sticky bottom-0 z-20 flex gap-2 bg-neutral-950 py-4"
+                  : "flex gap-2"
+              }
+            >
               {(["accept", "decline"] as const).map((action) => (
                 <Button
                   key={action}

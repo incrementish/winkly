@@ -1,4 +1,4 @@
-import { Ban, Bell, BellOff, UserCheck } from "lucide-react";
+import { Ban, Bell, BellOff, UserCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { DirectThread } from "../chat/direct";
@@ -11,6 +11,7 @@ export function ThreadActions({
   blocked,
   onSetMuted,
   onSetBlocked,
+  onRemove,
 }: {
   thread: Pick<DirectThread, "guestId" | "nickname" | "role" | "muted">;
   name: string;
@@ -18,6 +19,7 @@ export function ThreadActions({
   blocked: boolean;
   onSetMuted: (guestId: string, muted: boolean) => void;
   onSetBlocked: (guestId: string, blocked: boolean) => void;
+  onRemove?: (guestId: string) => void;
 }) {
   const { t } = useTranslation();
   const label = t("person.actions", { name });
@@ -49,6 +51,12 @@ export function ThreadActions({
         >
           <BlockIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
           {t(blocked ? "dm.unblockAction" : "dm.blockAction")}
+        </ActionMenuItem>
+      )}
+      {onRemove && (
+        <ActionMenuItem onClick={() => onRemove(thread.guestId)}>
+          <X aria-hidden="true" className="size-4 shrink-0" />
+          {t("dm.removeFromList")}
         </ActionMenuItem>
       )}
     </ActionMenu>

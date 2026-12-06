@@ -111,7 +111,7 @@ describe("typing indicators", () => {
       expect(
         within(
           screen.getByRole("log", {
-            name: audience === "room" ? "General" : "Direct message with Bob",
+            name: audience === "room" ? "General" : "Private chat with Bob",
           }),
         ).getByText(text),
       ).toBeVisible();
@@ -1213,7 +1213,7 @@ describe("inside a room", () => {
     await screen.findByRole("log", { name: "General" });
     const toggle = screen.getByRole("button", { name: "Hide sidebar" });
     const sidebar = screen.getByRole("complementary", {
-      name: "People and direct messages",
+      name: "People and private chats",
     });
     const room = screen.getByRole("region", { name: "General" });
     expect(toggle).toHaveAttribute("aria-expanded", "true");
@@ -1290,13 +1290,13 @@ describe("inside a room", () => {
 
     expect(heading).toHaveAttribute("aria-expanded", "true");
     expect(people()).toBeInTheDocument();
-    expect(screen.getByText("No direct messages yet.")).toBeInTheDocument();
+    expect(screen.getByText("No private chats yet.")).toBeInTheDocument();
 
     await user.click(heading);
 
     await waitFor(() => expect(people()).not.toBeInTheDocument());
     expect(heading).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText("No direct messages yet.")).toBeInTheDocument();
+    expect(screen.getByText("No private chats yet.")).toBeInTheDocument();
 
     await user.click(heading);
 
@@ -1463,10 +1463,10 @@ describe("room search", () => {
 
     const log = screen.getByRole("log");
     expect(
-      within(log).getAllByText("Direct message from Robert"),
+      within(log).getAllByText("Private message from Robert"),
     ).not.toHaveLength(0);
     expect(
-      within(log).getByText("Direct message to Robert"),
+      within(log).getByText("Private message to Robert"),
     ).toBeInTheDocument();
 
     const field = screen.getByRole("combobox", { name: "Search messages" });
@@ -1478,8 +1478,8 @@ describe("room search", () => {
     const outgoing = within(results).getByRole("option", {
       name: /Coffee sent earlier/,
     });
-    expect(incoming).toHaveTextContent("Direct message from Robert");
-    expect(outgoing).toHaveTextContent("Direct message to Robert");
+    expect(incoming).toHaveTextContent("Private message from Robert");
+    expect(outgoing).toHaveTextContent("Private message to Robert");
     expect(within(incoming).getByTitle("Female")).toBeInTheDocument();
     expect(incoming.querySelector("[data-picture]")).toBeNull();
 
@@ -1538,10 +1538,10 @@ describe("room search", () => {
     expect(incomingResult.closest("li")).toHaveAttribute("data-side", "left");
     expect(outgoingResult.closest("li")).toHaveAttribute("data-side", "right");
     expect(
-      within(incomingResult).getByText("Direct message from Bob"),
+      within(incomingResult).getByText("Private message from Bob"),
     ).toBeVisible();
     expect(
-      within(outgoingResult).getByText("Direct message to Bob"),
+      within(outgoingResult).getByText("Private message to Bob"),
     ).toBeVisible();
     expect(incomingResult.querySelector("time")).toHaveTextContent(
       "a few seconds ago",

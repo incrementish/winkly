@@ -217,7 +217,7 @@ async function send(page: Page, text: string, recipient?: string) {
   if (recipient)
     await expect(
       page.getByRole("log", {
-        name: `Direct message with ${recipient}`,
+        name: `Private chat with ${recipient}`,
         exact: true,
       }),
     ).toBeVisible();
@@ -282,7 +282,7 @@ test("room navigation overlays without resizing chat and mobile panels are mutua
   await page.setViewportSize({ width: 1280, height: 800 });
   await enterRoom(page, LOUNGE.name, "Panel Guest");
   const people = page.getByRole("complementary", {
-    name: "People and direct messages",
+    name: "People and private chats",
   });
   const rooms = page.getByRole("complementary", { name: "Public rooms" });
   const roomToggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
@@ -389,7 +389,7 @@ test("keyboard opening focuses asides and tabbing out dismisses only overlays", 
   const page = await newGuest(browser);
   await enterRoom(page, LOUNGE.name, "Keyboard Panels");
   const people = page.getByRole("complementary", {
-    name: "People and direct messages",
+    name: "People and private chats",
   });
   const rooms = page.getByRole("complementary", { name: "Public rooms" });
   const roomsToggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
@@ -457,7 +457,7 @@ test("keyboard opening focuses asides and tabbing out dismisses only overlays", 
       await page.evaluate(() =>
         document.activeElement?.closest("aside")?.getAttribute("aria-label"),
       ),
-    ).not.toBe("People and direct messages");
+    ).not.toBe("People and private chats");
     if (width < 768) await expect(peopleToggle).toBeFocused();
     else await expect(peopleToggle).not.toBeFocused();
   }
@@ -642,7 +642,7 @@ for (const width of [390, 1280]) {
         })
         .click();
       const people = page.getByRole("complementary", {
-        name: "People and direct messages",
+        name: "People and private chats",
         exact: true,
       });
       await people.locator("input").fill("private people search");
@@ -918,9 +918,7 @@ test("hovering a name holds virtualized chat in place as messages arrive", async
   }
 });
 
-test("reaction bars sit evenly between consecutive messages", async ({
-  browser,
-}) => {
+test("reaction bars do not move consecutive messages", async ({ browser }) => {
   const room = await isolatedRoom("Reaction spacing");
   const redis = new Redis(E2E.redisUrl);
   try {
@@ -945,35 +943,233 @@ test("reaction bars sit evenly between consecutive messages", async ({
     await enterRoom(guest, room.name, "Spacing Reader");
     const log = guest.getByRole("log");
     await waitForLayoutAnimations(guest);
-    for (const [above, below] of [
-      ["First bubble", "Second bubble"],
-      ["Second bubble", "Third bubble"],
-    ]) {
-      const previous = log.getByText(above, { exact: true });
-      const current = log.getByText(below, { exact: true });
-      await current.hover();
-      const bar = current
-        .locator("xpath=ancestor::div[@data-message][1]")
-        .locator("[data-bar] > div > div");
-      await expect(bar).toBeVisible();
-      await expect
-        .poll(async () => {
-          const [upper, menu, lower] = await Promise.all([
-            previous.boundingBox(),
-            bar.boundingBox(),
-            current.boundingBox(),
-          ]);
-          if (!upper || !menu || !lower) return Infinity;
-          return Math.abs(
-            menu.y -
-              (upper.y + upper.height) -
-              (lower.y - (menu.y + menu.height)),
-          );
-        })
-        .toBeLessThan(1);
-    }
+    const second = log
+      .getByText("Second bubble", { exact: true })
+      .locator("xpath=ancestor::div[@data-message][1]");
+    const third = log
+      .getByText("Third bubble", { exact: true })
+      .locator("xpath=ancestor::div[@data-message][1]");
+    const groupedGap = async () => {
+      const [upper, lower] = await Promise.all([
+        second.boundingBox(),
+        third.boundingBox(),
+      ]);
+      return upper && lower ? lower.y - (upper.y + upper.height) : Infinity;
+    };
+    await guest.mouse.move(0, 0);
+    await expect.poll(groupedGap).toBeCloseTo(4, 0);
+    const before = await third.boundingBox();
+    await log.getByText("Third bubble", { exact: true }).hover();
+    await expect(third.locator("[data-bar] > div > div")).toBeVisible();
+    await expect.poll(groupedGap).toBeCloseTo(4, 0);
+    await guest.waitForTimeout(300);
+    await expect(third.locator("[data-bar] > div > div")).toBeVisible();
+    expect((await third.boundingBox())?.y).toBeCloseTo(before!.y, 0);
+    await guest.mouse.move(0, 0);
+    await expect.poll(groupedGap).toBeCloseTo(4, 0);
+    await second.hover();
+    await second.locator("[data-bar] button").first().click();
+    await expect(second.locator("[data-chip]")).toHaveCount(1);
+    await expect.poll(groupedGap).toBeCloseTo(4, 0);
   } finally {
     redis.disconnect();
+  }
+});
+
+test("reactions follow the bottom only when the reader is already there", async ({
+  browser,
+}) => {
+  for (const mode of ["virtual", "dialog"] as const) {
+    const guest = await newGuest(browser);
+    await guest.goto("/");
+    await guest.evaluate(async (mode) => {
+      const paths = [
+        "/node_modules/.vite/deps/react.js",
+        "/node_modules/.vite/deps/react-dom_client.js",
+        "/src/components/MessageLog.tsx",
+        "/src/components/MessageRow.tsx",
+        "/src/chat/avatar.ts",
+      ];
+      const [
+        { default: React },
+        { default: ReactDOM },
+        { MessageLog },
+        { MessageGroup },
+        { PLAIN_AVATAR },
+      ] = await Promise.all(paths.map((path) => import(path)));
+      document.getElementById("root")!.style.display = "none";
+      const fixture = document.createElement("main");
+      fixture.id = "reaction-follow-fixture";
+      fixture.style.cssText =
+        "display:flex;flex-direction:column;min-height:100vh;max-width:800px;margin:auto";
+      document.body.append(fixture);
+      function Chat() {
+        const [reactions, setReactions] = React.useState(
+          {} as Record<
+            number,
+            { emoji: string; users: { guestId: string; nickname: string }[] }[]
+          >,
+        );
+        const [paused, setPaused] = React.useState(false);
+        const rows = Array.from({ length: 24 }, (_, index) =>
+          React.createElement(MessageGroup, {
+            key: String(index),
+            mine: false,
+            nickname: "Fixture",
+            role: "guest",
+            avatar: PLAIN_AVATAR,
+            messages: [
+              {
+                id: `reaction-${index}`,
+                text: `Fixture message ${index}`,
+                sentAt: "2026-10-23T12:00:00Z",
+                reactions: reactions[index] ?? [],
+              },
+            ],
+            reactions: {
+              ownIds: ["self"],
+              onReact: (_id: string, emoji: string) =>
+                setTimeout(
+                  () =>
+                    setReactions((previous: typeof reactions) => ({
+                      ...previous,
+                      [index]: [
+                        {
+                          emoji,
+                          users: [{ guestId: "self", nickname: "You" }],
+                        },
+                      ],
+                    })),
+                  80,
+                ),
+            },
+          }),
+        );
+        return mode === "virtual"
+          ? React.createElement(
+              React.Fragment,
+              null,
+              React.createElement(
+                MessageLog,
+                {
+                  label: "Fixture chat",
+                  pauseFollowing: paused,
+                  onHoverChange: setPaused,
+                },
+                ...rows,
+              ),
+              React.createElement("div", {
+                className:
+                  "composer-surface sticky bottom-0 z-20 bg-neutral-950",
+                style: { height: 100 },
+              }),
+            )
+          : React.createElement(
+              "div",
+              { role: "dialog" },
+              React.createElement(
+                "ul",
+                {
+                  role: "log",
+                  "aria-label": "Fixture chat",
+                  style: { height: 400, overflowY: "auto" },
+                },
+                ...rows,
+              ),
+            );
+      }
+      ReactDOM.createRoot(fixture).render(React.createElement(Chat));
+    }, mode);
+    const log = guest.getByRole("log", { name: "Fixture chat" });
+    await expect(
+      log.getByText("Fixture message 23", { exact: true }),
+    ).toBeAttached();
+    const scroll = (amount: number | "end") =>
+      guest.evaluate(
+        ({ mode, amount }) => {
+          const element =
+            mode === "virtual"
+              ? document.documentElement
+              : document.querySelector<HTMLElement>(
+                  '#reaction-follow-fixture [role="log"]',
+                )!;
+          element.scrollTop = amount === "end" ? element.scrollHeight : amount;
+        },
+        { mode, amount },
+      );
+    const position = () =>
+      guest.evaluate((mode) => {
+        const element =
+          mode === "virtual"
+            ? document.documentElement
+            : document.querySelector<HTMLElement>(
+                '#reaction-follow-fixture [role="log"]',
+              )!;
+        return {
+          top: element.scrollTop,
+          height: element.scrollHeight,
+          distance:
+            element.scrollHeight - element.clientHeight - element.scrollTop,
+        };
+      }, mode);
+    const react = async (index: number) => {
+      const message = log
+        .getByText(`Fixture message ${index}`, { exact: true })
+        .locator("xpath=ancestor::div[@data-message][1]");
+      await message.hover();
+      await message.locator("[data-bar] button").first().click();
+      await expect(message.locator("[data-chip]")).toHaveCount(1);
+    };
+    await scroll("end");
+    await expect.poll(async () => (await position()).distance).toBeLessThan(2);
+    const initialHeight = (await position()).height;
+    await react(23);
+    await expect
+      .poll(async () => (await position()).height)
+      .toBeGreaterThan(initialHeight);
+    await expect.poll(async () => (await position()).distance).toBeLessThan(2);
+    const nextHeight = (await position()).height;
+    await react(22);
+    await expect
+      .poll(async () => (await position()).height)
+      .toBeGreaterThan(nextHeight);
+    await expect.poll(async () => (await position()).distance).toBeLessThan(2);
+    await guest.mouse.move(0, 0);
+    await scroll((await position()).top - 220);
+    const before = await position();
+    await react(20);
+    await expect
+      .poll(async () => (await position()).height)
+      .toBeGreaterThan(before.height);
+    expect((await position()).top).toBeCloseTo(before.top, 0);
+
+    await guest.mouse.move(0, 0);
+    await scroll("end");
+    await expect.poll(async () => (await position()).distance).toBeLessThan(2);
+    const pending = log
+      .getByText("Fixture message 21", { exact: true })
+      .locator("xpath=ancestor::div[@data-message][1]");
+    await pending.hover();
+    const moved = await pending
+      .locator("[data-bar] button")
+      .first()
+      .evaluate((button, mode) => {
+        (button as HTMLButtonElement).click();
+        const element =
+          mode === "virtual"
+            ? document.documentElement
+            : document.querySelector<HTMLElement>(
+                '#reaction-follow-fixture [role="log"]',
+              )!;
+        element.scrollTop -= 180;
+        return element.scrollTop;
+      }, mode);
+    await expect(pending.locator("[data-chip]")).toHaveCount(1);
+    await expect
+      .poll(async () => (await position()).height)
+      .toBeGreaterThan(before.height + 28);
+    expect((await position()).top).toBeCloseTo(moved, 0);
+    await guest.context().close();
   }
 });
 
@@ -1536,17 +1732,17 @@ test("sidebar accordions share edge-aligned scrollbars and content gutters", asy
   await privateChatButton(writer, "Panel Guest").click();
   await send(writer, "A conversation for the sidebar", "Panel Guest");
   const aside = guest.getByRole("complementary", {
-    name: "People and direct messages",
+    name: "People and private chats",
   });
   await expect(
-    aside.getByRole("list", { name: "Direct messages" }),
+    aside.getByRole("list", { name: "Private chats" }),
   ).toContainText("Panel Writer");
   await guest.addStyleTag({
     content: ".panel .panel-list { max-height: 2rem; }",
   });
   const lists = aside.locator(".panel-list").filter({
     has: guest.getByRole("list", {
-      name: /^(People in this room|Direct messages)$/,
+      name: /^(People in this room|Private chats)$/,
     }),
   });
   await expect(lists).toHaveCount(2);
@@ -1784,7 +1980,7 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   });
   await toggle.click();
   const panel = guest.getByRole("complementary", {
-    name: "People and direct messages",
+    name: "People and private chats",
   });
   const search = panel.getByRole("searchbox", { name: "Search people" });
   await expect(panel).toBeVisible();
@@ -1811,7 +2007,7 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
 
   for (const height of [391, 800]) {
     await guest.setViewportSize({ width: 390, height });
-    const empty = panel.getByText("No direct messages yet.", { exact: true });
+    const empty = panel.getByText("No private chats yet.", { exact: true });
     await empty.scrollIntoViewIfNeeded();
     await expect(empty).toBeInViewport();
   }
@@ -2191,7 +2387,7 @@ test("private chat back returns to the room and leaving is an action in the room
   );
   await privateChatButton(alice, "Bob").click();
   await expect(
-    alice.getByRole("log", { name: "Direct message with Bob", exact: true }),
+    alice.getByRole("log", { name: "Private chat with Bob", exact: true }),
   ).toBeVisible();
   await expectPickerAligned(alice);
   await alice.getByRole("button", { name: "Back to the room" }).click();
@@ -2884,7 +3080,7 @@ test("header dropdowns stay within the composer and viewport bounds", async ({
       if (peopleOpen) {
         await expect(
           guest.getByRole("complementary", {
-            name: "People and direct messages",
+            name: "People and private chats",
           }),
         ).toBeHidden();
       }
@@ -2896,7 +3092,7 @@ test("header dropdowns stay within the composer and viewport bounds", async ({
       });
       await toggle.click();
       const panel = guest.getByRole("complementary", {
-        name: "People and direct messages",
+        name: "People and private chats",
       });
       await panel.getByRole("searchbox", { name: "Search people" }).click();
       await expect(panel).toBeVisible();
@@ -4435,19 +4631,19 @@ test(
     const people = (page: Page) =>
       page.getByRole("list", { name: "People in this room" });
     const conversation = (page: Page, name: string) =>
-      page.getByRole("log", { name: `Direct message with ${name}` });
+      page.getByRole("log", { name: `Private chat with ${name}` });
 
     // Alice finds Bob in the room and writes to him; the room itself hears nothing.
     await expect(personRow(people(alice), "Bob")).toBeVisible();
     await privateChatButton(alice, "Bob").click();
     await alice
-      .getByRole("textbox", { name: "Introduce yourself", exact: true })
+      .getByRole("textbox", { name: "Your first message", exact: true })
       .fill("May I message you?");
     await alice
       .getByRole("button", { name: "Send message request", exact: true })
       .click();
     await expect(
-      alice.getByRole("textbox", { name: "Introduce yourself", exact: true }),
+      alice.getByRole("textbox", { name: "Your first message", exact: true }),
     ).toBeDisabled();
     await bob.getByRole("button", { name: "Inbox", exact: true }).click();
     const inbox = bob.getByRole("dialog", { name: "Inbox", exact: true });
@@ -4573,7 +4769,7 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
   await privateChatButton(alice, "Bea").click();
   await send(alice, "hi Bea", "Bea");
   const conversation = alice.getByRole("log", {
-    name: "Direct message with Bea",
+    name: "Private chat with Bea",
   });
   await expect(
     conversation.getByText("hi Bea").locator("xpath=ancestor::li"),
@@ -4594,7 +4790,7 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
   await send(alice, "after Bea reconnects", "Bea");
   await openInboxConversation(bob, "Alice");
   await expect(
-    bob.getByRole("log", { name: "Direct message with Alice", exact: true }),
+    bob.getByRole("log", { name: "Private chat with Alice", exact: true }),
   ).toContainText("after Bea reconnects");
 });
 
@@ -4612,7 +4808,7 @@ test("a private message can be reacted to, and the sender sees it", async ({
 
   await openInboxConversation(bob, "Alice");
   const line = bob
-    .getByRole("log", { name: "Direct message with Alice", exact: true })
+    .getByRole("log", { name: "Private chat with Alice", exact: true })
     .getByRole("listitem")
     .filter({ hasText: "a secret" });
   await line.locator("[data-nav-id]").press("ArrowRight");
@@ -4623,7 +4819,7 @@ test("a private message can be reacted to, and the sender sees it", async ({
   await expect(line.getByRole("button", { name: /^❤️ 1/ })).toBeVisible();
   await expect(
     alice
-      .getByRole("log", { name: "Direct message with Bob" })
+      .getByRole("log", { name: "Private chat with Bob" })
       .getByRole("img", { name: "❤️ 1: Bob" }),
   ).toBeVisible();
 });
@@ -4639,7 +4835,7 @@ test("an accepted private conversation can be reopened after reload, including w
   await establishContact(alice, bob);
 
   const conversation = (page: Page, name: string) =>
-    page.getByRole("log", { name: `Direct message with ${name}` });
+    page.getByRole("log", { name: `Private chat with ${name}` });
 
   await privateChatButton(alice, "Bob").click();
   await send(alice, "before the reload", "Bob");
@@ -4672,7 +4868,7 @@ test("an accepted private conversation can be reopened after reload, including w
   await bob.reload();
   await openInboxConversation(bob, "Alice");
   await expect(
-    bob.getByRole("log", { name: "Direct message with Alice" }),
+    bob.getByRole("log", { name: "Private chat with Alice" }),
   ).toContainText("welcome back to me");
   await alice.goto("about:blank");
   await bob.reload();

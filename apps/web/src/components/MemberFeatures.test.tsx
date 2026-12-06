@@ -154,14 +154,13 @@ describe("member overlays", () => {
     expect(
       within(own).queryByRole("button", { name: "React with 👍" }),
     ).toBeNull();
-    // The introduction is a request, not a stored message: it can be reported but not reacted to.
     const introduction = screen.getByText("Hello there.").closest("li")!;
     expect(
       within(introduction).getByRole("button", { name: "Report message" }),
     ).toBeInTheDocument();
     expect(
-      within(introduction).queryByRole("button", { name: "React with 👍" }),
-    ).toBeNull();
+      within(introduction).getByRole("button", { name: "React with 👍" }),
+    ).toBeInTheDocument();
     await user.click(
       within(received).getByRole("button", { name: "React with 👍" }),
     );
@@ -455,6 +454,7 @@ describe("member overlays", () => {
     const favoriteProfile = await within(favorites).findByRole("button", {
       name: "Profile: Ada",
     });
+
     expect(favoriteProfile.querySelector("[data-avatar]")).not.toBeNull();
     expect(
       within(favoriteProfile.closest("li")!).getAllByRole("button"),
@@ -463,10 +463,10 @@ describe("member overlays", () => {
       within(favorites).getByRole("button", { name: "Message Ada" }),
     );
     const conversation = await screen.findByRole("log", {
-      name: "Direct message with Ada",
+      name: "Private chat with Ada",
     });
     expect(conversation).toBeVisible();
-    const draft = screen.getByRole("textbox", { name: "Introduce yourself" });
+    const draft = screen.getByRole("textbox", { name: "Your first message" });
     await user.type(draft, "Keep this private draft");
     const roomPeople = screen.getByRole("list", {
       name: "People in this room",
@@ -520,6 +520,138 @@ describe("member overlays", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(conversation).toBeVisible();
     expect(draft).toHaveTextContent("Keep this private draft");
+  });
+
+  it("shows message requests in private chats and removes them without deleting messages", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-ada", nickname: "Ada", role: "member" },
+    ]);
+    const target = simulation.people[0].id;
+    await simulation.request({
+      action: "introduction",
+      target,
+      text: "Hello Ada",
+    });
+
+    function Panel() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(target)}>
+            Reopen Ada
+          </button>
+          <RoomPanel
+            members={[]}
+            selfGuestId="admin"
+            threads={[]}
+            onOpen={() => {}}
+            onSetMuted={() => {}}
+            blockedIds={[]}
+            blockedByIds={[]}
+            onSetBlocked={() => {}}
+            onOpenFavorite={(id) => features?.openConversation(id)}
+          />
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <Panel />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    const list = await screen.findByRole("list", { name: "Private chats" });
+    expect(within(list).getByText("Waiting for response")).toBeVisible();
+    await user.click(
+      within(list).getByRole("button", { name: "Actions for Ada" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Remove from list" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole("list", { name: "Private chats" })).toBeNull(),
+    );
+    await user.click(screen.getByRole("button", { name: "Reopen Ada" }));
+    expect(await screen.findByText("Hello Ada")).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Private chats" })).toBeNull();
+    act(() => {
+      simulation.trigger("accept", target, "");
+      simulation.trigger("receive-message", target, "A reply");
+    });
+    expect(
+      await screen.findByRole("list", { name: "Private chats" }),
+    ).toBeVisible();
+    expect(await screen.findByText("A reply")).toBeVisible();
+  });
+
+  it("shows an incoming initial message in private chats and opens its consent controls", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-ada", nickname: "Ada", role: "member" },
+    ]);
+    const target = simulation.people[0].id;
+    simulation.trigger("receive-introduction", target, "Hello from Ada");
+    function Panel() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <RoomPanel
+            members={[]}
+            selfGuestId="admin"
+            threads={[]}
+            onOpen={() => {}}
+            onSetMuted={() => {}}
+            blockedIds={[]}
+            blockedByIds={[]}
+            onSetBlocked={() => {}}
+            onOpenFavorite={(id) => features?.openConversation(id)}
+          />
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <Panel />
+      </MemberFeaturesProvider>,
+    );
+    const list = await screen.findByRole("list", { name: "Private chats" });
+    expect(within(list).getByText("Message request")).toBeVisible();
+    const user = userEvent.setup();
+    await user.click(within(list).getByRole("button", { name: "Message Ada" }));
+    const request = (await screen.findByText("Hello from Ada")).closest("li")!;
+    expect(
+      within(request).queryByRole("button", { name: "React with 👍" }),
+    ).toBeNull();
+    const accept = screen.getByRole("button", { name: "Accept" });
+    const footer = accept.closest(".composer-surface");
+    expect(accept).toBeVisible();
+    expect(footer).toHaveClass("sticky", "bottom-0", "py-4");
+    expect(footer).toContainElement(
+      screen.getByRole("button", { name: "Decline" }),
+    );
+    await user.click(accept);
+    await user.click(
+      await within(request).findByRole("button", { name: "React with 👍" }),
+    );
+    const chip = await within(request).findByRole("button", {
+      name: /^👍 1: You/,
+    });
+    expect(chip).toHaveAttribute("aria-pressed", "true");
+    await user.click(chip);
+    await waitFor(() =>
+      expect(
+        within(request).queryByRole("button", { name: /^👍 1/ }),
+      ).toBeNull(),
+    );
   });
 
   it("shows inline conversations with messages on each side and a counter-free composer", async () => {
@@ -1138,7 +1270,7 @@ describe("member overlays", () => {
     fireEvent.click(screen.getByText("Open member"));
     fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     const introduction = await screen.findByRole("textbox", {
-      name: "Introduce yourself",
+      name: "Your first message",
     });
     expect(introduction).toHaveAttribute("maxlength", "500");
     expect(screen.queryByText("0/500")).not.toBeInTheDocument();
@@ -1157,10 +1289,10 @@ describe("member overlays", () => {
     fireEvent.click(screen.getByText("Open member"));
     fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     expect(
-      await screen.findByRole("textbox", { name: "Introduce yourself" }),
+      await screen.findByRole("textbox", { name: "Your first message" }),
     ).toHaveValue("We both enjoy hiking.");
     fireEvent.change(
-      screen.getByRole("textbox", { name: "Introduce yourself" }),
+      screen.getByRole("textbox", { name: "Your first message" }),
       { target: { value: "x".repeat(500) } },
     );
     expect(screen.queryByText("500/500")).not.toBeInTheDocument();
@@ -1180,7 +1312,7 @@ describe("member overlays", () => {
     );
     await waitFor(() => {
       const sentIntroduction = screen.getByRole("textbox", {
-        name: "Introduce yourself",
+        name: "Your first message",
       });
       expect(sentIntroduction).toHaveValue("x".repeat(500));
       expect(sentIntroduction).toBeDisabled();
@@ -1195,7 +1327,7 @@ describe("member overlays", () => {
       ),
     ).toBeNull();
     expect(
-      screen.getByRole("textbox", { name: "Introduce yourself" }),
+      screen.getByRole("textbox", { name: "Your first message" }),
     ).not.toHaveAttribute("aria-describedby");
     expect(
       screen.queryByRole("button", { name: "Send message request" }),
@@ -1205,7 +1337,7 @@ describe("member overlays", () => {
     fireEvent.click(screen.getByText("Open member"));
     fireEvent.click(await screen.findByRole("button", { name: "Message" }));
     const reopenedIntroduction = await screen.findByRole("textbox", {
-      name: "Introduce yourself",
+      name: "Your first message",
     });
     expect(reopenedIntroduction).toHaveValue("x".repeat(500));
     expect(reopenedIntroduction).toBeDisabled();
@@ -1270,7 +1402,7 @@ describe("member overlays", () => {
       name: "Actions for Ada",
     });
     expect(
-      screen.queryByRole("textbox", { name: "Introduce yourself" }),
+      screen.queryByRole("textbox", { name: "Your first message" }),
     ).toBeNull();
     expect(screen.getByRole("button", { name: "Message" })).toBeVisible();
     await user.click(actions);

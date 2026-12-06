@@ -72,6 +72,7 @@ export interface DirectThread extends Partner {
   muted?: boolean;
   // This person has blocked the guest, so nothing the guest writes to them gets through.
   blockedBy?: boolean;
+  hidden?: boolean;
 }
 
 const MAX_ENTRIES_PER_THREAD = 200;
@@ -551,6 +552,7 @@ export function parseThreads(value: unknown): DirectThread[] {
       unread: typeof unread === "number" && unread > 0 ? Math.floor(unread) : 0,
       present: typeof present === "boolean" ? present : true,
       ...(raw.muted === true ? { muted: true } : {}),
+      ...(raw.hidden === true ? { hidden: true } : {}),
     });
   }
 

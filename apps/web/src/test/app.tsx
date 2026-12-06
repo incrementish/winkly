@@ -69,6 +69,13 @@ export function stubRooms(
             nextPage: false,
             now: Date.now(),
           });
+        if (command.action === "private-chats")
+          return Response.json({
+            kind: "private-chats",
+            chats: [],
+            nextPage: false,
+            now: Date.now(),
+          });
       }
       throw new Error(`Unexpected mocked request: ${request.method} ${path}`);
     },

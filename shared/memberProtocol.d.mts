@@ -16,7 +16,8 @@ export type MemberCommand =
         | "block"
         | "unblock"
         | "favorite"
-        | "unfavorite";
+        | "unfavorite"
+        | "hide-chat";
     } & Target)
   | ({ action: "read"; keys: string[] } & Target)
   | ({ action: "conversation"; page: number } & Target)
@@ -30,6 +31,7 @@ export type MemberCommand =
       note?: string;
     } & Target)
   | { action: "inbox"; page: number }
+  | { action: "private-chats"; page: number }
   | { action: "blocked"; page: number }
   | { action: "favorites"; page: number }
   | { action: "prune" }
@@ -95,6 +97,12 @@ export type MemberReply =
       kind: "inbox";
       requests: { profile: MemberProfile; message: MemberMessage }[];
       conversations: MemberProfile[];
+      nextPage: boolean;
+      now: number;
+    }
+  | {
+      kind: "private-chats";
+      chats: { profile: MemberProfile; activityAt: string }[];
       nextPage: boolean;
       now: number;
     }

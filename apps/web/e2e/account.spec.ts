@@ -283,13 +283,13 @@ test("member profile and consent inbox overlays preserve the connected chat", as
 
   await privateChatButton(alice, bobName).click();
   await alice
-    .getByRole("textbox", { name: "Introduce yourself", exact: true })
+    .getByRole("textbox", { name: "Your first message", exact: true })
     .fill("I enjoy hiking too. What languages are you learning?");
   await alice
     .getByRole("button", { name: "Send message request", exact: true })
     .click();
   await expect(
-    alice.getByRole("textbox", { name: "Introduce yourself", exact: true }),
+    alice.getByRole("textbox", { name: "Your first message", exact: true }),
   ).toBeDisabled();
   await alice
     .getByRole("button", { name: "Back to the room", exact: true })
@@ -315,7 +315,7 @@ test("member profile and consent inbox overlays preserve the connected chat", as
     .getByRole("button", { name: bobName, exact: true })
     .click();
   const messages = alice.getByRole("log", {
-    name: `Direct message with ${bobName}`,
+    name: `Private chat with ${bobName}`,
     exact: true,
   });
   const memberComposer = alice.getByRole("textbox", {
@@ -539,7 +539,7 @@ test("accounts share display names with distinct public identities and private r
     .click();
   const privateText = `Private target ${RUN}`;
   const composer = observer.getByRole("textbox", {
-    name: "Introduce yourself",
+    name: "Your first message",
     exact: true,
   });
   await composer.fill(privateText);

@@ -661,7 +661,7 @@ describe("others' ages", () => {
       ).getByRole("button", { name: "Message Bob" }),
     );
     expect(
-      await screen.findByRole("log", { name: "Direct message with Bob" }),
+      await screen.findByRole("log", { name: "Private chat with Bob" }),
     ).toBeInTheDocument();
 
     act(() =>
@@ -676,7 +676,7 @@ describe("others' ages", () => {
 
     expect(
       await screen.findByRole("log", {
-        name: "Direct message with Robert",
+        name: "Private chat with Robert",
       }),
     ).toBeInTheDocument();
   });

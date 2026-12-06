@@ -61,10 +61,12 @@ export function MemberFeaturesProvider({
     zero,
   );
   const enabled = Boolean(token || simulation);
+  const [chatsRevision, setChatsRevision] = useState(0);
   const request = useCallback<MemberRequest>(
     async (command, signal) => {
-      if (simulation)
-        return simulation.request(
+      let result;
+      if (simulation) {
+        result = await simulation.request(
           "target" in command
             ? {
                 ...command,
@@ -75,8 +77,24 @@ export function MemberFeaturesProvider({
             : command,
           signal,
         );
-      if (!token) throw new Error("invalid_token");
-      return memberAction(token, command, signal);
+      } else {
+        if (!token) throw new Error("invalid_token");
+        result = await memberAction(token, command, signal);
+      }
+      if (
+        [
+          "introduction",
+          "send",
+          "accept",
+          "decline",
+          "reopen",
+          "block",
+          "unblock",
+          "hide-chat",
+        ].includes(command.action)
+      )
+        setChatsRevision((value) => value + 1);
+      return result;
     },
     [simulation, token],
   );
@@ -247,6 +265,7 @@ export function MemberFeaturesProvider({
               openBlocked,
               request,
               revision,
+              chatsRevision,
               unread,
               error,
               simulation,

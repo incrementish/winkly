@@ -69,7 +69,7 @@ export async function openInboxConversation(page: Page, nickname: string) {
   await inbox.getByRole("button", { name: nickname, exact: true }).click();
   await expect(
     page.getByRole("log", {
-      name: `Direct message with ${nickname}`,
+      name: `Private chat with ${nickname}`,
       exact: true,
     }),
   ).toBeVisible();

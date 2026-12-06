@@ -25,6 +25,28 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("keeps a removed private chat hidden until a new message without losing its history", async () => {
+    const request = simulation.request;
+    await request({ action: "introduction", target, text: "Hello" });
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ profile: { id: target, pendingIntroduction: "Hello" } }],
+    });
+    await request({ action: "hide-chat", target });
+    simulation.trigger("accept", target, "");
+    await request({ action: "conversation", target, page: 1 });
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [],
+    });
+    simulation.trigger("receive-message", target, "A reply");
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ profile: { id: target } }],
+    });
+    expect(
+      await request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      messages: [{ text: "Hello" }, { text: "A reply" }],
+    });
+  });
   it("lists only the people in the room as here, while still knowing people who left", () => {
     simulation.setPeople([{ ...person, role: "member" }]);
     expect(simulation.here.map((peer) => peer.nickname)).toEqual(["Ada"]);

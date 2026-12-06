@@ -91,6 +91,60 @@ beforeEach(() => {
 });
 
 describe("private conversations with guests", () => {
+  it("hides a chat only for its owner until a new message, without deleting history", async () => {
+    await run(ALICE, { action: "introduction", target: BOB, text: "hello" });
+    expect(
+      await run(ALICE, { action: "private-chats", page: 1 }),
+    ).toMatchObject({
+      chats: [{ profile: { id: BOB, pendingIntroduction: "hello" } }],
+    });
+    expect(await run(BOB, { action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ profile: { id: ALICE, contact: "incoming" } }],
+    });
+    await run(ALICE, { action: "hide-chat", target: BOB });
+    await run(BOB, { action: "accept", target: ALICE });
+    expect(
+      await run(ALICE, { action: "private-chats", page: 1 }),
+    ).toMatchObject({ chats: [] });
+    expect(await run(BOB, { action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ profile: { id: ALICE } }],
+    });
+    expect(
+      await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+    ).toMatchObject({
+      messages: [{ text: "hello" }],
+    });
+    expect(
+      await run(ALICE, { action: "private-chats", page: 1 }),
+    ).toMatchObject({ chats: [] });
+    await run(BOB, {
+      action: "send",
+      target: ALICE,
+      text: "reply",
+      key: crypto.randomUUID(),
+    });
+    expect(
+      await run(ALICE, { action: "private-chats", page: 1 }),
+    ).toMatchObject({ chats: [{ profile: { id: BOB } }] });
+    expect(
+      await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+    ).toMatchObject({
+      messages: [{ text: "hello" }, { text: "reply" }],
+    });
+    await run(ALICE, { action: "hide-chat", target: BOB });
+    const key = crypto.randomUUID();
+    await run(ALICE, { action: "send", target: BOB, text: "new", key });
+    expect(
+      await run(ALICE, { action: "private-chats", page: 1 }),
+    ).toMatchObject({
+      chats: [{ profile: { id: BOB } }],
+    });
+    await run(ALICE, { action: "hide-chat", target: BOB });
+    await run(ALICE, { action: "send", target: BOB, text: "new", key });
+    expect(
+      await run(ALICE, { action: "private-chats", page: 1 }),
+    ).toMatchObject({ chats: [] });
+  });
   it("needs an introduction to be accepted before more is sent", async () => {
     await run(ALICE, { action: "introduction", target: BOB, text: "hi" });
     await expect(

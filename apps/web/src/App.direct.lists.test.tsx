@@ -33,6 +33,24 @@ const unread = (name: string) =>
 
 describe("direct messages", () => {
   describe("conversation actions", () => {
+    it("removes a live chat from the list without losing history and restores it on a new message", async () => {
+      const { user, server } = await enter();
+      receive(server, dm({ text: "First message" }));
+      await threadAction(user, "Bob", "Remove from list");
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("list", { name: "Private chats" }),
+        ).toBeNull(),
+      );
+      await user.click(people().getByRole("button", { name: "Message Bob" }));
+      expect(log("Bob").getByText("First message")).toBeVisible();
+      expect(screen.queryByRole("list", { name: "Private chats" })).toBeNull();
+      receive(server, dm({ text: "New message" }));
+      expect(
+        threads().getByRole("button", { name: "Message Bob" }),
+      ).toBeVisible();
+      expect(log("Bob").getByText("First message")).toBeVisible();
+    });
     it("opens a public profile with the keyboard and restores focus when closed", async () => {
       const { user, server } = await enter();
       receive(server, dm());
@@ -107,7 +125,8 @@ describe("direct messages", () => {
       await user.click(
         threads().getByRole("button", { name: "Actions for Ada Mod" }),
       );
-      expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+      expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
+      expect(screen.queryByRole("menuitem", { name: /Block/ })).toBeNull();
     });
   });
 
@@ -127,11 +146,11 @@ describe("direct messages", () => {
       await user.click(screen.getByRole("button", { name: /^Show sidebar/ }));
       const sheet = within(
         screen.getByRole("complementary", {
-          name: "People and direct messages",
+          name: "People and private chats",
         }),
       );
       await user.click(
-        within(sheet.getByRole("list", { name: "Direct messages" })).getByRole(
+        within(sheet.getByRole("list", { name: "Private chats" })).getByRole(
           "button",
           { name: "Message Bob" },
         ),
@@ -140,7 +159,7 @@ describe("direct messages", () => {
       expect(pane("Bob")).toBeInTheDocument();
       expect(
         screen.queryByRole("complementary", {
-          name: "People and direct messages",
+          name: "People and private chats",
         }),
       ).toBeNull();
     });
@@ -158,7 +177,9 @@ describe("direct messages", () => {
       expect(
         people().queryByRole("button", { name: "Message Alice" }),
       ).toBeNull();
-      expect(screen.getByText("No direct messages yet.")).toBeInTheDocument();
+      expect(
+        await screen.findByText("No private chats yet."),
+      ).toBeInTheDocument();
     });
 
     it("opens the private chat from a person without adding a conversation until something is said", async () => {
@@ -167,7 +188,9 @@ describe("direct messages", () => {
       await user.click(people().getByRole("button", { name: "Message Bob" }));
 
       expect(pane("Bob")).toBeInTheDocument();
-      expect(screen.getByText("No direct messages yet.")).toBeInTheDocument();
+      expect(
+        await screen.findByText("No private chats yet."),
+      ).toBeInTheDocument();
 
       await user.click(
         screen.getByRole("button", { name: "Back to the room" }),
@@ -236,7 +259,9 @@ describe("direct messages", () => {
       receive(server, { id: "x", text: "no sender" });
       receive(server, dm({ text: 42 }));
 
-      expect(screen.getByText("No direct messages yet.")).toBeInTheDocument();
+      expect(
+        await screen.findByText("No private chats yet."),
+      ).toBeInTheDocument();
     });
   });
 
@@ -372,9 +397,7 @@ describe("direct messages", () => {
         "zz",
       );
 
-      expect(
-        screen.queryByRole("list", { name: "Direct messages" }),
-      ).toBeNull();
+      expect(screen.queryByRole("list", { name: "Private chats" })).toBeNull();
       expect(screen.getAllByText("Nobody matches.")).toHaveLength(2);
     });
 

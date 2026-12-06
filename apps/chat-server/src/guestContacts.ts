@@ -71,6 +71,8 @@ interface Contact {
   // The emoji the recipient gave the introduction.
   introductionReactions?: string[];
   blockedBy: string[];
+  hiddenFrom?: string[];
+  messageActivityAt?: number;
   updatedAt: number;
   messages: StoredMessage[];
   reports: StoredReport[];
@@ -149,6 +151,12 @@ async function contactsOf(actor: string): Promise<Contact[]> {
 
 const liveMessages = (contact: Contact, now: number) =>
   contact.messages.filter((message) => message.expiresAt > now);
+const messageActivity = (contact: Contact) =>
+  contact.messageActivityAt ??
+  Math.max(
+    contact.introducedAt ?? 0,
+    ...contact.messages.map((message) => message.sentAt),
+  );
 
 function introductionOf(contact: Contact, actor: string) {
   return {
@@ -313,6 +321,8 @@ async function perform(
       value.state = "pending";
       value.introduction = command.text;
       value.introducedAt = now;
+      value.messageActivityAt = now;
+      value.hiddenFrom = [];
       value.introductionExpiresAt = null;
       await save(value, now);
       await redis
@@ -428,6 +438,41 @@ async function perform(
         now,
       };
     }
+    case "private-chats": {
+      const visible = (await contactsOf(actor)).filter(
+        (value) =>
+          !blocked(value) &&
+          !blockOnly(value) &&
+          value.state !== "declined" &&
+          !value.hiddenFrom?.includes(actor),
+      );
+      visible.sort((a, b) => messageActivity(b) - messageActivity(a));
+      const start = (command.page - 1) * PAGE;
+      const chats: Extract<MemberReply, { kind: "private-chats" }>["chats"] =
+        [];
+      for (const value of visible.slice(start, start + PAGE)) {
+        try {
+          chats.push({
+            profile: await profile(otherOf(value, actor), value),
+            activityAt: iso(messageActivity(value)),
+          });
+        } catch (error) {
+          if (!(error instanceof ContactError)) throw error;
+        }
+      }
+      return {
+        kind: "private-chats",
+        chats,
+        nextPage: visible.length > start + PAGE,
+        now,
+      };
+    }
+    case "hide-chat": {
+      const value = requireContact();
+      value.hiddenFrom = [...new Set([...(value.hiddenFrom ?? []), actor])];
+      await save(value, now);
+      return ok;
+    }
     case "blocked": {
       const mine = (await contactsOf(actor)).filter((value) =>
         value.blockedBy.includes(actor),
@@ -531,6 +576,8 @@ async function perform(
         expiresAt: now + MEMBER_DAY_MS,
         reactions: [],
       });
+      value.messageActivityAt = now;
+      value.hiddenFrom = [];
       await save(value, now);
       await redis
         .multi()

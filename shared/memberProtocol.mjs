@@ -31,6 +31,7 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
       "unblock",
       "favorite",
       "unfavorite",
+      "hide-chat",
     ]),
     target,
   }),
@@ -65,6 +66,7 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     note: reportNoteSchema.optional(),
   }),
   z.object({ action: z.literal("inbox"), page }),
+  z.object({ action: z.literal("private-chats"), page }),
   z.object({ action: z.literal("blocked"), page }),
   z.object({ action: z.literal("favorites"), page }),
   z.object({ action: z.literal("unread") }),
@@ -146,6 +148,17 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
     kind: z.literal("inbox"),
     requests: z.array(z.object({ profile: memberProfileSchema, message })),
     conversations: z.array(memberProfileSchema),
+    nextPage: z.boolean(),
+    now: z.number(),
+  }),
+  z.object({
+    kind: z.literal("private-chats"),
+    chats: z.array(
+      z.object({
+        profile: memberProfileSchema,
+        activityAt: z.string().datetime(),
+      }),
+    ),
     nextPage: z.boolean(),
     now: z.number(),
   }),

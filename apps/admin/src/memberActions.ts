@@ -235,6 +235,8 @@ async function perform(
           state: 'pending' as const,
           introduction: command.text,
           introducedAt: expires(now),
+          messageActivityAt: expires(now),
+          hiddenFrom: [],
           acceptedAt: null,
           introductionExpiresAt: null,
         }
@@ -381,6 +383,53 @@ async function perform(
           nextPage: contacts.hasNextPage,
           now,
         }
+        break
+      }
+      case 'private-chats': {
+        const contacts = await payload.find({
+          collection: 'member-contacts',
+          req,
+          depth: 0,
+          limit: 25,
+          page: command.page,
+          sort: '-messageActivityAt',
+          where: {
+            and: [
+              { or: [{ first: { equals: actor } }, { second: { equals: actor } }] },
+              { introducedAt: { exists: true } },
+              { or: [{ state: { equals: 'accepted' } }, { state: { equals: 'pending' } }] },
+            ],
+          },
+        })
+        const visible = contacts.docs.filter(
+          (value) =>
+            !blocked(value) &&
+            !(Array.isArray(value.hiddenFrom) && value.hiddenFrom.includes(actor)),
+        )
+        reply = {
+          kind: 'private-chats',
+          chats: await Promise.all(
+            visible.map(async (value) => ({
+              profile: await profile(other(value, actor)),
+              activityAt: value.messageActivityAt ?? value.introducedAt ?? value.updatedAt,
+            })),
+          ),
+          nextPage: contacts.hasNextPage,
+          now,
+        }
+        break
+      }
+      case 'hide-chat': {
+        const value = requireContact()
+        const hidden = Array.isArray(value.hiddenFrom)
+          ? value.hiddenFrom.filter((id): id is number => typeof id === 'number')
+          : []
+        await payload.update({
+          collection: 'member-contacts',
+          id: value.id,
+          data: { hiddenFrom: [...new Set([...hidden, actor])] },
+          req,
+        })
         break
       }
       case 'blocked': {
@@ -534,7 +583,7 @@ async function perform(
         await payload.update({
           collection: 'member-contacts',
           id: value.id,
-          data: { state: 'accepted' },
+          data: { state: 'accepted', hiddenFrom: [], messageActivityAt: expires(now) },
           req,
         })
         break

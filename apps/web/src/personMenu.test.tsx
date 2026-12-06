@@ -262,7 +262,7 @@ describe("somebody who has left the room", () => {
 
     await user.click(menu.getByRole("menuitem", { name: "Open private chat" }));
     expect(
-      await screen.findByRole("log", { name: "Direct message with Bob" }),
+      await screen.findByRole("log", { name: "Private chat with Bob" }),
     ).toBeInTheDocument();
   });
 

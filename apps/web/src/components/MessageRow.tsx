@@ -220,10 +220,9 @@ function MessageGroupView({
       )}
     >
       {!mine && <span aria-hidden="true" className="w-9 shrink-0" />}
-      {/* Leave room for the reaction bar between consecutive bubbles. */}
       <div
         className={clsx(
-          "flex min-w-0 max-w-[80%] flex-col gap-1 [&>[data-message]+[data-message]]:mt-[calc(2.25rem+2px)]",
+          "flex min-w-0 max-w-[80%] flex-col gap-1",
           mine ? "items-end" : "items-start",
         )}
       >

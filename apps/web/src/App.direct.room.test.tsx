@@ -40,7 +40,7 @@ describe("direct messages", () => {
     });
     await user.click(toggle);
     const panel = screen.getByRole("complementary", {
-      name: "People and direct messages",
+      name: "People and private chats",
     });
     expect(
       within(panel).getByRole("searchbox", { name: "Search people" }),
@@ -48,7 +48,7 @@ describe("direct messages", () => {
     await user.keyboard("{Escape}");
     expect(
       screen.queryByRole("complementary", {
-        name: "People and direct messages",
+        name: "People and private chats",
       }),
     ).not.toBeInTheDocument();
     expect(toggle).toHaveFocus();
@@ -63,7 +63,7 @@ describe("direct messages", () => {
     });
     await user.click(toggle);
     const panel = screen.getByRole("complementary", {
-      name: "People and direct messages",
+      name: "People and private chats",
     });
     await user.click(
       within(panel).getByRole("searchbox", { name: "Search people" }),
@@ -73,7 +73,7 @@ describe("direct messages", () => {
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(
       screen.queryByRole("complementary", {
-        name: "People and direct messages",
+        name: "People and private chats",
       }),
     ).not.toBeInTheDocument();
     await user.click(toggle);
@@ -91,7 +91,7 @@ describe("direct messages", () => {
       receive(server, dm({ text: "psst" }));
 
       expect(
-        roomLog().getByText("Direct message from Bob"),
+        roomLog().getByText("Private message from Bob"),
       ).toBeInTheDocument();
       expect(roomLog().getByText("psst")).toBeInTheDocument();
       expect(pane("Bob")).toBeNull();
@@ -103,7 +103,7 @@ describe("direct messages", () => {
       receive(server, fromMe(carol, "hello Carol"));
 
       expect(
-        roomLog().getByText("Direct message to Carol"),
+        roomLog().getByText("Private message to Carol"),
       ).toBeInTheDocument();
       expect(roomLog().getByText("hello Carol")).toBeInTheDocument();
     });
@@ -112,7 +112,7 @@ describe("direct messages", () => {
       const { user } = await enter();
       const panel = within(
         screen.getByRole("complementary", {
-          name: "People and direct messages",
+          name: "People and private chats",
         }),
       );
       const names = () =>
@@ -178,7 +178,7 @@ describe("direct messages", () => {
       const { user, server } = await enter([carol]);
       const panel = within(
         screen.getByRole("complementary", {
-          name: "People and direct messages",
+          name: "People and private chats",
         }),
       );
       const male = panel.getByRole("button", { name: "Male" });

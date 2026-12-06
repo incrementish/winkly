@@ -82,6 +82,14 @@ function publicReply(reply: MemberReply): MemberReply {
         })),
         conversations: reply.conversations.map(profile),
       };
+    case "private-chats":
+      return {
+        ...reply,
+        chats: reply.chats.map((chat) => ({
+          ...chat,
+          profile: profile(chat.profile),
+        })),
+      };
     case "blocked":
       return {
         ...reply,
@@ -286,6 +294,7 @@ export function createMemberFeaturesRouter(
         // Conversations with guests are kept apart, so the lists and the count take them in.
         if (
           command.action === "inbox" ||
+          command.action === "private-chats" ||
           command.action === "blocked" ||
           command.action === "unread"
         ) {
@@ -296,6 +305,12 @@ export function createMemberFeaturesRouter(
           );
           if (reply.kind === "inbox" && extra.kind === "inbox")
             return void res.json(mergeInbox(reply, extra));
+          if (reply.kind === "private-chats" && extra.kind === "private-chats")
+            return void res.json({
+              ...reply,
+              chats: [...reply.chats, ...extra.chats],
+              nextPage: reply.nextPage || extra.nextPage,
+            });
           if (reply.kind === "blocked" && extra.kind === "blocked")
             return void res.json(mergeBlocked(reply, extra));
           if (reply.kind === "unread" && extra.kind === "unread")

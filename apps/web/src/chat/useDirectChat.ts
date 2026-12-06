@@ -398,6 +398,15 @@ export function useDirectChat({
       ),
     );
   }, []);
+  const hideChat = useCallback((guestId: string) => {
+    setThreads((previous) =>
+      previous.map((thread) =>
+        thread.guestId === guestId
+          ? { ...thread, hidden: true, unread: 0 }
+          : thread,
+      ),
+    );
+  }, []);
 
   const closeDirect = useCallback(() => {
     partnerRef.current = null;
@@ -501,6 +510,7 @@ export function useDirectChat({
     close: closeDirect,
     markRead: markDirectRead,
     setMuted,
+    hideChat,
     send: sendDirect,
     react: reactDirect,
     setBlocked,
