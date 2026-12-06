@@ -70,6 +70,9 @@ export default buildConfig({
   db: postgresAdapter({
     pool: {
       connectionString: env.DATABASE_URL,
+      idleTimeoutMillis: 60_000,
+      keepAlive: true,
+      keepAliveInitialDelayMillis: 10_000,
     },
     migrationDir: path.resolve(dirname, 'migrations'),
     // In production the schema only changes through migrations, which run when the app starts.
