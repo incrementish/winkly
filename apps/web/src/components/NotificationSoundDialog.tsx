@@ -13,6 +13,7 @@ import {
   Volume2,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Button } from "./Button";
 import {
   NOTIFICATION_KINDS,
   NOTIFICATION_SOUNDS,
@@ -127,7 +128,7 @@ export function NotificationSoundSettings({
                       ))}
                     </ListboxOptions>
                   </Listbox>
-                  <button
+                  <Button
                     type="button"
                     aria-label={previewLabel}
                     title={previewLabel}
@@ -138,10 +139,10 @@ export function NotificationSoundSettings({
                           : { preview: true, kind },
                       )
                     }
-                    className="control-icon button-outline"
+                    variant="icon"
                   >
                     <Play aria-hidden="true" className="size-4" />
-                  </button>
+                  </Button>
                 </div>
               </div>
             );
@@ -187,15 +188,15 @@ export function NotificationSoundSettings({
       {status?.endsWith("error") && (
         <div className="mt-3 flex min-h-6 items-center justify-between gap-3 text-sm text-neutral-400">
           <span role="alert">{t(`notifications.${status}`)}</span>
-          <button
+          <Button
             type="button"
             onClick={onRetry}
             aria-label={t("notifications.retry")}
             title={t("notifications.retry")}
-            className="control-icon button-outline"
+            variant="icon"
           >
             <RotateCw aria-hidden="true" className="size-4" />
-          </button>
+          </Button>
         </div>
       )}
     </>

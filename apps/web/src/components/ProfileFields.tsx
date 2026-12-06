@@ -308,16 +308,16 @@ export function NameAndBirthDate({
               })
             }
           />
-          <button
+          <Button
             type="button"
-            className="control-icon button-outline"
+            variant="icon"
             title={t("profile.clearBirthDate")}
             aria-label={t("profile.clearBirthDate")}
             disabled={!parts.day && !parts.month && !parts.year}
             onClick={() => update({ day: "", month: "", year: "" })}
           >
             <X aria-hidden="true" className="size-4" />
-          </button>
+          </Button>
         </div>
         <p
           id={hintId}

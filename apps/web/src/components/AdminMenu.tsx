@@ -26,6 +26,7 @@ import type { Room } from "../api";
 import type { CrowdState, QueueTestSettings } from "../chat/types";
 import { MENU_ITEM } from "./dropdown";
 import { AdminToolsPanel } from "./AdminToolsPanel";
+import { Button } from "./Button";
 import { useMemberFeatures } from "./MemberFeatures";
 import { MemberSimulationControls } from "./MemberSimulationControls";
 import {
@@ -48,7 +49,6 @@ const TOAST_ICONS = {
 
 const item = `${MENU_ITEM} gap-3 px-2 py-2 disabled:opacity-50`;
 const previewItem = `${MENU_ITEM} min-h-9 gap-2 px-2 py-2`;
-const iconAction = "control-icon button-outline";
 
 function AdminSection({
   title,
@@ -200,16 +200,16 @@ function QueueSettingsForm({
           onChange={(event) => setValue(event.target.value)}
           className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
         />
-        <button
+        <Button
           type="submit"
           role="button"
           aria-label={t("admin.queue.save")}
           title={t("admin.queue.save")}
           disabled={pending || ahead === settings.ahead}
-          className={iconAction}
+          variant="icon"
         >
           <Save aria-hidden="true" className="size-4" />
-        </button>
+        </Button>
         {submitted && !valid && (
           <p
             id="queue-ahead-error"
@@ -299,7 +299,7 @@ function TypingPreviewForm({
         </label>
       ))}
       <div className="flex justify-end gap-1">
-        <button
+        <Button
           type="submit"
           role="button"
           title={
@@ -312,10 +312,10 @@ function TypingPreviewForm({
           }
           aria-label={t("admin.crowd.typing.start")}
           disabled={!people || (validCounts && !valid)}
-          className={iconAction}
+          variant="icon"
         >
           <Play aria-hidden="true" className="size-4" />
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -364,16 +364,16 @@ function RoomLimitForm({
         onChange={(event) => setValue(event.target.value)}
         className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
       />
-      <button
+      <Button
         type="submit"
         role="button"
         aria-label={t("admin.applyRoomLimit")}
         title={t("admin.applyRoomLimit")}
         disabled={!room || maxMembers === room.maxMembers}
-        className={iconAction}
+        variant="icon"
       >
         <Save aria-hidden="true" className="size-4" />
-      </button>
+      </Button>
       {submitted && !valid && (
         <p
           id="room-limit-error"
@@ -572,16 +572,16 @@ export function AdminMenu({
                 onChange={(event) => setAmount(event.target.value)}
                 className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
               />
-              <button
+              <Button
                 type="submit"
                 role="button"
                 disabled={limit === 0}
                 aria-label={t("admin.crowd.add")}
                 title={t("admin.crowd.add")}
-                className={iconAction}
+                variant="icon"
               >
                 <Plus aria-hidden="true" className="size-4" />
-              </button>
+              </Button>
               {submitted && !valid && (
                 <p
                   id="crowd-amount-error"

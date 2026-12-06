@@ -19,6 +19,7 @@ import { useTranslation } from "react-i18next";
 import { PLAIN_AVATAR, type Avatar } from "../chat/avatar";
 import { ADMIN_URL, HEALTH_URL } from "../config";
 import { AvatarIcon } from "./Avatar";
+import { Button } from "./Button";
 import { HEADER_MENU, MENU_ITEM } from "./dropdown";
 import { ReloadMenu } from "./ReloadMenu";
 import { useMemberFeatures } from "./MemberFeatures";
@@ -63,24 +64,26 @@ export function MainMenu({
 
   if (!profile)
     return (
-      <button
-        type="button"
+      <Button
+        variant="icon"
         aria-label={t("settings.title")}
         title={t("settings.title")}
         aria-haspopup="dialog"
         onClick={onSettings}
-        className="control-icon button-outline size-9 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400"
+        className="size-9 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400"
       >
         <Settings aria-hidden="true" className="h-5 w-5" />
-      </button>
+      </Button>
     );
 
   return (
     <div>
       <ReloadMenu name="main">
         <MenuButton
+          as={Button}
+          variant="icon"
           aria-label={t("profile.open", { name: profile.nickname })}
-          className="control-icon button-outline size-9 data-focus:outline-2 data-focus:outline-solid data-focus:outline-indigo-400"
+          className="size-9 data-focus:outline-2 data-focus:outline-solid data-focus:outline-indigo-400"
         >
           <AvatarIcon
             avatar={profile.avatar ?? PLAIN_AVATAR}
