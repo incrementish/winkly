@@ -8,6 +8,7 @@ import type { Member } from "../chat/useChat";
 import { AvatarIcon, GenderMark } from "./Avatar";
 import { ThreadActions } from "./ThreadActions";
 import { IdentityName, IdentityProfile, useIdentityNames } from "./Identity";
+import { SectionHeading } from "./Typography";
 
 const nameClass = (role: Partner["role"]) =>
   role === "moderator" ? "font-bold text-green-400" : undefined;
@@ -327,9 +328,9 @@ export function ThreadSection({
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
       {showHeading && (
-        <h3 className="text-sm font-semibold text-neutral-300">
+        <SectionHeading className="text-neutral-300">
           {t("dm.heading")}
-        </h3>
+        </SectionHeading>
       )}
       <div className="panel-list">
         <ThreadList

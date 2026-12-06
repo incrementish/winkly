@@ -15,6 +15,7 @@ import { createLobbySocket, type CreateLobbySocket } from "../chat/socket";
 import { roomVars, sortRooms } from "../roomThemes";
 import { LoadError, Loading } from "./LoadState";
 import { RoomIcon } from "./RoomIcon";
+import { ContentHeading } from "./Typography";
 
 type RoomsState =
   | { status: "loading" }
@@ -232,9 +233,9 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
 
       <div className="lobby-rooms mx-auto flex w-full flex-1 flex-col gap-4">
         <div className="space-y-3">
-          <h2 id="lobby-heading" className="text-xl font-semibold">
+          <ContentHeading id="lobby-heading">
             {t("lobby.heading")}
-          </h2>
+          </ContentHeading>
         </div>
 
         {state.status === "loading" && <Loading>{t("lobby.loading")}</Loading>}

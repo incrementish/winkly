@@ -6,6 +6,7 @@ import type { LegalState } from "../legal/useLegal";
 import { Breadcrumb } from "./Breadcrumb";
 import { SiteFooter, LINK } from "./LegalLinks";
 import { LoadError, Loading } from "./LoadState";
+import { PageHeading } from "./Typography";
 
 function Paragraph({
   text,
@@ -65,7 +66,7 @@ export function LegalPage({
       <Breadcrumb title={title} />
 
       <article className="space-y-6 text-neutral-200">
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <PageHeading>{title}</PageHeading>
 
         {state.status === "error" && (
           <LoadError

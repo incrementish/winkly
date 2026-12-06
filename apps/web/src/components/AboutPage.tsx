@@ -49,6 +49,7 @@ import { CONTACT_EMAIL, SOURCE_URL } from "../config";
 import { Breadcrumb } from "./Breadcrumb";
 import { ButtonLink } from "./Button";
 import { SiteFooter, LINK } from "./LegalLinks";
+import { ContentHeading, PageHeading } from "./Typography";
 
 const PARTS: { id: string; icon: LucideIcon }[] = [
   { id: "website", icon: Globe },
@@ -172,7 +173,7 @@ const STACK: {
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h2 className="text-xl font-semibold">{title}</h2>
+      <ContentHeading>{title}</ContentHeading>
       {children}
     </section>
   );
@@ -189,7 +190,7 @@ export function AboutPage() {
 
       <article className="space-y-8 text-neutral-200">
         <div className="space-y-2">
-          <h1 className="text-2xl font-bold">{t("about.title")}</h1>
+          <PageHeading>{t("about.title")}</PageHeading>
           <p className="text-neutral-300">{t("about.lead")}</p>
         </div>
 

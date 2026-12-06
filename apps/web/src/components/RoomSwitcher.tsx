@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Room } from "../api";
 import { groupRooms, roomVars, type RoomGroup } from "../roomThemes";
 import { RoomIcon } from "./RoomIcon";
+import { ContentHeading } from "./Typography";
 
 const GROUP_LABELS = {
   admin: "room.groupAdmin",
@@ -13,13 +14,13 @@ const GROUP_LABELS = {
 
 export function RoomHeading({ slug, name }: { slug: string; name: string }) {
   return (
-    <h2
+    <ContentHeading
       id="room-heading"
-      className="flex min-w-0 items-center gap-1.5 px-2 text-xl font-semibold"
+      className="flex min-w-0 items-center gap-1.5 px-2"
     >
       <RoomIcon slug={slug} />
       <span className="truncate">{name}</span>
-    </h2>
+    </ContentHeading>
   );
 }
 
