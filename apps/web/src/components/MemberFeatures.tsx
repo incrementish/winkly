@@ -88,6 +88,16 @@ export function MemberFeaturesProvider({
   const [favoritesRevision, setFavoritesRevision] = useState(0);
   const drafts = useRef(new Map<string, Draft>());
   const [previousIdentity, setPreviousIdentity] = useState(identity);
+  const [previousInRoom, setPreviousInRoom] = useState(inRoom);
+  if (inRoom !== previousInRoom) {
+    setPreviousInRoom(inRoom);
+    if (
+      !inRoom &&
+      (view?.kind === "conversation" ||
+        (view?.kind === "profile" && view.returnTo))
+    )
+      setView(null);
+  }
   const resetVersion = simulation?.resetVersion ?? 0;
   const [previousReset, setPreviousReset] = useState(resetVersion);
   if (resetVersion !== previousReset) {

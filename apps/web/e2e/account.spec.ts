@@ -12,6 +12,7 @@ import type { AccountSession } from "../src/api";
 import { waitForRooms } from "./chatServer";
 import { CHAT_SERVER_URL, E2E, WEB_URL } from "./constants";
 import { PayloadApi } from "./payload";
+import { editProfile as openProfileEditor, privateChatButton } from "./people";
 
 const RUN = Date.now().toString(36);
 const ROOM = {
@@ -192,21 +193,31 @@ test("member profile and consent inbox overlays preserve the connected chat", as
     await page.getByRole("button", { name: `Join ${ROOM.name}` }).click();
     await inRoom(page);
   }
-  await bob.getByRole("button", { name: "Inbox", exact: true }).click();
+  await bob.getByRole("button", { name: `Account menu: ${bobName}` }).click();
   await bob
-    .getByRole("button", { name: "My member profile", exact: true })
+    .getByRole("menuitem", { name: "Your profile", exact: true })
     .click();
-  await bob
-    .getByRole("button", { name: "Edit member profile", exact: true })
+  const ownProfile = bob.getByRole("dialog", {
+    name: "Your profile",
+    exact: true,
+  });
+  await ownProfile.getByRole("tab", { name: "Settings", exact: true }).click();
+  const bio = ownProfile.getByRole("textbox", {
+    name: "About me",
+    exact: true,
+  });
+  await bio.fill("Hiking and languages.");
+  await bio
+    .locator("xpath=ancestor::form[1]")
+    .getByRole("button", { name: "Save", exact: true })
     .click();
-  await bob
-    .getByRole("textbox", { name: "About me", exact: true })
-    .fill("Hiking and languages.");
-  await bob.getByRole("button", { name: "Save", exact: true }).click();
+  await ownProfile.getByRole("tab", { name: "Info", exact: true }).click();
   await expect(
-    bob.getByText("Hiking and languages.", { exact: true }),
+    ownProfile
+      .getByRole("tabpanel", { name: "Info", exact: true })
+      .getByText("Hiking and languages.", { exact: true }),
   ).toBeVisible();
-  await bob.getByRole("button", { name: "Close", exact: true }).click();
+  await ownProfile.getByRole("button", { name: "Close", exact: true }).click();
 
   const composer = alice.getByRole("textbox", { name: "Message", exact: true });
   for (let line = 0; line < 40; line++) {
@@ -241,19 +252,19 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   await expect(
     profile.getByRole("button", { name: /^Followers:/ }),
   ).toHaveCount(0);
-  await profile.getByRole("button", { name: "Follow", exact: true }).click();
-  await expect(
-    profile.getByRole("button", { name: "Unfollow", exact: true }),
-  ).toBeVisible();
   await profile
-    .getByRole("textbox", { name: "Introduce yourself", exact: true })
-    .fill("I enjoy hiking too. What languages are you learning?");
+    .getByRole("button", { name: `Actions for ${bobName}`, exact: true })
+    .click();
+  await alice
+    .getByRole("menuitem", { name: "Add to favorites", exact: true })
+    .click();
   await profile
-    .getByRole("button", { name: "Send an introduction", exact: true })
+    .getByRole("button", { name: `Actions for ${bobName}`, exact: true })
     .click();
   await expect(
-    profile.getByRole("textbox", { name: "Introduce yourself" }),
-  ).toHaveCount(0);
+    alice.getByRole("menuitem", { name: "Remove from favorites", exact: true }),
+  ).toBeVisible();
+  await alice.keyboard.press("Escape");
 
   await bob
     .getByRole("textbox", { name: "Message", exact: true })
@@ -270,6 +281,20 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   ).toBeCloseTo(scroll, 0);
   expect(new URL(alice.url()).pathname).toBe(`/rooms/${ROOM.slug}`);
 
+  await privateChatButton(alice, bobName).click();
+  await alice
+    .getByRole("textbox", { name: "Introduce yourself", exact: true })
+    .fill("I enjoy hiking too. What languages are you learning?");
+  await alice
+    .getByRole("button", { name: "Send message request", exact: true })
+    .click();
+  await expect(
+    alice.getByRole("textbox", { name: "Introduce yourself", exact: true }),
+  ).toBeDisabled();
+  await alice
+    .getByRole("button", { name: "Back to the room", exact: true })
+    .click();
+
   await bob.getByRole("button", { name: "Inbox", exact: true }).click();
   const inbox = bob.getByRole("dialog", { name: "Inbox", exact: true });
   await expect(
@@ -281,16 +306,7 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   await expect(
     inbox.getByRole("button", { name: "Accept", exact: true }),
   ).toHaveCount(0);
-  await inbox
-    .getByRole("button", { name: "My member profile", exact: true })
-    .click();
-  await bob.getByRole("button", { name: "Followers: 1", exact: true }).click();
-  await expect(
-    bob
-      .getByRole("dialog")
-      .getByRole("button", { name: aliceName, exact: true }),
-  ).toBeVisible();
-  await bob.getByRole("button", { name: "Close", exact: true }).click();
+  await inbox.getByRole("button", { name: "Close", exact: true }).click();
 
   await alice.setViewportSize({ width: 375, height: 700 });
   await alice.getByRole("button", { name: "Inbox", exact: true }).click();
@@ -298,14 +314,16 @@ test("member profile and consent inbox overlays preserve the connected chat", as
     .getByRole("dialog")
     .getByRole("button", { name: bobName, exact: true })
     .click();
-  const messages = alice.getByRole("dialog", { name: "Messages", exact: true });
-  const memberComposer = messages.getByRole("textbox", {
+  const messages = alice.getByRole("log", {
+    name: `Direct message with ${bobName}`,
+    exact: true,
+  });
+  const memberComposer = alice.getByRole("textbox", {
     name: "Message",
     exact: true,
   });
-  await expect(memberComposer).toHaveAttribute("maxlength", "2000");
   await memberComposer.fill("A member follow-up that will expire in 24 hours.");
-  await messages.getByRole("button", { name: "Send", exact: true }).click();
+  await alice.getByRole("button", { name: "Send", exact: true }).click();
   await expect(
     messages.getByText("A member follow-up that will expire in 24 hours.", {
       exact: true,
@@ -316,11 +334,10 @@ test("member profile and consent inbox overlays preserve the connected chat", as
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await alice.keyboard.press("Escape");
+  await alice
+    .getByRole("button", { name: "Back to the room", exact: true })
+    .click();
   await expect(messages).not.toBeVisible();
-  await expect(
-    alice.getByRole("button", { name: "Inbox", exact: true }),
-  ).toBeFocused();
   await expect(composer).toHaveText("Unsent room draft.");
   expect(new URL(alice.url()).pathname).toBe(`/rooms/${ROOM.slug}`);
 });
@@ -493,7 +510,7 @@ test("accounts share display names with distinct public identities and private r
   await inRoom(observer);
   const people = observer.getByRole("list", { name: "People in this room" });
   const recipients = people.getByRole("button", {
-    name: new RegExp(`^Open private chat with ${chatName}`),
+    name: new RegExp(`^Message ${chatName}`),
   });
   await expect(recipients).toHaveCount(2);
   expect(await recipients.nth(0).getAttribute("aria-label")).not.toBe(
@@ -509,21 +526,38 @@ test("accounts share display names with distinct public identities and private r
   const tag = profileLabel.split(" \u00b7 ")[1]!;
   await people.getByRole("button", { name: profileLabel, exact: true }).click();
   await expect(
-    observer.getByRole("dialog").getByText(tag, { exact: true }),
+    observer
+      .getByRole("dialog")
+      .getByRole("heading", { name: chatName, exact: true }),
   ).toBeVisible();
   await observer.keyboard.press("Escape");
   await people
     .getByRole("button", {
-      name: `Open private chat with ${chatName} \u00b7 ${tag}`,
+      name: `Message ${chatName} \u00b7 ${tag}`,
       exact: true,
     })
     .click();
   const privateText = `Private target ${RUN}`;
-  const composer = observer.getByRole("textbox", { name: /^Message to / });
+  const composer = observer.getByRole("textbox", {
+    name: "Introduce yourself",
+    exact: true,
+  });
   await composer.fill(privateText);
-  await composer.press("Enter");
-  await expect(first.getByText(privateText, { exact: true })).toBeVisible();
-  await expect(second.getByText(privateText, { exact: true })).toHaveCount(0);
+  await observer
+    .getByRole("button", { name: "Send message request", exact: true })
+    .click();
+  await first.getByRole("button", { name: "Inbox", exact: true }).click();
+  const request = first.getByRole("dialog", { name: "Inbox", exact: true });
+  await expect(request.getByText(privateText, { exact: true })).toBeVisible();
+  await second.getByRole("button", { name: "Inbox", exact: true }).click();
+  const otherInbox = second.getByRole("dialog", {
+    name: "Inbox",
+    exact: true,
+  });
+  await expect(
+    otherInbox.getByRole("heading", { name: "Message requests", exact: true }),
+  ).toBeVisible();
+  await expect(otherInbox).not.toContainText(privateText);
   await observer
     .getByRole("button", { name: "Back to the room", exact: true })
     .click();
@@ -759,7 +793,7 @@ test(
       .click();
     await page.getByRole("menuitem", { name: "Your profile" }).click();
     const profile = page.getByRole("dialog", { name: "Your profile" });
-    await profile.getByRole("button", { name: "Edit profile" }).click();
+    await openProfileEditor(profile);
     const dateField = profile.getByRole("group", { name: "Date of birth" });
     const day = dateField.getByLabel("Day", { exact: true });
     const month = dateField.getByRole("button", { name: "Month", exact: true });
@@ -924,6 +958,7 @@ test(
     await registration
       .getByRole("button", { name: "Claim account", exact: true })
       .click();
+    await profile.getByRole("tab", { name: "Settings", exact: true }).click();
     await expect(
       profile.getByText("Signed in with", { exact: true }),
     ).toBeVisible();
@@ -950,7 +985,7 @@ test(
       .click();
     const renamedHandle = username("Pass3");
     for (const nextUsername of [username("Pass2"), renamedHandle]) {
-      await profile.getByRole("button", { name: "Edit profile" }).click();
+      await openProfileEditor(profile);
       await expect(profile.getByLabel("Username", { exact: true })).toHaveValue(
         nextUsername === renamedHandle ? username("Pass2") : handle,
       );
@@ -1015,7 +1050,7 @@ test(
     await page
       .getByRole("menuitem", { name: "Your profile", exact: true })
       .click();
-    await profile.getByRole("button", { name: "Edit profile" }).click();
+    await openProfileEditor(profile);
     await expect(profile.getByLabel("Username", { exact: true })).toHaveValue(
       renamedHandle,
     );
@@ -1055,6 +1090,10 @@ test("a guest connects a provider, keeps their identity, shares public names, an
   await inRoom(page);
   await page.getByRole("button", { name: `Account menu: ${chatName}` }).click();
   await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await page
+    .getByRole("dialog", { name: "Your profile", exact: true })
+    .getByRole("tab", { name: "Settings", exact: true })
+    .click();
   await expect(page.getByText("Signed in with", { exact: true })).toBeVisible();
   await expect(
     page
@@ -1146,6 +1185,10 @@ test("somebody makes an account from the lobby, chooses who they are, and can de
   // Deleting the account removes it, and both names are free for anybody again.
   await page.getByRole("button", { name: `Account menu: ${chatName}` }).click();
   await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await page
+    .getByRole("dialog", { name: "Your profile", exact: true })
+    .getByRole("tab", { name: "Settings", exact: true })
+    .click();
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("button", { name: "Yes, delete my account" }).click();
 
@@ -1185,13 +1228,15 @@ test("an account is edited from the lobby, where it is only shown until it is as
   await page.getByRole("button", { name: `Account menu: ${chatName}` }).click();
   await page.getByRole("menuitem", { name: "Your profile" }).click();
   const dialog = page.getByRole("dialog", { name: "Your profile" });
+  await dialog.getByRole("tab", { name: "Settings", exact: true }).click();
   await expect(
     dialog.getByRole("definition").filter({ hasText: "Dev sign-in" }),
   ).toBeVisible();
+  await dialog.getByRole("tab", { name: "Info", exact: true }).click();
   await expect(dialog.getByText("Not given")).toBeVisible();
   await expect(dialog.getByLabel("Display name")).toHaveCount(0);
 
-  await dialog.getByRole("button", { name: "Edit profile" }).click();
+  await openProfileEditor(dialog);
   await dialog.getByLabel("Username", { exact: true }).fill(renamedHandle);
   await dialog.getByLabel("Display name").fill(renamed);
   const birthYear = String(new Date().getUTCFullYear() - 33);
@@ -1207,6 +1252,7 @@ test("an account is edited from the lobby, where it is only shown until it is as
   await expect(
     dialog.getByRole("button", { name: "Edit profile" }),
   ).toBeVisible();
+  await dialog.getByRole("tab", { name: "Info", exact: true }).click();
   await expect(dialog.getByText(renamed, { exact: true })).toBeVisible();
   await expect(dialog.getByText("33 years old")).toBeVisible();
   await expect(dialog.getByText("Male", { exact: true })).toBeVisible();
@@ -1223,7 +1269,7 @@ test("an account is edited from the lobby, where it is only shown until it is as
   await expect(dialog.getByText("33 years old")).toBeVisible();
   await expect(dialog.getByText(renamed, { exact: true })).toBeVisible();
 
-  await dialog.getByRole("button", { name: "Edit profile" }).click();
+  await openProfileEditor(dialog);
   await expect(dialog.getByLabel("Username", { exact: true })).toHaveValue(
     renamedHandle,
   );
@@ -1247,10 +1293,11 @@ test("an account is edited from the lobby, where it is only shown until it is as
     .getByRole("radio", { name: "Female", exact: true })
     .check({ force: true });
   await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByText("Female", { exact: true })).toBeVisible();
   await expect(
     dialog.getByRole("button", { name: "Edit profile", exact: true }),
   ).toBeVisible();
+  await dialog.getByRole("tab", { name: "Info", exact: true }).click();
+  await expect(dialog.getByText("Female", { exact: true })).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(

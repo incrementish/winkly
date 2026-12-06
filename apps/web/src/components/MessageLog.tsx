@@ -282,6 +282,7 @@ export function MessageLog({
       <ol
         {...props}
         ref={log}
+        data-hover-paused={pauseFollowing}
         onPointerOver={(event) => {
           props.onPointerOver?.(event);
           if (

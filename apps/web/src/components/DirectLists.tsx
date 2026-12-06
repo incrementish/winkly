@@ -124,6 +124,7 @@ export function PersonListRow({
 
   return (
     <div
+      data-testid="person-row"
       className={`flex min-w-0 items-center gap-1 rounded ${
         unread > 0
           ? "bg-amber-400/15 ring-1 ring-inset ring-amber-400 motion-safe:animate-pulse"
@@ -195,6 +196,7 @@ function PeopleListView({
                 member.guestId !== selfGuestId && (
                   <button
                     type="button"
+                    data-testid="person-message"
                     disabled={blockedBy}
                     onClick={() => onOpen(partner)}
                     aria-label={t("person.message", {
@@ -272,6 +274,7 @@ export function ThreadList({
               <>
                 <button
                   type="button"
+                  data-testid="person-message"
                   onClick={() => onOpen(thread)}
                   aria-label={t("person.message", {
                     name: names.label(thread),
