@@ -29,6 +29,7 @@ import { Button } from "./Button";
 import { useMemberFeatures } from "./MemberFeatures";
 import { ErrorAlert } from "./ErrorAlert";
 import { Field } from "./Field";
+import { SectionHeading } from "./Typography";
 import { Modal, useModalViewTransition } from "./Modal";
 import { AvatarPicker, NameAndBirthDate, PicturePicker } from "./ProfileFields";
 import { useReloadUiContext } from "../reloadUi";
@@ -245,7 +246,7 @@ function ProfileBody({
         !providerAction &&
         profile.role !== "guest" && (
           <div className="border-t border-neutral-700/60 pt-5">
-            <h3 className="text-sm font-semibold">{t("account.title")}</h3>
+            <SectionHeading>{t("account.title")}</SectionHeading>
             <p className="mt-1 text-xs text-neutral-400">
               {t("profile.privateAccount")}
             </p>

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import { Modal } from "./Modal";
+import { MutedText } from "./Typography";
 
 export function QueueDialog({
   room,
@@ -35,7 +36,7 @@ export function QueueDialog({
           className="h-8 w-8 shrink-0 text-emerald-400"
         />
         <div>
-          <p className="text-sm text-neutral-400">{t("queue.waiting")}</p>
+          <MutedText>{t("queue.waiting")}</MutedText>
           <p className="text-xl font-semibold tabular-nums">
             {t("queue.position", { position })}
           </p>

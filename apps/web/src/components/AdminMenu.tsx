@@ -34,6 +34,8 @@ import { MENU_ITEM } from "./dropdown";
 import { AdminToolsPanel } from "./AdminToolsPanel";
 import { Button } from "./Button";
 import { SelectField } from "./Field";
+import { CheckboxField } from "./Checkbox";
+import { MutedText, SectionHeading } from "./Typography";
 import { useMemberFeatures } from "./MemberFeatures";
 import { MemberSimulationControls } from "./MemberSimulationControls";
 import {
@@ -104,15 +106,19 @@ function AdminGroup({
     <div className="space-y-2 border-t border-neutral-800 pt-3 first:border-t-0 first:pt-0">
       {title && (
         <div>
-          <h3 className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-semibold">
+          <SectionHeading className="flex flex-wrap items-baseline justify-between gap-x-2">
             <span>{title}</span>
             {aside && (
               <span className="text-xs font-normal text-neutral-400">
                 {aside}
               </span>
             )}
-          </h3>
-          {hint && <p className="mt-0.5 text-xs text-neutral-400">{hint}</p>}
+          </SectionHeading>
+          {hint && (
+            <MutedText size="xs" className="mt-0.5">
+              {hint}
+            </MutedText>
+          )}
         </div>
       )}
       {children}
@@ -156,22 +162,18 @@ function QueueSettingsForm({
 
   return (
     <div className="space-y-2">
-      <label className="flex items-center gap-2 py-1 text-sm">
-        <input
-          type="checkbox"
-          role="checkbox"
-          checked={enabled}
-          aria-disabled={pending}
-          aria-busy={pending}
-          onChange={(event) => {
-            if (pending) return;
-            setEnabled(event.target.checked);
-            onApply({ ...settings, enabled: event.target.checked });
-          }}
-          className="size-4 accent-indigo-500"
-        />
-        {t("admin.queue.enabled")}
-      </label>
+      <CheckboxField
+        label={t("admin.queue.enabled")}
+        role="checkbox"
+        checked={enabled}
+        aria-disabled={pending}
+        aria-busy={pending}
+        onChange={(event) => {
+          if (pending) return;
+          setEnabled(event.target.checked);
+          onApply({ ...settings, enabled: event.target.checked });
+        }}
+      />
       <label
         htmlFor="queue-simulated-ahead"
         className="block text-xs text-neutral-400"
@@ -466,18 +468,14 @@ export function AdminMenu({
     >
       {room && (
         <AdminSection defaultOpen title={t("admin.sections.people")}>
-          <label className="flex items-center gap-2 py-1 text-sm">
-            <input
-              type="checkbox"
-              role="checkbox"
-              checked={actAsModerator}
-              className="size-4 accent-indigo-500"
-              onChange={() =>
-                use("admin:moderator:act", { enabled: !actAsModerator })
-              }
-            />
-            {t("admin.members.actAsModerator")}
-          </label>
+          <CheckboxField
+            label={t("admin.members.actAsModerator")}
+            role="checkbox"
+            checked={actAsModerator}
+            onChange={() =>
+              use("admin:moderator:act", { enabled: !actAsModerator })
+            }
+          />
           <AdminGroup>
             <SelectField
               id={roleId}
@@ -778,16 +776,12 @@ export function AdminMenu({
       </AdminSection>
       {memberSimulation && (
         <AdminSection title={t("admin.members.menu")}>
-          <label className="flex items-center gap-2 py-1 text-sm">
-            <input
-              type="checkbox"
-              role="checkbox"
-              checked={Boolean(features?.simulationActive)}
-              className="size-4 accent-indigo-500"
-              onChange={() => features?.toggleSimulation?.()}
-            />
-            {t("admin.members.enabled")}
-          </label>
+          <CheckboxField
+            label={t("admin.members.enabled")}
+            role="checkbox"
+            checked={Boolean(features?.simulationActive)}
+            onChange={() => features?.toggleSimulation?.()}
+          />
           <button
             type="button"
             className={item}

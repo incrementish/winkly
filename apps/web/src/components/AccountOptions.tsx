@@ -13,6 +13,7 @@ import {
 } from "../api";
 import { ErrorAlert } from "./ErrorAlert";
 import { Button, ButtonLink } from "./Button";
+import { MutedText, SectionHeading } from "./Typography";
 import { providerIcon } from "./ProviderIcons";
 import { Notice } from "./Notice";
 
@@ -141,13 +142,13 @@ export function AccountProviders({
       aria-label={t("profile.providers")}
       className={`space-y-3 ${separated ? "border-t border-neutral-800 pt-4" : ""}`}
     >
-      <h3 className="text-sm font-semibold">
+      <SectionHeading>
         {confirming
           ? t("profile.disconnectQuestion", {
               provider: providerName(confirming),
             })
           : t("profile.providers")}
-      </h3>
+      </SectionHeading>
       <ErrorAlert code={error ?? null} />
       {confirming ? (
         <>
@@ -238,7 +239,7 @@ export function AccountOptions({
 
   return (
     <div className={`space-y-2 ${className ?? ""}`}>
-      {intro && <p className="text-sm text-neutral-400">{intro}</p>}
+      {intro && <MutedText>{intro}</MutedText>}
       <div className="grid auto-cols-fr grid-flow-col gap-2">
         {onSignIn && (
           <Button

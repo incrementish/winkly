@@ -12,6 +12,7 @@ import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Notice } from "./Notice";
 import { Field } from "./Field";
+import { SectionHeading } from "./Typography";
 import { Modal, useModalViewTransition } from "./Modal";
 import { HumanCheck } from "./HumanCheck";
 
@@ -100,7 +101,7 @@ export function AccountSection({
       )}
       {!changingPassword && confirming && canDelete && (
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold">{t("account.delete")}</h3>
+          <SectionHeading>{t("account.delete")}</SectionHeading>
           <Notice tone="warning">{t("account.deleteWarning")}</Notice>
           <ErrorAlert code={error} />
           <div className="modal-actions flex flex-wrap justify-end gap-2">
@@ -232,9 +233,9 @@ function PasswordChangeForm({
       onSubmit={submit}
       className="space-y-3"
     >
-      <h3 className="text-sm font-semibold">
+      <SectionHeading>
         {t(hasPassword ? "account.changePassword" : "account.claim")}
-      </h3>
+      </SectionHeading>
       <div className="sr-only">
         <Field
           id="change-username"

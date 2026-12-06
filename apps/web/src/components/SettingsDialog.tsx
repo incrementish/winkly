@@ -6,6 +6,7 @@ import type { NotificationSoundPreferences } from "../preferences";
 import { Modal } from "./Modal";
 import { NotificationSoundSettings } from "./NotificationSoundDialog";
 import { SettingsCheckbox } from "./SettingsCheckbox";
+import { SectionHeading } from "./Typography";
 
 const FLAGS = { en: GB, da: DK, de: DE };
 
@@ -24,16 +25,15 @@ export function SettingsDialog({
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
-  const heading =
-    "flex items-center gap-2 text-sm font-semibold text-neutral-200";
+  const heading = "flex items-center gap-2 text-neutral-200";
   return (
     <Modal title={t("settings.title")} onClose={onClose} closable size="wide">
       <div className="divide-y divide-neutral-700/70">
         <section className="space-y-4 pb-5" aria-labelledby="settings-general">
-          <h3 id="settings-general" className={heading}>
+          <SectionHeading id="settings-general" className={heading}>
             <Globe2 aria-hidden="true" className="size-4 text-neutral-400" />
             {t("settings.general")}
-          </h3>
+          </SectionHeading>
           <fieldset className="space-y-2">
             <legend className="mb-2 text-sm text-neutral-400">
               {t("language.label")}
@@ -70,13 +70,13 @@ export function SettingsDialog({
           </fieldset>
         </section>
         <section className="space-y-3 py-5" aria-labelledby="settings-activity">
-          <h3 id="settings-activity" className={heading}>
+          <SectionHeading id="settings-activity" className={heading}>
             <MessageSquare
               aria-hidden="true"
               className="size-4 text-neutral-400"
             />
             {t("settings.activity")}
-          </h3>
+          </SectionHeading>
           <SettingsCheckbox
             label={t("room.showMovements")}
             checked={movements.checked}
@@ -84,10 +84,10 @@ export function SettingsDialog({
           />
         </section>
         <section className="space-y-4 pt-5" aria-labelledby="settings-sounds">
-          <h3 id="settings-sounds" className={heading}>
+          <SectionHeading id="settings-sounds" className={heading}>
             <Volume2 aria-hidden="true" className="size-4 text-neutral-400" />
             {t("notifications.title")}
-          </h3>
+          </SectionHeading>
           <NotificationSoundSettings {...notifications} />
         </section>
       </div>

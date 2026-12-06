@@ -23,6 +23,7 @@ import {
 } from "./ChatHeader";
 import { ErrorAlert } from "./ErrorAlert";
 import { TextareaField } from "./Field";
+import { MutedText, SectionHeading } from "./Typography";
 import { GifImage } from "./GifImage";
 import { MemberComposer, MemberInlineComposer } from "./MemberComposer";
 import { MessageEntry } from "./MessageEntry";
@@ -570,9 +571,7 @@ export function MemberOverlayContent({
             {t("members.blockedExplanation")}
           </p>
           {!reply.people.length && (
-            <p className="text-sm text-neutral-400">
-              {t("members.noBlockedPeople")}
-            </p>
+            <MutedText>{t("members.noBlockedPeople")}</MutedText>
           )}
           {reply.people.map(({ profile, report }) => (
             <section
@@ -613,7 +612,7 @@ export function MemberOverlayContent({
       )}
       {reply?.kind === "profile" && editorOnly && reply.profile.owner && (
         <section className="space-y-3">
-          <h3 className="text-sm font-semibold">{t("members.bio")}</h3>
+          <SectionHeading>{t("members.bio")}</SectionHeading>
           <ProfileEditor
             key={editorVersion}
             profile={reply.profile}
@@ -649,9 +648,7 @@ export function MemberOverlayContent({
                 <h2 className="text-2xl font-semibold wrap-anywhere">
                   {reply.profile.nickname}
                 </h2>
-                <p className="mt-1 text-sm text-neutral-400">
-                  {t("identity.member")}
-                </p>
+                <MutedText className="mt-1">{t("identity.member")}</MutedText>
               </div>
               {!reply.profile.owner && profileActions(reply.profile)}
             </div>
@@ -670,9 +667,7 @@ export function MemberOverlayContent({
               {(reply.profile.bio || reply.profile.owner) && (
                 <section className="space-y-2">
                   <div className="flex items-center justify-between gap-3">
-                    <h3 className="text-sm font-semibold">
-                      {t("members.bio")}
-                    </h3>
+                    <SectionHeading>{t("members.bio")}</SectionHeading>
                     {reply.profile.owner && editableOwner && (
                       <Button
                         variant="link"
@@ -696,9 +691,7 @@ export function MemberOverlayContent({
                     (reply.profile[field].length > 0 ||
                       reply.profile.owner) && (
                       <section key={field} className="space-y-2">
-                        <h3 className="text-sm font-semibold">
-                          {t(`members.${field}`)}
-                        </h3>
+                        <SectionHeading>{t(`members.${field}`)}</SectionHeading>
                         <div className="flex flex-wrap gap-2">
                           {reply.profile[field].length ? (
                             reply.profile[field].map((item) => (
@@ -710,9 +703,7 @@ export function MemberOverlayContent({
                               </span>
                             ))
                           ) : (
-                            <p className="text-sm text-neutral-400">
-                              {t("members.notAdded")}
-                            </p>
+                            <MutedText>{t("members.notAdded")}</MutedText>
                           )}
                         </div>
                       </section>
@@ -720,12 +711,12 @@ export function MemberOverlayContent({
                 )}
               </div>
               {reply.profile.cityRegion && (
-                <p className="flex items-center gap-2 text-sm text-neutral-400">
+                <MutedText className="flex items-center gap-2">
                   <MapPin className="size-4 shrink-0" aria-hidden="true" />
                   <span className="wrap-anywhere">
                     {reply.profile.cityRegion}
                   </span>
-                </p>
+                </MutedText>
               )}
               {!reply.profile.owner && reply.profile.canReopen && (
                 <div className="flex flex-wrap gap-2">
@@ -768,11 +759,11 @@ export function MemberOverlayContent({
               {!reply.profile.owner &&
                 reply.profile.contact === "unavailable" &&
                 reply.profile.pendingIntroduction === null && (
-                  <p className="text-sm text-neutral-400">
+                  <MutedText>
                     {t("members.contactUnavailable", {
                       name: reply.profile.nickname,
                     })}
-                  </p>
+                  </MutedText>
                 )}
             </>
           )}
@@ -785,9 +776,7 @@ export function MemberOverlayContent({
             {t("members.requestsExplanation")}
           </p>
           {!reply.requests.length && (
-            <p className="text-sm text-neutral-400">
-              {t("members.noRequests")}
-            </p>
+            <MutedText>{t("members.noRequests")}</MutedText>
           )}
           {reply.requests.map(({ profile, message }) => (
             <section
@@ -814,9 +803,7 @@ export function MemberOverlayContent({
           ))}
           <h2 className="font-semibold">{t("members.conversations")}</h2>
           {!reply.conversations.length && (
-            <p className="text-sm text-neutral-400">
-              {t("members.noConversations")}
-            </p>
+            <MutedText>{t("members.noConversations")}</MutedText>
           )}
           {reply.conversations.map((profile) => (
             <div key={profile.id}>

@@ -12,6 +12,7 @@ import {
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { SelectField } from "./Field";
+import { SectionHeading } from "./Typography";
 
 export function MemberSimulationControls({
   simulation,
@@ -52,9 +53,9 @@ export function MemberSimulationControls({
       className="space-y-3 border-t border-neutral-800 pt-3"
     >
       <div>
-        <h3 id={titleId} className="text-sm font-semibold">
+        <SectionHeading id={titleId}>
           {t("admin.members.controls")}
-        </h3>
+        </SectionHeading>
         <p className="mt-0.5 text-xs text-neutral-400">
           {t("admin.members.instructions")}
         </p>

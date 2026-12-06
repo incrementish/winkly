@@ -14,6 +14,8 @@ Shared UI primitives live in `src/components`: use `Button`/`ButtonLink` for ord
 
 `Field`, `SelectField` and `TextareaField` share label, required marker, hint/error and accessible-description wiring. `Textarea` supplies the same control styling where a specialised composer owns its label and hints. Searchable comboboxes and rich editors remain specialised controls.
 
+`SectionHeading` and `MutedText` centralise recurring section-title and supporting-copy styles without changing their HTML semantics. `Checkbox` supplies native checkbox styling; `CheckboxField` adds the standard inline label. `SettingsCheckbox` keeps its specialised full-row interaction, and the terms checkbox keeps its linked legal text and validation. Single utility classes such as `text-sm` are not, by themselves, a reason to introduce a component.
+
 Small person, thread and member action menus share `ActionMenu` and `ActionMenuItem` for anchoring, viewport limits, menu rows and return focus. Feature components still decide which actions are available. Header menus, comboboxes and composer pickers retain their distinct interaction models.
 
 `MemberFeatures` owns member connection context, navigation, unread refreshes and session draft lifetime. `MemberOverlay` renders member profiles, inbox and conversations; the shared context/types live in `memberFeaturesContext` so these modules do not import each other.

@@ -6,6 +6,7 @@ import { fetchGifs, type Gif } from "../gifApi";
 import { useGridNavigation } from "../gridNavigation";
 import { pickerPane } from "./composerControls";
 import { SearchBox } from "./SearchBox";
+import { MutedText } from "./Typography";
 import { useTabText } from "../tabDraft";
 
 // The GIFs tab: what is trending to begin with, search results once something is typed. Choosing a picture hands its
@@ -102,14 +103,10 @@ export function GifPane({ onPick }: { onPick: (url: string) => void }) {
           </p>
         )}
         {status === "ready" && gifs.length === 0 && (
-          <p role="status" className="text-sm text-neutral-400">
-            {t("gif.none")}
-          </p>
+          <MutedText role="status">{t("gif.none")}</MutedText>
         )}
         {status === "loading" && (
-          <p role="status" className="text-sm text-neutral-400">
-            {t("gif.loading")}
-          </p>
+          <MutedText role="status">{t("gif.loading")}</MutedText>
         )}
 
         <ul className="columns-2 gap-2">
