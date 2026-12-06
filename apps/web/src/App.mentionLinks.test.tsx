@@ -144,96 +144,24 @@ describe("names mentioned in messages", () => {
     expect(log().getByText("@Carol")).toBeInTheDocument();
   });
 
-  describe("hovered", () => {
-    it("says who it is, what they said they are and how old", async () => {
-      const { user, server } = await enter();
-      said(server, "hi @Carol");
+  it("opens the profile of the person when clicked", async () => {
+    const { user, server } = await enter();
+    said(server, "hi @Carol");
 
-      await user.hover(mentions()[0]);
+    await user.click(within(mentions()[0]).getByRole("button"));
 
-      const card = screen.getByRole("tooltip");
-      expect(card).toHaveTextContent("Carol");
-      expect(card).toHaveTextContent("Female");
-      expect(card).toHaveTextContent("31 years old");
-      expect(mentions()[0]).toHaveAttribute("aria-describedby", card.id);
-    });
-
-    it("leaves out the age when they did not say", async () => {
-      const { user, server } = await enter();
-      said(server, "hi @Bob", { guestId: "guest-carol", nickname: "Carol" });
-
-      await user.hover(mentions()[0]);
-
-      const card = screen.getByRole("tooltip");
-      expect(card).toHaveTextContent("Bob");
-      expect(card).toHaveTextContent("Male");
-      expect(card).not.toHaveTextContent("years");
-    });
-
-    it("is gone when the pointer leaves", async () => {
-      const { user, server } = await enter();
-      said(server, "hi @Carol");
-
-      await user.hover(mentions()[0]);
-      await user.unhover(mentions()[0]);
-
-      expect(screen.queryByRole("tooltip")).toBeNull();
-      expect(mentions()[0]).not.toHaveAttribute("aria-describedby");
-    });
-
-    it("works for the guest's own name too", async () => {
-      const { user, server } = await enter();
-      said(server, "hello @Alice");
-
-      await user.hover(mentions()[0]);
-
-      expect(screen.getByRole("tooltip")).toHaveTextContent("Alice");
-    });
+    expect(
+      await screen.findByRole("dialog", { name: "Profile: Carol" }),
+    ).toBeInTheDocument();
   });
 
-  describe("clicked", () => {
-    it("chooses the person to write to, as their name does", async () => {
-      const { user, server } = await enter();
-      said(server, "hi @Carol");
+  it("is not a stop for the Tab key, which the messages have their own way of", async () => {
+    const { server } = await enter();
+    said(server, "hi @Carol");
 
-      await user.click(mentions()[0]);
-
-      expect(
-        await screen.findByRole("textbox", { name: "Message to Carol" }),
-      ).toHaveFocus();
-    });
-
-    it("does nothing for the guest's own name", async () => {
-      const { user, server } = await enter();
-      said(server, "hello @Alice");
-
-      expect(mentions()[0].tagName).toBe("SPAN");
-      await user.click(mentions()[0]);
-
-      expect(screen.queryByRole("textbox", { name: /^Message to/ })).toBeNull();
-    });
-
-    it("does nothing for somebody who has blocked the guest", async () => {
-      const { server } = await enter();
-      said(server, "hi @Carol");
-      act(() =>
-        server.latest.serverEmit("dm:blocked", {
-          guestId: "guest-carol",
-          nickname: "Carol",
-          role: "guest",
-          avatar: "female",
-        }),
-      );
-
-      // Set apart all the same, but not something to click.
-      expect(mentions()[0].tagName).toBe("SPAN");
-    });
-
-    it("is not a stop for the Tab key, which the messages have their own way of", async () => {
-      const { server } = await enter();
-      said(server, "hi @Carol");
-
-      expect(mentions()[0]).toHaveAttribute("tabindex", "-1");
-    });
+    expect(within(mentions()[0]).getByRole("button")).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
   });
 });

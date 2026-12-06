@@ -847,28 +847,5 @@ describe("announcements", () => {
         expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
       );
     });
-
-    it("is dropped when somebody is chosen to write to privately", async () => {
-      const { user, server } = await enterAsModerator();
-      act(() =>
-        server.latest.serverEmit("room:presence", {
-          roomSlug: "general",
-          members: [
-            { guestId: "guest-me", nickname: "Ada Mod", role: "moderator" },
-            { guestId: "guest-bob", nickname: "Bob", role: "guest" },
-          ],
-        }),
-      );
-      await startAnnouncing(user);
-
-      await user.click(
-        within(
-          screen.getByRole("list", { name: "People in this room" }),
-        ).getAllByRole("button", { name: /^Bob/ })[0],
-      );
-
-      expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
-      expect(screen.queryByLabelText("Announce to everyone")).toBeNull();
-    });
   });
 });

@@ -225,7 +225,7 @@ describe("typing indicators", () => {
     );
   });
 
-  it("keeps room writers visible during inline private replies and reports activity to the correct audience", async () => {
+  it("keeps room writers visible while writing privately and reports activity to the correct audience", async () => {
     const { user, server } = await enterWithPeople();
     const box = await screen.findByRole("textbox", { name: "Message" });
     await user.click(box);
@@ -233,41 +233,6 @@ describe("typing indicators", () => {
     expect(server.latest.emitted).toContainEqual({
       event: "chat:typing",
       payload: { active: true },
-    });
-    await user.click(
-      within(
-        screen.getByRole("list", { name: "People in this room" }),
-      ).getByRole("button", { name: /^Bob/ }),
-    );
-    act(() => {
-      server.latest.serverEmit("chat:typing", {
-        guestId: "carol",
-        nickname: "Carol",
-        active: true,
-        roomSlug: "general",
-      });
-      server.latest.serverEmit("chat:typing", {
-        guestId: bob.guestId,
-        nickname: "Bob",
-        active: true,
-        toGuestId: ME,
-      });
-    });
-    expect(
-      screen.getByRole("status", { name: "Typing activity" }),
-    ).toHaveTextContent(/^Bob and Carol are typing$/);
-    const inlineBox = await screen.findByRole("textbox", {
-      name: "Message to Bob",
-    });
-    await user.click(inlineBox);
-    await user.type(inlineBox, "Private inline draft");
-    expect(
-      server.latest.emitted
-        .filter((entry) => entry.event === "chat:typing")
-        .at(-1),
-    ).toEqual({
-      event: "chat:typing",
-      payload: { active: true, toGuestId: bob.guestId },
     });
     await user.click(screen.getByRole("button", { name: "Message Bob" }));
     const privateBox = await screen.findByRole("textbox", {
