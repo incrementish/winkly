@@ -1,5 +1,4 @@
 import { createContext, useContext, type ReactNode } from "react";
-import type { JSONContent } from "@tiptap/core";
 import type { MemberRequest } from "../memberApi";
 import type { MemberSimulation } from "../memberSimulation";
 
@@ -13,7 +12,7 @@ export type MemberView =
     }
   | { kind: "conversation"; target: string; scrollTop?: number };
 
-export type MemberDraft = { text: string; key: string; document?: JSONContent };
+export type { MemberDraft } from "../memberDrafts";
 
 interface MemberFeatures {
   openProfile: (target: string) => void;

@@ -1,10 +1,7 @@
-import type { Editor } from "@tiptap/core";
 import { Ban, MapPin, Pencil, Star, UserCheck } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  MEMBER_INTRODUCTION_LIMIT,
-  MEMBER_MESSAGE_LIMIT,
   type MemberCommand,
   type MemberMessage,
   type MemberProfile,
@@ -13,7 +10,6 @@ import {
 import { parseAvatar } from "../chat/avatar";
 import { messageParts } from "../chat/gifs";
 import type { Reaction } from "../chat/reactions";
-import { useComposer } from "../chat/useComposer";
 import { type MemberRequest } from "../memberApi";
 import type { MemberSimulation } from "../memberSimulation";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
@@ -25,9 +21,9 @@ import {
   ChatBackButton,
   ChatHeader,
 } from "./ChatHeader";
-import { ComposerBar } from "./ComposerBar";
 import { ErrorAlert } from "./ErrorAlert";
 import { GifImage } from "./GifImage";
+import { MemberComposer, MemberInlineComposer } from "./MemberComposer";
 import { MessageEntry } from "./MessageEntry";
 import { Modal } from "./Modal";
 import { Notice } from "./Notice";
@@ -1020,211 +1016,6 @@ export function MemberOverlayContent({
         />
       )}
     </div>
-  );
-}
-
-type MemberComposerProps = {
-  target: string;
-  introduction?: boolean;
-  sentIntroduction?: { text: string; nickname: string };
-  drafts: Map<string, Draft>;
-  busy: boolean;
-  onSend: (command: MemberCommand) => Promise<boolean>;
-};
-
-function MemberComposer({
-  target,
-  introduction = false,
-  sentIntroduction,
-  drafts,
-  busy,
-  onSend,
-}: MemberComposerProps) {
-  const { t } = useTranslation();
-  const id = useId();
-  const draftId = `${introduction ? "intro" : "message"}:${target}`;
-  const [draft, setDraft] = useState<Draft>(
-    () => drafts.get(draftId) ?? { text: "", key: crypto.randomUUID() },
-  );
-  const maximum = introduction
-    ? MEMBER_INTRODUCTION_LIMIT
-    : MEMBER_MESSAGE_LIMIT;
-  const text = sentIntroduction?.text ?? draft.text;
-  const change = (text: string) => {
-    const value = { text, key: crypto.randomUUID() };
-    drafts.set(draftId, value);
-    setDraft(value);
-  };
-  return (
-    <form
-      className="space-y-2"
-      onSubmit={async (event) => {
-        event.preventDefault();
-        if (!draft.text.trim() || busy || sentIntroduction) return;
-        if (
-          await onSend(
-            introduction
-              ? { action: "introduction", target, text: draft.text }
-              : { action: "send", target, text: draft.text, key: draft.key },
-          )
-        )
-          change("");
-      }}
-    >
-      <label className="block text-sm">
-        <span className={introduction ? "sr-only" : undefined}>
-          {t(introduction ? "members.introduction" : "members.message")}
-        </span>
-        <textarea
-          className={`${introduction ? "block p-3" : "mt-1 p-2"} min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 text-sm disabled:resize-none disabled:cursor-not-allowed disabled:opacity-60`}
-          aria-describedby={
-            introduction && !sentIntroduction ? `${id}-hint` : undefined
-          }
-          maxLength={maximum}
-          value={text}
-          onChange={(event) => change(event.target.value)}
-          placeholder={
-            introduction ? t("members.introductionPlaceholder") : undefined
-          }
-          disabled={busy || Boolean(sentIntroduction)}
-        />
-      </label>
-      {introduction && !sentIntroduction && (
-        <p id={`${id}-hint`} className="text-xs text-neutral-400">
-          {t("members.introductionExplanation")}
-        </p>
-      )}
-      {sentIntroduction ? (
-        <p
-          role="status"
-          className="ml-auto text-right text-sm text-neutral-400"
-        >
-          {t("members.introductionSent", {
-            name: sentIntroduction.nickname,
-          })}
-        </p>
-      ) : (
-        <Button
-          type="submit"
-          variant="primary"
-          loading={busy}
-          disabled={!draft.text.trim()}
-          aria-label={introduction ? t("members.sendIntroduction") : undefined}
-        >
-          {t("members.send")}
-        </Button>
-      )}
-    </form>
-  );
-}
-
-function MemberInlineComposer({
-  target,
-  introduction = false,
-  sentIntroduction,
-  drafts,
-  busy,
-  onSend,
-}: MemberComposerProps) {
-  const { t } = useTranslation();
-  const id = useId();
-  const draftId = `${target}:${introduction ? "intro" : "message"}`;
-  const [initial] = useState<Draft>(() =>
-    sentIntroduction
-      ? { text: sentIntroduction.text, key: crypto.randomUUID() }
-      : (drafts.get(draftId) ?? { text: "", key: crypto.randomUUID() }),
-  );
-  const editor = useRef<Editor | null>(null);
-  const restored = useRef<Editor | null>(null);
-  const base = useComposer(
-    undefined,
-    undefined,
-    introduction ? MEMBER_INTRODUCTION_LIMIT : MEMBER_MESSAGE_LIMIT,
-  );
-  const baseAttach = base.attach;
-  const attach = useCallback(
-    (next: Editor | null) => {
-      editor.current = next;
-      baseAttach(next);
-      if (!next || restored.current === next) return;
-      restored.current = next;
-      const lines = initial.text.split("\n");
-      next.commands.setContent(
-        initial.document ?? {
-          type: "doc",
-          content: [
-            {
-              type: "paragraph",
-              content: lines.flatMap((line, index) => [
-                ...(index ? [{ type: "hardBreak" }] : []),
-                ...(line ? [{ type: "text", text: line }] : []),
-              ]),
-            },
-          ],
-        },
-      );
-    },
-    [baseAttach, initial],
-  );
-  const composer = {
-    ...base,
-    attach,
-    setText: (text: string, message = text) => {
-      base.setText(text, message);
-      if (!sentIntroduction) {
-        const previous = drafts.get(draftId);
-        drafts.set(draftId, {
-          text: message,
-          key: previous?.text === message ? previous.key : crypto.randomUUID(),
-          document: editor.current?.getJSON(),
-        });
-      }
-    },
-  };
-  return (
-    <ComposerBar
-      composer={composer}
-      id={`member-message-${id}`}
-      label={t(introduction ? "members.introduction" : "members.message")}
-      descriptionId={
-        introduction && !sentIntroduction ? `${id}-hint` : undefined
-      }
-      sendLabel={introduction ? t("members.sendIntroduction") : undefined}
-      placeholder={t(
-        introduction
-          ? "members.introductionPlaceholder"
-          : "room.messagePlaceholder",
-      )}
-      disabled={busy || Boolean(sentIntroduction)}
-      actions={sentIntroduction ? <></> : undefined}
-      above={
-        sentIntroduction ? (
-          <p role="status" className="text-sm text-neutral-400">
-            {t("members.introductionSent", { name: sentIntroduction.nickname })}
-          </p>
-        ) : introduction ? (
-          <p id={`${id}-hint`} className="text-xs text-neutral-400">
-            {t("members.introductionExplanation")}
-          </p>
-        ) : undefined
-      }
-      onSubmit={async (event) => {
-        event.preventDefault();
-        const text = composer.message;
-        if (!text || busy || sentIntroduction) return;
-        const key = drafts.get(draftId)?.key ?? initial.key;
-        if (
-          await onSend(
-            introduction
-              ? { action: "introduction", target, text }
-              : { action: "send", target, text, key },
-          )
-        ) {
-          drafts.delete(draftId);
-          base.clear();
-        }
-      }}
-    />
   );
 }
 

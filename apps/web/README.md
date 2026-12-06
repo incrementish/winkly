@@ -16,6 +16,8 @@ Small person, thread and member action menus share `ActionMenu` and `ActionMenuI
 
 `MemberFeatures` owns member connection context, navigation, unread refreshes and session draft lifetime. `MemberOverlay` renders member profiles, inbox and conversations; the shared context/types live in `memberFeaturesContext` so these modules do not import each other.
 
+`MemberComposer` keeps textarea and rich-editor presentation separate, while `useMemberDraft` and `memberDrafts` share draft identity, retry keys and submission handling. Both surfaces use the same per-target draft; failed sends preserve it, and successful sends clear only that draft.
+
 **Reporting and blocked people.** Both room and private-message report dialogs accept an optional explanation (up to 1,000 characters); the server automatically captures the selected message rather than trusting client-supplied evidence. Reporting an inbox message saves the evidence and blocks its sender in one transaction, removes the request/conversation, returns to Inbox and confirms the result. **Account menu → Blocked people** lists the member's own blocks, supports unblocking, and shows their latest private-report reason, explanation and date while that report is retained (30 days). Expiring the report details does not lift the block. Public-room reports keep their existing hide threshold and retention; their explanations are moderation-only and do not automatically block the sender.
 
 Member conversations use the room composer, including emoji and supported GIF and YouTube attachments. Viewing these attachments contacts the corresponding third-party services, as in room chat.
