@@ -6,12 +6,13 @@ import { useMemberDraft } from "../chat/useMemberDraft";
 import type { MemberComposerProps } from "../memberDrafts";
 import { Button } from "./Button";
 import { ComposerBar } from "./ComposerBar";
+import { Textarea } from "./Field";
 
 export function MemberComposer(props: MemberComposerProps) {
   const { introduction = false, sentIntroduction, busy } = props;
   const { t } = useTranslation();
   const id = useId();
-  const { text, maximum, change, submit } = useMemberDraft(props);
+  const { text, maximum, change, submit } = useMemberDraft(props, "profile");
   return (
     <form
       className="space-y-2"
@@ -24,8 +25,8 @@ export function MemberComposer(props: MemberComposerProps) {
         <span className={introduction ? "sr-only" : undefined}>
           {t(introduction ? "members.introduction" : "members.message")}
         </span>
-        <textarea
-          className={`${introduction ? "block p-3" : "mt-1 p-2"} min-h-24 w-full rounded border border-neutral-700 bg-neutral-900 text-sm disabled:resize-none disabled:cursor-not-allowed disabled:opacity-60`}
+        <Textarea
+          className={`${introduction ? "block p-3" : "mt-1 p-2"} min-h-24 disabled:resize-none disabled:cursor-not-allowed disabled:opacity-60`}
           aria-describedby={
             introduction && !sentIntroduction ? `${id}-hint` : undefined
           }
@@ -71,7 +72,7 @@ export function MemberInlineComposer(props: MemberComposerProps) {
   const { introduction = false, sentIntroduction, busy } = props;
   const { t } = useTranslation();
   const id = useId();
-  const { initial, maximum, change, submit } = useMemberDraft(props);
+  const { initial, maximum, change, submit } = useMemberDraft(props, "inline");
   const editor = useRef<Editor | null>(null);
   const restored = useRef<Editor | null>(null);
   const base = useComposer(undefined, undefined, maximum);

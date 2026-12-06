@@ -4,6 +4,7 @@ import {
   sendMemberDraft,
   updateMemberDraft,
   type MemberDraft,
+  type MemberComposerSurface,
 } from "./memberDrafts";
 
 describe("member drafts", () => {
@@ -21,13 +22,22 @@ describe("member drafts", () => {
     expect(drafts.get(id)).toEqual(changed);
   });
 
-  it.each([false, true])(
-    "retains failed drafts and clears only a successful target (introduction: %s)",
-    async (introduction) => {
+  it.each([
+    { introduction: false, surface: "profile" },
+    { introduction: true, surface: "profile" },
+    { introduction: false, surface: "inline" },
+    { introduction: true, surface: "inline" },
+  ] satisfies { introduction: boolean; surface: MemberComposerSurface }[])(
+    "retains failed drafts and clears only the successful composer ($surface, introduction: $introduction)",
+    async ({ introduction, surface }) => {
       const drafts = new Map<string, MemberDraft>();
-      const id = memberDraftId("member-a", introduction);
+      const id = memberDraftId("member-a", introduction, surface);
       const draft = updateMemberDraft(drafts, id, "hello");
-      const otherId = memberDraftId("member-b", introduction);
+      const otherId = memberDraftId(
+        "member-a",
+        introduction,
+        surface === "profile" ? "inline" : "profile",
+      );
       const other = updateMemberDraft(drafts, otherId, "other message");
       const onSend = vi
         .fn()
@@ -41,9 +51,13 @@ describe("member drafts", () => {
         onSend,
       };
 
-      expect(await sendMemberDraft(props, draft.text, "fallback")).toBe(false);
+      expect(
+        await sendMemberDraft(props, draft.text, "fallback", surface),
+      ).toBe(false);
       expect(drafts.get(id)).toEqual(draft);
-      expect(await sendMemberDraft(props, draft.text, "fallback")).toBe(true);
+      expect(
+        await sendMemberDraft(props, draft.text, "fallback", surface),
+      ).toBe(true);
       expect(onSend.mock.calls[1][0]).toEqual(
         introduction
           ? { action: "introduction", target: "member-a", text: "hello" }

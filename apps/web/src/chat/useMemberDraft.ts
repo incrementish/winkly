@@ -9,12 +9,16 @@ import {
   sendMemberDraft,
   updateMemberDraft,
   type MemberComposerProps,
+  type MemberComposerSurface,
   type MemberDraft,
 } from "../memberDrafts";
 
-export function useMemberDraft(props: MemberComposerProps) {
+export function useMemberDraft(
+  props: MemberComposerProps,
+  surface: MemberComposerSurface,
+) {
   const { target, introduction = false, sentIntroduction, drafts } = props;
-  const id = memberDraftId(target, introduction);
+  const id = memberDraftId(target, introduction, surface);
   const [initial] = useState<MemberDraft>(() =>
     sentIntroduction
       ? { text: sentIntroduction.text, key: crypto.randomUUID() }
@@ -31,7 +35,7 @@ export function useMemberDraft(props: MemberComposerProps) {
         setDraft(updateMemberDraft(drafts, id, text, document));
     },
     submit: async (text = draft.text) => {
-      const success = await sendMemberDraft(props, text, draft.key);
+      const success = await sendMemberDraft(props, text, draft.key, surface);
       if (success) setDraft({ text: "", key: crypto.randomUUID() });
       return success;
     },

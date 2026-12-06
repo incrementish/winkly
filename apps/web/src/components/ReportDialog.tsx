@@ -1,6 +1,6 @@
 import { Label, Radio, RadioGroup } from "@headlessui/react";
 import { TriangleAlert, X } from "lucide-react";
-import { useState, type ReactNode, type SubmitEvent } from "react";
+import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -11,6 +11,7 @@ import {
 import { useRetryCountdown } from "../chat/useRetryCountdown";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
+import { TextareaField } from "./Field";
 import { Modal } from "./Modal";
 import { REPORT_NOTE_LIMIT } from "../../../../shared/reportDetails.mjs";
 
@@ -34,6 +35,7 @@ export function ReportDialog({
   submitLabel?: string;
 }) {
   const { t } = useTranslation();
+  const noteId = useId();
   const [reason, setReason] = useState<ReportReason>("other");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -81,18 +83,18 @@ export function ReportDialog({
               </Radio>
             ))}
           </RadioGroup>
-          <label className="block text-sm">
-            {t("report.noteLabel")}
-            <textarea
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              maxLength={REPORT_NOTE_LIMIT}
-              rows={3}
-              disabled={busy}
-              placeholder={t("report.notePlaceholder")}
-              className="mt-1 w-full resize-y rounded border border-neutral-700 bg-neutral-900 p-2"
-            />
-          </label>
+          <TextareaField
+            id={noteId}
+            label={t("report.noteLabel")}
+            labelClassName="block text-sm"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            maxLength={REPORT_NOTE_LIMIT}
+            rows={3}
+            disabled={busy}
+            placeholder={t("report.notePlaceholder")}
+            className="resize-y p-2"
+          />
           {!preview && (
             <p className="text-xs text-neutral-400">
               {t("report.evidenceIncluded")}

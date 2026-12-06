@@ -19,7 +19,13 @@ import {
   UserX,
   UsersRound,
 } from "lucide-react";
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useId,
+  useState,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Room } from "../api";
@@ -27,6 +33,7 @@ import type { CrowdState, QueueTestSettings } from "../chat/types";
 import { MENU_ITEM } from "./dropdown";
 import { AdminToolsPanel } from "./AdminToolsPanel";
 import { Button } from "./Button";
+import { SelectField } from "./Field";
 import { useMemberFeatures } from "./MemberFeatures";
 import { MemberSimulationControls } from "./MemberSimulationControls";
 import {
@@ -430,6 +437,7 @@ export function AdminMenu({
   }, [crowd?.role, memberSimulation]);
   const [amount, setAmount] = useState(String(DEFAULT_AMOUNT));
   const [role, setRole] = useState<"guest" | "member">(crowd?.role ?? "guest");
+  const roleId = useId();
   const [submitted, setSubmitted] = useState(false);
   const [typingCounts, setTypingCounts] = useState({ room: "3", direct: "1" });
   const [advancing, setAdvancing] = useState(false);
@@ -471,25 +479,25 @@ export function AdminMenu({
             {t("admin.members.actAsModerator")}
           </label>
           <AdminGroup>
-            <label className="block space-y-1 text-xs text-neutral-400">
-              <span>{t("admin.crowd.accountType")}</span>
-              <select
-                role="combobox"
-                value={role}
-                className="control-field w-full text-sm"
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (next === "guest" || next === "member") setRole(next);
-                }}
-              >
-                <option role="option" value="guest">
-                  {t("admin.crowd.guests")}
-                </option>
-                <option role="option" value="member">
-                  {t("admin.crowd.members")}
-                </option>
-              </select>
-            </label>
+            <SelectField
+              id={roleId}
+              label={t("admin.crowd.accountType")}
+              labelClassName="block text-xs text-neutral-400"
+              role="combobox"
+              value={role}
+              className="text-sm"
+              onChange={(event) => {
+                const next = event.target.value;
+                if (next === "guest" || next === "member") setRole(next);
+              }}
+            >
+              <option role="option" value="guest">
+                {t("admin.crowd.guests")}
+              </option>
+              <option role="option" value="member">
+                {t("admin.crowd.members")}
+              </option>
+            </SelectField>
             <p className="text-xs text-neutral-400">
               {t("admin.crowd.accountTypeHint")}
             </p>

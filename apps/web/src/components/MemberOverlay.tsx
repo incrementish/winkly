@@ -1,5 +1,5 @@
 import { Ban, MapPin, Pencil, Star, UserCheck } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type MemberCommand,
@@ -22,6 +22,7 @@ import {
   ChatHeader,
 } from "./ChatHeader";
 import { ErrorAlert } from "./ErrorAlert";
+import { TextareaField } from "./Field";
 import { GifImage } from "./GifImage";
 import { MemberComposer, MemberInlineComposer } from "./MemberComposer";
 import { MessageEntry } from "./MessageEntry";
@@ -1033,6 +1034,7 @@ function ProfileEditor({
   onChange?: () => void;
 }) {
   const { t } = useTranslation();
+  const bioId = useId();
   const [bio, setBio] = useState(profile.bio);
   const [interests, setInterests] = useState(profile.interests);
   const [languages, setLanguages] = useState(profile.languages);
@@ -1051,19 +1053,18 @@ function ProfileEditor({
         });
       }}
     >
-      <label className="block text-sm">
-        {t("members.bio")}
-        <textarea
-          className="mt-1 w-full rounded border border-neutral-700 bg-neutral-900 p-2"
-          disabled={busy}
-          maxLength={500}
-          value={bio}
-          onChange={(event) => {
-            setBio(event.target.value);
-            onChange?.();
-          }}
-        />
-      </label>
+      <TextareaField
+        id={bioId}
+        label={t("members.bio")}
+        labelClassName="block text-sm"
+        disabled={busy}
+        maxLength={500}
+        value={bio}
+        onChange={(event) => {
+          setBio(event.target.value);
+          onChange?.();
+        }}
+      />
       <p className="text-xs text-neutral-400">{bio.length}/500</p>
       <ProfileListField
         field="interests"

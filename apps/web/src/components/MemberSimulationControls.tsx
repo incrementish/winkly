@@ -11,6 +11,7 @@ import {
 } from "../memberSimulation";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
+import { SelectField } from "./Field";
 
 export function MemberSimulationControls({
   simulation,
@@ -79,52 +80,50 @@ export function MemberSimulationControls({
           }
         }}
       >
-        <label className="block space-y-1 text-sm">
-          <span>{t("admin.members.person")}</span>
-          <select
-            role="combobox"
-            className="control-field w-full"
-            value={selected}
-            disabled={!people.length}
-            onChange={(event) => {
-              setPeer(event.target.value);
-              setTyped(null);
-              setError(null);
-            }}
-          >
-            {people.map((person) => (
-              <option role="option" key={person.id} value={person.id}>
-                {person.nickname}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span>{t("admin.members.scenario")}</span>
-          <select
-            role="combobox"
-            className="control-field w-full"
-            value={action}
-            onChange={(event) => {
-              const next = MEMBER_SCENARIOS.find(
-                (value) => value === event.target.value,
-              );
-              if (!next) {
-                setError("invalid_request");
-                return;
-              }
-              setScenario(next);
-              setTyped(null);
-              setError(null);
-            }}
-          >
-            {MEMBER_SCENARIOS.map((value) => (
-              <option role="option" key={value} value={value}>
-                {t(`admin.members.scenarios.${value}`)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SelectField
+          id={`${titleId}-person`}
+          label={t("admin.members.person")}
+          labelClassName="block text-sm"
+          role="combobox"
+          value={selected}
+          disabled={!people.length}
+          onChange={(event) => {
+            setPeer(event.target.value);
+            setTyped(null);
+            setError(null);
+          }}
+        >
+          {people.map((person) => (
+            <option role="option" key={person.id} value={person.id}>
+              {person.nickname}
+            </option>
+          ))}
+        </SelectField>
+        <SelectField
+          id={`${titleId}-scenario`}
+          label={t("admin.members.scenario")}
+          labelClassName="block text-sm"
+          role="combobox"
+          value={action}
+          onChange={(event) => {
+            const next = MEMBER_SCENARIOS.find(
+              (value) => value === event.target.value,
+            );
+            if (!next) {
+              setError("invalid_request");
+              return;
+            }
+            setScenario(next);
+            setTyped(null);
+            setError(null);
+          }}
+        >
+          {MEMBER_SCENARIOS.map((value) => (
+            <option role="option" key={value} value={value}>
+              {t(`admin.members.scenarios.${value}`)}
+            </option>
+          ))}
+        </SelectField>
         {textScenario && (
           <>
             <label className="block space-y-1 text-sm">

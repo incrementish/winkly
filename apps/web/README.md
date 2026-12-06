@@ -12,11 +12,13 @@ The end-user chat client: public rooms, private messages, guest entry, member/st
 
 Shared UI primitives live in `src/components`: use `Button`/`ButtonLink` for ordinary actions and links styled as actions, including `MenuButton as={Button}` for matching menu triggers. Composer controls keep their specialised grouped styling.
 
+`Field`, `SelectField` and `TextareaField` share label, required marker, hint/error and accessible-description wiring. `Textarea` supplies the same control styling where a specialised composer owns its label and hints. Searchable comboboxes and rich editors remain specialised controls.
+
 Small person, thread and member action menus share `ActionMenu` and `ActionMenuItem` for anchoring, viewport limits, menu rows and return focus. Feature components still decide which actions are available. Header menus, comboboxes and composer pickers retain their distinct interaction models.
 
 `MemberFeatures` owns member connection context, navigation, unread refreshes and session draft lifetime. `MemberOverlay` renders member profiles, inbox and conversations; the shared context/types live in `memberFeaturesContext` so these modules do not import each other.
 
-`MemberComposer` keeps textarea and rich-editor presentation separate, while `useMemberDraft` and `memberDrafts` share draft identity, retry keys and submission handling. Both surfaces use the same per-target draft; failed sends preserve it, and successful sends clear only that draft.
+`MemberComposer` keeps textarea and rich-editor presentation separate, while `useMemberDraft` and `memberDrafts` share persistence, retry keys and submission handling. Profile and inline composers retain separate per-target draft slots because both can be mounted at once; failed sends preserve the draft, and successful sends clear only that composer's draft.
 
 **Reporting and blocked people.** Both room and private-message report dialogs accept an optional explanation (up to 1,000 characters); the server automatically captures the selected message rather than trusting client-supplied evidence. Reporting an inbox message saves the evidence and blocks its sender in one transaction, removes the request/conversation, returns to Inbox and confirms the result. **Account menu → Blocked people** lists the member's own blocks, supports unblocking, and shows their latest private-report reason, explanation and date while that report is retained (30 days). Expiring the report details does not lift the block. Public-room reports keep their existing hide threshold and retention; their explanations are moderation-only and do not automatically block the sender.
 

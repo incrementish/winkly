@@ -1,7 +1,7 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import clsx from "clsx";
 import { Eye, EyeOff } from "lucide-react";
-import { useState, type ComponentProps } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 const input = cva("control-field aria-invalid:border-red-500", {
@@ -9,17 +9,72 @@ const input = cva("control-field aria-invalid:border-red-500", {
   defaultVariants: { width: "full" },
 });
 
+interface FieldMetadata {
+  id: string;
+  label: string;
+  hint?: string;
+  error?: string;
+  invalid?: boolean;
+  required?: boolean;
+  labelClassName?: string;
+}
+
 type FieldProps = Omit<ComponentProps<"input">, "id" | "className"> &
-  VariantProps<typeof input> & {
-    id: string;
-    label: string;
-    // Under the box; red once `invalid`, and what the box is described by.
-    hint?: string;
-    error?: string;
-    invalid?: boolean;
-    // Marked with a red star after the label; the star is drawn by CSS so it is not part of the label's text.
-    required?: boolean;
+  VariantProps<typeof input> &
+  FieldMetadata;
+
+function fieldAttributes(
+  { id, hint, error, invalid, required }: FieldMetadata,
+  describedBy?: string,
+) {
+  return {
+    id,
+    "aria-required": required,
+    "aria-invalid": Boolean(error) || invalid,
+    "aria-describedby":
+      [describedBy, hint || error ? `${id}-hint` : undefined]
+        .filter(Boolean)
+        .join(" ") || undefined,
   };
+}
+
+function FieldLayout({
+  id,
+  label,
+  hint,
+  error,
+  invalid,
+  required,
+  labelClassName = "block text-sm font-medium",
+  children,
+}: FieldMetadata & { children: ReactNode }) {
+  return (
+    <div className="space-y-1">
+      <label
+        htmlFor={id}
+        className={clsx(
+          labelClassName,
+          required && "after:ml-1 after:text-red-400 after:content-['*']",
+        )}
+      >
+        {label}
+      </label>
+      {children}
+      {(hint || error) && (
+        <p
+          id={`${id}-hint`}
+          role={error ? "alert" : undefined}
+          className={clsx(
+            "text-xs",
+            invalid || error ? "text-red-300" : "text-neutral-500",
+          )}
+        >
+          {error || hint}
+        </p>
+      )}
+    </div>
+  );
+}
 
 // A text box with its label, and a hint under it.
 export function Field({
@@ -29,6 +84,7 @@ export function Field({
   error,
   invalid,
   required,
+  labelClassName,
   width,
   children,
   ...props
@@ -40,33 +96,26 @@ export function Field({
   const revealLabel = t(
     revealed ? "nickname.hidePassword" : "nickname.showPassword",
   );
-  const hintId = hint || error ? `${id}-hint` : undefined;
+  const metadata = {
+    id,
+    label,
+    hint,
+    error,
+    invalid,
+    required,
+    labelClassName,
+  };
   const control = (
     <input
       {...props}
       type={password && revealed ? "text" : props.type}
-      id={id}
-      aria-required={required}
-      aria-invalid={Boolean(error) || invalid}
-      aria-describedby={
-        [props["aria-describedby"], hintId].filter(Boolean).join(" ") ||
-        undefined
-      }
+      {...fieldAttributes(metadata, props["aria-describedby"])}
       className={clsx(input({ width }), password && "pr-12")}
     />
   );
 
   return (
-    <div className="space-y-1">
-      <label
-        htmlFor={id}
-        className={clsx(
-          "block text-sm font-medium",
-          required && "after:ml-1 after:text-red-400 after:content-['*']",
-        )}
-      >
-        {label}
-      </label>
+    <FieldLayout {...metadata}>
       {password ? (
         <div className="relative">
           {control}
@@ -88,18 +137,87 @@ export function Field({
         control
       )}
       {children}
-      {(hint || error) && (
-        <p
-          id={hintId}
-          role={error ? "alert" : undefined}
-          className={clsx(
-            "text-xs",
-            invalid || error ? "text-red-300" : "text-neutral-500",
-          )}
-        >
-          {error || hint}
-        </p>
+    </FieldLayout>
+  );
+}
+
+export function SelectField({
+  id,
+  label,
+  hint,
+  error,
+  invalid,
+  required,
+  labelClassName,
+  className,
+  children,
+  ...props
+}: Omit<ComponentProps<"select">, "id"> & FieldMetadata) {
+  const metadata = {
+    id,
+    label,
+    hint,
+    error,
+    invalid,
+    required,
+    labelClassName,
+  };
+  return (
+    <FieldLayout {...metadata}>
+      <select
+        {...props}
+        {...fieldAttributes(metadata, props["aria-describedby"])}
+        className={clsx(
+          "control-field w-full aria-invalid:border-red-500",
+          className,
+        )}
+      >
+        {children}
+      </select>
+    </FieldLayout>
+  );
+}
+
+export function Textarea({
+  className = "p-2",
+  ...props
+}: ComponentProps<"textarea">) {
+  return (
+    <textarea
+      {...props}
+      className={clsx(
+        "w-full rounded border border-neutral-700 bg-neutral-900 text-sm aria-invalid:border-red-500",
+        className,
       )}
-    </div>
+    />
+  );
+}
+
+export function TextareaField({
+  id,
+  label,
+  hint,
+  error,
+  invalid,
+  required,
+  labelClassName,
+  ...props
+}: Omit<ComponentProps<"textarea">, "id"> & FieldMetadata) {
+  const metadata = {
+    id,
+    label,
+    hint,
+    error,
+    invalid,
+    required,
+    labelClassName,
+  };
+  return (
+    <FieldLayout {...metadata}>
+      <Textarea
+        {...props}
+        {...fieldAttributes(metadata, props["aria-describedby"])}
+      />
+    </FieldLayout>
   );
 }
