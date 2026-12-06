@@ -1,5 +1,4 @@
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import { Check, Copy, Ellipsis } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -12,8 +11,7 @@ import { Modal } from "./Modal";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { ThreadActions } from "./ThreadActions";
-import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
-import { ReturnFocus, useSharedRef } from "./ReturnFocus";
+import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 
 const IdentityContext = createContext(createIdentityDirectory([]));
 export const IdentityProvider = IdentityContext.Provider;
@@ -30,8 +28,6 @@ const IdentityActions = createContext<IdentityActionHandlers | null>(null);
 export const IdentityActionsProvider = IdentityActions.Provider;
 export const useIdentityActions = () => useContext(IdentityActions);
 
-const messageActionItem = `${MENU_ITEM} gap-2 px-3 py-2 wrap-anywhere`;
-
 export function MessagePersonActions({
   person,
   present,
@@ -42,7 +38,6 @@ export function MessagePersonActions({
   const { t } = useTranslation();
   const names = useIdentityNames();
   const actions = useIdentityActions();
-  const [button, setButton] = useSharedRef<HTMLButtonElement>();
 
   if (!actions || actions.selfGuestId === person.guestId) return null;
 
@@ -53,56 +48,36 @@ export function MessagePersonActions({
   const blocked = actions.blockedIds.includes(person.guestId);
 
   return (
-    <Menu>
-      <MenuButton
-        ref={setButton}
-        aria-label={t("person.actions", { name })}
-        title={t("person.actions", { name })}
-        tabIndex={-1}
-        className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
+    <ActionMenu
+      label={t("person.actions", { name })}
+      title={t("person.actions", { name })}
+      tabIndex={-1}
+      triggerClassName="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
+    >
+      <ActionMenuItem
+        disabled={!present}
+        onClick={() => actions.onMessage(person)}
+        className="wrap-anywhere"
       >
-        <Ellipsis aria-hidden="true" className="size-4" />
-      </MenuButton>
-      <MenuItems
-        modal={false}
-        anchor={{ to: "bottom end", gap: 3, padding: 8 }}
-        className={`z-50 w-48 max-w-[calc(100vw-1rem)] ${MENU_SURFACE}`}
+        {t("person.message", { name })}
+      </ActionMenuItem>
+      <ActionMenuItem
+        disabled={!present && !thread}
+        onClick={() => actions.onMessage(person)}
+        className="wrap-anywhere"
       >
-        <ReturnFocus to={button} />
-        <MenuItem disabled={!present}>
-          <button
-            type="button"
-            onClick={() => actions.onMessage(person)}
-            className={messageActionItem}
-          >
-            {t("person.message", { name })}
-          </button>
-        </MenuItem>
-        <MenuItem disabled={!present && !thread}>
-          <button
-            type="button"
-            onClick={() => actions.onMessage(person)}
-            className={messageActionItem}
-          >
-            {t("person.openChat")}
-          </button>
-        </MenuItem>
-        {person.role !== "moderator" && (
-          <MenuItem>
-            <button
-              type="button"
-              aria-label={t(blocked ? "dm.unblock" : "dm.block", { name })}
-              onClick={() =>
-                void actions.onSetBlocked(person.guestId, !blocked)
-              }
-              className={messageActionItem}
-            >
-              {t(blocked ? "dm.unblockAction" : "dm.blockAction")}
-            </button>
-          </MenuItem>
-        )}
-      </MenuItems>
-    </Menu>
+        {t("person.openChat")}
+      </ActionMenuItem>
+      {person.role !== "moderator" && (
+        <ActionMenuItem
+          aria-label={t(blocked ? "dm.unblock" : "dm.block", { name })}
+          onClick={() => void actions.onSetBlocked(person.guestId, !blocked)}
+          className="wrap-anywhere"
+        >
+          {t(blocked ? "dm.unblockAction" : "dm.blockAction")}
+        </ActionMenuItem>
+      )}
+    </ActionMenu>
   );
 }
 

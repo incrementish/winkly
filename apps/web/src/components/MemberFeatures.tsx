@@ -12,16 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import type { Editor, JSONContent } from "@tiptap/core";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
-import {
-  Ban,
-  Ellipsis,
-  Mail,
-  MapPin,
-  Pencil,
-  Star,
-  UserCheck,
-} from "lucide-react";
+import { Ban, Mail, MapPin, Pencil, Star, UserCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   MEMBER_INTRODUCTION_LIMIT,
@@ -48,8 +39,7 @@ import { Notice } from "./Notice";
 import { Modal } from "./Modal";
 import { ReportDialog } from "./ReportDialog";
 import { ProfileListField } from "./ProfileListField";
-import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
-import { ReturnFocus, useSharedRef } from "./ReturnFocus";
+import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import { Timestamp } from "./Timestamp";
 import { MessageEntry } from "./MessageEntry";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
@@ -490,8 +480,6 @@ function MemberOverlayContent({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
-  const [profileMenuButton, setProfileMenuButton] =
-    useSharedRef<HTMLButtonElement>();
   const returnTo = view.kind === "profile" ? view.returnTo : undefined;
   const [reply, setReply] = useState<MemberReply | null>(null);
   // Who the conversation is with, kept when an error clears the reply.
@@ -711,62 +699,40 @@ function MemberOverlayContent({
     </Button>
   );
   const profileActions = (profile: MemberProfile) => (
-    <Menu>
-      <MenuButton
-        ref={setProfileMenuButton}
-        aria-label={t("person.actions", { name: profile.nickname })}
-        className="grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-800 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-800"
+    <ActionMenu label={t("person.actions", { name: profile.nickname })}>
+      {profile.favoritable && (
+        <ActionMenuItem
+          disabled={busy}
+          onClick={() =>
+            void act({
+              action: profile.favorite ? "unfavorite" : "favorite",
+              target: profile.id,
+            })
+          }
+        >
+          <Star aria-hidden="true" className="size-4" />
+          {t(
+            profile.favorite ? "members.removeFavorite" : "members.addFavorite",
+          )}
+        </ActionMenuItem>
+      )}
+      <ActionMenuItem
+        disabled={busy}
+        onClick={() =>
+          void act({
+            action: profile.blocked ? "unblock" : "block",
+            target: profile.id,
+          })
+        }
       >
-        <Ellipsis aria-hidden="true" className="size-4" />
-      </MenuButton>
-      <MenuItems
-        modal={false}
-        anchor={{ to: "bottom end", gap: 3, padding: 8 }}
-        className={`z-50 w-48 max-w-[calc(100vw-1rem)] ${MENU_SURFACE}`}
-      >
-        <ReturnFocus to={profileMenuButton} />
-        {profile.favoritable && (
-          <MenuItem disabled={busy}>
-            <button
-              type="button"
-              onClick={() =>
-                void act({
-                  action: profile.favorite ? "unfavorite" : "favorite",
-                  target: profile.id,
-                })
-              }
-              className={`${MENU_ITEM} gap-2 px-3 py-2`}
-            >
-              <Star aria-hidden="true" className="size-4" />
-              {t(
-                profile.favorite
-                  ? "members.removeFavorite"
-                  : "members.addFavorite",
-              )}
-            </button>
-          </MenuItem>
+        {profile.blocked ? (
+          <UserCheck aria-hidden="true" className="size-4" />
+        ) : (
+          <Ban aria-hidden="true" className="size-4" />
         )}
-        <MenuItem disabled={busy}>
-          <button
-            type="button"
-            onClick={() =>
-              void act({
-                action: profile.blocked ? "unblock" : "block",
-                target: profile.id,
-              })
-            }
-            className={`${MENU_ITEM} gap-2 px-3 py-2`}
-          >
-            {profile.blocked ? (
-              <UserCheck aria-hidden="true" className="size-4" />
-            ) : (
-              <Ban aria-hidden="true" className="size-4" />
-            )}
-            {t(profile.blocked ? "members.unblock" : "members.block")}
-          </button>
-        </MenuItem>
-      </MenuItems>
-    </Menu>
+        {t(profile.blocked ? "members.unblock" : "members.block")}
+      </ActionMenuItem>
+    </ActionMenu>
   );
   const messageContent = (message: MemberMessage) => {
     const bubble = `${messagePresentation({ mine: message.own, moderator: false, direct: false }).bubble} ${message.own ? "rounded-br-sm" : "rounded-bl-sm"}`;
