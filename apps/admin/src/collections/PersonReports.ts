@@ -6,22 +6,17 @@ export const PersonReports: CollectionConfig = {
   admin: {
     useAsTitle: 'nickname',
     defaultColumns: ['status', 'nickname', 'reason', 'createdAt'],
-    description: 'Reports about people without message evidence. Retained for 30 days.',
+    description: 'Reports about people without message evidence. Retained until withdrawn.',
   },
   access: {
-    read: ({ req }) =>
-      req.user?.role === 'service'
-        ? true
-        : req.user?.role === 'super-admin'
-          ? { expiresAt: { greater_than: new Date().toISOString() } }
-          : false,
+    read: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
     create: ({ req }) => req.user?.role === 'service',
     update: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
     delete: ({ req }) => req.user?.role === 'service',
   },
   fields: [
     { name: 'key', type: 'text', required: true, unique: true, admin: { readOnly: true } },
-    { name: 'reporter', type: 'text', required: true, admin: { readOnly: true } },
+    { name: 'reporter', type: 'text', required: true, index: true, admin: { readOnly: true } },
     { name: 'target', type: 'text', required: true, admin: { readOnly: true } },
     { name: 'targetMember', type: 'number', admin: { readOnly: true } },
     { name: 'nickname', type: 'text', required: true, admin: { readOnly: true } },
@@ -40,6 +35,6 @@ export const PersonReports: CollectionConfig = {
       defaultValue: 'open',
       options: ['open', 'dismissed', 'actioned'],
     },
-    { name: 'expiresAt', type: 'date', required: true, index: true, admin: { readOnly: true } },
+    { name: 'expiresAt', type: 'date', index: true, admin: { readOnly: true, hidden: true } },
   ],
 }

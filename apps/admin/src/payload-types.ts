@@ -268,7 +268,7 @@ export interface Report {
   createdAt: string;
 }
 /**
- * Reports about people without message evidence. Retained for 30 days.
+ * Reports about people without message evidence. Retained until withdrawn.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "person-reports".
@@ -283,7 +283,7 @@ export interface PersonReport {
   reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
   note?: string | null;
   status: 'open' | 'dismissed' | 'actioned';
-  expiresAt: string;
+  expiresAt?: string | null;
   updatedAt: string;
   createdAt: string;
 }

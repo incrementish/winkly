@@ -7,10 +7,15 @@ import type {
 import type { MemberRequest } from "../memberApi";
 
 type Chat = Extract<MemberReply, { kind: "private-chats" }>["chats"][number];
+type PersonReport = Extract<
+  MemberReply,
+  { kind: "person-reports" }
+>["reports"][number];
 type Lists = {
   "private-chats": Chat[];
   favorites: MemberProfile[];
   blocked: MemberProfile[];
+  "person-reports": PersonReport[];
 };
 type Kind = keyof Lists;
 
@@ -48,7 +53,7 @@ function usePagedList<K extends Kind>(
       if (busy || document.visibilityState === "hidden") return;
       busy = true;
       try {
-        const values: (Chat | MemberProfile)[] = [];
+        const values: (Chat | MemberProfile | PersonReport)[] = [];
         let page = 1;
         let more = true;
         while (more) {
@@ -62,6 +67,11 @@ function usePagedList<K extends Kind>(
             values.push(...result.people);
           else if (result.kind === "blocked" && kind === "blocked")
             values.push(...result.people.map((person) => person.profile));
+          else if (
+            result.kind === "person-reports" &&
+            kind === "person-reports"
+          )
+            values.push(...result.reports);
           else throw new Error("unavailable");
           more = result.nextPage;
           page += 1;
@@ -112,6 +122,8 @@ export function useSidebarPeople(
   revision: number,
   chatsRevision: number,
   favoritesRevision: number,
+  staffReportRequest?: MemberRequest,
+  staffReportRevision = 0,
 ) {
   const chats = usePagedList(
     favoritesOnly ? undefined : request,
@@ -128,5 +140,15 @@ export function useSidebarPeople(
     "blocked",
     `${revision}:${chatsRevision}`,
   );
-  return { chats, favorites, blocked };
+  const reports = usePagedList(
+    request,
+    "person-reports",
+    `${revision}:${chatsRevision}:${staffReportRevision}`,
+  );
+  const staffReports = usePagedList(
+    staffReportRequest,
+    "person-reports",
+    `${staffReportRevision}`,
+  );
+  return { chats, favorites, blocked, reports, staffReports };
 }

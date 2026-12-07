@@ -83,6 +83,13 @@ export function stubRooms(
             nextPage: false,
             now: Date.now(),
           });
+        if (command.action === "person-reports")
+          return Response.json({
+            kind: "person-reports",
+            reports: [],
+            nextPage: false,
+            now: Date.now(),
+          });
       }
       throw new Error(`Unexpected mocked request: ${request.method} ${path}`);
     },

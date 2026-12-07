@@ -23,6 +23,7 @@ export function sidebarPeople({
   chats,
   favorites,
   blocked,
+  reports = [],
   blockedPeople = [],
   simulationPerson,
 }: {
@@ -31,6 +32,7 @@ export function sidebarPeople({
   chats: Chat[];
   favorites: MemberProfile[];
   blocked: MemberProfile[];
+  reports?: { target: string; nickname: string }[];
   blockedPeople?: Partner[];
   simulationPerson?: (target: string) => Member | undefined;
 }): SidebarPerson[] {
@@ -80,5 +82,18 @@ export function sidebarPeople({
   for (const chat of chats) fromProfile(chat.profile).chat = chat;
   for (const profile of favorites) fromProfile(profile).favorite = true;
   for (const profile of blocked) fromProfile(profile).blocked = true;
+  for (const report of reports) {
+    const simulated = simulationPerson?.(report.target);
+    get(
+      simulated
+        ? roomPerson(simulated)
+        : {
+            guestId: report.target,
+            nickname: report.nickname,
+            role: report.target.startsWith("m-") ? "member" : "guest",
+            avatar: PLAIN_AVATAR,
+          },
+    );
+  }
   return [...rows.values()];
 }

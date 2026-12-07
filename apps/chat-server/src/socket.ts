@@ -63,6 +63,7 @@ import {
 import { isReactionEmoji } from "./reactions.js";
 import {
   fetchUser,
+  hasPersonReport,
   REPORT_REASONS,
   type ReportReason,
 } from "./payloadClient.js";
@@ -935,6 +936,22 @@ export function createSocketServer(
 
   io.on("connection", (socket) => {
     const data = socket.data as SocketData;
+    const reportBlockError = async (target: string) => {
+      if (target.startsWith("fake-")) return undefined;
+      try {
+        if (await hasPersonReport(data.guestId, target))
+          return "person_report_active";
+        if (await hasPersonReport(target, data.guestId))
+          return "blocked_by_recipient";
+      } catch (error) {
+        log.error(
+          "Failed to check person reports for direct interaction",
+          error,
+        );
+        return "unavailable";
+      }
+      return undefined;
+    };
     void Promise.resolve(socket.join(guestKey(data.guestId)))
       .then(() => emitDirectPresence(data.guestId))
       .catch((error) => {
@@ -1178,6 +1195,8 @@ export function createSocketServer(
       if (toGuestId) {
         if (data.blockedGuestIds.includes(toGuestId))
           return reply({ ok: false, error: "recipient_blocked" });
+        const reportError = await reportBlockError(toGuestId);
+        if (reportError) return reply({ ok: false, error: reportError });
         try {
           const recipient = await findGuest(toGuestId);
           if (!recipient) return reply({ ok: false, error: "user_not_found" });
@@ -1317,6 +1336,8 @@ export function createSocketServer(
       if (data.blockedGuestIds.includes(toGuestId)) {
         return reply({ ok: false, error: "recipient_blocked" });
       }
+      const reportError = await reportBlockError(toGuestId);
+      if (reportError) return reply({ ok: false, error: reportError });
 
       const refuse = (waitMs: number) =>
         reply({ ok: false, error: "rate_limited", retryAfterMs: waitMs });
@@ -1504,6 +1525,8 @@ export function createSocketServer(
       if (data.blockedGuestIds.includes(toGuestId)) {
         return reply({ ok: false, error: "recipient_blocked" });
       }
+      const reportError = await reportBlockError(toGuestId);
+      if (reportError) return reply({ ok: false, error: reportError });
 
       const now = Date.now();
       const reactionWait = reactionWaitMs(data, now);
@@ -1610,6 +1633,17 @@ export function createSocketServer(
     socket.on("dm:unblock", async (payload: unknown, ack?: Ack) => {
       const reply = ackOf(ack);
       const guestId = stringField(payload, "guestId");
+      if (!guestId || guestId.length > MAX_GUEST_ID_LENGTH)
+        return reply({ ok: false, error: "invalid_request" });
+      if (!guestId.startsWith("fake-")) {
+        try {
+          if (await hasPersonReport(data.guestId, guestId))
+            return reply({ ok: false, error: "person_report_active" });
+        } catch (error) {
+          log.error("Failed to check person reports before unblocking", error);
+          return reply({ ok: false, error: "unavailable" });
+        }
+      }
       const was = data.blockedGuestIds.includes(guestId);
 
       data.blockedGuestIds = data.blockedGuestIds.filter(

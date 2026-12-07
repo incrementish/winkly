@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { NotificationSoundPreferences } from "../../../shared/notificationPreferences.mjs";
+import { reportReasonSchema } from "../../../shared/reportDetails.mjs";
 
 import { ageFromBirthDate, parseAge } from "./age.js";
 import { parseAvatar, parsePicture, type Avatar } from "./avatars.js";
@@ -637,7 +638,6 @@ export interface PersonReportRecord {
   nickname: string;
   reason: ReportReason;
   note?: string;
-  expiresAt: string;
 }
 
 export async function savePersonReport(
@@ -665,6 +665,69 @@ export async function savePersonReport(
     const created = await find();
     if (!created || !matches(created)) throw error;
   }
+}
+
+export async function fetchPersonReports(reporter: string, page: number) {
+  const query = new URLSearchParams({
+    "where[reporter][equals]": reporter,
+    sort: "-createdAt",
+    limit: "25",
+    page: String(page),
+    depth: "0",
+  });
+  const result = await payloadFetch(
+    `/api/person-reports?${query}`,
+    z.object({
+      docs: z.array(
+        z.object({
+          target: z.string().min(1),
+          nickname: z.string().min(1),
+          reason: reportReasonSchema,
+          note: z.string().nullish(),
+          createdAt: z.iso.datetime(),
+        }),
+      ),
+      hasNextPage: z.boolean(),
+    }),
+  );
+  return {
+    reports: result.docs.map(
+      ({ target, nickname, reason, note, createdAt }) => ({
+        target,
+        nickname,
+        reason,
+        note: note ?? null,
+        reportedAt: createdAt,
+      }),
+    ),
+    nextPage: result.hasNextPage,
+  };
+}
+
+export async function hasPersonReport(reporter: string, target: string) {
+  const query = new URLSearchParams({
+    "where[reporter][equals]": reporter,
+    "where[target][equals]": target,
+    limit: "1",
+    depth: "0",
+  });
+  const result = await payloadFetch(
+    `/api/person-reports?${query}`,
+    z.object({ docs: z.array(z.object({ id: z.number() })) }),
+  );
+  return result.docs.length > 0;
+}
+
+export async function deletePersonReports(reporter: string, target: string) {
+  const query = new URLSearchParams({
+    "where[reporter][equals]": reporter,
+    "where[target][equals]": target,
+  });
+  const result = z
+    .object({ errors: z.array(z.unknown()) })
+    .parse(await payloadSend("DELETE", `/api/person-reports?${query}`));
+  if (result.errors.length)
+    throw new Error("Failed to withdraw person reports");
 }
 
 // Removes the reports made before the cutoff, with the messages they kept.

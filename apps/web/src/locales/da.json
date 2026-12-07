@@ -7,15 +7,22 @@
     "room": "I rummet",
     "chats": "Samtaler",
     "favorites": "Favoritter",
-    "blocked": "Blokerede",
+    "blocked": "Blokerede og anmeldte",
     "outsideRoom": "Ikke i dette rum",
     "reportPerson": "Anmeld person",
+    "reported": "Du har anmeldt denne person",
+    "reportDetails": "Dine anmeldelser af {name}",
+    "reportsExpired": "Disse anmeldelsesoplysninger er ikke længere tilgængelige.",
     "reportIntro": "Anmeld {name}? Personen bliver også blokeret.",
-    "reportDisclosure": "Din identitet, personens identitet, din begrundelse og eventuelle yderligere oplysninger deles med autoriserede moderatorer i 30 dage. Ingen beskeder medtages.",
+    "reportDisclosure": "Din identitet, personens identitet, din begrundelse og eventuelle yderligere oplysninger deles med autoriserede moderatorer, indtil du trækker anmeldelsen tilbage. Ingen beskeder medtages.",
+    "withdrawReport": "Træk anmeldelse tilbage",
+    "withdrawConfirmation": "Dette sletter dine anmeldelser af personen og fjerner blokeringen. Moderatorer kan ikke længere gennemgå dem.",
+    "confirmWithdrawal": "Træk tilbage og fjern blokering",
     "retry": {
       "chats": "Prøv at indlæse private samtaler igen",
       "favorites": "Prøv at indlæse favoritter igen",
-      "blocked": "Prøv at indlæse blokerede personer igen"
+      "blocked": "Prøv at indlæse blokerede personer igen",
+      "reports": "Prøv at indlæse dine anmeldelser igen"
     }
   },
   "members": {
@@ -779,6 +786,7 @@
     "member_inbox_required": "Brug indbakken til at skrive til et andet medlem.",
     "invalid_member_request": "Kontroller besked og profilfelter. Hver liste tillader 10 punkter på højst 40 tegn.",
     "invalid_member_target": "Dette medlem kan ikke vælges.",
+    "person_report_active": "Træk din anmeldelse tilbage, før du fjerner blokeringen eller skriver til personen.",
     "member_not_found": "Denne medlemsprofil er ikke længere tilgængelig.",
     "member_contact_unavailable": "Du kan ikke sende endnu en beskedanmodning eller besked uden tilladelse.",
     "member_introduction_limit": "Du kan sende tyve nye beskedanmodninger i timen. Prøv igen senere.",

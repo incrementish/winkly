@@ -44,6 +44,7 @@ const {
   claimMemberName,
   releaseMemberName,
   fetchUser,
+  hasPersonReport,
   updateUser,
   fetchStaffAccount,
   updateStaffProfile,
@@ -71,6 +72,7 @@ const {
   claimMemberName: vi.fn(),
   releaseMemberName: vi.fn(),
   fetchUser: vi.fn(),
+  hasPersonReport: vi.fn(),
   updateUser: vi.fn(),
   fetchStaffAccount: vi.fn(),
   updateStaffProfile: vi.fn(),
@@ -110,6 +112,7 @@ vi.mock("./members.js", async () => {
 vi.mock("./payloadClient.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./payloadClient.js")>()),
   fetchUser,
+  hasPersonReport,
   updateUser,
   fetchStaffAccount,
   updateStaffProfile,
@@ -342,6 +345,7 @@ beforeEach(() => {
   claimMemberName.mockReset().mockResolvedValue(true);
   releaseMemberName.mockReset().mockResolvedValue(undefined);
   fetchUser.mockReset().mockResolvedValue(undefined);
+  hasPersonReport.mockReset().mockResolvedValue(false);
   updateUser.mockReset().mockResolvedValue(undefined);
   fetchStaffAccount.mockReset().mockResolvedValue(undefined);
   updateStaffProfile.mockReset().mockResolvedValue(undefined);
@@ -3631,6 +3635,45 @@ describe("direct messages", () => {
     to: { guestId: string },
     action: "accept" | "decline" | "reopen" = "accept",
   ) => emit(from.socket, "dm:respond", { guestId: to.guestId, action });
+
+  it("prevents live messages and unblocking while a person report exists", async () => {
+    const alice = await inRoom({ nickname: "Alice" });
+    const bob = await inRoom({ nickname: "Bob" });
+    hasPersonReport.mockImplementation(
+      async (reporter: string, target: string) =>
+        reporter === alice.guestId && target === bob.guestId,
+    );
+    expect(await send(alice, bob)).toEqual({
+      ok: false,
+      error: "person_report_active",
+    });
+    expect(await send(bob, alice)).toEqual({
+      ok: false,
+      error: "blocked_by_recipient",
+    });
+    expect(
+      await emit(alice.socket, "chat:typing", {
+        active: true,
+        toGuestId: bob.guestId,
+      }),
+    ).toEqual({ ok: false, error: "person_report_active" });
+    expect(
+      await emit(bob.socket, "dm:react", {
+        toGuestId: alice.guestId,
+        messageId: "m1",
+        emoji: "👍",
+        on: true,
+      }),
+    ).toEqual({ ok: false, error: "blocked_by_recipient" });
+    expect(
+      await emit(alice.socket, "dm:unblock", { guestId: bob.guestId }),
+    ).toEqual({
+      ok: false,
+      error: "person_report_active",
+    });
+    expect(alice.received).toEqual([]);
+    expect(bob.received).toEqual([]);
+  });
 
   describe("partner presence", () => {
     it("watches online partners across rooms without exposing their room or private profile", async () => {

@@ -72,9 +72,11 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     reason: reportReasonSchema,
     note: reportNoteSchema.optional(),
   }),
+  z.object({ action: z.literal("withdraw-person-report"), target }),
   z.object({ action: z.literal("inbox"), page }),
   z.object({ action: z.literal("private-chats"), page }),
   z.object({ action: z.literal("blocked"), page }),
+  z.object({ action: z.literal("person-reports"), page }),
   z.object({ action: z.literal("favorites"), page }),
   z.object({ action: z.literal("unread") }),
   z.object({ action: z.literal("prune") }),
@@ -117,6 +119,20 @@ const message = z.object({
     .default([]),
 });
 export const memberReplySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("person-reports"),
+    reports: z.array(
+      z.object({
+        target: z.string().min(1),
+        nickname: z.string().min(1),
+        reason: reportReasonSchema,
+        note: z.string().nullable(),
+        reportedAt: z.string().datetime(),
+      }),
+    ),
+    nextPage: z.boolean(),
+    now: z.number(),
+  }),
   z.object({
     kind: z.literal("favorites"),
     people: z.array(memberProfileSchema),

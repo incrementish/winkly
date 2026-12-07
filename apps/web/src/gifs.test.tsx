@@ -71,6 +71,13 @@ function stubFetch() {
             nextPage: false,
             now: Date.now(),
           });
+        if (command.action === "person-reports")
+          return Response.json({
+            kind: "person-reports",
+            reports: [],
+            nextPage: false,
+            now: Date.now(),
+          });
       }
       if (input.includes("api.giphy.com")) {
         const url = new URL(input);
@@ -738,6 +745,13 @@ describe("GIFs", () => {
             return Response.json({
               kind: command.action,
               people: [],
+              nextPage: false,
+              now: Date.now(),
+            });
+          if (command.action === "person-reports")
+            return Response.json({
+              kind: "person-reports",
+              reports: [],
               nextPage: false,
               now: Date.now(),
             });

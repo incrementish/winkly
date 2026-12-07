@@ -1,11 +1,89 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import type { MemberCommand } from "../../../../shared/memberProtocol.mjs";
 import { createMemberSimulation } from "../memberSimulation";
 import { MemberFeaturesProvider } from "./MemberFeatures";
 import { RoomPanel } from "./RoomPanel";
 
 describe("unified people sidebar", () => {
+  it("shows staff their own reports even after their former expiry", async () => {
+    const now = Date.now();
+    const target = "11111111-1111-1111-1111-111111111111";
+    const request = vi.fn(async (command: MemberCommand) => {
+      if (command.action !== "person-reports") throw new Error("unavailable");
+      return {
+        kind: "person-reports" as const,
+        reports:
+          command.page === 1
+            ? [
+                {
+                  target,
+                  nickname: "Ada",
+                  reason: "harassment" as const,
+                  note: "A private explanation",
+                  reportedAt: new Date(now - 1000).toISOString(),
+                  expiresAt: new Date(now + 60000).toISOString(),
+                },
+                {
+                  target,
+                  nickname: "Ada",
+                  reason: "spam" as const,
+                  note: "Expired report",
+                  reportedAt: new Date(now - 120000).toISOString(),
+                  expiresAt: new Date(now - 1000).toISOString(),
+                },
+              ]
+            : [
+                {
+                  target,
+                  nickname: "Ada",
+                  reason: "spam" as const,
+                  note: "Another report",
+                  reportedAt: new Date(now - 2000).toISOString(),
+                  expiresAt: new Date(now + 60000).toISOString(),
+                },
+              ],
+        nextPage: command.page === 1,
+        now,
+      };
+    });
+    render(
+      <RoomPanel
+        members={[{ guestId: target, nickname: "Ada", role: "guest" }]}
+        selfGuestId="admin"
+        threads={[]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[target]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+        staffReportRequest={request}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Actions for Ada" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "You reported this person" }),
+    );
+    const details = screen.getByRole("dialog", {
+      name: "Your reports about Ada",
+    });
+    expect(within(details).getByText("A private explanation")).toBeVisible();
+    expect(within(details).getByText("Another report")).toBeVisible();
+    expect(within(details).getByText(/Reported for: Harassment/)).toBeVisible();
+    expect(within(details).getByText("Expired report")).toBeVisible();
+    expect(request).toHaveBeenCalledWith(
+      { action: "person-reports", page: 1 },
+      expect.any(AbortSignal),
+    );
+    expect(request).toHaveBeenCalledWith(
+      { action: "person-reports", page: 2 },
+      expect.any(AbortSignal),
+    );
+  });
+
   it("allows opening an existing live chat when the person is blocked and offline", async () => {
     const open = vi.fn();
     const person = {
@@ -33,6 +111,136 @@ describe("unified people sidebar", () => {
     expect(open).toHaveBeenCalledWith(expect.objectContaining(person));
   });
 
+  it("shows an offline reported person as blocked", async () => {
+    const now = Date.now();
+    const request = vi.fn(async () => ({
+      kind: "person-reports" as const,
+      reports: [
+        {
+          target: "11111111-1111-1111-1111-111111111111",
+          nickname: "Ada",
+          reason: "spam" as const,
+          note: "Details",
+          reportedAt: new Date(now - 1000).toISOString(),
+          expiresAt: new Date(now + 60000).toISOString(),
+        },
+      ],
+      nextPage: false,
+      now,
+    }));
+    render(
+      <RoomPanel
+        members={[]}
+        selfGuestId="admin"
+        threads={[]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+        staffReportRequest={request}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Ada" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "You reported this person" }),
+    );
+    expect(screen.getByText("Details")).toBeVisible();
+    expect(screen.getByTitle("Blocked")).toBeVisible();
+  });
+
+  it("groups people once, with blocked people taking priority over favorites", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    const people = ["Regular", "Favorite", "Blocked"].map((nickname) => ({
+      guestId: `fake-${nickname.toLowerCase()}`,
+      nickname,
+      role: "member" as const,
+    }));
+    simulation.setPeople(people);
+    const favorite = simulation.targetFor("fake-favorite")!;
+    const blocked = simulation.targetFor("fake-blocked")!;
+    await simulation.request({ action: "favorite", target: favorite });
+    await simulation.request({ action: "favorite", target: blocked });
+    await simulation.request({ action: "block", target: blocked });
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <RoomPanel
+          members={people}
+          selfGuestId="admin"
+          threads={[]}
+          onOpen={() => {}}
+          onSetMuted={() => {}}
+          blockedIds={[]}
+          blockedByIds={[]}
+          onSetBlocked={() => {}}
+          onOpenFavorite={() => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    const list = screen.getByRole("list", { name: "People" });
+    await waitFor(() =>
+      expect(
+        within(list).getByRole("heading", { name: "Favorites" }),
+      ).toBeVisible(),
+    );
+    expect(
+      within(list).getByRole("heading", { name: "Favorites" }).closest("li"),
+    ).toHaveClass("pt-4");
+    expect(
+      within(list)
+        .getByRole("heading", { name: "Blocked & reported" })
+        .closest("li"),
+    ).toHaveClass("pt-4");
+    const favoriteRow = within(list)
+      .getByRole("button", { name: "Profile: Favorite" })
+      .closest("li");
+    expect(favoriteRow?.querySelector("p")).toBeNull();
+    const blockedRow = within(list)
+      .getByRole("button", { name: "Profile: Blocked" })
+      .closest("li");
+    expect(blockedRow?.querySelector("p")).toBeNull();
+    expect(
+      within(list)
+        .getAllByTestId("person-row")
+        .map((row) =>
+          within(row)
+            .getByRole("button", { name: /^Profile:/ })
+            .getAttribute("aria-label"),
+        ),
+    ).toEqual(["Profile: Regular", "Profile: Favorite", "Profile: Blocked"]);
+    const user = userEvent.setup();
+    await user.click(
+      within(list).getByRole("button", { name: "Actions for Blocked" }),
+    );
+    expect(
+      screen.getByRole("menuitem", { name: "Remove from favorites" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("menuitem", { name: "Unblock" }));
+    await waitFor(() =>
+      expect(
+        within(list).queryByRole("heading", { name: "Blocked & reported" }),
+      ).toBeNull(),
+    );
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(3);
+    expect(
+      within(list)
+        .getByRole("button", { name: "Profile: Blocked" })
+        .closest("li")?.previousElementSibling,
+    ).toBe(
+      within(list).getByRole("heading", { name: "Favorites" }).closest("li"),
+    );
+  });
+
   it("shows a live-only blocked person after they leave and allows unblocking", async () => {
     const person = {
       guestId: "guest-ada",
@@ -56,7 +264,9 @@ describe("unified people sidebar", () => {
       />,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Blocked" }));
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     const list = screen.getByRole("list", { name: "People" });
     await user.click(
       within(list).getByRole("button", { name: "Actions for Ada" }),
@@ -109,7 +319,9 @@ describe("unified people sidebar", () => {
       within(list).getByRole("button", { name: /^Actions for Ada/ }),
     );
     await user.click(screen.getByRole("menuitem", { name: "Block" }));
-    await user.click(screen.getByRole("button", { name: "Blocked" }));
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     await waitFor(() =>
       expect(within(list).getAllByTestId("person-row")).toHaveLength(1),
     );
@@ -138,8 +350,11 @@ describe("unified people sidebar", () => {
     simulation.setPeople(people);
     const request = simulation.request;
     let fail = true;
+    let failWithdrawal = true;
     simulation.request = vi.fn(async (command, signal) => {
       if (command.action === "report-person" && fail)
+        throw new Error("unavailable");
+      if (command.action === "withdraw-person-report" && failWithdrawal)
         throw new Error("unavailable");
       return request(command, signal);
     });
@@ -174,6 +389,13 @@ describe("unified people sidebar", () => {
     expect(
       within(dialog).queryByText(/reported message is included/i),
     ).toBeNull();
+    await user.click(within(dialog).getByRole("radio", { name: "Spam" }));
+    await user.type(
+      within(dialog).getByRole("textbox", {
+        name: "Additional details (optional)",
+      }),
+      "Repeated advertisements",
+    );
     await user.click(
       within(dialog).getByRole("button", { name: "Report and block" }),
     );
@@ -192,11 +414,59 @@ describe("unified people sidebar", () => {
       .mock.calls.filter(([command]) => command.action === "report-person");
     expect(calls).toHaveLength(2);
     expect(calls[0][0]).toEqual(calls[1][0]);
-    await user.click(screen.getByRole("button", { name: "Blocked" }));
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     await waitFor(() =>
       expect(
         within(list).getByRole("button", { name: "Profile: Ada" }),
       ).toBeVisible(),
     );
+    expect(screen.queryByText(/Report submitted/)).toBeNull();
+    expect(within(list).getByTitle("Blocked")).toBeInTheDocument();
+    await user.click(
+      within(list).getByRole("button", { name: "Actions for Ada" }),
+    );
+    const reportAction = await screen.findByRole("menuitem", {
+      name: "You reported this person",
+    });
+    expect(screen.queryByRole("menuitem", { name: "Block" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
+    expect(
+      screen.queryByRole("menuitem", { name: "Report person" }),
+    ).toBeNull();
+    await expect(
+      simulation.request({
+        action: "unblock",
+        target: simulation.targetFor("fake-ada")!,
+      }),
+    ).rejects.toThrow("person_report_active");
+    await user.click(reportAction);
+    const details = screen.getByRole("dialog", {
+      name: "Your reports about Ada",
+    });
+    expect(within(details).getByText("Reported for: Spam")).toBeVisible();
+    expect(within(details).getByText("Repeated advertisements")).toBeVisible();
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw report" }),
+    );
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw and unblock" }),
+    );
+    expect(await within(details).findByRole("alert")).toBeVisible();
+    expect(within(list).getByTitle("Blocked")).toBeVisible();
+    failWithdrawal = false;
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw and unblock" }),
+    );
+    await waitFor(() =>
+      expect(within(list).queryByTitle("Blocked")).toBeNull(),
+    );
+    expect(
+      await simulation.request({ action: "person-reports", page: 1 }),
+    ).toMatchObject({
+      kind: "person-reports",
+      reports: [],
+    });
   });
 });

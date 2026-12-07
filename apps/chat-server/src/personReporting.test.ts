@@ -6,6 +6,9 @@ const mocks = vi.hoisted(() => ({
   resume: vi.fn(),
   resolve: vi.fn(),
   save: vi.fn(),
+  list: vi.fn(),
+  has: vi.fn(),
+  remove: vi.fn(),
   block: vi.fn(),
 }));
 vi.mock("./env.js", () => ({
@@ -17,7 +20,12 @@ vi.mock("./env.js", () => ({
 }));
 vi.mock("./resume.js", () => ({ verifyResume: mocks.resume }));
 vi.mock("./members.js", () => ({ memberIdOfTag: mocks.resolve }));
-vi.mock("./payloadClient.js", () => ({ savePersonReport: mocks.save }));
+vi.mock("./payloadClient.js", () => ({
+  savePersonReport: mocks.save,
+  fetchPersonReports: mocks.list,
+  hasPersonReport: mocks.has,
+  deletePersonReports: mocks.remove,
+}));
 vi.mock("./bans.js", () => ({ isBanned: vi.fn() }));
 vi.mock("./redis.js", () => ({
   redis: { get: vi.fn().mockResolvedValue(null) },
@@ -39,6 +47,7 @@ vi.mock("./guestContacts.js", () => ({
 
 import { createMemberFeaturesRouter } from "./memberFeatures.js";
 import { memberGuestId } from "./identity.js";
+import { signToken } from "./tokens.js";
 
 const staff = `mod-${"a".repeat(32)}`;
 const guest = "11111111-1111-1111-1111-111111111111";
@@ -50,6 +59,9 @@ beforeEach(async () => {
   mocks.resume.mockReset().mockResolvedValue(true);
   mocks.resolve.mockReset().mockResolvedValue(8);
   mocks.save.mockReset().mockResolvedValue(undefined);
+  mocks.list.mockReset().mockResolvedValue({ reports: [], nextPage: false });
+  mocks.has.mockReset().mockResolvedValue(false);
+  mocks.remove.mockReset().mockResolvedValue(undefined);
   mocks.block.mockReset().mockResolvedValue({ kind: "ok", now: Date.now() });
   vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
     Response.json({
@@ -92,6 +104,53 @@ afterEach(async () => {
 });
 
 describe("guest and staff person reports", () => {
+  it("derives the reporter from the signed-in member rather than request data", async () => {
+    const token = signToken(
+      { sub: 9, name: "Member", role: "member" },
+      { secret: "test-secret", ttlMs: 60000 },
+    );
+    const response = await realFetch(`http://127.0.0.1:${port}/members`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        action: "person-reports",
+        page: 1,
+        reporter: guest,
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(mocks.list).toHaveBeenCalledWith(memberGuestId(9), 1);
+  });
+  it.each([
+    ["guest", guest],
+    ["staff", staff],
+  ])(
+    "loads only the authenticated %s reporter's reports",
+    async (_kind, actor) => {
+      const response = await realFetch(`http://127.0.0.1:${port}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Guest ${actor}.secret`,
+        },
+        body: JSON.stringify({
+          action: "person-reports",
+          page: 2,
+          reporter: "someone-else",
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(mocks.list).toHaveBeenCalledWith(actor, 2);
+      expect(await response.json()).toMatchObject({
+        kind: "person-reports",
+        reports: [],
+        nextPage: false,
+      });
+    },
+  );
   it.each([
     ["guest", guest],
     ["staff", staff],
@@ -151,5 +210,94 @@ describe("guest and staff person reports", () => {
     expect(mocks.save.mock.calls[0][0].key).toBe(
       mocks.save.mock.calls[1][0].key,
     );
+  });
+
+  it("prevents unblocking and messaging while a person report exists", async () => {
+    mocks.has.mockResolvedValue(true);
+    for (const action of ["unblock", "send"] as const) {
+      const response = await realFetch(`http://127.0.0.1:${port}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Guest ${guest}.secret`,
+        },
+        body: JSON.stringify({
+          action,
+          target,
+          ...(action === "send"
+            ? { text: "hello", key: crypto.randomUUID() }
+            : {}),
+        }),
+      });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ error: "person_report_active" });
+    }
+    expect(mocks.block).not.toHaveBeenCalled();
+  });
+
+  it("prevents messages to someone who reported the sender", async () => {
+    mocks.has.mockImplementation(
+      async (reporter, reported) => reporter === target && reported === guest,
+    );
+    const response = await realFetch(`http://127.0.0.1:${port}/members`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Guest ${guest}.secret`,
+      },
+      body: JSON.stringify({
+        action: "send",
+        target,
+        text: "hello",
+        key: crypto.randomUUID(),
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      error: "member_contact_unavailable",
+    });
+    expect(mocks.block).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["guest", guest],
+    ["staff", staff],
+  ])(
+    "withdraws only the authenticated %s reporter's reports and unblocks",
+    async (_kind, actor) => {
+      const response = await realFetch(`http://127.0.0.1:${port}/members`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Guest ${actor}.secret`,
+        },
+        body: JSON.stringify({
+          action: "withdraw-person-report",
+          target,
+          reporter: "someone-else",
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(mocks.remove).toHaveBeenCalledWith(actor, target);
+      expect(mocks.block).toHaveBeenCalledWith(
+        actor,
+        { action: "unblock", target },
+        expect.anything(),
+      );
+    },
+  );
+
+  it("does not unblock if deleting reports fails", async () => {
+    mocks.remove.mockRejectedValue(new Error("storage unavailable"));
+    const response = await realFetch(`http://127.0.0.1:${port}/members`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Guest ${guest}.secret`,
+      },
+      body: JSON.stringify({ action: "withdraw-person-report", target }),
+    });
+    expect(response.status).toBe(503);
+    expect(mocks.block).not.toHaveBeenCalled();
   });
 });

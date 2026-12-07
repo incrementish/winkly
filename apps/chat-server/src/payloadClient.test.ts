@@ -16,6 +16,9 @@ import {
   PayloadError,
   saveReport,
   savePersonReport,
+  fetchPersonReports,
+  hasPersonReport,
+  deletePersonReports,
   updateUser,
   updateStaffProfile,
   changeStaffPassword,
@@ -29,6 +32,69 @@ function respondWith(body: unknown, init: ResponseInit = { status: 200 }) {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("person report lookup", () => {
+  it("requests only the reporter's reports and returns their details", async () => {
+    const request = respondWith({
+      docs: [
+        {
+          target: "m-target",
+          nickname: "Ada",
+          reason: "spam",
+          note: "Details",
+          createdAt: "2026-12-06T12:00:00.000Z",
+          expiresAt: "2027-01-05T12:00:00.000Z",
+        },
+      ],
+      hasNextPage: true,
+    });
+    expect(await fetchPersonReports("m-reporter", 2)).toEqual({
+      reports: [
+        {
+          target: "m-target",
+          nickname: "Ada",
+          reason: "spam",
+          note: "Details",
+          reportedAt: "2026-12-06T12:00:00.000Z",
+        },
+      ],
+      nextPage: true,
+    });
+    const [url] = request.mock.calls[0] as unknown as [string];
+    const params = new URL(url).searchParams;
+    expect(params.get("where[reporter][equals]")).toBe("m-reporter");
+    expect(params.has("where[expiresAt][greater_than]")).toBe(false);
+    expect(params.get("page")).toBe("2");
+  });
+
+  it("limits report checks and deletions to the reporter and target", async () => {
+    const request = vi.fn<typeof fetch>(async () =>
+      Response.json({ docs: [{ id: 1 }] }),
+    );
+    vi.stubGlobal("fetch", request);
+    expect(await hasPersonReport("reporter", "target")).toBe(true);
+    let params = new URL(String(request.mock.calls[0][0])).searchParams;
+    expect(params.get("where[reporter][equals]")).toBe("reporter");
+    expect(params.get("where[target][equals]")).toBe("target");
+
+    const remove = vi.fn<typeof fetch>(async () =>
+      Response.json({ docs: [{ id: 1 }], errors: [] }),
+    );
+    vi.stubGlobal("fetch", remove);
+    await deletePersonReports("reporter", "target");
+    params = new URL(String(remove.mock.calls[0][0])).searchParams;
+    expect(params.get("where[reporter][equals]")).toBe("reporter");
+    expect(params.get("where[target][equals]")).toBe("target");
+    expect(remove.mock.calls[0][1]).toMatchObject({ method: "DELETE" });
+  });
+
+  it("fails when bulk withdrawal reports errors", async () => {
+    respondWith({ docs: [], errors: [{ message: "failed" }] });
+    await expect(deletePersonReports("reporter", "target")).rejects.toThrow(
+      "Failed to withdraw person reports",
+    );
+  });
 });
 
 const room = {

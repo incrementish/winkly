@@ -91,6 +91,7 @@ export function MemberFeaturesProvider({
           "block",
           "unblock",
           "report-person",
+          "withdraw-person-report",
           "hide-chat",
         ].includes(command.action)
       )

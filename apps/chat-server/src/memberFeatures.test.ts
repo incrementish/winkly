@@ -112,7 +112,6 @@ describe("member HTTP identity and privacy", () => {
       });
     const target = memberGuestId(8);
     const key = crypto.randomUUID();
-    const before = Date.now();
     const result = await request(
       {
         action: "report-person",
@@ -138,9 +137,7 @@ describe("member HTTP identity and privacy", () => {
       note: "Details",
     });
     expect(report).not.toHaveProperty("text");
-    expect(Date.parse(report.expiresAt)).toBeGreaterThanOrEqual(
-      before + 30 * 24 * 60 * 60 * 1000,
-    );
+    expect(report).not.toHaveProperty("expiresAt");
     expect(
       fetch.mock.calls.some(([, init]) => {
         if (!init?.body) return false;
@@ -328,7 +325,11 @@ describe("member HTTP identity and privacy", () => {
   it("forwards an emoji reaction for the authenticated member and refuses anything else", async () => {
     const fetch = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(Response.json({ kind: "ok", now: Date.now() }));
+      .mockImplementation(async (url) =>
+        String(url).includes("/api/person-reports?")
+          ? Response.json({ docs: [] })
+          : Response.json({ kind: "ok", now: Date.now() }),
+      );
     const key = "received-message";
     for (const emoji of ["not an emoji", "😀😀", ""]) {
       const refused = await request(
@@ -346,7 +347,10 @@ describe("member HTTP identity and privacy", () => {
       token(),
     );
     expect(accepted.status).toBe(200);
-    expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toEqual({
+    const forwarded = fetch.mock.calls.find(([url]) =>
+      String(url).endsWith("/api/member-actions"),
+    );
+    expect(JSON.parse(String(forwarded?.[1]?.body))).toEqual({
       actor: 7,
       command: { action: "react", target: 8, key, emoji: "👍" },
     });

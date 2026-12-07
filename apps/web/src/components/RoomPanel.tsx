@@ -15,15 +15,19 @@ import { isStatus, type Partner } from "../chat/direct";
 import type { ActionResult, DirectApi, Member } from "../chat/useChat";
 import type { MemberCommand } from "../../../../shared/memberProtocol.mjs";
 import { createIdentityDirectory } from "../identity";
+import type { MemberRequest } from "../memberApi";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
+import { Button } from "./Button";
 import { PersonListRow } from "./DirectLists";
 import { ErrorAlert } from "./ErrorAlert";
 import { IdentityProvider } from "./Identity";
+import { Modal } from "./Modal";
 import { useMemberFeatures } from "./MemberFeatures";
 import { PeopleFilterChips, usePeopleFilter } from "./PeopleFilter";
 import { SearchBox } from "./SearchBox";
 import { ReportDialog } from "./ReportDialog";
 import { sidebarPeople } from "./sidebarPeople";
+import type { SidebarPerson } from "./sidebarPeople";
 import { useSidebarPeople } from "./useSidebarPeople";
 
 type Selection = "all" | "room" | "chats" | "favorites" | "blocked";
@@ -43,6 +47,7 @@ export function RoomPanel({
   onOpenFavorite,
   onRemoveChat,
   onReportPerson,
+  staffReportRequest,
 }: {
   roomSlug?: string;
   members: Member[];
@@ -63,15 +68,34 @@ export function RoomPanel({
   onReportPerson?: (
     command: Extract<MemberCommand, { action: "report-person" }>,
   ) => Promise<void>;
+  staffReportRequest?: MemberRequest;
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
+  const [staffReportRevision, setStaffReportRevision] = useState(0);
+  const hasRealReportTarget = [
+    ...members,
+    ...threads,
+    ...(blockedPeople ?? []),
+  ].some(
+    (person) =>
+      person.guestId !== selfGuestId &&
+      person.role !== "moderator" &&
+      /^(m-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(
+        person.guestId,
+      ) &&
+      !features?.simulation?.isMember(person.guestId),
+  );
   const lists = useSidebarPeople(
     features?.request,
     features?.simulationFavoritesOnly ?? false,
     features?.revision ?? 0,
     features?.chatsRevision ?? 0,
     features?.favoritesRevision ?? 0,
+    !features?.simulation || hasRealReportTarget
+      ? staffReportRequest
+      : undefined,
+    staffReportRevision,
   );
   const [selection, setSelection] = useState<Selection>("all");
   const [error, setError] = useState<string | null>(null);
@@ -82,13 +106,29 @@ export function RoomPanel({
     memberAction: boolean;
     socketBlocked: boolean;
   } | null>(null);
-  const [reported, setReported] = useState<string | null>(null);
+  const [reportDetails, setReportDetails] = useState<Partner | null>(null);
+  const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
+  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
+  const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
+  const reports = [...lists.reports.values, ...lists.staffReports.values];
+  const reportLookupReady =
+    !lists.reports.loading &&
+    !lists.staffReports.loading &&
+    !lists.reports.error &&
+    !lists.staffReports.error;
+  const reportsFor = (person: Partner) =>
+    reports.filter(
+      (item) =>
+        (features?.simulation?.personFor(item.target)?.guestId ??
+          item.target) === person.guestId,
+    );
   const rows = sidebarPeople({
     members,
     threads,
     chats: lists.chats.values,
     favorites: lists.favorites.values,
     blocked: lists.blocked.values,
+    reports,
     blockedPeople,
     simulationPerson: features?.simulation?.personFor,
   });
@@ -101,7 +141,11 @@ export function RoomPanel({
       case "favorites":
         return row.favorite;
       case "blocked":
-        return row.blocked || blockedIds.includes(row.person.guestId);
+        return (
+          row.blocked ||
+          blockedIds.includes(row.person.guestId) ||
+          reportsFor(row.person).length > 0
+        );
       default:
         return true;
     }
@@ -112,20 +156,29 @@ export function RoomPanel({
   );
   const shown = new Set(filter.shown.map((person) => person.guestId));
   const visible = matching.filter((row) => shown.has(row.person.guestId));
-  if (selection === "chats")
-    visible.sort((a, b) => {
-      const activity = (row: typeof a) =>
-        [
-          row.chat?.activityAt ?? "",
-          row.thread?.entries
-            .slice()
-            .reverse()
-            .find((entry) => !isStatus(entry))?.sentAt ?? "",
-        ]
-          .sort()
-          .at(-1) ?? "";
-      return activity(b).localeCompare(activity(a));
-    });
+  const sectionFor = (row: SidebarPerson) =>
+    row.blocked ||
+    blockedIds.includes(row.person.guestId) ||
+    reportsFor(row.person).length > 0
+      ? 2
+      : row.favorite
+        ? 1
+        : 0;
+  visible.sort((a, b) => {
+    const section = sectionFor(a) - sectionFor(b);
+    if (section || selection !== "chats") return section;
+    const activity = (row: typeof a) =>
+      [
+        row.chat?.activityAt ?? "",
+        row.thread?.entries
+          .slice()
+          .reverse()
+          .find((entry) => !isStatus(entry))?.sentAt ?? "",
+      ]
+        .sort()
+        .at(-1) ?? "";
+    return activity(b).localeCompare(activity(a));
+  });
   const names = createIdentityDirectory(
     rows.map((row) => ({
       ...row.person,
@@ -192,12 +245,9 @@ export function RoomPanel({
       <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
       <div className="panel-list">
         <ErrorAlert code={error} />
-        {reported && (
-          <p role="status" className="text-sm text-green-400">
-            {t("members.reportedAndBlocked", { name: reported })}
-          </p>
-        )}
-        {(["chats", "favorites", "blocked"] as const).map(
+        {(
+          ["chats", "favorites", "blocked", "reports", "staffReports"] as const
+        ).map(
           (key) =>
             lists[key].error && (
               <div key={key}>
@@ -207,7 +257,9 @@ export function RoomPanel({
                   className="text-sm underline"
                   onClick={lists[key].retry}
                 >
-                  {t(`peopleFilter.retry.${key}`)}
+                  {t(
+                    `peopleFilter.retry.${key === "staffReports" ? "reports" : key}`,
+                  )}
                 </button>
               </div>
             ),
@@ -215,16 +267,24 @@ export function RoomPanel({
         {!visible.length &&
           !lists.chats.loading &&
           !lists.favorites.loading &&
-          !lists.blocked.loading && (
+          !lists.blocked.loading &&
+          !lists.reports.loading &&
+          !lists.staffReports.loading && (
             <p className="text-sm text-neutral-500">{t("dm.noMatches")}</p>
           )}
         <IdentityProvider value={names}>
           <ul aria-label={t("peopleFilter.list")} className="space-y-1 text-sm">
-            {visible.map((row) => {
+            {visible.map((row, index) => {
               const { person, thread, chat, profile } = row;
+              const previous = visible[index - 1];
+              const section = sectionFor(row);
+              const startsSection =
+                section > 0 && (!previous || sectionFor(previous) !== section);
               const own = person.guestId === selfGuestId;
               const socketBlocked = blockedIds.includes(person.guestId);
-              const blocked = row.blocked || socketBlocked;
+              const personReports = reportsFor(person);
+              const blocked =
+                row.blocked || socketBlocked || personReports.length > 0;
               const blockedBy =
                 thread?.blockedBy || blockedByIds.includes(person.guestId);
               const target = profile?.id ?? person.guestId;
@@ -241,6 +301,12 @@ export function RoomPanel({
                       chat?.profile.pendingIntroduction !== undefined
                     ? t("dm.waiting")
                     : null;
+              const details = [
+                !row.inRoom ? t("peopleFilter.outsideRoom") : null,
+                status,
+              ]
+                .filter(Boolean)
+                .join(" · ");
               const canReport =
                 person.role !== "moderator" &&
                 (memberAction || !!onReportPerson);
@@ -250,7 +316,23 @@ export function RoomPanel({
                 !!thread ||
                 !!chat;
               return (
-                <li key={person.guestId}>
+                <li
+                  key={person.guestId}
+                  className={startsSection && previous ? "pt-4" : undefined}
+                >
+                  {startsSection && (
+                    <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
+                      {section === 1 && features?.simulationFavoritesOnly
+                        ? t("admin.members.title", {
+                            title: t("peopleFilter.favorites"),
+                          })
+                        : t(
+                            section === 1
+                              ? "peopleFilter.favorites"
+                              : "peopleFilter.blocked",
+                          )}
+                    </h4>
+                  )}
                   <PersonListRow
                     person={person}
                     self={own}
@@ -330,62 +412,80 @@ export function RoomPanel({
                                   )}
                                 </ActionMenuItem>
                               )}
-                              {person.role !== "moderator" && (
-                                <ActionMenuItem
-                                  onClick={() =>
-                                    run(async () => {
-                                      if (
-                                        row.blocked ||
-                                        (memberAction && !socketBlocked)
-                                      )
-                                        await act(
-                                          blocked ? "unblock" : "block",
-                                          target,
-                                        );
-                                      if (socketBlocked || !memberAction) {
-                                        const result = await onSetBlocked(
-                                          person.guestId,
-                                          !blocked,
-                                        );
-                                        if (result && !result.ok)
-                                          throw new Error(result.error);
-                                      }
-                                    })
-                                  }
-                                >
-                                  {blocked ? (
-                                    <UserCheck
+                              {person.role !== "moderator" &&
+                                reportLookupReady &&
+                                personReports.length === 0 && (
+                                  <ActionMenuItem
+                                    onClick={() =>
+                                      run(async () => {
+                                        if (
+                                          row.blocked ||
+                                          (memberAction && !socketBlocked)
+                                        )
+                                          await act(
+                                            blocked ? "unblock" : "block",
+                                            target,
+                                          );
+                                        if (socketBlocked || !memberAction) {
+                                          const result = await onSetBlocked(
+                                            person.guestId,
+                                            !blocked,
+                                          );
+                                          if (result && !result.ok)
+                                            throw new Error(result.error);
+                                        }
+                                      })
+                                    }
+                                  >
+                                    {blocked ? (
+                                      <UserCheck
+                                        aria-hidden="true"
+                                        className="size-4"
+                                      />
+                                    ) : (
+                                      <Ban
+                                        aria-hidden="true"
+                                        className="size-4"
+                                      />
+                                    )}
+                                    {t(
+                                      blocked
+                                        ? "dm.unblockAction"
+                                        : "dm.blockAction",
+                                    )}
+                                  </ActionMenuItem>
+                                )}
+                              {canReport &&
+                                reportLookupReady &&
+                                personReports.length === 0 && (
+                                  <ActionMenuItem
+                                    onClick={() => {
+                                      setReport({
+                                        person,
+                                        target,
+                                        key: crypto.randomUUID(),
+                                        memberAction,
+                                        socketBlocked,
+                                      });
+                                    }}
+                                  >
+                                    <Flag
                                       aria-hidden="true"
                                       className="size-4"
                                     />
-                                  ) : (
-                                    <Ban
-                                      aria-hidden="true"
-                                      className="size-4"
-                                    />
-                                  )}
-                                  {t(
-                                    blocked
-                                      ? "dm.unblockAction"
-                                      : "dm.blockAction",
-                                  )}
-                                </ActionMenuItem>
-                              )}
-                              {canReport && (
+                                    {t("peopleFilter.reportPerson")}
+                                  </ActionMenuItem>
+                                )}
+                              {personReports.length > 0 && (
                                 <ActionMenuItem
                                   onClick={() => {
-                                    setReported(null);
-                                    setReport({
-                                      person,
-                                      target,
-                                      key: crypto.randomUUID(),
-                                      memberAction,
-                                      socketBlocked,
-                                    });
+                                    setConfirmWithdrawal(false);
+                                    setWithdrawalError(null);
+                                    setReportDetails(person);
                                   }}
                                 >
                                   <Flag aria-hidden="true" className="size-4" />
-                                  {t("peopleFilter.reportPerson")}
+                                  {t("peopleFilter.reported")}
                                 </ActionMenuItem>
                               )}
                               {(chat || (thread && onRemoveChat)) && (
@@ -409,22 +509,8 @@ export function RoomPanel({
                       )
                     }
                   />
-                  {(status || row.favorite || !row.inRoom) && (
-                    <p className="pl-2 text-xs text-neutral-400">
-                      {[
-                        !row.inRoom ? t("peopleFilter.outsideRoom") : null,
-                        status,
-                        row.favorite
-                          ? features?.simulationFavoritesOnly
-                            ? t("admin.members.title", {
-                                title: t("members.favorites"),
-                              })
-                            : t("members.favorites")
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </p>
+                  {details && (
+                    <p className="pl-2 text-xs text-neutral-400">{details}</p>
                   )}
                 </li>
               );
@@ -470,7 +556,7 @@ export function RoomPanel({
                   if (result && !result.ok) throw new Error(result.error);
                 }
               }
-              setReported(report.person.nickname);
+              setStaffReportRevision((value) => value + 1);
               setReport(null);
               return { ok: true };
             } catch (failure) {
@@ -482,6 +568,101 @@ export function RoomPanel({
             }
           }}
         />
+      )}
+      {reportDetails && (
+        <Modal
+          open
+          closable
+          onClose={() => setReportDetails(null)}
+          title={t("peopleFilter.reportDetails", {
+            name: reportDetails.nickname,
+          })}
+        >
+          <div className="space-y-4">
+            {reportsFor(reportDetails).length === 0 && (
+              <p className="text-sm text-neutral-400">
+                {t("peopleFilter.reportsExpired")}
+              </p>
+            )}
+            {reportsFor(reportDetails).map((item, index) => (
+              <section
+                key={`${item.target}:${item.reportedAt}:${index}`}
+                className="space-y-1 text-sm text-neutral-300"
+              >
+                <p>
+                  {t("members.reportReason", {
+                    reason: t(`report.reasons.${item.reason}`),
+                  })}
+                </p>
+                {item.note && (
+                  <p className="whitespace-pre-wrap wrap-anywhere">
+                    {item.note}
+                  </p>
+                )}
+                <p className="text-xs text-neutral-400">
+                  {new Date(item.reportedAt).toLocaleString()}
+                </p>
+              </section>
+            ))}
+            <ErrorAlert code={withdrawalError} />
+            {confirmWithdrawal && (
+              <p className="text-sm text-neutral-300">
+                {t("peopleFilter.withdrawConfirmation")}
+              </p>
+            )}
+            <Button
+              loading={withdrawalBusy}
+              onClick={async () => {
+                if (!confirmWithdrawal) {
+                  setConfirmWithdrawal(true);
+                  return;
+                }
+                setWithdrawalBusy(true);
+                setWithdrawalError(null);
+                try {
+                  const target =
+                    reportsFor(reportDetails)[0]?.target ??
+                    features?.simulation?.targetFor(reportDetails.guestId) ??
+                    reportDetails.guestId;
+                  const request =
+                    features &&
+                    (!features.simulation ||
+                      features.simulation.isMember(reportDetails.guestId))
+                      ? features.request
+                      : staffReportRequest;
+                  if (!request) throw new Error("unavailable");
+                  const result = await request({
+                    action: "withdraw-person-report",
+                    target,
+                  });
+                  if (result.kind !== "ok") throw new Error("unavailable");
+                  if (blockedIds.includes(reportDetails.guestId)) {
+                    const unblocked = await onSetBlocked(
+                      reportDetails.guestId,
+                      false,
+                    );
+                    if (unblocked && !unblocked.ok)
+                      throw new Error(unblocked.error);
+                  }
+                  setStaffReportRevision((value) => value + 1);
+                  setReportDetails(null);
+                } catch (failure) {
+                  setWithdrawalError(
+                    failure instanceof Error ? failure.message : "unavailable",
+                  );
+                } finally {
+                  setWithdrawalBusy(false);
+                }
+              }}
+            >
+              {t(
+                confirmWithdrawal
+                  ? "peopleFilter.confirmWithdrawal"
+                  : "peopleFilter.withdrawReport",
+              )}
+            </Button>
+          </div>
+        </Modal>
       )}
     </div>
   );

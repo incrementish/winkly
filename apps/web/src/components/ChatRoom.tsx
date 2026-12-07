@@ -43,7 +43,7 @@ import {
   type TimelineItem,
 } from "../chat/roomEvents";
 import { focusMessageBox } from "../focusMessageBox";
-import { memberAction } from "../memberApi";
+import { memberAction, type MemberRequest } from "../memberApi";
 import {
   MESSAGE_READING_EVENT,
   REACTION_FOLLOW_EVENT,
@@ -498,6 +498,12 @@ export function ChatRoom({
     return { people: [...known.values()], selfGuestId: session.guestId };
   }, [members, messages, roomSlug, session.guestId]);
 
+  const staffReportRequest = useMemo<MemberRequest | undefined>(() => {
+    if (session.role !== "moderator" || !session.resumeSecret) return undefined;
+    const credential = `guest:${session.guestId}.${session.resumeSecret}`;
+    return (command, signal) => memberAction(credential, command, signal);
+  }, [session.guestId, session.resumeSecret, session.role]);
+
   function peoplePanel(close?: () => void) {
     return (
       <RoomPanel
@@ -516,6 +522,7 @@ export function ChatRoom({
         onSetBlocked={direct.setBlocked}
         onSetMuted={direct.setMuted}
         onRemoveChat={direct.hideChat}
+        staffReportRequest={staffReportRequest}
         onReportPerson={
           session.resumeSecret
             ? async (command) => {

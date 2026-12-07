@@ -7,15 +7,22 @@
     "room": "Im Raum",
     "chats": "Chats",
     "favorites": "Favoriten",
-    "blocked": "Blockiert",
+    "blocked": "Blockiert & gemeldet",
     "outsideRoom": "Nicht in diesem Raum",
     "reportPerson": "Person melden",
+    "reported": "Du hast diese Person gemeldet",
+    "reportDetails": "Deine Meldungen über {name}",
+    "reportsExpired": "Diese Meldungsdetails sind nicht mehr verfügbar.",
     "reportIntro": "{name} melden? Die Person wird auch blockiert.",
-    "reportDisclosure": "Deine Identität, die Identität der Person, dein Grund und zusätzliche Angaben werden 30 Tage lang mit autorisierten Moderatoren geteilt. Es werden keine Nachrichten übermittelt.",
+    "reportDisclosure": "Deine Identität, die Identität der Person, dein Grund und zusätzliche Angaben werden mit autorisierten Moderatoren geteilt, bis du die Meldung zurückziehst. Es werden keine Nachrichten übermittelt.",
+    "withdrawReport": "Meldung zurückziehen",
+    "withdrawConfirmation": "Dadurch werden deine Meldungen über diese Person gelöscht und ihre Blockierung aufgehoben. Moderatoren können sie nicht mehr prüfen.",
+    "confirmWithdrawal": "Zurückziehen und Blockierung aufheben",
     "retry": {
       "chats": "Private Chats erneut laden",
       "favorites": "Favoriten erneut laden",
-      "blocked": "Blockierte Personen erneut laden"
+      "blocked": "Blockierte Personen erneut laden",
+      "reports": "Deine Meldungen erneut laden"
     }
   },
   "members": {
@@ -779,6 +786,7 @@
     "member_inbox_required": "Nutze das Postfach, um einem anderen Mitglied zu schreiben.",
     "invalid_member_request": "Prüfe Nachricht und Profilfelder. Jede Liste erlaubt 10 Einträge mit höchstens 40 Zeichen.",
     "invalid_member_target": "Dieses Mitglied kann nicht ausgewählt werden.",
+    "person_report_active": "Ziehe deine Meldung zurück, bevor du die Blockierung aufhebst oder dieser Person schreibst.",
     "member_not_found": "Dieses Mitgliederprofil ist nicht mehr verfügbar.",
     "member_contact_unavailable": "Du kannst ohne Erlaubnis keine weitere Nachrichtenanfrage oder Nachricht senden.",
     "member_introduction_limit": "Du kannst zwanzig neue Nachrichtenanfragen pro Stunde senden. Versuche es später erneut.",

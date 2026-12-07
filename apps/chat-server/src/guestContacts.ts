@@ -361,7 +361,7 @@ async function perform(
     case "unblock": {
       if (actor === target)
         throw new ContactError("invalid_member_target", 400);
-      await profile(target);
+      if (command.action === "block") await profile(target);
       if (!contact) {
         if (command.action === "block") {
           const value = newContact(target);
@@ -677,6 +677,8 @@ async function perform(
       return ok;
     }
     case "report-person":
+    case "person-reports":
+    case "withdraw-person-report":
       throw new ContactError("invalid_member_request", 400);
   }
 }

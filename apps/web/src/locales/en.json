@@ -7,15 +7,22 @@
     "room": "In room",
     "chats": "Chats",
     "favorites": "Favorites",
-    "blocked": "Blocked",
+    "blocked": "Blocked & reported",
     "outsideRoom": "Not in this room",
     "reportPerson": "Report person",
+    "reported": "You reported this person",
+    "reportDetails": "Your reports about {name}",
+    "reportsExpired": "These report details are no longer available.",
     "reportIntro": "Report {name}? They will also be blocked.",
-    "reportDisclosure": "Your identity, the person's identity, your reason and any additional details are shared with authorized moderators for 30 days. No messages are included.",
+    "reportDisclosure": "Your identity, the person's identity, your reason and any additional details are shared with authorized moderators until you withdraw the report. No messages are included.",
+    "withdrawReport": "Withdraw report",
+    "withdrawConfirmation": "This deletes your reports about this person and unblocks them. Moderators will no longer be able to review them.",
+    "confirmWithdrawal": "Withdraw and unblock",
     "retry": {
       "chats": "Retry loading private chats",
       "favorites": "Retry loading favorites",
-      "blocked": "Retry loading blocked people"
+      "blocked": "Retry loading blocked people",
+      "reports": "Retry loading your reports"
     }
   },
   "members": {
@@ -779,6 +786,7 @@
     "member_inbox_required": "Use the inbox to write to another member.",
     "invalid_member_request": "Check your message and profile fields. Each list allows 10 items of up to 40 characters.",
     "invalid_member_target": "This member cannot be selected.",
+    "person_report_active": "Withdraw your report before unblocking or messaging this person.",
     "member_not_found": "This member profile is no longer available.",
     "member_contact_unavailable": "You cannot send another message request or message without permission.",
     "member_introduction_limit": "You can send twenty new message requests in an hour. Please try again later.",

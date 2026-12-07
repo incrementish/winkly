@@ -56,7 +56,9 @@ export function createMemberSimulation(self: Member, bio: string) {
   const reports = new Map<
     string,
     {
+      kind: "message" | "person";
       target: string;
+      nickname: string;
       reason: Extract<MemberCommand, { action: "report" }>["reason"];
       note: string | null;
       reportedAt: string;
@@ -82,7 +84,12 @@ export function createMemberSimulation(self: Member, bio: string) {
     if (!peer) throw new Error("member_not_found");
     return peer;
   };
-  const visible = (peer: Peer) => !peer.blocked && !peer.blockedBy;
+  const reported = (peer: Peer) =>
+    [...reports.values()].some(
+      (report) => report.kind === "person" && report.target === peer.id,
+    );
+  const visible = (peer: Peer) =>
+    !peer.blocked && !peer.blockedBy && !reported(peer);
   const profile = (peer?: Peer): MemberProfile => ({
     id: peer?.id ?? "self",
     nickname: peer?.person.nickname ?? owner.nickname,
@@ -93,7 +100,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       ? { bio, interests: [], languages: [], cityRegion: "" }
       : ownFields),
     owner: !peer,
-    blocked: peer?.blocked ?? false,
+    blocked: peer ? peer.blocked || reported(peer) : false,
     favorite: peer?.favorite ?? false,
     favoritable: Boolean(peer),
     canReopen: Boolean(
@@ -283,7 +290,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "blocked": {
         const page = paginate(
-          all.filter((peer) => peer.blocked),
+          all.filter((peer) => peer.blocked || reported(peer)),
           command.page,
         );
         return {
@@ -305,6 +312,26 @@ export function createMemberSimulation(self: Member, bio: string) {
                 : null,
             };
           }),
+          nextPage: page.nextPage,
+          now,
+        };
+      }
+      case "person-reports": {
+        const page = paginate(
+          [...reports.values()]
+            .filter((report) => report.kind === "person")
+            .reverse(),
+          command.page,
+        );
+        return {
+          kind: "person-reports",
+          reports: page.values.map((report) => ({
+            target: report.target,
+            nickname: report.nickname,
+            reason: report.reason,
+            note: report.note,
+            reportedAt: report.reportedAt,
+          })),
           nextPage: page.nextPage,
           now,
         };
@@ -385,9 +412,22 @@ export function createMemberSimulation(self: Member, bio: string) {
         respond(peerFor(command.target), true, command.action);
         break;
       case "block":
-      case "unblock":
-        block(peerFor(command.target), true, command.action === "block");
+      case "unblock": {
+        const peer = peerFor(command.target);
+        if (command.action === "unblock" && reported(peer))
+          throw new Error("person_report_active");
+        block(peer, true, command.action === "block");
         break;
+      }
+      case "withdraw-person-report": {
+        const peer = peerFor(command.target);
+        for (const [key, report] of reports) {
+          if (report.kind === "person" && report.target === peer.id)
+            reports.delete(key);
+        }
+        block(peer, true, false);
+        break;
+      }
       case "favorite":
       case "unfavorite": {
         const peer = peerFor(command.target);
@@ -472,7 +512,9 @@ export function createMemberSimulation(self: Member, bio: string) {
         );
         if (!selected) throw unavailable();
         reports.set(command.key, {
+          kind: "message",
           target: peer.id,
+          nickname: peer.person.nickname,
           reason: command.reason,
           note: command.note || null,
           reportedAt: new Date(now).toISOString(),
@@ -488,7 +530,9 @@ export function createMemberSimulation(self: Member, bio: string) {
         if (existing && existing.target !== peer.id) throw unavailable();
         if (!existing)
           reports.set(command.key, {
+            kind: "person",
             target: peer.id,
+            nickname: peer.person.nickname,
             reason: command.reason,
             note: command.note || null,
             reportedAt: new Date(now).toISOString(),

@@ -734,6 +734,7 @@ async function perform(
       case 'prune':
         throw new APIError('forbidden', 403)
       case 'report-person':
+      case 'withdraw-person-report':
         throw new APIError('forbidden', 403)
     }
     const result = memberReplySchema.parse(reply)
@@ -769,13 +770,6 @@ export const memberActionsEndpoint: Endpoint = {
         checkBulk(
           await req.payload.delete({
             collection: 'member-message-reports',
-            where: { expiresAt: { less_than_equal: expires(now) } },
-            req,
-          }),
-        )
-        checkBulk(
-          await req.payload.delete({
-            collection: 'person-reports',
             where: { expiresAt: { less_than_equal: expires(now) } },
             req,
           }),

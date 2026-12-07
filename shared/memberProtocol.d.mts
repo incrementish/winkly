@@ -39,6 +39,8 @@ export type MemberCommand =
   | { action: "inbox"; page: number }
   | { action: "private-chats"; page: number }
   | { action: "blocked"; page: number }
+  | { action: "person-reports"; page: number }
+  | ({ action: "withdraw-person-report" } & Target)
   | { action: "favorites"; page: number }
   | { action: "prune" }
   | { action: "unread" }
@@ -77,6 +79,18 @@ export interface MemberMessage {
   reactions: string[];
 }
 export type MemberReply =
+  | {
+      kind: "person-reports";
+      reports: {
+        target: string;
+        nickname: string;
+        reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
+        note: string | null;
+        reportedAt: string;
+      }[];
+      nextPage: boolean;
+      now: number;
+    }
   | {
       kind: "favorites";
       people: MemberProfile[];

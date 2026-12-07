@@ -1,7 +1,6 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
 import {
-  MEMBER_DAY_MS,
   memberCommandSchema,
   memberReplySchema,
   type MemberCommand,
@@ -17,7 +16,12 @@ import { isReactionEmoji } from "./reactions.js";
 import { verifyToken } from "./tokens.js";
 import { redis } from "./redis.js";
 import { verifyResume } from "./resume.js";
-import { savePersonReport } from "./payloadClient.js";
+import {
+  deletePersonReports,
+  fetchPersonReports,
+  hasPersonReport,
+  savePersonReport,
+} from "./payloadClient.js";
 import {
   ContactError,
   guestContactAction,
@@ -106,6 +110,8 @@ function publicReply(reply: MemberReply): MemberReply {
       return reply;
     case "unread":
       return reply;
+    case "person-reports":
+      throw new Error("Unexpected person reports from member service");
   }
 }
 
@@ -263,7 +269,12 @@ export function createMemberFeaturesRouter(
       const parsed = memberCommandSchema.safeParse(req.body);
       if (!parsed.success || parsed.data.action === "prune")
         return void res.status(400).json({ error: "invalid_member_request" });
-      if (res.locals.staffReportOnly && parsed.data.action !== "report-person")
+      if (
+        res.locals.staffReportOnly &&
+        parsed.data.action !== "report-person" &&
+        parsed.data.action !== "person-reports" &&
+        parsed.data.action !== "withdraw-person-report"
+      )
         return void res.status(403).json({ error: "forbidden" });
       if (parsed.data.action === "react" && !isReactionEmoji(parsed.data.emoji))
         return void res.status(400).json({ error: "invalid_member_request" });
@@ -283,6 +294,22 @@ export function createMemberFeaturesRouter(
         const inGuestStore = (value: string) =>
           GUEST_ID.test(value) ||
           (typeof guest === "string" && value.startsWith("m-"));
+        if (command.action === "person-reports") {
+          const reporter =
+            typeof guest === "string"
+              ? guest
+              : typeof actor === "number"
+                ? memberGuestId(actor)
+                : undefined;
+          if (!reporter) throw new Error("Missing authenticated identity");
+          const now = new Date();
+          const result = await fetchPersonReports(reporter, command.page);
+          return void res.json({
+            kind: "person-reports",
+            ...result,
+            now: now.getTime(),
+          });
+        }
         if (command.action === "report-person") {
           if (typeof command.target !== "string" || command.target === "self")
             return void res
@@ -312,7 +339,6 @@ export function createMemberFeaturesRouter(
             nickname: person.nickname,
             reason: command.reason,
             ...(command.note ? { note: command.note } : {}),
-            expiresAt: new Date(Date.now() + 30 * MEMBER_DAY_MS).toISOString(),
           });
           if (typeof guest === "string" || inGuestStore(command.target)) {
             await guestContactAction(
@@ -329,6 +355,59 @@ export function createMemberFeaturesRouter(
             );
           }
           return void res.json({ kind: "ok", now: Date.now() });
+        }
+        if (
+          command.action === "withdraw-person-report" ||
+          command.action === "unblock" ||
+          command.action === "send" ||
+          command.action === "introduction" ||
+          command.action === "react"
+        ) {
+          if (typeof command.target !== "string" || command.target === "self")
+            return void res
+              .status(400)
+              .json({ error: "invalid_member_target" });
+          const reporter =
+            typeof guest === "string"
+              ? guest
+              : typeof actor === "number"
+                ? memberGuestId(actor)
+                : undefined;
+          if (!reporter) throw new Error("Missing authenticated identity");
+          if (reporter === command.target)
+            return void res
+              .status(400)
+              .json({ error: "invalid_member_target" });
+          if (command.action === "withdraw-person-report") {
+            await deletePersonReports(reporter, command.target);
+            if (await hasPersonReport(reporter, command.target))
+              return void res
+                .status(409)
+                .json({ error: "person_report_active" });
+            if (typeof guest === "string" || inGuestStore(command.target)) {
+              await guestContactAction(
+                reporter,
+                { action: "unblock", target: command.target },
+                directory,
+              );
+            } else {
+              if (typeof actor !== "number")
+                throw new Error("Missing member identity");
+              const target = await memberIdOfTag(command.target);
+              if (target)
+                await requestMemberAction({ action: "unblock", target }, actor);
+            }
+            return void res.json({ kind: "ok", now: Date.now() });
+          }
+          if (await hasPersonReport(reporter, command.target))
+            return void res.status(409).json({ error: "person_report_active" });
+          if (
+            command.action !== "unblock" &&
+            (await hasPersonReport(command.target, reporter))
+          )
+            return void res
+              .status(409)
+              .json({ error: "member_contact_unavailable" });
         }
         if (typeof guest === "string") {
           // Keeps the guest's own profile, as other people see it, to hand to somebody after they have gone.
