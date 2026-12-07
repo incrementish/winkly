@@ -18,7 +18,12 @@ import {
 } from "@tanstack/react-virtual";
 
 import { createMessageEffects, MessageEffectsContext } from "./messageEffects";
-import { MESSAGE_REVEAL_EVENT, type MessageReveal } from "../messageNavigation";
+import {
+  MESSAGE_REVEAL_EVENT,
+  REACTION_MEASURE_EVENT,
+  type MessageReveal,
+  type ReactionMeasure,
+} from "../messageNavigation";
 
 interface EntryProps {
   messages?: { id: string; text: string }[];
@@ -93,6 +98,7 @@ export function MessageLog({
   const hoverTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const hovering = useRef(false);
   const selectionAnchor = useRef<{ id: string; top: number } | null>(null);
+  const reactionFollow = useRef<(() => void) | null>(null);
   const [announcements, setAnnouncements] = useState<
     { id: string; text: string }[]
   >([]);
@@ -163,7 +169,34 @@ export function MessageLog({
   const contentHeight = virtual.getTotalSize();
   useLayoutEffect(() => {
     updateMargin();
+    const follow = reactionFollow.current;
+    reactionFollow.current = null;
+    follow?.();
   }, [contentHeight, active, pauseFollowing]);
+  const measureReaction = useEffectEvent((event: Event) => {
+    if (!enabled) return;
+    const { message, follow } = (event as CustomEvent<ReactionMeasure>).detail;
+    const row = message.closest<HTMLLIElement>("li[data-index]");
+    if (!row || !log.current?.contains(row)) return;
+    const index = Number(row.dataset.index);
+    if (!Number.isInteger(index) || index < 0 || index >= entries.length)
+      return;
+    event.preventDefault();
+    const before = virtual.getTotalSize();
+    const alreadyPending = reactionFollow.current !== null;
+    reactionFollow.current = follow;
+    virtual.resizeItem(index, row.offsetHeight);
+    if (virtual.getTotalSize() === before && !alreadyPending) {
+      reactionFollow.current = null;
+      follow();
+    }
+  });
+  useLayoutEffect(() => {
+    const element = log.current;
+    element?.addEventListener(REACTION_MEASURE_EVENT, measureReaction);
+    return () =>
+      element?.removeEventListener(REACTION_MEASURE_EVENT, measureReaction);
+  }, []);
   useLayoutEffect(() => {
     if (active && !log.current?.closest("[inert]")) virtual.scrollToEnd();
   }, [active, virtual]);

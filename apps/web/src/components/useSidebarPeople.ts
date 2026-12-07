@@ -1,0 +1,132 @@
+import { useEffect, useState } from "react";
+
+import type {
+  MemberProfile,
+  MemberReply,
+} from "../../../../shared/memberProtocol.mjs";
+import type { MemberRequest } from "../memberApi";
+
+type Chat = Extract<MemberReply, { kind: "private-chats" }>["chats"][number];
+type Lists = {
+  "private-chats": Chat[];
+  favorites: MemberProfile[];
+  blocked: MemberProfile[];
+};
+type Kind = keyof Lists;
+
+function usePagedList<K extends Kind>(
+  request: MemberRequest | undefined,
+  kind: K,
+  revision: string,
+) {
+  const [state, setState] = useState<{
+    request: MemberRequest | undefined;
+    values: Lists[K];
+    error: string | null;
+    loading: boolean;
+  }>({ request, values: [] as Lists[K], error: null, loading: !!request });
+  const [retry, setRetry] = useState(0);
+
+  useEffect(() => {
+    if (!request) {
+      setState({
+        request,
+        values: [] as Lists[K],
+        error: null,
+        loading: false,
+      });
+      return;
+    }
+    const controller = new AbortController();
+    let busy = false;
+    setState((previous) =>
+      previous.request === request
+        ? previous
+        : { request, values: [] as Lists[K], error: null, loading: true },
+    );
+    const refresh = async () => {
+      if (busy || document.visibilityState === "hidden") return;
+      busy = true;
+      try {
+        const values: (Chat | MemberProfile)[] = [];
+        let page = 1;
+        let more = true;
+        while (more) {
+          const result = await request(
+            { action: kind, page },
+            controller.signal,
+          );
+          if (result.kind === "private-chats" && kind === "private-chats")
+            values.push(...result.chats);
+          else if (result.kind === "favorites" && kind === "favorites")
+            values.push(...result.people);
+          else if (result.kind === "blocked" && kind === "blocked")
+            values.push(...result.people.map((person) => person.profile));
+          else throw new Error("unavailable");
+          more = result.nextPage;
+          page += 1;
+        }
+        if (!controller.signal.aborted)
+          setState({
+            request,
+            values: values as Lists[K],
+            error: null,
+            loading: false,
+          });
+      } catch (failure) {
+        if (!controller.signal.aborted)
+          setState((previous) => ({
+            request,
+            values:
+              previous.request === request ? previous.values : ([] as Lists[K]),
+            error: failure instanceof Error ? failure.message : "unavailable",
+            loading: false,
+          }));
+      } finally {
+        busy = false;
+      }
+    };
+    void refresh();
+    const timer = setInterval(() => void refresh(), 15000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      controller.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
+  }, [request, kind, revision, retry]);
+
+  return {
+    values: state.request === request ? state.values : ([] as Lists[K]),
+    error: state.request === request ? state.error : null,
+    loading: state.request === request ? state.loading : !!request,
+    retry: () => setRetry((value) => value + 1),
+  };
+}
+
+export function useSidebarPeople(
+  request: MemberRequest | undefined,
+  favoritesOnly: boolean,
+  revision: number,
+  chatsRevision: number,
+  favoritesRevision: number,
+) {
+  const chats = usePagedList(
+    favoritesOnly ? undefined : request,
+    "private-chats",
+    `${revision}:${chatsRevision}`,
+  );
+  const favorites = usePagedList(
+    request,
+    "favorites",
+    `${revision}:${favoritesRevision}`,
+  );
+  const blocked = usePagedList(
+    favoritesOnly ? undefined : request,
+    "blocked",
+    `${revision}:${chatsRevision}`,
+  );
+  return { chats, favorites, blocked };
+}

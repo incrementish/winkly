@@ -57,6 +57,20 @@ function stubFetch() {
             nextPage: false,
             now: Date.now(),
           });
+        if (command.action === "blocked")
+          return Response.json({
+            kind: "blocked",
+            people: [],
+            nextPage: false,
+            now: Date.now(),
+          });
+        if (command.action === "private-chats")
+          return Response.json({
+            kind: "private-chats",
+            chats: [],
+            nextPage: false,
+            now: Date.now(),
+          });
       }
       if (input.includes("api.giphy.com")) {
         const url = new URL(input);
@@ -707,8 +721,27 @@ describe("GIFs", () => {
       "fetch",
       vi.fn(async (input: string, init?: RequestInit) => {
         const path = new URL(input).pathname;
-        if (init?.method === "POST" && path === "/members")
-          return Response.json({ kind: "unread", count: 0, now: Date.now() });
+        if (init?.method === "POST" && path === "/members") {
+          const command = (await new Request(input, init).json()) as {
+            action?: string;
+          };
+          if (command.action === "unread")
+            return Response.json({ kind: "unread", count: 0, now: Date.now() });
+          if (command.action === "private-chats")
+            return Response.json({
+              kind: "private-chats",
+              chats: [],
+              nextPage: false,
+              now: Date.now(),
+            });
+          if (command.action === "favorites" || command.action === "blocked")
+            return Response.json({
+              kind: command.action,
+              people: [],
+              nextPage: false,
+              now: Date.now(),
+            });
+        }
         if (input.includes("api.giphy.com")) return { ok: false, status: 429 };
         return { ok: true, json: async () => ROOMS };
       }),

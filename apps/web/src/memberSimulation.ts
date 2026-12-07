@@ -481,6 +481,22 @@ export function createMemberSimulation(self: Member, bio: string) {
         block(peer, true, true);
         break;
       }
+      case "report-person": {
+        const peer = peerFor(command.target);
+        if (peer.person.role === "moderator") throw unavailable();
+        const existing = reports.get(command.key);
+        if (existing && existing.target !== peer.id) throw unavailable();
+        if (!existing)
+          reports.set(command.key, {
+            target: peer.id,
+            reason: command.reason,
+            note: command.note || null,
+            reportedAt: new Date(now).toISOString(),
+            expiresAt: now + 30 * MEMBER_DAY_MS,
+          });
+        block(peer, true, true);
+        break;
+      }
       case "prune":
         throw new Error("invalid_request");
     }

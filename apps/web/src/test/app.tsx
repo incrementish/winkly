@@ -76,6 +76,13 @@ export function stubRooms(
             nextPage: false,
             now: Date.now(),
           });
+        if (command.action === "blocked")
+          return Response.json({
+            kind: "blocked",
+            people: [],
+            nextPage: false,
+            now: Date.now(),
+          });
       }
       throw new Error(`Unexpected mocked request: ${request.method} ${path}`);
     },

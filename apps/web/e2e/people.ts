@@ -15,7 +15,7 @@ export function personRow(list: Locator, nickname: string) {
 
 export function privateChatButton(page: Page, nickname: string) {
   return personRow(
-    page.getByRole("list", { name: "People in this room", exact: true }),
+    page.getByRole("list", { name: "People", exact: true }),
     nickname,
   ).getByTestId("person-message");
 }

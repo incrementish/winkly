@@ -676,6 +676,8 @@ async function perform(
       await setBlocked(value, true);
       return ok;
     }
+    case "report-person":
+      throw new ContactError("invalid_member_request", 400);
   }
 }
 

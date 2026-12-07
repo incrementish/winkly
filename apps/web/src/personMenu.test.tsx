@@ -71,7 +71,11 @@ describe("the options button of a message", () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
 
-    await user.click(screen.getByRole("button", { name: "Actions for Bob" }));
+    await user.click(
+      within(screen.getByRole("log")).getByRole("button", {
+        name: "Actions for Bob",
+      }),
+    );
 
     const menu = within(await screen.findByRole("menu"));
     expect(
@@ -89,7 +93,11 @@ describe("the options button of a message", () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
 
-    await user.click(screen.getByRole("button", { name: "Actions for Bob" }));
+    await user.click(
+      within(screen.getByRole("log")).getByRole("button", {
+        name: "Actions for Bob",
+      }),
+    );
     await user.click(
       await screen.findByRole("menuitem", { name: "Message Bob" }),
     );
@@ -103,7 +111,11 @@ describe("the options button of a message", () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
 
-    await user.click(screen.getByRole("button", { name: "Actions for Bob" }));
+    await user.click(
+      within(screen.getByRole("log")).getByRole("button", {
+        name: "Actions for Bob",
+      }),
+    );
     await user.click(
       await screen.findByRole("menuitem", { name: "Open private chat" }),
     );
@@ -117,7 +129,11 @@ describe("the options button of a message", () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
 
-    await user.click(screen.getByRole("button", { name: "Actions for Bob" }));
+    await user.click(
+      within(screen.getByRole("log")).getByRole("button", {
+        name: "Actions for Bob",
+      }),
+    );
     await user.click(
       await screen.findByRole("menuitem", { name: "Block Bob" }),
     );
@@ -127,7 +143,11 @@ describe("the options button of a message", () => {
         { guestId: BOB.guestId },
       ]),
     );
-    await user.click(screen.getByRole("button", { name: "Actions for Bob" }));
+    await user.click(
+      within(screen.getByRole("log")).getByRole("button", {
+        name: "Actions for Bob",
+      }),
+    );
     expect(
       await screen.findByRole("menuitem", { name: "Unblock Bob" }),
     ).toBeInTheDocument();
@@ -152,7 +172,9 @@ describe("the options button of a message", () => {
     expect(screen.getByRole("button", { name: "Add reaction" })).toHaveFocus();
 
     await user.keyboard("{ArrowRight}");
-    const options = screen.getByRole("button", { name: "Actions for Bob" });
+    const options = within(screen.getByRole("log")).getByRole("button", {
+      name: "Actions for Bob",
+    });
     expect(options).toHaveFocus();
 
     await user.keyboard("{ArrowRight}");

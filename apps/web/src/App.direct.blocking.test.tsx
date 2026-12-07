@@ -113,7 +113,8 @@ describe("blocking in private messages", () => {
       threads().getByRole("button", { name: "Actions for Ada Mod" }),
     );
 
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(1);
+    expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
+    expect(screen.queryByRole("menuitem", { name: /Block/ })).toBeNull();
   });
 });
 
@@ -130,9 +131,7 @@ describe("being blocked in private messages", () => {
     expect(screen.getByRole("log").textContent).toContain(
       "Bob has blocked you. Your messages no longer reach them.",
     );
-    expect(
-      people().getByRole("button", { name: "Message Bob" }),
-    ).toBeDisabled();
+    expect(people().getByRole("button", { name: "Message Bob" })).toBeEnabled();
     await user.click(threads().getByRole("button", { name: "Message Bob" }));
     expect(log("Bob").getByText(/Bob has blocked you/)).toBeInTheDocument();
     expect(

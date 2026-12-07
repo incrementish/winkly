@@ -1,6 +1,7 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
 import {
+  MEMBER_DAY_MS,
   memberCommandSchema,
   memberReplySchema,
   type MemberCommand,
@@ -16,6 +17,7 @@ import { isReactionEmoji } from "./reactions.js";
 import { verifyToken } from "./tokens.js";
 import { redis } from "./redis.js";
 import { verifyResume } from "./resume.js";
+import { savePersonReport } from "./payloadClient.js";
 import {
   ContactError,
   guestContactAction,
@@ -181,6 +183,7 @@ export function createContactDirectory(lookup?: GuestLookup): ContactDirectory {
 
 const GUEST_ID =
   /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const MODERATOR_ID = /^mod-[a-f0-9]{32}$/;
 
 export function createMemberFeaturesRouter(
   secret: string,
@@ -199,10 +202,11 @@ export function createMemberFeaturesRouter(
         try {
           if (
             separator > 0 &&
-            GUEST_ID.test(guestId) &&
+            (GUEST_ID.test(guestId) || MODERATOR_ID.test(guestId)) &&
             (await verifyResume(guestId, guestSecret))
           ) {
             res.locals.guestId = guestId;
+            res.locals.staffReportOnly = MODERATOR_ID.test(guestId);
             return next();
           }
         } catch (error) {
@@ -235,6 +239,22 @@ export function createMemberFeaturesRouter(
       },
     }),
     express.json({ limit: "16kb" }),
+    rateLimit({
+      windowMs: 60000,
+      limit: 5,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      message: { error: "rate_limited" },
+      skip: (req) => req.body?.action !== "report-person",
+      keyGenerator: (_req, res) => {
+        const guest: unknown = res.locals.guestId;
+        if (typeof guest === "string") return `guest:${guest}`;
+        const actor: unknown = res.locals.memberId;
+        if (typeof actor !== "number")
+          throw new Error("Missing authenticated member identity");
+        return `member:${actor}`;
+      },
+    }),
     async (req, res) => {
       const guest: unknown = res.locals.guestId;
       const actor: unknown = res.locals.memberId;
@@ -243,6 +263,8 @@ export function createMemberFeaturesRouter(
       const parsed = memberCommandSchema.safeParse(req.body);
       if (!parsed.success || parsed.data.action === "prune")
         return void res.status(400).json({ error: "invalid_member_request" });
+      if (res.locals.staffReportOnly && parsed.data.action !== "report-person")
+        return void res.status(403).json({ error: "forbidden" });
       if (parsed.data.action === "react" && !isReactionEmoji(parsed.data.emoji))
         return void res.status(400).json({ error: "invalid_member_request" });
       try {
@@ -261,6 +283,53 @@ export function createMemberFeaturesRouter(
         const inGuestStore = (value: string) =>
           GUEST_ID.test(value) ||
           (typeof guest === "string" && value.startsWith("m-"));
+        if (command.action === "report-person") {
+          if (typeof command.target !== "string" || command.target === "self")
+            return void res
+              .status(400)
+              .json({ error: "invalid_member_target" });
+          let reporter: string;
+          if (typeof guest === "string") reporter = guest;
+          else if (typeof actor === "number") reporter = memberGuestId(actor);
+          else throw new Error("Missing authenticated identity");
+          if (command.target === reporter)
+            return void res
+              .status(400)
+              .json({ error: "invalid_member_target" });
+          const targetMember = command.target.startsWith("m-")
+            ? await memberIdOfTag(command.target)
+            : undefined;
+          if (command.target.startsWith("m-") && !targetMember)
+            return void res.status(404).json({ error: "member_not_found" });
+          const person = await directory.party(command.target);
+          if (!person)
+            return void res.status(404).json({ error: "member_not_found" });
+          await savePersonReport({
+            key: `${reporter}:${command.key}`,
+            reporter,
+            target: command.target,
+            ...(targetMember ? { targetMember } : {}),
+            nickname: person.nickname,
+            reason: command.reason,
+            ...(command.note ? { note: command.note } : {}),
+            expiresAt: new Date(Date.now() + 30 * MEMBER_DAY_MS).toISOString(),
+          });
+          if (typeof guest === "string" || inGuestStore(command.target)) {
+            await guestContactAction(
+              reporter,
+              { action: "block", target: command.target },
+              directory,
+            );
+          } else {
+            if (typeof actor !== "number" || !targetMember)
+              throw new Error("Missing member identity");
+            await requestMemberAction(
+              { action: "block", target: targetMember },
+              actor,
+            );
+          }
+          return void res.json({ kind: "ok", now: Date.now() });
+        }
         if (typeof guest === "string") {
           // Keeps the guest's own profile, as other people see it, to hand to somebody after they have gone.
           await directory.party(guest);

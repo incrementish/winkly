@@ -1123,11 +1123,58 @@ test("reactions follow the bottom only when the reader is already there", async 
     await scroll("end");
     await expect.poll(async () => (await position()).distance).toBeLessThan(2);
     const initialHeight = (await position()).height;
+    await guest.evaluate((mode) => {
+      const fixture = document.getElementById("reaction-follow-fixture")!;
+      const deadline = performance.now() + 2000;
+      const sample = () => {
+        const chip = fixture.querySelector<HTMLElement>("[data-chip]");
+        if (chip) {
+          const scroller =
+            mode === "virtual"
+              ? document.documentElement
+              : fixture.querySelector<HTMLElement>('[role="log"]')!;
+          const edge =
+            mode === "virtual"
+              ? fixture
+                  .querySelector<HTMLElement>(".composer-surface")!
+                  .getBoundingClientRect().top
+              : scroller.getBoundingClientRect().bottom;
+          fixture.dataset.reactionSeen = "true";
+          if (
+            chip.getBoundingClientRect().bottom > edge + 1 ||
+            scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop >
+              2
+          )
+            fixture.dataset.reactionClipped = "true";
+        }
+        if (
+          !fixture.dataset.stopReactionSampling &&
+          performance.now() < deadline
+        )
+          requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    }, mode);
     await react(23);
     await expect
       .poll(async () => (await position()).height)
       .toBeGreaterThan(initialHeight);
     await expect.poll(async () => (await position()).distance).toBeLessThan(2);
+    await expect
+      .poll(() =>
+        guest
+          .locator("#reaction-follow-fixture")
+          .getAttribute("data-reaction-seen"),
+      )
+      .toBe("true");
+    expect(
+      await guest
+        .locator("#reaction-follow-fixture")
+        .getAttribute("data-reaction-clipped"),
+    ).toBeNull();
+    await guest.locator("#reaction-follow-fixture").evaluate((fixture) => {
+      (fixture as HTMLElement).dataset.stopReactionSampling = "true";
+    });
     const nextHeight = (await position()).height;
     await react(22);
     await expect
@@ -1721,7 +1768,7 @@ test("staff private-message sounds are opt-in with adjustable volume", async ({
   ).toHaveText("Wood");
 });
 
-test("sidebar accordions share edge-aligned scrollbars and content gutters", async ({
+test("the sidebar list has an edge-aligned scrollbar and content gutter", async ({
   browser,
 }, testInfo) => {
   const guest = await newGuest(browser);
@@ -1735,17 +1782,18 @@ test("sidebar accordions share edge-aligned scrollbars and content gutters", asy
     name: "People and private chats",
   });
   await expect(
-    aside.getByRole("list", { name: "Private chats" }),
+    aside.getByRole("list", { name: "People", exact: true }),
   ).toContainText("Panel Writer");
   await guest.addStyleTag({
     content: ".panel .panel-list { max-height: 2rem; }",
   });
   const lists = aside.locator(".panel-list").filter({
     has: guest.getByRole("list", {
-      name: /^(People in this room|Private chats)$/,
+      name: "People",
+      exact: true,
     }),
   });
-  await expect(lists).toHaveCount(2);
+  await expect(lists).toHaveCount(1);
 
   for (const width of [1280, 900]) {
     await guest.setViewportSize({ width, height: 800 });
@@ -2005,9 +2053,10 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
   }
 
+  await panel.getByRole("button", { name: "Chats", exact: true }).click();
   for (const height of [391, 800]) {
     await guest.setViewportSize({ width: 390, height });
-    const empty = panel.getByText("No private chats yet.", { exact: true });
+    const empty = panel.getByText("Nobody matches.", { exact: true });
     await empty.scrollIntoViewIfNeeded();
     await expect(empty).toBeInViewport();
   }
@@ -4628,8 +4677,7 @@ test(
     await enterRoom(alice, room.name, "Alice");
     await enterRoom(bob, room.name, "Bob");
 
-    const people = (page: Page) =>
-      page.getByRole("list", { name: "People in this room" });
+    const people = (page: Page) => page.getByRole("list", { name: "People" });
     const conversation = (page: Page, name: string) =>
       page.getByRole("log", { name: `Private chat with ${name}` });
 
@@ -4759,7 +4807,7 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
   ).toBeVisible();
   await expect(
     alice
-      .getByRole("list", { name: "People in this room" })
+      .getByRole("list", { name: "People" })
       .getByRole("button", { name: "Profile: Bea", exact: true })
       .getByTitle("Female"),
   ).toBeVisible();
@@ -4777,7 +4825,7 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
 
   await leaveRoom(bob);
   const people = alice.getByRole("list", {
-    name: "People in this room",
+    name: "People",
     exact: true,
   });
   await expect(personRow(people, "Bea")).toHaveCount(0);

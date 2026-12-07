@@ -90,6 +90,7 @@ export function MemberFeaturesProvider({
           "reopen",
           "block",
           "unblock",
+          "report-person",
           "hide-chat",
         ].includes(command.action)
       )

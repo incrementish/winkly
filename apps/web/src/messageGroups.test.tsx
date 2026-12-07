@@ -444,10 +444,9 @@ describe("in a private conversation", () => {
     ).toHaveLength(1);
 
     await user.click(
-      within(screen.getByRole("list", { name: "Private chats" })).getByRole(
-        "button",
-        { name: "Message Bob" },
-      ),
+      within(screen.getByRole("list", { name: "People" })).getByRole("button", {
+        name: "Message Bob",
+      }),
     );
     const log = within(
       await screen.findByRole("log", { name: "Private chat with Bob" }),

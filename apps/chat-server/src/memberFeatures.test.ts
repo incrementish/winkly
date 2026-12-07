@@ -7,7 +7,11 @@ import { signToken } from "./tokens.js";
 import { log } from "./log.js";
 import { memberReplySchema } from "../../../shared/memberProtocol.mjs";
 
-const state = vi.hoisted(() => ({ banned: vi.fn(), resolve: vi.fn() }));
+const state = vi.hoisted(() => ({
+  banned: vi.fn(),
+  resolve: vi.fn(),
+  resume: vi.fn(),
+}));
 vi.mock("./env.js", () => ({
   env: {
     PAYLOAD_URL: "http://payload.example.test",
@@ -17,7 +21,14 @@ vi.mock("./env.js", () => ({
 }));
 vi.mock("./members.js", () => ({ memberIdOfTag: state.resolve }));
 vi.mock("./bans.js", () => ({ isBanned: state.banned }));
+vi.mock("./resume.js", () => ({ verifyResume: state.resume }));
 vi.mock("./log.js", () => ({ log: { error: vi.fn() } }));
+vi.mock("./redis.js", () => ({
+  redis: {
+    get: vi.fn().mockResolvedValue(null),
+    zrevrange: vi.fn().mockResolvedValue([]),
+  },
+}));
 const secret = "member-feature-test-secret";
 const token = (role: "member" | "moderator" = "member") =>
   signToken({ sub: 7, name: "Member", role }, { secret, ttlMs: 60000 });
@@ -57,6 +68,7 @@ async function request(body: Record<string, unknown>, authentication?: string) {
 beforeEach(async () => {
   state.resolve.mockReset().mockResolvedValue(8);
   state.banned.mockReset().mockResolvedValue(false);
+  state.resume.mockReset().mockResolvedValue(true);
   vi.mocked(log.error).mockClear();
   server = http.createServer(app());
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -73,6 +85,133 @@ afterEach(async () => {
 });
 
 describe("member HTTP identity and privacy", () => {
+  it("allows a staff resume identity only for general reports", async () => {
+    const response = await httpFetch(`http://127.0.0.1:${port}/members`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Guest mod-${"a".repeat(32)}.resume-secret`,
+      },
+      body: JSON.stringify({ action: "profile", target: "self" }),
+    });
+    expect(response.status).toBe(403);
+    expect(state.resume).toHaveBeenCalledOnce();
+  });
+  it("records a person report without messages and blocks the verified member", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url, init) => {
+        if (String(url).includes("/api/person-reports?"))
+          return Response.json({ docs: [] });
+        if (String(url).endsWith("/api/person-reports"))
+          return Response.json({ doc: { id: 1 } });
+        const body = JSON.parse(String(init?.body));
+        if (body.command.action === "profile")
+          return Response.json({ kind: "profile", profile, now: Date.now() });
+        return Response.json({ kind: "ok", now: Date.now() });
+      });
+    const target = memberGuestId(8);
+    const key = crypto.randomUUID();
+    const before = Date.now();
+    const result = await request(
+      {
+        action: "report-person",
+        target,
+        key,
+        reason: "harassment",
+        note: "Details",
+      },
+      token(),
+    );
+    expect(result.status).toBe(200);
+    const reportCall = fetch.mock.calls.find(([url]) =>
+      String(url).endsWith("/api/person-reports"),
+    );
+    const report = JSON.parse(String(reportCall?.[1]?.body));
+    expect(report).toMatchObject({
+      key: `${memberGuestId(7)}:${key}`,
+      reporter: memberGuestId(7),
+      target,
+      targetMember: 8,
+      nickname: "Other",
+      reason: "harassment",
+      note: "Details",
+    });
+    expect(report).not.toHaveProperty("text");
+    expect(Date.parse(report.expiresAt)).toBeGreaterThanOrEqual(
+      before + 30 * 24 * 60 * 60 * 1000,
+    );
+    expect(
+      fetch.mock.calls.some(([, init]) => {
+        if (!init?.body) return false;
+        const body = JSON.parse(String(init.body));
+        return (
+          body.actor === 7 &&
+          body.command?.action === "block" &&
+          body.command.target === 8
+        );
+      }),
+    ).toBe(true);
+  });
+  it("refuses self and unknown guest reports and does not report success when storage fails", async () => {
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (url, init) => {
+        if (String(url).includes("/api/person-reports?"))
+          return Response.json({ docs: [] });
+        if (String(url).endsWith("/api/person-reports"))
+          return Response.json({}, { status: 503 });
+        const body = JSON.parse(String(init?.body));
+        if (body.command.action === "profile")
+          return Response.json({ kind: "profile", profile, now: Date.now() });
+        throw new Error("Unexpected block");
+      });
+    const key = crypto.randomUUID();
+    expect(
+      (
+        await request(
+          {
+            action: "report-person",
+            target: memberGuestId(7),
+            key,
+            reason: "spam",
+          },
+          token(),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await request(
+          {
+            action: "report-person",
+            target: "22222222-2222-2222-2222-222222222222",
+            key,
+            reason: "spam",
+          },
+          token(),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await request(
+          {
+            action: "report-person",
+            target: memberGuestId(8),
+            key,
+            reason: "spam",
+          },
+          token(),
+        )
+      ).status,
+    ).toBe(503);
+    expect(
+      fetch.mock.calls.filter(([url]) =>
+        String(url).endsWith("/api/member-actions"),
+      ),
+    ).toHaveLength(1);
+  });
   it("rejects anonymous, staff and numeric profile targets", async () => {
     const fetch = vi.spyOn(globalThis, "fetch");
     expect((await request({ action: "profile", target: "self" })).status).toBe(

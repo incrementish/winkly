@@ -1,7 +1,12 @@
 // What is kept in this tab so that reloading the page puts a guest back where they were. It lives in session storage:
 // it is per tab (two windows can be two different guests) and gone when the tab is closed.
 import { AVATARS, PLAIN_AVATAR, type Avatar } from "./chat/avatar";
-import { parseThreads, type DirectThread } from "./chat/direct";
+import {
+  parsePartner,
+  parseThreads,
+  type DirectThread,
+  type Partner,
+} from "./chat/direct";
 import { parsePicture } from "./chat/picture";
 import type { Resume } from "./chat/socket";
 import { KEY as ACCOUNT_KEY } from "./account";
@@ -270,6 +275,7 @@ export function clearSession(): void {
 export interface SavedDirect {
   threads: DirectThread[];
   blockedIds: string[];
+  blockedPeople?: Partner[];
   // The conversation that was open.
   openGuestId?: string;
 }
@@ -279,10 +285,8 @@ export function loadDirect(): SavedDirect {
     const value: unknown = JSON.parse(
       sessionStorage.getItem(DIRECT_KEY) ?? "null",
     );
-    const { threads, blockedIds, openGuestId } = (value ?? {}) as Record<
-      string,
-      unknown
-    >;
+    const { threads, blockedIds, blockedPeople, openGuestId } = (value ??
+      {}) as Record<string, unknown>;
 
     return {
       threads: parseThreads(threads),
@@ -291,6 +295,19 @@ export function loadDirect(): SavedDirect {
             .filter((id): id is string => typeof id === "string" && id !== "")
             .slice(0, MAX_BLOCKED)
         : [],
+      ...(Array.isArray(blockedPeople)
+        ? {
+            blockedPeople: blockedPeople
+              .map(parsePartner)
+              .filter(
+                (person): person is Partner =>
+                  person !== undefined &&
+                  Array.isArray(blockedIds) &&
+                  blockedIds.slice(0, MAX_BLOCKED).includes(person.guestId),
+              )
+              .slice(0, MAX_BLOCKED),
+          }
+        : {}),
       ...(typeof openGuestId === "string" && openGuestId !== ""
         ? { openGuestId }
         : {}),

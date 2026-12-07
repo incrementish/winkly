@@ -30,6 +30,12 @@ export type MemberCommand =
       reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
       note?: string;
     } & Target)
+  | ({
+      action: "report-person";
+      key: string;
+      reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
+      note?: string;
+    } & Target)
   | { action: "inbox"; page: number }
   | { action: "private-chats"; page: number }
   | { action: "blocked"; page: number }

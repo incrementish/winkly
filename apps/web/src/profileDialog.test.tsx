@@ -640,9 +640,7 @@ describe("others' ages", () => {
     });
     await enter(server);
 
-    const people = within(
-      screen.getByRole("list", { name: "People in this room" }),
-    );
+    const people = within(screen.getByRole("list", { name: "People" }));
 
     expect(people.getByText("41 years old")).toBeInTheDocument();
     expect(
@@ -656,9 +654,9 @@ describe("others' ages", () => {
     });
     const { user } = await enter(server);
     await user.click(
-      within(
-        screen.getByRole("list", { name: "People in this room" }),
-      ).getByRole("button", { name: "Message Bob" }),
+      within(screen.getByRole("list", { name: "People" })).getByRole("button", {
+        name: "Message Bob",
+      }),
     );
     expect(
       await screen.findByRole("log", { name: "Private chat with Bob" }),

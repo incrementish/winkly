@@ -1,4 +1,4 @@
-import { act, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 
 import { joinRoom, setup } from "./app";
@@ -80,10 +80,14 @@ export async function enter(others = [bob, carol, ada]) {
   return result;
 }
 
-export const people = () =>
-  within(screen.getByRole("list", { name: "People in this room" }));
-export const threads = () =>
-  within(screen.getByRole("list", { name: "Private chats" }));
+export const people = () => {
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  return within(screen.getByRole("list", { name: "People" }));
+};
+export const threads = () => {
+  fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+  return within(screen.getByRole("list", { name: "People" }));
+};
 export async function threadAction(
   user: UserEvent,
   name: string,
@@ -92,7 +96,15 @@ export async function threadAction(
   await user.click(
     threads().getByRole("button", { name: `Actions for ${name}` }),
   );
-  await user.click(await screen.findByRole("menuitem", { name: action }));
+  const label =
+    action === `Block ${name}`
+      ? "Block"
+      : action === `Stop notifications from ${name}`
+        ? "Disable notifications"
+        : action === `Turn on notifications from ${name}`
+          ? "Enable notifications"
+          : action;
+  await user.click(await screen.findByRole("menuitem", { name: label }));
 }
 export const receive = (server: Server, message: unknown) =>
   act(() => server.latest.serverEmit("dm:new", message));

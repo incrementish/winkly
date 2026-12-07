@@ -295,9 +295,7 @@ describe("the admin's tools", () => {
     await user.keyboard("{Escape}");
     const roomBox = await screen.findByRole("textbox", { name: "Message" });
     fillBox(roomBox, "Room draft");
-    const people = within(
-      screen.getByRole("list", { name: "People in this room" }),
-    );
+    const people = within(screen.getByRole("list", { name: "People" }));
     await user.click(
       people.getByRole("button", { name: "Message Test Person" }),
     );
@@ -351,9 +349,7 @@ describe("the admin's tools", () => {
     await enterTestLab(user);
     await openTools(user);
     await user.keyboard("{Escape}");
-    const people = within(
-      await screen.findByRole("list", { name: "People in this room" }),
-    );
+    const people = within(await screen.findByRole("list", { name: "People" }));
     await user.click(
       people.getByRole("button", { name: /^Message Test Person/ }),
     );
@@ -539,9 +535,11 @@ describe("the admin's tools", () => {
     ).toBeVisible();
     expect(within(own).queryByRole("tab", { name: "Settings" })).toBeNull();
     await user.click(within(own).getByRole("button", { name: "Close" }));
-    const favorites = screen
-      .getByRole("button", { name: "Simulation: Favorites" })
-      .closest("section")!;
+    await user.click(screen.getByRole("button", { name: "Favorites" }));
+    const favorites = screen.getByRole("list", { name: "People" });
+    expect(
+      await within(favorites).findByText("Simulation: Favorites"),
+    ).toBeVisible();
     const page = document.documentElement;
     const height = vi.spyOn(page, "scrollHeight", "get").mockReturnValue(3000);
     try {
@@ -587,9 +585,8 @@ describe("the admin's tools", () => {
       await screen.findByRole("button", { name: "Join Test lab" }),
     );
     await screen.findByRole("heading", { name: "Test lab", level: 2 });
-    const labFavorites = screen
-      .getByRole("button", { name: "Favorites" })
-      .closest("section")!;
+    await user.click(screen.getByRole("button", { name: "Favorites" }));
+    const labFavorites = screen.getByRole("list", { name: "People" });
     expect(
       await within(labFavorites).findByRole("button", {
         name: "Profile: Favorite Member",
@@ -911,7 +908,7 @@ describe("the crowd", () => {
       }),
     );
     expect(
-      screen.getByRole("button", { name: "In this room (2 of 10)" }),
+      screen.getByRole("heading", { name: "In this room (2 of 10)" }),
     ).toBeVisible();
     await openTools(user);
     const limit = screen.getByRole("spinbutton", { name: "Room limit" });
@@ -936,7 +933,7 @@ describe("the crowd", () => {
       }),
     );
     expect(
-      screen.getByRole("button", { name: "In this room (2 of 100)" }),
+      screen.getByRole("heading", { name: "In this room (2 of 100)" }),
     ).toBeVisible();
     expect(
       screen.getByRole("textbox", { name: "People to add" }),

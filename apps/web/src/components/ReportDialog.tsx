@@ -24,6 +24,8 @@ export function ReportDialog({
   disclosure,
   intro,
   submitLabel,
+  title,
+  includeEvidence = true,
 }: {
   // Whether it is shown; it is left in the page while it fades out.
   open: boolean;
@@ -33,6 +35,8 @@ export function ReportDialog({
   disclosure?: string;
   intro?: string;
   submitLabel?: string;
+  title?: string;
+  includeEvidence?: boolean;
 }) {
   const { t } = useTranslation();
   const noteId = useId();
@@ -55,7 +59,7 @@ export function ReportDialog({
   }
 
   return (
-    <Modal open={open} onClose={onCancel} title={t("report.title")}>
+    <Modal open={open} onClose={onCancel} title={title ?? t("report.title")}>
       {(_changeView, close) => (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
           {preview}
@@ -95,7 +99,7 @@ export function ReportDialog({
             placeholder={t("report.notePlaceholder")}
             className="resize-y p-2"
           />
-          {!preview && (
+          {!preview && includeEvidence && (
             <p className="text-xs text-neutral-400">
               {t("report.evidenceIncluded")}
             </p>

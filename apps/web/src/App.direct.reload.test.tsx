@@ -262,7 +262,7 @@ describe("direct messages", () => {
       async function reloadWith(before: Entered, others: unknown[]) {
         before.unmount();
         const result = setup(makeFakeServer({ others }));
-        await screen.findByRole("list", { name: "Private chats" });
+        await screen.findByRole("list", { name: "People" });
         return result;
       }
 
@@ -473,9 +473,8 @@ describe("direct messages", () => {
 
       setup();
 
-      expect(
-        await screen.findByText("No private chats yet."),
-      ).toBeInTheDocument();
+      await screen.findByRole("list", { name: "People" });
+      expect(threads().queryAllByRole("listitem")).toHaveLength(0);
     });
 
     it("drops the broken ones and keeps the good", async () => {
@@ -505,7 +504,7 @@ describe("direct messages", () => {
       window.history.replaceState(null, "", "/rooms/general");
 
       const { user } = setup();
-      await screen.findByRole("list", { name: "Private chats" });
+      await screen.findByRole("list", { name: "People" });
       await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
       expect(log("Bob").getByText("still here")).toBeInTheDocument();
@@ -579,7 +578,7 @@ describe("direct messages", () => {
       await joinRoom(user);
       await screen.findByRole("log", { name: "General" });
 
-      expect(screen.getByText("No private chats yet.")).toBeInTheDocument();
+      expect(threads().queryAllByRole("listitem")).toHaveLength(0);
     });
   });
 });

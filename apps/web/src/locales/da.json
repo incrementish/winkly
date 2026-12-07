@@ -1,5 +1,23 @@
 {
   "app": { "title": "Winkly" },
+  "peopleFilter": {
+    "list": "Personer",
+    "categories": "Personkategorier",
+    "all": "Alle",
+    "room": "I rummet",
+    "chats": "Samtaler",
+    "favorites": "Favoritter",
+    "blocked": "Blokerede",
+    "outsideRoom": "Ikke i dette rum",
+    "reportPerson": "Anmeld person",
+    "reportIntro": "Anmeld {name}? Personen bliver også blokeret.",
+    "reportDisclosure": "Din identitet, personens identitet, din begrundelse og eventuelle yderligere oplysninger deles med autoriserede moderatorer i 30 dage. Ingen beskeder medtages.",
+    "retry": {
+      "chats": "Prøv at indlæse private samtaler igen",
+      "favorites": "Prøv at indlæse favoritter igen",
+      "blocked": "Prøv at indlæse blokerede personer igen"
+    }
+  },
   "members": {
     "backToConversation": "Tilbage til samtalen",
     "awaitingResponse": "Afventer svar fra {name}.",

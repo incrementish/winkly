@@ -71,6 +71,7 @@ export interface Config {
     'public-rooms': PublicRoom;
     bans: Ban;
     reports: Report;
+    'person-reports': PersonReport;
     users: User;
     'staff-provider-links': StaffProviderLink;
     'member-provider-links': MemberProviderLink;
@@ -91,6 +92,7 @@ export interface Config {
     'public-rooms': PublicRoomsSelect<false> | PublicRoomsSelect<true>;
     bans: BansSelect<false> | BansSelect<true>;
     reports: ReportsSelect<false> | ReportsSelect<true>;
+    'person-reports': PersonReportsSelect<false> | PersonReportsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
     'staff-provider-links': StaffProviderLinksSelect<false> | StaffProviderLinksSelect<true>;
     'member-provider-links': MemberProviderLinksSelect<false> | MemberProviderLinksSelect<true>;
@@ -262,6 +264,26 @@ export interface Report {
         id?: string | null;
       }[]
     | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Reports about people without message evidence. Retained for 30 days.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "person-reports".
+ */
+export interface PersonReport {
+  id: number;
+  key: string;
+  reporter: string;
+  target: string;
+  targetMember?: number | null;
+  nickname: string;
+  reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
+  note?: string | null;
+  status: 'open' | 'dismissed' | 'actioned';
+  expiresAt: string;
   updatedAt: string;
   createdAt: string;
 }
@@ -522,6 +544,10 @@ export interface PayloadLockedDocument {
         value: number | Report;
       } | null)
     | ({
+        relationTo: 'person-reports';
+        value: number | PersonReport;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
       } | null)
@@ -678,6 +704,23 @@ export interface ReportsSelect<T extends boolean = true> {
         note?: T;
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "person-reports_select".
+ */
+export interface PersonReportsSelect<T extends boolean = true> {
+  key?: T;
+  reporter?: T;
+  target?: T;
+  targetMember?: T;
+  nickname?: T;
+  reason?: T;
+  note?: T;
+  status?: T;
+  expiresAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }

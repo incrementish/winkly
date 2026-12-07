@@ -1,5 +1,23 @@
 {
   "app": { "title": "Winkly" },
+  "peopleFilter": {
+    "list": "People",
+    "categories": "People categories",
+    "all": "All",
+    "room": "In room",
+    "chats": "Chats",
+    "favorites": "Favorites",
+    "blocked": "Blocked",
+    "outsideRoom": "Not in this room",
+    "reportPerson": "Report person",
+    "reportIntro": "Report {name}? They will also be blocked.",
+    "reportDisclosure": "Your identity, the person's identity, your reason and any additional details are shared with authorized moderators for 30 days. No messages are included.",
+    "retry": {
+      "chats": "Retry loading private chats",
+      "favorites": "Retry loading favorites",
+      "blocked": "Retry loading blocked people"
+    }
+  },
   "members": {
     "backToConversation": "Back to conversation",
     "inbox": "Inbox",

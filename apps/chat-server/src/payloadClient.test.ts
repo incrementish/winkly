@@ -15,6 +15,7 @@ import {
   isTaken,
   PayloadError,
   saveReport,
+  savePersonReport,
   updateUser,
   updateStaffProfile,
   changeStaffPassword,
@@ -437,6 +438,40 @@ describe("saveReport", () => {
         reasons: ["spam"],
         status: "open",
       },
+    });
+  });
+
+  describe("savePersonReport", () => {
+    const record = {
+      key: "reporter:request",
+      reporter: "reporter",
+      target: "target",
+      nickname: "Person",
+      reason: "spam" as const,
+      expiresAt: "2027-01-01T00:00:00.000Z",
+    };
+    it("reuses the same report on retry and rejects a conflicting identity", async () => {
+      const fetch = respondWith({
+        docs: [{ reporter: "reporter", target: "target" }],
+      });
+      await savePersonReport(record);
+      expect(fetch).toHaveBeenCalledTimes(1);
+      respondWith({ docs: [{ reporter: "reporter", target: "someone-else" }] });
+      await expect(savePersonReport(record)).rejects.toThrow(
+        "identity mismatch",
+      );
+    });
+    it("surfaces storage failures rather than claiming success", async () => {
+      const answers = [
+        Response.json({ docs: [] }),
+        Response.json({}, { status: 503 }),
+        Response.json({ docs: [] }),
+      ];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => answers.shift() ?? Response.json({})),
+      );
+      await expect(savePersonReport(record)).rejects.toThrow(/503/);
     });
   });
 

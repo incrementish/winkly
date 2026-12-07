@@ -51,6 +51,7 @@ export function useDirectChat({
   const [partner, setPartner] = useState<Partner | null>(null);
   const partnerRef = useRef<Partner | null>(null);
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
+  const [blockedPeople, setBlockedPeople] = useState<Partner[]>([]);
   const blockedRef = useRef<string[]>([]);
   const restoredPartnerRef = useRef<string | null>(null);
   const selfGuestIdRef = useRef<string | null>(null);
@@ -106,11 +107,19 @@ export function useDirectChat({
 
   const restoreDirect = useCallback(
     (
-      options: Pick<ConnectOptions, "threads" | "blockedIds" | "openGuestId">,
+      options: Pick<
+        ConnectOptions,
+        "threads" | "blockedIds" | "blockedPeople" | "openGuestId"
+      >,
     ) => {
       setThreads(options.threads ?? []);
       blockedRef.current = options.blockedIds ?? [];
       setBlockedIds(blockedRef.current);
+      setBlockedPeople(
+        (options.blockedPeople ?? []).filter((person) =>
+          blockedRef.current.includes(person.guestId),
+        ),
+      );
       const open = options.threads?.find(
         (thread) => thread.guestId === options.openGuestId,
       );
@@ -135,6 +144,7 @@ export function useDirectChat({
     setThreads([]);
     blockedRef.current = [];
     setBlockedIds([]);
+    setBlockedPeople([]);
   }, []);
 
   const resetDirectRoom = useCallback(() => {
@@ -466,6 +476,31 @@ export function useDirectChat({
 
   const setBlocked = useCallback(
     async (guestId: string, blocked: boolean): Promise<ActionResult> => {
+      const member = membersRef.current.find(
+        (person) => person.guestId === guestId,
+      );
+      const thread = threadsRef.current.find(
+        (person) => person.guestId === guestId,
+      );
+      const person: Partner | undefined = member
+        ? {
+            guestId,
+            nickname: member.nickname,
+            role: member.role ?? "guest",
+            avatar: member.avatar ?? PLAIN_AVATAR,
+            ...(member.picture ? { picture: member.picture } : {}),
+            ...(member.age === undefined ? {} : { age: member.age }),
+          }
+        : thread
+          ? {
+              guestId,
+              nickname: thread.nickname,
+              role: thread.role,
+              avatar: thread.avatar,
+              ...(thread.picture ? { picture: thread.picture } : {}),
+              ...(thread.age === undefined ? {} : { age: thread.age }),
+            }
+          : undefined;
       const result = toResult(
         await emitWithAck(blocked ? "dm:block" : "dm:unblock", { guestId }),
       );
@@ -475,6 +510,12 @@ export function useDirectChat({
           ? [...blockedRef.current.filter((id) => id !== guestId), guestId]
           : blockedRef.current.filter((id) => id !== guestId);
         setBlockedIds(blockedRef.current);
+        setBlockedPeople((previous) => {
+          const remaining = previous.filter((item) => item.guestId !== guestId);
+          return blocked && person
+            ? [...remaining, person].slice(-100)
+            : remaining;
+        });
         // What they wrote before is not going to be answered from here.
         if (blocked) {
           setThreads((previous) =>
@@ -485,7 +526,7 @@ export function useDirectChat({
 
       return result;
     },
-    [emitWithAck],
+    [emitWithAck, membersRef],
   );
 
   const activeThread = partner
@@ -497,6 +538,7 @@ export function useDirectChat({
       ? { ...partner, entries: activeThread?.entries ?? [] }
       : null,
     blockedIds,
+    blockedPeople,
     isPresent: (guestId: string) =>
       partnerPresence[guestId] ??
       threads.find((thread) => thread.guestId === guestId)?.present ??

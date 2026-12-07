@@ -1,10 +1,16 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
+import { configMocks, mockAnimationsApi } from "jsdom-testing-mocks";
 import { MotionGlobalConfig } from "motion/react";
-import { afterEach, expect, vi } from "vitest";
+import { afterAll, afterEach, expect, vi } from "vitest";
 
 // A view that fades and slides away would still be on the page when a test looks for what replaced it.
 MotionGlobalConfig.skipAnimations = true;
+configMocks({ afterAll, afterEach });
+const originalAnimate = Element.prototype.animate;
+mockAnimationsApi();
+// Keep the existing no-animation behavior for application transitions.
+Element.prototype.animate = originalAnimate;
 
 // The default of one second is too short for findBy and waitFor when every test file runs at once on a busy machine.
 configure({ asyncUtilTimeout: 10_000 });

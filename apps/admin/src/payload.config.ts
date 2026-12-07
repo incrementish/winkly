@@ -10,6 +10,7 @@ import { MemberProviderLinks } from './collections/MemberProviderLinks'
 import { PublicRooms } from './collections/PublicRooms'
 import { Bans } from './collections/Bans'
 import { Reports } from './collections/Reports'
+import { PersonReports } from './collections/PersonReports'
 import { Users } from './collections/Users'
 import { ProfilePhotos } from './collections/ProfilePhotos'
 import {
@@ -40,6 +41,7 @@ export default buildConfig({
     PublicRooms,
     Bans,
     Reports,
+    PersonReports,
     Users,
     StaffProviderLinks,
     MemberProviderLinks,

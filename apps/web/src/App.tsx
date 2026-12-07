@@ -430,6 +430,7 @@ export function App({
       resume: saved.resume,
       threads: direct.threads,
       blockedIds: direct.blockedIds,
+      blockedPeople: direct.blockedPeople,
       openGuestId: direct.openGuestId,
     });
 
@@ -586,6 +587,7 @@ export function App({
         previousGuestIds: chat.guestIds(),
         threads: direct.threads,
         blockedIds: direct.blockedIds,
+        blockedPeople: direct.blockedPeople,
         openGuestId: direct.openGuestId,
       }))
     )
@@ -870,12 +872,14 @@ export function App({
     saveDirect({
       threads: chat.direct.threads,
       blockedIds: chat.direct.blockedIds,
+      blockedPeople: chat.direct.blockedPeople,
       openGuestId: chat.direct.active?.guestId,
     });
   }, [
     chat.status,
     chat.direct.threads,
     chat.direct.blockedIds,
+    chat.direct.blockedPeople,
     chat.direct.active?.guestId,
   ]);
 

@@ -807,7 +807,7 @@ describe("avatars", () => {
         }),
       );
 
-      const people = screen.getByRole("list", { name: "People in this room" });
+      const people = screen.getByRole("list", { name: "People" });
 
       expect(
         people.querySelector("[data-picture='critters:zz99zz99']"),
@@ -841,9 +841,7 @@ describe("avatars", () => {
         }),
       );
 
-      const people = within(
-        screen.getByRole("list", { name: "People in this room" }),
-      );
+      const people = within(screen.getByRole("list", { name: "People" }));
       expect(people.getByTitle("Female")).toBeInTheDocument();
       expect(people.getByTitle("Transgender")).toBeInTheDocument();
     });

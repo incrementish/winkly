@@ -43,6 +43,7 @@ import {
   type TimelineItem,
 } from "../chat/roomEvents";
 import { focusMessageBox } from "../focusMessageBox";
+import { memberAction } from "../memberApi";
 import {
   MESSAGE_READING_EVENT,
   REACTION_FOLLOW_EVENT,
@@ -510,10 +511,22 @@ export function ChatRoom({
           openConversationStable(partner);
         }}
         blockedIds={direct.blockedIds}
+        blockedPeople={direct.blockedPeople}
         blockedByIds={direct.blockedByIds}
         onSetBlocked={direct.setBlocked}
         onSetMuted={direct.setMuted}
         onRemoveChat={direct.hideChat}
+        onReportPerson={
+          session.resumeSecret
+            ? async (command) => {
+                const result = await memberAction(
+                  `guest:${session.guestId}.${session.resumeSecret}`,
+                  command,
+                );
+                if (result.kind !== "ok") throw new Error("unavailable");
+              }
+            : undefined
+        }
         onOpenFavorite={(target) => {
           close?.();
           memberFeatures?.openConversation(target);

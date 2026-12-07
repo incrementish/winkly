@@ -157,7 +157,12 @@ export function parsePartner(value: unknown): Partner | undefined {
   return {
     guestId,
     nickname,
-    role: value.role === "moderator" ? "moderator" : "guest",
+    role:
+      value.role === "moderator"
+        ? "moderator"
+        : value.role === "member"
+          ? "member"
+          : "guest",
     avatar: parseAvatar(value.avatar),
     ...withPicture("picture", value.picture),
     ...withAge(value.age),

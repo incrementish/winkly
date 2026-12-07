@@ -488,7 +488,7 @@ test("accounts share display names with distinct public identities and private r
     await inRoom(page);
     await expect(
       page
-        .getByRole("list", { name: "People in this room" })
+        .getByRole("list", { name: "People" })
         .locator("li")
         .filter({ hasText: "(you)" })
         .getByRole("button", {
@@ -508,7 +508,7 @@ test("accounts share display names with distinct public identities and private r
   await observer.setViewportSize({ width: 1280, height: 900 });
   await joinAsGuest(observer, displayName("Watch"));
   await inRoom(observer);
-  const people = observer.getByRole("list", { name: "People in this room" });
+  const people = observer.getByRole("list", { name: "People" });
   const recipients = people.getByRole("button", {
     name: new RegExp(`^Message ${chatName}`),
   });
@@ -517,7 +517,7 @@ test("accounts share display names with distinct public identities and private r
     await recipients.nth(1).getAttribute("aria-label"),
   );
   const own = first
-    .getByRole("list", { name: "People in this room" })
+    .getByRole("list", { name: "People" })
     .locator("li")
     .filter({ hasText: "(you)" });
   const profileLabel = (await own

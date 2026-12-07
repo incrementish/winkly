@@ -39,12 +39,14 @@ describe("direct messages", () => {
       await threadAction(user, "Bob", "Remove from list");
       await waitFor(() =>
         expect(
-          screen.queryByRole("list", { name: "Private chats" }),
+          threads().queryByRole("button", { name: "Message Bob" }),
         ).toBeNull(),
       );
       await user.click(people().getByRole("button", { name: "Message Bob" }));
       expect(log("Bob").getByText("First message")).toBeVisible();
-      expect(screen.queryByRole("list", { name: "Private chats" })).toBeNull();
+      expect(
+        threads().queryByRole("button", { name: "Message Bob" }),
+      ).toBeNull();
       receive(server, dm({ text: "New message" }));
       expect(
         threads().getByRole("button", { name: "Message Bob" }),
@@ -118,7 +120,7 @@ describe("direct messages", () => {
         threads().getByRole("button", { name: "Actions for Bob" }),
       );
       await user.click(
-        await screen.findByRole("menuitem", { name: "Unblock Bob" }),
+        await screen.findByRole("menuitem", { name: "Unblock" }),
       );
       await waitFor(() => expect(threads().queryByText("Blocked")).toBeNull());
 
@@ -150,7 +152,7 @@ describe("direct messages", () => {
         }),
       );
       await user.click(
-        within(sheet.getByRole("list", { name: "Private chats" })).getByRole(
+        within(sheet.getByRole("list", { name: "People" })).getByRole(
           "button",
           { name: "Message Bob" },
         ),
@@ -177,9 +179,7 @@ describe("direct messages", () => {
       expect(
         people().queryByRole("button", { name: "Message Alice" }),
       ).toBeNull();
-      expect(
-        await screen.findByText("No private chats yet."),
-      ).toBeInTheDocument();
+      expect(threads().queryAllByRole("listitem")).toHaveLength(0);
     });
 
     it("opens the private chat from a person without adding a conversation until something is said", async () => {
@@ -188,9 +188,7 @@ describe("direct messages", () => {
       await user.click(people().getByRole("button", { name: "Message Bob" }));
 
       expect(pane("Bob")).toBeInTheDocument();
-      expect(
-        await screen.findByText("No private chats yet."),
-      ).toBeInTheDocument();
+      expect(threads().queryAllByRole("listitem")).toHaveLength(0);
 
       await user.click(
         screen.getByRole("button", { name: "Back to the room" }),
@@ -259,9 +257,7 @@ describe("direct messages", () => {
       receive(server, { id: "x", text: "no sender" });
       receive(server, dm({ text: 42 }));
 
-      expect(
-        await screen.findByText("No private chats yet."),
-      ).toBeInTheDocument();
+      expect(threads().queryAllByRole("listitem")).toHaveLength(0);
     });
   });
 
@@ -397,8 +393,8 @@ describe("direct messages", () => {
         "zz",
       );
 
-      expect(screen.queryByRole("list", { name: "Private chats" })).toBeNull();
-      expect(screen.getAllByText("Nobody matches.")).toHaveLength(2);
+      expect(threads().queryAllByRole("listitem")).toHaveLength(0);
+      expect(screen.getAllByText("Nobody matches.")).toHaveLength(1);
     });
 
     it("can be switched off for one person, and back on", async () => {

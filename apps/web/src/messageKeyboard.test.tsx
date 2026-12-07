@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -128,7 +128,9 @@ describe("the keyboard in the messages", () => {
     stopOf("from bob").focus();
 
     await user.keyboard("{ArrowRight>5}{ArrowRight}");
-    const options = screen.getByRole("button", { name: "Actions for Bob" });
+    const options = within(screen.getByRole("log")).getByRole("button", {
+      name: "Actions for Bob",
+    });
     expect(options).toHaveFocus();
     await user.keyboard(" ");
     expect(await screen.findByRole("menu")).toBeInTheDocument();

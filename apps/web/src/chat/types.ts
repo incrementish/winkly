@@ -1,6 +1,6 @@
 import type { Room } from "../api";
 import type { Avatar } from "./avatar";
-import type { DirectThread } from "./direct";
+import type { DirectThread, Partner } from "./direct";
 import type { Reaction } from "./reactions";
 import type { Resume } from "./socket";
 
@@ -90,6 +90,7 @@ export interface ConnectOptions {
   // What the guest had open before a reload.
   threads?: DirectThread[];
   blockedIds?: string[];
+  blockedPeople?: Partner[];
   // The conversation that was open, to be open again if that person is still online.
   openGuestId?: string;
 }

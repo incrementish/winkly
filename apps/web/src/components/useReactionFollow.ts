@@ -1,6 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { Reaction } from "../chat/reactions";
-import { REACTION_FOLLOW_EVENT } from "../messageNavigation";
+import {
+  REACTION_FOLLOW_EVENT,
+  REACTION_MEASURE_EVENT,
+  type ReactionMeasure,
+} from "../messageNavigation";
 
 type ScrollPosition = { element: HTMLElement; top: number };
 
@@ -13,24 +17,11 @@ export function useReactionFollow(
     emoji: string;
     positions: ScrollPosition[];
     log: HTMLElement;
-    virtualHeight: string;
     messageHeight: number;
   } | null>(null);
-  const observer = useRef<ResizeObserver | null>(null);
-  const mutations = useRef<MutationObserver | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const stop = () => {
-    observer.current?.disconnect();
-    observer.current = null;
-    mutations.current?.disconnect();
-    mutations.current = null;
-    clearTimeout(timer.current);
-  };
 
   const begin = (emoji: string) => {
     pending.current = null;
-    stop();
     if (
       reactions.some(
         (reaction) =>
@@ -71,7 +62,6 @@ export function useReactionFollow(
       emoji,
       positions,
       log,
-      virtualHeight: log.style.height,
       messageHeight: element.getBoundingClientRect().height,
     };
   };
@@ -114,29 +104,14 @@ export function useReactionFollow(
         );
     };
     if (request.log.hasAttribute("data-virtualized")) {
-      // The virtual list updates its height after measuring the changed row.
-      const measured = () => {
-        if (request.log.style.height === request.virtualHeight) return;
-        follow();
-        stop();
-      };
-      mutations.current = new MutationObserver(measured);
-      mutations.current.observe(request.log, {
-        attributes: true,
-        attributeFilter: ["style"],
+      const event = new CustomEvent<ReactionMeasure>(REACTION_MEASURE_EVENT, {
+        cancelable: true,
+        detail: { message: message.current, follow },
       });
-      timer.current = setTimeout(stop, 2000);
-      measured();
-    } else {
-      observer.current = new ResizeObserver(() => {
-        follow();
-        stop();
-      });
-      observer.current.observe(message.current);
-      timer.current = setTimeout(stop, 2000);
+      if (!request.log.dispatchEvent(event)) return;
     }
+    follow();
   }, [message, reactions, ownIds]);
 
-  useEffect(() => stop, []);
   return begin;
 }

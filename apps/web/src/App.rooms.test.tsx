@@ -926,9 +926,7 @@ describe("inside a room", () => {
     expect(
       screen.getByRole("heading", { name: "In this room (2 of 100)" }),
     ).toBeInTheDocument();
-    const people = within(
-      screen.getByRole("list", { name: "People in this room" }),
-    );
+    const people = within(screen.getByRole("list", { name: "People" }));
     expect(people.getByText("Bob")).toBeInTheDocument();
     expect(people.getByText("Alice")).toBeInTheDocument();
     expect(people.getByText("(you)")).toBeInTheDocument();
@@ -1280,29 +1278,17 @@ describe("inside a room", () => {
     expect(toggle).toHaveAccessibleName("Show sidebar, 2 unread messages");
   });
 
-  it("has the people and the direct messages open, each of which can be closed and opened from its heading", async () => {
+  it("switches between unified people and chat filters", async () => {
     const { user } = await enterRoom();
-    const people = () =>
-      screen.queryByRole("list", { name: "People in this room" });
-    const heading = await screen.findByRole("button", {
-      name: /In this room/,
-    });
-
-    expect(heading).toHaveAttribute("aria-expanded", "true");
-    expect(people()).toBeInTheDocument();
-    expect(screen.getByText("No private chats yet.")).toBeInTheDocument();
-
-    await user.click(heading);
-
-    await waitFor(() => expect(people()).not.toBeInTheDocument());
-    expect(heading).toHaveAttribute("aria-expanded", "false");
-    expect(screen.getByText("No private chats yet.")).toBeInTheDocument();
-
-    await user.click(heading);
-
-    expect(
-      await screen.findByRole("list", { name: "People in this room" }),
-    ).toBeInTheDocument();
+    const people = await screen.findByRole("list", { name: "People" });
+    const chats = screen.getByRole("button", { name: "Chats" });
+    const all = screen.getByRole("button", { name: "All" });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    await user.click(chats);
+    expect(chats).toHaveAttribute("aria-pressed", "true");
+    expect(within(people).queryAllByRole("listitem")).toHaveLength(0);
+    await user.click(all);
+    expect(all).toHaveAttribute("aria-pressed", "true");
   });
 
   it("explains an inactivity disconnect and returns to the lobby", async () => {

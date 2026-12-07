@@ -205,6 +205,24 @@ describe("the saved conversations", () => {
     expect(loadDirect().blockedIds).toEqual(["guest-1"]);
   });
 
+  it("restores only valid blocked person snapshots belonging to blocked IDs", () => {
+    sessionStorage.setItem(
+      DIRECT,
+      JSON.stringify({
+        threads: [],
+        blockedIds: ["member-1"],
+        blockedPeople: [
+          { guestId: "member-1", nickname: "Ada", role: "member" },
+          { guestId: "other", nickname: "Other", role: "guest" },
+          { guestId: "", nickname: "Invalid" },
+        ],
+      }),
+    );
+    expect(loadDirect().blockedPeople).toMatchObject([
+      { guestId: "member-1", nickname: "Ada", role: "member" },
+    ]);
+  });
+
   it("are empty when what is saved is damaged", () => {
     sessionStorage.setItem(DIRECT, "not json");
 

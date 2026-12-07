@@ -548,6 +548,40 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     ).toBe(200)
   })
 
+  it('prunes general person reports at 30 days without removing blocks', async () => {
+    const a = member(0),
+      b = member(1)
+    const key = randomUUID()
+    await payload.create({
+      collection: 'person-reports',
+      data: {
+        key,
+        reporter: `member-${a}`,
+        target: `member-${b}`,
+        targetMember: b,
+        nickname: 'Reported person',
+        reason: 'spam',
+        note: 'Context only',
+        status: 'open',
+        expiresAt: new Date(now + 30 * MEMBER_DAY_MS).toISOString(),
+      },
+    })
+    expect((await call(a, { action: 'block', target: b })).status).toBe(200)
+    vi.setSystemTime(now + MEMBER_DAY_MS)
+    expect((await call(a, { action: 'prune' })).status).toBe(200)
+    expect(
+      (await payload.count({ collection: 'person-reports', where: { key: { equals: key } } }))
+        .totalDocs,
+    ).toBe(1)
+    vi.setSystemTime(now + 30 * MEMBER_DAY_MS)
+    expect((await call(a, { action: 'prune' })).status).toBe(200)
+    expect(
+      (await payload.count({ collection: 'person-reports', where: { key: { equals: key } } }))
+        .totalDocs,
+    ).toBe(0)
+    expect((await call(a, { action: 'profile', target: b })).body.profile.blocked).toBe(true)
+  })
+
   it('retains only reported evidence for 30 days, including after account deletion', async () => {
     const a = member(0),
       b = member(1)

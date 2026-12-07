@@ -629,6 +629,44 @@ export async function saveReport(record: ReportRecord): Promise<void> {
     });
 }
 
+export interface PersonReportRecord {
+  key: string;
+  reporter: string;
+  target: string;
+  targetMember?: number;
+  nickname: string;
+  reason: ReportReason;
+  note?: string;
+  expiresAt: string;
+}
+
+export async function savePersonReport(
+  record: PersonReportRecord,
+): Promise<void> {
+  const find = async () => {
+    const result = await payloadFetch(
+      `/api/person-reports?where[key][equals]=${encodeURIComponent(record.key)}&limit=1&depth=0`,
+      z.object({
+        docs: z.array(z.object({ reporter: z.string(), target: z.string() })),
+      }),
+    );
+    return result.docs[0];
+  };
+  const matches = (existing: { reporter: string; target: string }) =>
+    existing.reporter === record.reporter && existing.target === record.target;
+  const existing = await find();
+  if (existing) {
+    if (!matches(existing)) throw new Error("Person report identity mismatch");
+    return;
+  }
+  try {
+    await payloadSend("POST", "/api/person-reports", record);
+  } catch (error) {
+    const created = await find();
+    if (!created || !matches(created)) throw error;
+  }
+}
+
 // Removes the reports made before the cutoff, with the messages they kept.
 export async function deleteReportsBefore(cutoff: Date): Promise<void> {
   await payloadSend(

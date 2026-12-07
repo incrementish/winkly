@@ -65,6 +65,13 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     reason: reportReasonSchema,
     note: reportNoteSchema.optional(),
   }),
+  z.object({
+    action: z.literal("report-person"),
+    target,
+    key: z.string().uuid(),
+    reason: reportReasonSchema,
+    note: reportNoteSchema.optional(),
+  }),
   z.object({ action: z.literal("inbox"), page }),
   z.object({ action: z.literal("private-chats"), page }),
   z.object({ action: z.literal("blocked"), page }),
