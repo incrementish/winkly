@@ -412,6 +412,11 @@ test("room navigation overlays without resizing chat and mobile panels are mutua
   await expect(people).toBeHidden();
   await peopleToggle.click();
   await expect(people).toBeVisible();
+  await waitForLayoutAnimations(page);
+  expect((await people.boundingBox())!.width).toBe(320);
+  await page.setViewportSize({ width: 320, height: 800 });
+  expect((await people.boundingBox())!.width).toBe(272);
+  await page.setViewportSize({ width: 390, height: 800 });
   await roomToggle.click();
   await expect(rooms).toBeVisible();
   await expect(people).toBeHidden();
@@ -1833,80 +1838,64 @@ test("staff private-message sounds are opt-in with adjustable volume", async ({
   ).toHaveText("Wood");
 });
 
-test("the sidebar list has an edge-aligned scrollbar and content gutter", async ({
+test("the sidebar scrollbar spans the panel while its controls stay fixed", async ({
   browser,
-}, testInfo) => {
+}) => {
   const guest = await newGuest(browser);
-  const writer = await newGuest(browser);
   await guest.setViewportSize({ width: 1280, height: 800 });
   await enterRoom(guest, LOUNGE.name, "Panel Guest");
-  await enterRoomAsModerator(writer, LOUNGE.name, "Panel Writer");
-  await privateChatButton(writer, "Panel Guest").click();
-  await send(writer, "A conversation for the sidebar", "Panel Guest");
   const aside = guest.getByRole("complementary", {
     name: "People and private chats",
   });
   await expect(
     aside.getByRole("list", { name: "People", exact: true }),
-  ).toContainText("Panel Writer");
+  ).toContainText("Panel Guest");
   await guest.addStyleTag({
-    content: ".panel .panel-list { max-height: 2rem; }",
+    content: ".people-panel-list ul { min-height: 1200px; }",
   });
-  const lists = aside.locator(".panel-list").filter({
-    has: guest.getByRole("list", {
-      name: "People",
-      exact: true,
-    }),
-  });
-  await expect(lists).toHaveCount(1);
+  const scroller = aside.locator(".people-panel");
+  const controls = aside.locator(".people-panel-header");
+  const list = aside.getByRole("list", { name: "People", exact: true });
 
-  for (const width of [1280, 900]) {
+  for (const width of [1280, 900, 390]) {
     await guest.setViewportSize({ width, height: 800 });
-    const bounds = await aside.boundingBox();
-    for (const list of await lists.all()) {
-      const layout = await list.evaluate((element) => {
-        const style = getComputedStyle(element);
-        const bounds = element.getBoundingClientRect();
-        return {
-          right: bounds.right,
-          padding: style.paddingInlineEnd,
-          scrolls: element.scrollHeight > element.clientHeight,
-          contentRight: element.querySelector("ul")!.getBoundingClientRect()
-            .right,
-          gutterStart: bounds.left + element.clientWidth,
-        };
-      });
-      expect(layout.right).toBeCloseTo(bounds!.x + bounds!.width - 1, 0);
-      expect(layout.padding).toBe("4px");
-      expect(layout.scrolls).toBe(true);
-      expect(layout.gutterStart - layout.contentRight).toBeCloseTo(4, 0);
+    if (width < 768) {
+      await guest.getByRole("button", { name: /^Show sidebar/ }).click();
+      await expect(aside).toBeVisible();
+      await waitForLayoutAnimations(guest);
     }
-    await aside.screenshot({
-      path: testInfo.outputPath(`sidebar-scrollbars-${width}.png`),
-      animations: "disabled",
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
     });
-    const toggle = aside.getByRole("button", { name: /^In this room/ });
-    const positions = await toggle.evaluate(
-      (button) =>
-        new Promise<number[]>((resolve) => {
-          const nextSection = button.closest("section")!.nextElementSibling!;
-          const positions: number[] = [];
-          if (!(button instanceof HTMLButtonElement))
-            throw new Error("Expected an accordion button");
-          button.click();
-          function capture() {
-            positions.push(nextSection.getBoundingClientRect().top);
-            if (positions.length < 20) requestAnimationFrame(capture);
-            else resolve(positions);
-          }
-          requestAnimationFrame(capture);
-        }),
+    const bounds = (await aside.boundingBox())!;
+    const scrollBounds = (await scroller.boundingBox())!;
+    const controlsBefore = (await controls.boundingBox())!;
+    const listBefore = (await list.boundingBox())!;
+    expect(scrollBounds.x).toBeCloseTo(bounds.x, 0);
+    expect(scrollBounds.x + scrollBounds.width).toBeCloseTo(
+      bounds.x + bounds.width - 1,
+      0,
     );
-    expect(Math.max(...positions) - Math.min(...positions)).toBeLessThan(1);
-    await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    await toggle.click();
-    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(scrollBounds.y).toBeCloseTo(bounds.y, 0);
+    expect(scrollBounds.height).toBeCloseTo(bounds.height, 0);
+    expect(listBefore.x - scrollBounds.x).toBeCloseTo(16, 0);
+    await guest.mouse.move(bounds.x + 1, bounds.y + 10);
+    await guest.mouse.wheel(0, 100);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    expect((await controls.boundingBox())!.y).toBeCloseTo(controlsBefore.y, 0);
+    expect((await list.boundingBox())!.y).toBeLessThan(listBefore.y);
   }
+
+  await guest.setViewportSize({ width: 1280, height: 320 });
+  await expect(controls).toHaveCSS("position", "static");
+  await scroller.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
 });
 
 test("the private conversation header identifies its recipient above the composer on mobile and desktop", async ({

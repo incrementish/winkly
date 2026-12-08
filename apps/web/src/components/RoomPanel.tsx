@@ -208,42 +208,44 @@ export function RoomPanel({
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <SearchBox
-        value={filter.query}
-        onChange={filter.setQuery}
-        label={t("dm.search")}
-      />
-      <h3 className="px-2 text-sm font-semibold text-neutral-300">
-        {typeof maxMembers === "number"
-          ? t("room.membersOfMax", { count, max: maxMembers })
-          : t("room.members", { count })}
-      </h3>
-      <div
-        role="group"
-        aria-label={t("peopleFilter.categories")}
-        className="flex flex-wrap gap-1"
-      >
-        {(["all", "room", "chats", "favorites", "blocked"] as const).map(
-          (value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={selection === value}
-              onClick={() => setSelection(value)}
-              className={`rounded-md border px-2 py-1 text-xs ${
-                selection === value
-                  ? "border-indigo-400 bg-indigo-500/30 text-white"
-                  : "border-neutral-700 text-neutral-300 hover:bg-neutral-800"
-              }`}
-            >
-              {t(`peopleFilter.${value}`)}
-            </button>
-          ),
-        )}
+    <div className="people-panel">
+      <div className="people-panel-header flex flex-col gap-3">
+        <SearchBox
+          value={filter.query}
+          onChange={filter.setQuery}
+          label={t("dm.search")}
+        />
+        <h3 className="px-2 text-sm font-semibold text-neutral-300">
+          {typeof maxMembers === "number"
+            ? t("room.membersOfMax", { count, max: maxMembers })
+            : t("room.members", { count })}
+        </h3>
+        <div
+          role="group"
+          aria-label={t("peopleFilter.categories")}
+          className="flex flex-wrap gap-1"
+        >
+          {(["all", "room", "chats", "favorites", "blocked"] as const).map(
+            (value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={selection === value}
+                onClick={() => setSelection(value)}
+                className={`rounded-md border px-2 py-1 text-xs ${
+                  selection === value
+                    ? "border-indigo-400 bg-indigo-500/30 text-white"
+                    : "border-neutral-700 text-neutral-300 hover:bg-neutral-800"
+                }`}
+              >
+                {t(`peopleFilter.${value}`)}
+              </button>
+            ),
+          )}
+        </div>
+        <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
       </div>
-      <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
-      <div className="panel-list">
+      <div className="people-panel-list">
         <ErrorAlert code={error} />
         {(
           ["chats", "favorites", "blocked", "reports", "staffReports"] as const

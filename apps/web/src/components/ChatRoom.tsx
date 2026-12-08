@@ -1006,7 +1006,7 @@ export function ChatRoom({
                     focus={keyboardPanel}
                     transition={!keyboardPanel}
                     unmount={false}
-                    className="panel fixed left-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:-translate-x-full motion-reduce:transition-none md:hidden"
+                    className="panel fixed left-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-(--room-sidebar-width) max-w-[calc(100vw-3rem)] border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:-translate-x-full motion-reduce:transition-none md:hidden"
                   >
                     {peoplePanel(close)}
                   </PopoverPanel>
