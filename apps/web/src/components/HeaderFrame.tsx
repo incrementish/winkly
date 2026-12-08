@@ -53,7 +53,7 @@ export function HeaderFrame({
         <header
           ref={content}
           data-room-header={roomSlug ? "" : undefined}
-          className={`relative mx-auto flex min-h-14 items-center justify-between gap-2 px-(--page-gutter) sm:gap-3 ${wide ? "max-w-none" : "max-w-5xl"}`}
+          className={`relative mx-auto flex min-h-14 items-center justify-between gap-2 px-(--page-gutter) sm:gap-3 ${wide ? "max-w-none" : "max-w-(--page-container-width)"}`}
         >
           {children}
         </header>

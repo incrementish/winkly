@@ -275,6 +275,71 @@ async function waitForLayoutAnimations(page: Page) {
   );
 }
 
+test("lobby and chat widths stay bounded with a wider desktop sidebar", async ({
+  browser,
+}) => {
+  const page = await newGuest(browser);
+  await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "Public rooms" }),
+  ).toBeVisible();
+  for (const width of [1920, 1280, 1050, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    const header = (await page.locator("header h1").boundingBox())!;
+    const hero = (await page
+      .locator(".lobby-hero-content > div")
+      .first()
+      .boundingBox())!;
+    const title = await page
+      .locator(".lobby-hero-title")
+      .evaluate((element) => ({
+        size: parseFloat(getComputedStyle(element).fontSize),
+        fits: element.scrollWidth <= element.clientWidth,
+      }));
+    expect(title.fits).toBe(true);
+    if (width >= 768) expect(title.size).toBe(80);
+    else {
+      expect(title.size).toBeGreaterThanOrEqual(56);
+      expect(title.size).toBeLessThan(80);
+    }
+    const rooms = (await page.locator(".lobby-rooms").boundingBox())!;
+    const footer = (await page
+      .locator(".site-footer-content > :first-child")
+      .boundingBox())!;
+    expect(rooms.width).toBe(Math.min(1024, width - (width >= 640 ? 48 : 32)));
+    for (const left of [header.x, hero.x, footer.x]) {
+      expect(left).toBeCloseTo(rooms.x, 0);
+    }
+    const artwork = page.locator(".lobby-hero-content > [aria-hidden]");
+    if (width >= 768) {
+      const bounds = (await artwork.boundingBox())!;
+      expect(bounds.x + bounds.width).toBeCloseTo(rooms.x + rooms.width, 0);
+      expect(bounds.x - (hero.x + hero.width)).toBeCloseTo(32, 0);
+      expect(bounds.width).toBe(256);
+    } else {
+      await expect(artwork).toBeHidden();
+    }
+  }
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await enterRoom(page, LOUNGE.name, "Layout Guest");
+  const room = page.locator("section[data-sidebar-open]");
+  const chat = room.locator(":scope > div").first();
+  const sidebar = page.getByRole("complementary", {
+    name: "People and private chats",
+  });
+  expect((await chat.boundingBox())!.width).toBe(1072);
+  expect((await sidebar.boundingBox())!.width).toBe(320);
+
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  expect((await chat.boundingBox())!.width).toBe(1072);
+  await page.setViewportSize({ width: 375, height: 900 });
+  expect((await chat.boundingBox())!.width).toBeLessThanOrEqual(375);
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(375);
+});
+
 test("room navigation overlays without resizing chat and mobile panels are mutually exclusive", async ({
   browser,
 }) => {

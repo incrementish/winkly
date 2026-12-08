@@ -93,6 +93,9 @@ html:has([data-room-search] input:focus) {
 :root {
   --control-height: 2.75rem;
   --page-gutter: 1rem;
+  --page-container-width: calc(
+    var(--container-5xl) + var(--page-gutter) + var(--page-gutter)
+  );
   --anchor-padding: 0.75rem;
   --header-height: 3.5625rem;
   --glass-accent: #65d5c6;
@@ -552,19 +555,17 @@ html:has([data-room-search] input:focus) {
   position: relative;
   display: grid;
   width: 100%;
-  max-width: var(--container-5xl);
-  min-height: 20rem;
+  max-width: var(--page-container-width);
+  min-height: auto;
   margin-inline: auto;
   align-items: center;
-  grid-template-columns: minmax(0, 1.2fr) minmax(14rem, 0.8fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 2rem;
   padding: clamp(2rem, 4.5vw, 4rem) var(--page-gutter);
 }
 
 .lobby-rooms {
-  max-width: calc(
-    var(--container-5xl) - var(--page-gutter) - var(--page-gutter)
-  );
+  max-width: var(--container-5xl);
 }
 
 .site-footer {
@@ -577,7 +578,7 @@ html:has([data-room-search] input:focus) {
 .site-footer-content {
   display: flex;
   width: 100%;
-  max-width: var(--container-5xl);
+  max-width: var(--page-container-width);
   margin-inline: auto;
   align-items: center;
   justify-content: space-between;
@@ -591,7 +592,7 @@ html:has([data-room-search] input:focus) {
 }
 
 .lobby-hero-title {
-  font-size: clamp(3.5rem, 6vw, 5rem);
+  font-size: clamp(3.5rem, calc(20vw - 0.6rem), 5rem);
   line-height: 0.95;
   text-wrap: balance;
 }
@@ -711,10 +712,10 @@ html:has([data-room-search] input:focus) {
   opacity: 0.4;
 }
 
-@media (max-width: 48rem) {
+@media (min-width: 48rem) {
   .lobby-hero-content {
-    min-height: auto;
-    grid-template-columns: minmax(0, 1fr);
+    min-height: 20rem;
+    grid-template-columns: minmax(0, 1fr) 16rem;
   }
 }
 

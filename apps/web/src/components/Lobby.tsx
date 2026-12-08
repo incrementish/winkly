@@ -169,12 +169,12 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
     >
       <div className="lobby-hero site-overlay">
         {notice && (
-          <div className="relative z-10 mx-auto w-full max-w-5xl px-(--page-gutter) pt-6">
+          <div className="relative z-10 mx-auto w-full max-w-(--page-container-width) px-(--page-gutter) pt-6">
             {notice}
           </div>
         )}
         <div className="lobby-hero-content">
-          <div className="relative z-10 flex max-w-3xl flex-col gap-2">
+          <div className="relative z-10 flex min-w-0 flex-col gap-2">
             <h2 className="lobby-hero-title text-white">
               {t("lobby.heroTagline")}
             </h2>
@@ -184,7 +184,7 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
           </div>
           <div
             aria-hidden="true"
-            className="relative mx-auto hidden aspect-square w-full max-w-64 md:block"
+            className="relative hidden aspect-square w-full md:block"
           >
             <div
               className="lobby-decor-icon lobby-decor-dating grid size-10 place-items-center"

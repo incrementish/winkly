@@ -558,14 +558,14 @@ export function ChatRoom({
           ref={root}
           aria-labelledby="room-heading"
           data-sidebar-open={sidebarOpen}
-          className={`@container grid flex-1 gap-y-4 [--room-sidebar-width:16rem] ${
+          className={`@container grid flex-1 gap-y-4 [--room-sidebar-width:20rem] ${
             sidebarOpen
               ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)]"
               : "md:grid-cols-1"
           }`}
         >
           <div
-            className={`flex min-w-0 flex-col px-(--page-gutter) md:w-full md:max-w-4xl md:justify-self-center ${sidebarOpen ? "md:col-start-2" : "md:col-start-1"}`}
+            className={`flex min-w-0 flex-col px-(--page-gutter) md:w-full md:max-w-(--page-container-width) md:justify-self-center ${sidebarOpen ? "md:col-start-2" : "md:col-start-1"}`}
           >
             <div
               className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 pt-4 empty:hidden ${privateOpen ? "chat-slide-forward" : ""}`}
