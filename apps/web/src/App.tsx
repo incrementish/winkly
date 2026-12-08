@@ -1134,6 +1134,14 @@ export function App({
     </Suspense>
   ) : undefined;
 
+  const announcementBanner = chat.announcement ? (
+    <AnnouncementBanner
+      announcement={chat.announcement}
+      onDismiss={chat.dismissAnnouncement}
+    />
+  ) : null;
+  const lobbyError = !pendingRoom && !moderatorOpen && chat.error;
+
   const content = (
     <IdentityProvider value={identities}>
       <ReloadUiContext value={{ ...reloadUi, ready: settled }}>
@@ -1299,12 +1307,7 @@ export function App({
             )
           }
         >
-          {chat.announcement && (
-            <AnnouncementBanner
-              announcement={chat.announcement}
-              onDismiss={chat.dismissAnnouncement}
-            />
-          )}
+          {(inRoom || page) && announcementBanner}
           <ViewTransition
             viewKey={inRoom ? `room:${chat.roomSlug}` : (page ?? "lobby")}
             depth={inRoom || page ? 1 : 0}
@@ -1389,11 +1392,16 @@ export function App({
                 <div className="flex flex-1 flex-col gap-4">
                   <Lobby
                     notice={
-                      !pendingRoom && !moderatorOpen && chat.error ? (
-                        <ErrorAlert
-                          code={chat.error}
-                          onDismiss={chat.clearError}
-                        />
+                      announcementBanner || lobbyError ? (
+                        <>
+                          {announcementBanner}
+                          {lobbyError && (
+                            <ErrorAlert
+                              code={lobbyError}
+                              onDismiss={chat.clearError}
+                            />
+                          )}
+                        </>
                       ) : undefined
                     }
                     state={

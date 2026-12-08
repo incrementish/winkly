@@ -595,14 +595,44 @@ describe("announcements", () => {
       ).toBeInTheDocument();
     });
 
-    it("stays on screen after leaving the room", async () => {
+    it("moves the announcement into the lobby hero after leaving the room", async () => {
       const { user, server } = await enterAsGuest();
       act(() => server.latest.serverEmit("announcement:new", announcement()));
 
+      expect(banner()?.closest(".lobby-hero")).toBeNull();
+      await screen.findByRole("button", { name: /^(Show|Hide) rooms$/ });
       await leaveRoom(user);
 
       await screen.findByRole("heading", { name: "Public rooms" });
       expect(banner()).toBeInTheDocument();
+      expect(banner()?.closest(".lobby-hero")).not.toBeNull();
+      await user.click(
+        within(banner()!).getByRole("button", { name: "Dismiss" }),
+      );
+      expect(banner()).not.toBeInTheDocument();
+    });
+
+    it("keeps an announcement and a room error together in the lobby hero", async () => {
+      const { server } = await enterAsGuest();
+      act(() => {
+        server.latest.serverEmit("announcement:new", announcement());
+        server.latest.serverEmit("kicked", {
+          reason: "inactivity",
+          roomOnly: true,
+        });
+      });
+
+      const region = await screen.findByRole("region", {
+        name: "Announcement",
+      });
+      const hero = region.closest<HTMLElement>(".lobby-hero")!;
+      expect(hero).not.toBeNull();
+      expect(within(hero).getByRole("alert")).toHaveTextContent(
+        "You were disconnected for being inactive.",
+      );
+      expect(region.parentElement).toBe(
+        within(hero).getByRole("alert").parentElement,
+      );
     });
 
     it("replaces an earlier announcement with a newer one", async () => {

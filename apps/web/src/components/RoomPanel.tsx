@@ -31,6 +31,32 @@ import type { SidebarPerson } from "./sidebarPeople";
 import { useSidebarPeople } from "./useSidebarPeople";
 
 type Selection = "all" | "room" | "chats" | "favorites" | "blocked";
+type Section =
+  | "people"
+  | "requests"
+  | "waiting"
+  | "accepted"
+  | "otherChats"
+  | "favorites"
+  | "blocked";
+
+const sectionOrder: Record<Section, number> = {
+  people: 0,
+  requests: 1,
+  waiting: 2,
+  accepted: 3,
+  otherChats: 4,
+  favorites: 5,
+  blocked: 6,
+};
+const sectionLabels = {
+  requests: "peopleFilter.requests",
+  waiting: "peopleFilter.sentRequests",
+  accepted: "peopleFilter.acceptedChats",
+  otherChats: "peopleFilter.otherChats",
+  favorites: "peopleFilter.favorites",
+  blocked: "peopleFilter.blocked",
+} as const;
 
 export function RoomPanel({
   roomSlug,
@@ -156,16 +182,24 @@ export function RoomPanel({
   );
   const shown = new Set(filter.shown.map((person) => person.guestId));
   const visible = matching.filter((row) => shown.has(row.person.guestId));
-  const sectionFor = (row: SidebarPerson) =>
+  const sectionFor = (row: SidebarPerson): Section =>
     row.blocked ||
     blockedIds.includes(row.person.guestId) ||
     reportsFor(row.person).length > 0
-      ? 2
-      : row.favorite
-        ? 1
-        : 0;
+      ? "blocked"
+      : row.chat?.profile.contact === "incoming"
+        ? "requests"
+        : row.chat?.profile.pendingIntroduction != null
+          ? "waiting"
+          : row.chat?.profile.contact === "accepted"
+            ? "accepted"
+            : row.chat || row.thread
+              ? "otherChats"
+              : row.favorite
+                ? "favorites"
+                : "people";
   visible.sort((a, b) => {
-    const section = sectionFor(a) - sectionFor(b);
+    const section = sectionOrder[sectionFor(a)] - sectionOrder[sectionFor(b)];
     if (section || selection !== "chats") return section;
     const activity = (row: typeof a) =>
       [
@@ -281,7 +315,8 @@ export function RoomPanel({
               const previous = visible[index - 1];
               const section = sectionFor(row);
               const startsSection =
-                section > 0 && (!previous || sectionFor(previous) !== section);
+                section !== "people" &&
+                (!previous || sectionFor(previous) !== section);
               const own = person.guestId === selfGuestId;
               const socketBlocked = blockedIds.includes(person.guestId);
               const personReports = reportsFor(person);
@@ -297,10 +332,10 @@ export function RoomPanel({
                 person.role === "member" && memberAction && !own;
               const name = names.label(person);
               const status =
-                chat?.profile.contact === "incoming"
+                section === "blocked" && chat?.profile.contact === "incoming"
                   ? t("dm.request")
-                  : chat?.profile.pendingIntroduction !== null &&
-                      chat?.profile.pendingIntroduction !== undefined
+                  : section === "blocked" &&
+                      chat?.profile.pendingIntroduction != null
                     ? t("dm.waiting")
                     : null;
               const details = [
@@ -324,15 +359,12 @@ export function RoomPanel({
                 >
                   {startsSection && (
                     <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
-                      {section === 1 && features?.simulationFavoritesOnly
+                      {section === "favorites" &&
+                      features?.simulationFavoritesOnly
                         ? t("admin.members.title", {
                             title: t("peopleFilter.favorites"),
                           })
-                        : t(
-                            section === 1
-                              ? "peopleFilter.favorites"
-                              : "peopleFilter.blocked",
-                          )}
+                        : t(sectionLabels[section])}
                     </h4>
                   )}
                   <PersonListRow

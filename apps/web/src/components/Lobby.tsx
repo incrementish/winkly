@@ -169,7 +169,7 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
     >
       <div className="lobby-hero site-overlay">
         {notice && (
-          <div className="relative z-10 mx-auto w-full max-w-(--page-container-width) px-(--page-gutter) pt-6">
+          <div className="relative z-10 mx-auto flex w-full max-w-(--page-container-width) flex-col gap-4 px-(--page-gutter) pt-6">
             {notice}
           </div>
         )}

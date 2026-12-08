@@ -577,7 +577,7 @@ describe("member overlays", () => {
     const list = await screen.findByRole("list", {
       name: "People",
     });
-    expect(await within(list).findByText(/Waiting for response/)).toBeVisible();
+    expect(await within(list).findByText("Requests you sent")).toBeVisible();
     await user.click(
       within(list).getByRole("button", { name: "Actions for Ada" }),
     );
@@ -643,7 +643,7 @@ describe("member overlays", () => {
     const list = await screen.findByRole("list", {
       name: "People",
     });
-    expect(await within(list).findByText(/Message request/)).toBeVisible();
+    expect(await within(list).findByText("Requests from others")).toBeVisible();
     await user.click(within(list).getByRole("button", { name: "Message Ada" }));
     const request = (await screen.findByText("Hello from Ada")).closest("li")!;
     expect(

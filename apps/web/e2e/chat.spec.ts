@@ -4531,6 +4531,19 @@ test("a moderator's announcement reaches everyone, including guests who arrive l
     await alice.getByRole("button", { name: "Dismiss" }).click();
     await expect(announcementOn(alice)).toHaveCount(0);
     await expect(announcementOn(bob)).toBeVisible();
+    await leaveRoom(bob);
+    await expect(
+      bob.locator(".lobby-hero").getByRole("region", {
+        name: "Announcement",
+      }),
+    ).toBeVisible();
+    for (const width of [1920, 1280, 390, 320]) {
+      await bob.setViewportSize({ width, height: 844 });
+      const notice = (await announcementOn(bob).boundingBox())!;
+      const rooms = (await bob.locator(".lobby-rooms").boundingBox())!;
+      expect(notice.x).toBeCloseTo(rooms.x, 0);
+      expect(notice.width).toBeCloseTo(rooms.width, 0);
+    }
   } finally {
     await payload.remove("admins", accountId);
   }

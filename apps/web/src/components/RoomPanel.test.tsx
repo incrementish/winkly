@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { MemberCommand } from "../../../../shared/memberProtocol.mjs";
@@ -241,6 +241,148 @@ describe("unified people sidebar", () => {
     );
   });
 
+  it("groups requests, waiting introductions and chats ahead of favorites", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    const people = [
+      "Regular",
+      "Incoming",
+      "Waiting",
+      "Chatting",
+      "Favorite",
+      "Blocked",
+    ].map((nickname) => ({
+      guestId: `fake-${nickname.toLowerCase()}`,
+      nickname,
+      role: "member" as const,
+    }));
+    simulation.setPeople(people);
+    const target = (name: string) => simulation.targetFor(`fake-${name}`)!;
+    await simulation.request({
+      action: "favorite",
+      target: target("incoming"),
+    });
+    await simulation.request({
+      action: "favorite",
+      target: target("favorite"),
+    });
+    await simulation.request({ action: "favorite", target: target("blocked") });
+    simulation.trigger("receive-introduction", target("incoming"), "Hello");
+    await simulation.request({
+      action: "introduction",
+      target: target("waiting"),
+      text: "Hello",
+    });
+    await simulation.request({
+      action: "introduction",
+      target: target("chatting"),
+      text: "Hello",
+    });
+    simulation.trigger("accept", target("chatting"), "");
+    await simulation.request({ action: "block", target: target("blocked") });
+    const guest = {
+      guestId: "guest-offline",
+      nickname: "Offline",
+      role: "guest" as const,
+      avatar: "other" as const,
+    };
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <RoomPanel
+          members={people}
+          selfGuestId="admin"
+          threads={[
+            { ...guest, entries: [], unread: 0, present: false },
+            {
+              ...people[5],
+              avatar: "other",
+              entries: [],
+              unread: 0,
+              present: true,
+            },
+          ]}
+          onOpen={() => {}}
+          onSetMuted={() => {}}
+          blockedIds={[]}
+          blockedByIds={[]}
+          onSetBlocked={() => {}}
+          onOpenFavorite={() => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    const list = screen.getByRole("list", { name: "People" });
+    const headingRow = (heading: string) =>
+      within(list).getByRole("heading", { name: heading }).closest("li")!;
+    await waitFor(() =>
+      expect(
+        within(list).getByRole("heading", { name: "Requests from others" }),
+      ).toBeVisible(),
+    );
+    for (const [heading, person] of [
+      ["Requests from others", "Incoming"],
+      ["Requests you sent", "Waiting"],
+      ["Accepted chats", "Chatting"],
+      ["Other conversations", "Offline"],
+      ["Favorites", "Favorite"],
+      ["Blocked & reported", "Blocked"],
+    ]) {
+      expect(
+        within(headingRow(heading)).getByRole("button", {
+          name: `Profile: ${person}`,
+        }),
+      ).toBeVisible();
+    }
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(7);
+    const offline = within(list)
+      .getByRole("button", { name: "Profile: Offline" })
+      .closest("li")!;
+    expect(within(offline).getByText("Not in this room")).toBeVisible();
+
+    await act(async () => {
+      await simulation.request({
+        action: "accept",
+        target: target("incoming"),
+      });
+    });
+    await waitFor(() =>
+      expect(
+        within(list).queryByRole("heading", { name: "Requests from others" }),
+      ).toBeNull(),
+    );
+    expect(
+      within(headingRow("Accepted chats")).getByRole("button", {
+        name: "Profile: Incoming",
+      }),
+    ).toBeVisible();
+    act(() => simulation.trigger("accept", target("waiting"), ""));
+    await waitFor(() =>
+      expect(
+        within(list).queryByRole("heading", { name: "Requests you sent" }),
+      ).toBeNull(),
+    );
+    const waiting = within(list)
+      .getByRole("button", { name: "Profile: Waiting" })
+      .closest("li")!;
+    expect(waiting.previousElementSibling).toBe(headingRow("Accepted chats"));
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(7);
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Favorites" }));
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(3);
+    expect(
+      within(headingRow("Accepted chats")).getByRole("button", {
+        name: "Profile: Incoming",
+      }),
+    ).toBeVisible();
+    expect(
+      within(headingRow("Blocked & reported")).getByRole("button", {
+        name: "Profile: Blocked",
+      }),
+    ).toBeVisible();
+  });
+
   it("shows a live-only blocked person after they leave and allows unblocking", async () => {
     const person = {
       guestId: "guest-ada",
@@ -307,7 +449,7 @@ describe("unified people sidebar", () => {
     );
     const list = screen.getByRole("list", { name: "People" });
     await waitFor(() =>
-      expect(within(list).getByText(/Waiting for response/)).toBeVisible(),
+      expect(within(list).getByText("Requests you sent")).toBeVisible(),
     );
     expect(within(list).getAllByTestId("person-row")).toHaveLength(2);
     const user = userEvent.setup();
