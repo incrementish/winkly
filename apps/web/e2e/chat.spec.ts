@@ -4198,13 +4198,18 @@ for (const viewport of [
       await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
       await expect(dialog).toHaveCount(0);
       await openAdminTools(page);
-      await page
-        .getByRole("checkbox", { name: "Queue when rooms are full" })
-        .uncheck();
+      const queueEnabled = page.getByRole("checkbox", {
+        name: "Queue when rooms are full",
+      });
+      await queueEnabled.uncheck();
+      await expect(queueEnabled).toHaveAttribute("aria-busy", "false");
       await page.getByRole("button", { name: "Fill the room" }).click();
       await tools.click();
       await leaveRoom(page);
-      await page.getByRole("button", { name: "Join Test lab" }).click();
+      await page
+        .getByRole("region", { name: "Public rooms" })
+        .getByRole("button", { name: "Join Test lab" })
+        .click();
       await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
       await expect(dialog).toHaveCount(0);
     } finally {
@@ -4334,8 +4339,8 @@ test("the Test lab crowd previews private and room typing counts", async ({
       });
       expect(changes).toBe(false);
       await expect(activity).toHaveText(stableNames);
-      await tools.click();
     }
+    await openAdminTools(page);
     await page.getByRole("spinbutton", { name: "Typing to you" }).fill("7");
     await page
       .getByRole("spinbutton", { name: "Typing to the room" })
@@ -4352,7 +4357,7 @@ test("the Test lab crowd previews private and room typing counts", async ({
     ).toBeEmpty({
       timeout: 20_000,
     });
-    await tools.click();
+    await openAdminTools(page);
     await expect(
       page.getByRole("button", { name: "Stop simulated typing" }),
     ).toHaveCount(0);
@@ -4838,6 +4843,7 @@ test(
 
     // Bob has had enough. Alice is told, and can no longer write to him.
     await bob
+      .locator(".chat-header-surface")
       .getByRole("button", { name: "Actions for Alice", exact: true })
       .click();
     await bob.getByRole("menuitem", { name: "Block", exact: true }).click();
@@ -4950,13 +4956,23 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
     name: "People",
     exact: true,
   });
-  await expect(personRow(people, "Bea")).toHaveCount(0);
+  await expect(personRow(people, "Bea").locator("..")).toContainText(
+    "Not in this room",
+  );
   await bob.getByRole("button", { name: `Join ${room.name}` }).click();
   await expect(bob.getByRole("log", { name: room.name })).toBeVisible();
+  await expect(personRow(people, "Bea").locator("..")).not.toContainText(
+    "Not in this room",
+  );
   await bob.goto("about:blank");
-  await expect(personRow(people, "Bea")).toHaveCount(0);
+  await expect(personRow(people, "Bea").locator("..")).toContainText(
+    "Not in this room",
+  );
   await bob.goto(`/rooms/${room.slug}`);
   await expect(personRow(people, "Bea")).toBeVisible();
+  await expect(personRow(people, "Bea").locator("..")).not.toContainText(
+    "Not in this room",
+  );
   await send(alice, "after Bea reconnects", "Bea");
   await openInboxConversation(bob, "Alice");
   await expect(
