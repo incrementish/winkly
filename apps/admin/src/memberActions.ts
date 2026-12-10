@@ -166,6 +166,7 @@ async function perform(
                 { state: { equals: 'pending' } },
                 { introducedAt: { exists: true } },
                 { initiator: { not_equals: actor } },
+                { introductionReadAt: { exists: false } },
                 { blockedBy: { exists: false } },
               ],
             },
@@ -235,6 +236,7 @@ async function perform(
           state: 'pending' as const,
           introduction: command.text,
           introducedAt: expires(now),
+          introductionReadAt: null,
           messageActivityAt: expires(now),
           hiddenFrom: [],
           acceptedAt: null,
@@ -409,10 +411,30 @@ async function perform(
         reply = {
           kind: 'private-chats',
           chats: await Promise.all(
-            visible.map(async (value) => ({
-              profile: await profile(other(value, actor)),
-              activityAt: value.messageActivityAt ?? value.introducedAt ?? value.updatedAt,
-            })),
+            visible.map(async (value) => {
+              const unread =
+                value.state === 'pending'
+                  ? Number(idOf(value.initiator) !== actor && !value.introductionReadAt)
+                  : (
+                      await payload.count({
+                        collection: 'member-messages',
+                        where: {
+                          and: [
+                            { contact: { equals: value.id } },
+                            { recipient: { equals: actor } },
+                            { readAt: { exists: false } },
+                            { expiresAt: { greater_than: expires(now) } },
+                          ],
+                        },
+                        req,
+                      })
+                    ).totalDocs
+              return {
+                profile: await profile(other(value, actor)),
+                activityAt: value.messageActivityAt ?? value.introducedAt ?? value.updatedAt,
+                unread,
+              }
+            }),
           ),
           nextPage: contacts.hasNextPage,
           now,
@@ -649,6 +671,16 @@ async function perform(
       }
       case 'read': {
         const value = requireContact()
+        if (value.state === 'pending' && !blocked(value) && idOf(value.initiator) !== actor) {
+          if (!value.introductionReadAt && command.keys.includes(`intro-${value.id}`))
+            await payload.update({
+              collection: 'member-contacts',
+              id: value.id,
+              data: { introductionReadAt: expires(now) },
+              req,
+            })
+          break
+        }
         if (value.state !== 'accepted' || blocked(value)) throw unavailable()
         if (command.keys.length)
           checkBulk(

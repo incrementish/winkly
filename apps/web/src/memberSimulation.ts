@@ -25,10 +25,12 @@ export const MEMBER_SCENARIOS = [
   "expire",
 ] as const;
 export type MemberScenario = (typeof MEMBER_SCENARIOS)[number];
+export type MemberPreset = "mixed" | "requests";
 type Contact = {
   state: "pending" | "accepted" | "declined";
   incoming: boolean;
   introduction: MemberMessage | null;
+  introductionRead?: boolean;
 };
 type Peer = {
   person: Member;
@@ -215,7 +217,9 @@ export function createMemberSimulation(self: Member, bio: string) {
               (count, peer) =>
                 count +
                 Number(
-                  peer.contact?.state === "pending" && peer.contact.incoming,
+                  peer.contact?.state === "pending" &&
+                    peer.contact.incoming &&
+                    !peer.contact.introductionRead,
                 ) +
                 peer.messages.filter(
                   (value) => !value.own && !value.read && live(value, now),
@@ -277,6 +281,14 @@ export function createMemberSimulation(self: Member, bio: string) {
           chats: page.values.map((peer) => ({
             profile: profile(peer),
             activityAt: peer.activityAt ?? peer.contact!.introduction!.sentAt,
+            unread:
+              peer.contact?.state === "pending"
+                ? Number(
+                    peer.contact.incoming && !peer.contact.introductionRead,
+                  )
+                : peer.messages.filter(
+                    (value) => !value.own && !value.read && live(value, now),
+                  ).length,
           })),
           nextPage: page.nextPage,
           now,
@@ -487,6 +499,21 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "read": {
         const peer = peerFor(command.target);
+        if (
+          visible(peer) &&
+          peer.contact?.state === "pending" &&
+          peer.contact.incoming
+        ) {
+          if (
+            !peer.contact.introductionRead &&
+            peer.contact.introduction &&
+            command.keys.includes(peer.contact.introduction.key)
+          ) {
+            peer.contact.introductionRead = true;
+            changed();
+          }
+          return ok;
+        }
         requireAccepted(peer);
         let updated = false;
         peer.messages.forEach((value) => {
@@ -630,6 +657,75 @@ export function createMemberSimulation(self: Member, bio: string) {
           }
         });
       if (updated) changed();
+    },
+    applyPreset: (
+      preset: MemberPreset,
+      guestIds: string[],
+      introductionText: string,
+      replyText: string,
+    ) => {
+      if (guestIds.length !== 9 || new Set(guestIds).size !== 9)
+        throw new Error("invalid_request");
+      const selected = guestIds.map((id) => peers.get(id));
+      if (
+        selected.some(
+          (peer) =>
+            !peer ||
+            !hereIds.has(peer.person.guestId) ||
+            peer.contact ||
+            peer.messages.length ||
+            peer.blocked ||
+            peer.blockedBy ||
+            peer.favorite ||
+            reported(peer),
+        )
+      )
+        throw new Error("member_contact_unavailable");
+      const people = selected.filter(
+        (peer): peer is Peer => peer !== undefined,
+      );
+      const incoming = preset === "mixed" ? 2 : 4;
+      const outgoing = preset === "mixed" ? 2 : 4;
+      const now = new Date().toISOString();
+      people.forEach((peer, index) => {
+        if (index < incoming + outgoing) {
+          peer.contact = {
+            state: "pending",
+            incoming: index < incoming,
+            introduction: message(
+              introductionText,
+              index >= incoming,
+              false,
+              `intro-${crypto.randomUUID()}`,
+            ),
+          };
+          peer.activityAt = now;
+        } else if (preset === "mixed" && index < 7) {
+          peer.contact = {
+            state: "accepted",
+            incoming: false,
+            introduction: message(
+              introductionText,
+              true,
+              true,
+              `intro-${crypto.randomUUID()}`,
+            ),
+          };
+          peer.messages = [
+            { ...message(replyText, true, true), read: true },
+            { ...message(replyText, false, true), read: index !== 4 },
+            ...(index === 4
+              ? [{ ...message(replyText, false, true), read: false }]
+              : []),
+          ];
+          peer.activityAt = now;
+        } else if (preset === "mixed" && index === 7) {
+          block(peer, false, true);
+        } else if (preset === "mixed" && index === 8) {
+          block(peer, true, true);
+        }
+      });
+      changed();
     },
     trigger: (scenario: MemberScenario, target: string, text: string) => {
       const peer = peerFor(target);

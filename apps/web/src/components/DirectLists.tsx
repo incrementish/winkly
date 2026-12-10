@@ -7,7 +7,12 @@ import { PLAIN_AVATAR } from "../chat/avatar";
 import type { Member } from "../chat/useChat";
 import { AvatarIcon, GenderMark } from "./Avatar";
 import { ThreadActions } from "./ThreadActions";
-import { IdentityName, IdentityProfile, useIdentityNames } from "./Identity";
+import {
+  IdentityName,
+  IdentityProfile,
+  useIdentityNames,
+  useIdentityProfile,
+} from "./Identity";
 import { SectionHeading } from "./Typography";
 
 const nameClass = (role: Partner["role"]) =>
@@ -75,15 +80,21 @@ export function PersonListRow({
   blockedBy = false,
   unread = 0,
   actions,
+  onMessage,
+  messageDisabled = false,
 }: {
   person: Partner;
   self?: boolean;
   blocked?: boolean;
   blockedBy?: boolean;
   unread?: number;
-  actions?: ReactNode;
+  actions?: ReactNode | ((openProfile: () => void) => ReactNode);
+  onMessage?: () => void;
+  messageDisabled?: boolean;
 }) {
   const { t } = useTranslation();
+  const names = useIdentityNames();
+  const { openProfile, dialog } = useIdentityProfile(person);
   const showTrailing = unread > 0 || (!self && person.age !== undefined);
   const content = (
     <>
@@ -122,32 +133,61 @@ export function PersonListRow({
   );
   const contentClass =
     "flex h-9 min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left";
+  const unreadClass =
+    "bg-amber-400/15 ring-1 ring-inset ring-amber-400 motion-safe:animate-pulse";
 
   return (
     <div
       data-testid="person-row"
       className={`flex min-w-0 items-center gap-1 rounded ${
-        unread > 0
-          ? "bg-amber-400/15 ring-1 ring-inset ring-amber-400 motion-safe:animate-pulse"
-          : self
-            ? "bg-neutral-800/40"
-            : ""
+        onMessage && !self
+          ? ""
+          : unread > 0
+            ? unreadClass
+            : self
+              ? "bg-neutral-800/40"
+              : ""
       }`}
     >
-      <IdentityProfile
-        person={person}
-        listButton
-        className={`${contentClass} hover:bg-neutral-800`}
-      >
-        <AvatarIcon
-          avatar={person.avatar}
-          picture={person.picture}
-          moderator={person.role === "moderator"}
-          small
-        />
-        {content}
-      </IdentityProfile>
-      {!self && <div className="flex shrink-0 items-center">{actions}</div>}
+      {onMessage && !self ? (
+        <button
+          type="button"
+          data-testid="person-message"
+          aria-label={t("person.message", { name: names.label(person) })}
+          title={t("person.message", { name: names.label(person, true) })}
+          disabled={messageDisabled}
+          onClick={onMessage}
+          className={`${contentClass} disabled:opacity-40 ${unread > 0 ? `${unreadClass} enabled:hover:bg-amber-400/25` : "enabled:hover:bg-neutral-800"}`}
+        >
+          <AvatarIcon
+            avatar={person.avatar}
+            picture={person.picture}
+            moderator={person.role === "moderator"}
+            small
+          />
+          {content}
+        </button>
+      ) : (
+        <IdentityProfile
+          person={person}
+          listButton
+          className={`${contentClass} hover:bg-neutral-800`}
+        >
+          <AvatarIcon
+            avatar={person.avatar}
+            picture={person.picture}
+            moderator={person.role === "moderator"}
+            small
+          />
+          {content}
+        </IdentityProfile>
+      )}
+      {!self && (
+        <div className="flex shrink-0 items-center">
+          {typeof actions === "function" ? actions(openProfile) : actions}
+        </div>
+      )}
+      {dialog}
     </div>
   );
 }

@@ -93,6 +93,7 @@ export function MemberFeaturesProvider({
           "report-person",
           "withdraw-person-report",
           "hide-chat",
+          "read",
         ].includes(command.action)
       )
         setChatsRevision((value) => value + 1);
@@ -237,7 +238,7 @@ export function MemberFeaturesProvider({
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [request, revision, enabled]);
+  }, [request, revision, chatsRevision, enabled]);
   return (
     <Context
       value={

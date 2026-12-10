@@ -43,7 +43,8 @@ it("slides between the room and a guest conversation without losing the room dra
   });
   expect(privateBox.closest(".chat-slide-forward")).not.toBeNull();
   await user.type(privateBox, "Keep this private draft");
-  await user.click(people().getByRole("button", { name: "Profile: Bob" }));
+  await user.click(people().getByRole("button", { name: "Actions for Bob" }));
+  await user.click(screen.getByRole("menuitem", { name: "View profile" }));
   const profile = await screen.findByRole("dialog", { name: "Profile: Bob" });
   expect(privateBox).toBeInTheDocument();
   await user.click(within(profile).getByRole("button", { name: "Close" }));

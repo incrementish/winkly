@@ -4875,7 +4875,7 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
   await expect(
     alice
       .getByRole("list", { name: "People" })
-      .getByRole("button", { name: "Profile: Bea", exact: true })
+      .getByRole("button", { name: "Message Bea", exact: true })
       .getByTitle("Female"),
   ).toBeVisible();
 

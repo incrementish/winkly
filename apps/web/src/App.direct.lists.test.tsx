@@ -57,9 +57,10 @@ describe("direct messages", () => {
       const { user, server } = await enter();
       receive(server, dm());
       const avatar = threads().getByRole("button", {
-        name: "Profile: Bob",
+        name: "Actions for Bob",
       });
       avatar.focus();
+      await user.keyboard("{Enter}");
       await user.keyboard("{Enter}");
       const profile = within(
         await screen.findByRole("dialog", {
@@ -90,9 +91,7 @@ describe("direct messages", () => {
         server,
         dm({ fromGuestId: person.guestId, fromNickname: person.nickname }),
       );
-      await user.click(
-        threads().getByRole("button", { name: "Profile: coffee_heron2" }),
-      );
+      await threadAction(user, "coffee_heron2", "View profile");
       const profile = await screen.findByRole("dialog", {
         name: "Profile: coffee_heron2",
       });
@@ -127,7 +126,7 @@ describe("direct messages", () => {
       await user.click(
         threads().getByRole("button", { name: "Actions for Ada Mod" }),
       );
-      expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
+      expect(await screen.findAllByRole("menuitem")).toHaveLength(3);
       expect(screen.queryByRole("menuitem", { name: /Block/ })).toBeNull();
     });
   });
@@ -269,9 +268,14 @@ describe("direct messages", () => {
       receive(server, dm({ text: "are you there?" }));
 
       expect(unread("Bob")).toBe("2 unread messages");
-      expect(row("Bob").firstElementChild).toHaveClass(
-        "motion-safe:animate-pulse",
-      );
+      const personRow = within(row("Bob")).getByTestId("person-row");
+      expect(
+        within(personRow).getByRole("button", { name: "Message Bob" }),
+      ).toHaveClass("motion-safe:animate-pulse");
+      expect(personRow).not.toHaveClass("motion-safe:animate-pulse");
+      expect(
+        within(personRow).getByRole("button", { name: "Actions for Bob" }),
+      ).not.toHaveClass("motion-safe:animate-pulse");
       expect(document.title).toBe("(2 messages) General \u2013 Winkly");
 
       await user.click(threads().getByRole("button", { name: "Message Bob" }));
@@ -280,9 +284,9 @@ describe("direct messages", () => {
       );
 
       expect(unread("Bob")).toBeNull();
-      expect(row("Bob").firstElementChild).not.toHaveClass(
-        "motion-safe:animate-pulse",
-      );
+      expect(
+        threads().getByRole("button", { name: "Message Bob" }),
+      ).not.toHaveClass("motion-safe:animate-pulse");
       expect(document.title).toBe("General \u2013 Winkly");
     });
 

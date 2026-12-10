@@ -29,6 +29,7 @@ import * as migration_20261205_221234_member_introduction_reactions from './2026
 import * as migration_20261206_232600_private_chat_list from './20261206_232600_private_chat_list'
 import * as migration_20261207_073013_person_reports from './20261207_073013_person_reports'
 import * as migration_20261207_210000_person_reports_retention from './20261207_210000_person_reports_retention'
+import * as migration_20261210_190000_introduction_read from './20261210_190000_introduction_read'
 
 export const migrations = [
   {
@@ -185,5 +186,10 @@ export const migrations = [
     up: migration_20261207_210000_person_reports_retention.up,
     down: migration_20261207_210000_person_reports_retention.down,
     name: '20261207_210000_person_reports_retention',
+  },
+  {
+    up: migration_20261210_190000_introduction_read.up,
+    down: migration_20261210_190000_introduction_read.down,
+    name: '20261210_190000_introduction_read',
   },
 ]

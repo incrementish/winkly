@@ -122,7 +122,7 @@ export type MemberReply =
     }
   | {
       kind: "private-chats";
-      chats: { profile: MemberProfile; activityAt: string }[];
+      chats: { profile: MemberProfile; activityAt: string; unread?: number }[];
       nextPage: boolean;
       now: number;
     }

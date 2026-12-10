@@ -74,6 +74,47 @@ async function enterTestLab(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("the admin's rooms", () => {
+  it("creates the mixed scenario from the tools and shows its unread chats", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer();
+    server.acks["admin:fake:scenario"] = (payload: { ids: string[] }) => {
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "admin-lab",
+        members: [
+          {
+            guestId: server.latest.guestId,
+            nickname: "Ada Admin",
+            role: "moderator",
+          },
+          ...payload.ids.map((guestId, index) => ({
+            guestId,
+            nickname: `Scenario ${index + 1}`,
+            role: "member",
+          })),
+        ],
+      });
+      return { ok: true };
+    };
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await openTools(user);
+    await user.click(screen.getByRole("button", { name: "Mixed chats" }));
+    await screen.findByText("Scenario ready.");
+    expect(server.latest.emittedEvents("admin:fake:scenario")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Admin tools" }));
+    const list = screen.getByRole("list", { name: "People" });
+    expect(
+      within(list).getByRole("heading", { name: "Requests from others" }),
+    ).toBeVisible();
+    expect(
+      within(list).getByRole("heading", { name: "Requests you sent" }),
+    ).toBeVisible();
+    expect(
+      within(list).getByRole("heading", { name: "Accepted chats" }),
+    ).toBeVisible();
+    expect(within(list).getByText("2 unread messages")).toBeInTheDocument();
+  });
+
   it("are in the list of rooms for an admin, and not for a moderator", async () => {
     stubLogin("signed-token", "Ada Mod");
     const { user } = setup();
@@ -322,8 +363,9 @@ describe("the admin's tools", () => {
     );
     expect(roomBox.closest(".chat-slide-back")).not.toBeNull();
     await user.click(
-      people.getByRole("button", { name: "Profile: Test Person" }),
+      people.getByRole("button", { name: "Actions for Test Person" }),
     );
+    await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const reopenedProfile = await screen.findByRole("dialog", {
       name: "Simulation: Member profile",
     });
@@ -412,8 +454,9 @@ describe("the admin's tools", () => {
     );
     await user.keyboard("{Escape}");
     await user.click(
-      await screen.findByRole("button", { name: "Profile: Crowd Person" }),
+      await screen.findByRole("button", { name: "Actions for Crowd Person" }),
     );
+    await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", {
       name: "Simulation: Member profile",
     });
@@ -500,8 +543,11 @@ describe("the admin's tools", () => {
     await openTools(user);
     await user.keyboard("{Escape}");
     await user.click(
-      await screen.findByRole("button", { name: "Profile: Favorite Member" }),
+      await screen.findByRole("button", {
+        name: "Actions for Favorite Member",
+      }),
     );
+    await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", {
       name: "Simulation: Member profile",
     });
@@ -589,7 +635,7 @@ describe("the admin's tools", () => {
     const labFavorites = screen.getByRole("list", { name: "People" });
     expect(
       await within(labFavorites).findByRole("button", {
-        name: "Profile: Favorite Member",
+        name: "Message Favorite Member",
       }),
     ).toBeVisible();
   });

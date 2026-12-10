@@ -3,8 +3,8 @@ import {
   Bell,
   BellOff,
   Flag,
-  MessageSquare,
   Star,
+  UserRound,
   UserCheck,
   X,
 } from "lucide-react";
@@ -347,11 +347,6 @@ export function RoomPanel({
               const canReport =
                 person.role !== "moderator" &&
                 (memberAction || !!onReportPerson);
-              const hasMenu =
-                favoritable ||
-                person.role !== "moderator" ||
-                !!thread ||
-                !!chat;
               return (
                 <li
                   key={person.guestId}
@@ -372,35 +367,33 @@ export function RoomPanel({
                     self={own}
                     blocked={blocked}
                     blockedBy={blockedBy}
-                    unread={thread?.unread}
+                    unread={(thread?.unread ?? 0) + (chat?.unread ?? 0)}
+                    onMessage={
+                      own
+                        ? undefined
+                        : () =>
+                            chat || (!row.inRoom && memberAction)
+                              ? onOpenFavorite(target)
+                              : onOpen(person)
+                    }
+                    messageDisabled={
+                      !thread &&
+                      (blocked || blockedBy || (!row.inRoom && !memberAction))
+                    }
                     actions={
-                      !own && (
-                        <>
-                          <button
-                            type="button"
-                            data-testid="person-message"
-                            disabled={
-                              !thread &&
-                              (blocked ||
-                                blockedBy ||
-                                (!row.inRoom && !memberAction))
-                            }
-                            onClick={() =>
-                              chat || (!row.inRoom && memberAction)
-                                ? onOpenFavorite(target)
-                                : onOpen(person)
-                            }
-                            aria-label={t("person.message", { name })}
-                            title={t("person.message", { name })}
-                            className="grid size-9 shrink-0 place-items-center rounded text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-40"
-                          >
-                            <MessageSquare
-                              aria-hidden="true"
-                              className="size-4"
-                            />
-                          </button>
-                          {hasMenu && (
-                            <ActionMenu label={t("person.actions", { name })}>
+                      !own
+                        ? (openProfile) => (
+                            <ActionMenu
+                              label={t("person.actions", { name })}
+                              triggerClassName="grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-700 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-700"
+                            >
+                              <ActionMenuItem onClick={openProfile}>
+                                <UserRound
+                                  aria-hidden="true"
+                                  className="size-4"
+                                />
+                                {t("person.viewProfile")}
+                              </ActionMenuItem>
                               {favoritable && (
                                 <ActionMenuItem
                                   onClick={() =>
@@ -538,9 +531,8 @@ export function RoomPanel({
                                 </ActionMenuItem>
                               )}
                             </ActionMenu>
-                          )}
-                        </>
-                      )
+                          )
+                        : undefined
                     }
                   />
                   {details && (

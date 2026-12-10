@@ -327,6 +327,9 @@ describe("isolated member simulation", () => {
     });
     simulation.trigger("receive-message", target, "A reply.");
     expect(await request({ action: "unread" })).toMatchObject({ count: 1 });
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ unread: 1 }],
+    });
     const conversation = await request({
       action: "conversation",
       target,
@@ -335,7 +338,22 @@ describe("isolated member simulation", () => {
     expect(conversation).toMatchObject({
       messages: [{ own: true }, { own: true }, { own: false }],
     });
+    if (conversation.kind !== "conversation")
+      throw new Error("Expected conversation");
+    const received = conversation.messages.find((item) => !item.own);
+    if (!received) throw new Error("Expected received message");
+    await request({ action: "read", target, keys: [received.key] });
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ unread: 0 }],
+    });
+    simulation.trigger("receive-message", target, "Another reply.");
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ unread: 1 }],
+    });
     simulation.trigger("expire", target, "");
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ unread: 0 }],
+    });
     expect(
       await request({ action: "conversation", target, page: 1 }),
     ).toMatchObject({ messages: [] });

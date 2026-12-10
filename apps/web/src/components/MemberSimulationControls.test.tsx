@@ -1,15 +1,187 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
-import { MemberSimulationControls } from "./MemberSimulationControls";
+import {
+  MemberSimulationControls,
+  useMemberPresets,
+} from "./MemberSimulationControls";
 
 beforeEach(async () => {
   await i18n.changeLanguage("en");
 });
 
 describe("test controls", () => {
+  it.each([
+    ["Mixed chats", 2, 2, 3],
+    ["Message requests", 4, 4, 0],
+  ] as const)(
+    "sets up %s without changing existing conversations",
+    async (label, incoming, outgoing, accepted) => {
+      const simulation = createMemberSimulation(
+        { guestId: "admin", nickname: "Admin" },
+        "Demo",
+      );
+      const existing = {
+        guestId: "fake-existing",
+        nickname: "Existing",
+        role: "member" as const,
+      };
+      simulation.setPeople([existing]);
+      const target = simulation.targetFor(existing.guestId)!;
+      await simulation.request({
+        action: "introduction",
+        target,
+        text: "Existing request",
+      });
+      const add = vi.fn(async (ids: string[]) => {
+        simulation.setPeople([
+          existing,
+          ...ids.map((guestId, index) => ({
+            guestId,
+            nickname: `Person ${index}`,
+            role: "member" as const,
+          })),
+        ]);
+        return { ok: true as const };
+      });
+      function Controls() {
+        const presets = useMemberPresets(simulation, add, () => {});
+        return (
+          <MemberSimulationControls simulation={simulation} presets={presets} />
+        );
+      }
+      render(<Controls />);
+      await userEvent
+        .setup()
+        .click(screen.getByRole("button", { name: label }));
+      await screen.findByText("Scenario ready.");
+      expect(add).toHaveBeenCalledOnce();
+      const chats = await simulation.request({
+        action: "private-chats",
+        page: 1,
+      });
+      if (chats.kind !== "private-chats") throw new Error("Expected chats");
+      const seeded = chats.chats.filter((chat) => chat.profile.id !== target);
+      expect(
+        seeded.filter((chat) => chat.profile.contact === "incoming"),
+      ).toHaveLength(incoming);
+      expect(
+        seeded.filter((chat) => chat.profile.pendingIntroduction !== null),
+      ).toHaveLength(outgoing);
+      expect(
+        seeded.filter((chat) => chat.profile.contact === "accepted"),
+      ).toHaveLength(accepted);
+      if (label === "Mixed chats") {
+        expect(
+          seeded.filter(
+            (chat) =>
+              (chat.unread ?? 0) > 0 && chat.profile.contact === "accepted",
+          ),
+        ).toHaveLength(1);
+        expect(
+          seeded.find(
+            (chat) =>
+              chat.profile.contact === "accepted" && (chat.unread ?? 0) > 0,
+          )?.unread,
+        ).toBe(2);
+        const blocked = await simulation.request({
+          action: "blocked",
+          page: 1,
+        });
+        expect(blocked).toMatchObject({
+          people: [{ profile: { blocked: true } }],
+        });
+        const blockedBy = simulation.targetFor(add.mock.calls[0][0][7])!;
+        expect(
+          await simulation.request({ action: "profile", target: blockedBy }),
+        ).toMatchObject({
+          profile: { contact: "unavailable", blocked: false },
+        });
+      }
+      expect(
+        await simulation.request({ action: "profile", target }),
+      ).toMatchObject({
+        profile: { pendingIntroduction: "Existing request" },
+      });
+    },
+  );
+
+  it("finishes a preset after closing the tools", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    let finish!: (value: { ok: true }) => void;
+    const add = vi.fn(
+      (ids: string[]) =>
+        new Promise<{ ok: true }>((resolve) => {
+          finish = () => {
+            simulation.setPeople(
+              ids.map((guestId, index) => ({
+                guestId,
+                nickname: `Person ${index}`,
+              })),
+            );
+            resolve({ ok: true });
+          };
+        }),
+    );
+    function Controls() {
+      const [shown, setShown] = useState(true);
+      const presets = useMemberPresets(simulation, add, () => {});
+      return (
+        <>
+          <button onClick={() => setShown(!shown)}>Toggle tools</button>
+          {shown && (
+            <MemberSimulationControls
+              simulation={simulation}
+              presets={presets}
+            />
+          )}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Controls />);
+    await user.click(screen.getByRole("button", { name: "Mixed chats" }));
+    await user.click(screen.getByRole("button", { name: "Toggle tools" }));
+    await act(async () => finish({ ok: true }));
+    await user.click(screen.getByRole("button", { name: "Toggle tools" }));
+    await waitFor(() =>
+      expect(screen.getByText("Scenario ready.")).toBeVisible(),
+    );
+    expect(await simulation.request({ action: "unread" })).toMatchObject({
+      count: 4,
+    });
+  });
+
+  it("reports a rejected addition without changing the simulation", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    function Controls() {
+      const presets = useMemberPresets(
+        simulation,
+        async () => ({ ok: false, error: "room_full" }),
+        () => {},
+      );
+      return (
+        <MemberSimulationControls simulation={simulation} presets={presets} />
+      );
+    }
+    render(<Controls />);
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Mixed chats" }));
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(simulation.people).toHaveLength(0);
+    expect(screen.queryByText("Scenario ready.")).toBeNull();
+  });
+
   it("offers a guest and a member the same actions and acts on their private messages", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },

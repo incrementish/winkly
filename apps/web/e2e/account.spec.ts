@@ -234,9 +234,10 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   const scroll = await alice.evaluate(() => document.documentElement.scrollTop);
   await alice
     .locator("aside")
-    .getByRole("button", { name: `Profile: ${bobName}`, exact: true })
+    .getByRole("button", { name: `Actions for ${bobName}`, exact: true })
     .first()
     .click();
+  await alice.getByRole("menuitem", { name: "View profile" }).click();
   const profile = alice.getByRole("dialog", {
     name: "Member profile",
     exact: true,
@@ -524,7 +525,13 @@ test("accounts share display names with distinct public identities and private r
     .getByRole("button", { name: /^Profile:/ })
     .getAttribute("aria-label"))!;
   const tag = profileLabel.split(" \u00b7 ")[1]!;
-  await people.getByRole("button", { name: profileLabel, exact: true }).click();
+  await people
+    .getByRole("button", {
+      name: profileLabel.replace("Profile:", "Actions for"),
+      exact: true,
+    })
+    .click();
+  await observer.getByRole("menuitem", { name: "View profile" }).click();
   await expect(
     observer
       .getByRole("dialog")

@@ -180,6 +180,7 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
       z.object({
         profile: memberProfileSchema,
         activityAt: z.string().datetime(),
+        unread: z.number().int().nonnegative().optional(),
       }),
     ),
     nextPage: z.boolean(),

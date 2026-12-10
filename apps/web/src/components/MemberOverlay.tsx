@@ -190,6 +190,7 @@ export function MemberOverlayContent({
   const offset = useRef(0);
   const active = useRef(true);
   const generation = useRef(0);
+  const readKeys = useRef(new Set<string>());
   const refresh = useCallback(
     async (signal?: AbortSignal) => {
       const requestGeneration = ++generation.current;
@@ -207,17 +208,27 @@ export function MemberOverlayContent({
         if (value.kind === "conversation") setContact(value.profile);
         setLoadError(null);
         if (view.kind === "conversation" && value.kind === "conversation") {
-          const keys =
-            value.profile.contact === "accepted"
-              ? value.messages
-                  .filter((message) => !message.own)
-                  .map((message) => message.key)
-              : [];
-          if (keys.length)
-            await request(
-              { action: "read", target: view.target, keys },
-              signal,
-            );
+          const keys = value.messages
+            .filter(
+              (message) => !message.own && !readKeys.current.has(message.key),
+            )
+            .map((message) => message.key);
+          if (
+            keys.length &&
+            (value.profile.contact === "accepted" ||
+              value.profile.contact === "incoming")
+          ) {
+            keys.forEach((key) => readKeys.current.add(key));
+            try {
+              await request(
+                { action: "read", target: view.target, keys },
+                signal,
+              );
+            } catch (failure) {
+              keys.forEach((key) => readKeys.current.delete(key));
+              throw failure;
+            }
+          }
         }
       } catch (failure) {
         if (

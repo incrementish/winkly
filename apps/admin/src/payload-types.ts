@@ -421,6 +421,7 @@ export interface MemberContact {
   state: 'pending' | 'accepted' | 'declined';
   introduction?: string | null;
   introducedAt?: string | null;
+  introductionReadAt?: string | null;
   acceptedAt?: string | null;
   introductionExpiresAt?: string | null;
   introductionReactions?:
@@ -816,6 +817,7 @@ export interface MemberContactsSelect<T extends boolean = true> {
   state?: T;
   introduction?: T;
   introducedAt?: T;
+  introductionReadAt?: T;
   acceptedAt?: T;
   introductionExpiresAt?: T;
   introductionReactions?: T;

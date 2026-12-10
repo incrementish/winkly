@@ -1117,7 +1117,7 @@ export function App({
               )
             : 0
         }
-        onTool={(event, payload) => void chat.adminTool(event, payload)}
+        onTool={chat.adminTool}
         onAdvance={
           chat.queue &&
           chat.session.queueTest?.enabled &&

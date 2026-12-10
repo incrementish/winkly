@@ -6667,6 +6667,62 @@ describe("admin tools", () => {
       ).toEqual({ ok: false, error: "invalid_role" });
     });
 
+    it("adds a scenario atomically without replacing existing people", async () => {
+      const { socket, port } = await signIn(7, "Ada Admin");
+      await emit(socket, "room:join", { slug: "admin-lab" });
+      await emit(socket, "admin:room:limit", { maxMembers: 11 });
+      const existing = waitFor<Presence>(
+        socket,
+        "room:presence",
+        (next) => next.members.length === 2,
+      );
+      await emit(socket, "admin:fake:add", { role: "guest" });
+      const before = (await existing).members.find((person) =>
+        person.guestId.startsWith("fake-"),
+      )!;
+      const ids = Array.from(
+        { length: 9 },
+        () => `fake-${crypto.randomUUID()}`,
+      );
+      const presence = waitFor<Presence>(
+        socket,
+        "room:presence",
+        (next) => next.members.length === 11,
+      );
+      expect(await emit(socket, "admin:fake:scenario", { ids })).toEqual({
+        ok: true,
+      });
+      const members = (await presence).members;
+      expect(members).toContainEqual(before);
+      expect(
+        members.filter((person) => ids.includes(person.guestId)),
+      ).toHaveLength(9);
+      expect(
+        members
+          .filter((person) => ids.includes(person.guestId))
+          .every((person) => person.role === "member"),
+      ).toBe(true);
+      expect(await emit(socket, "admin:fake:scenario", { ids })).toEqual({
+        ok: false,
+        error: "invalid_request",
+      });
+      const more = Array.from(
+        { length: 9 },
+        () => `fake-${crypto.randomUUID()}`,
+      );
+      expect(await emit(socket, "admin:fake:scenario", { ids: more })).toEqual({
+        ok: false,
+        error: "room_full",
+      });
+      const moderator = await signIn(8, "Grace", port);
+      expect(
+        await emit(moderator.socket, "admin:fake:scenario", {
+          ids: more,
+          slug: "admin-lab",
+        }),
+      ).toEqual({ ok: false, error: "forbidden" });
+    });
+
     it("adds mixed batches without replacing existing people and rejects batches that do not fit", async () => {
       const { socket, port } = await signIn(7, "Ada Admin");
       await emit(socket, "room:join", { slug: "admin-lab" });

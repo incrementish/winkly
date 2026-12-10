@@ -2101,6 +2101,49 @@ export function createSocketServer(
       }),
     );
 
+    adminTool("admin:fake:scenario", (slug, payload) =>
+      withRoomLock(slug, async () => {
+        if (data.roomSlug !== slug) return "not_in_test_room";
+        const ids = (payload as { ids?: unknown } | null)?.ids;
+        if (
+          !Array.isArray(ids) ||
+          ids.length !== 9 ||
+          !ids.every(
+            (id): id is string =>
+              typeof id === "string" &&
+              /^fake-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(
+                id,
+              ),
+          ) ||
+          new Set(ids).size !== ids.length
+        )
+          return "invalid_request";
+        const made = fakeMembers.get(slug) ?? [];
+        if (ids.some((id) => made.some((person) => person.guestId === id)))
+          return "invalid_request";
+        const state = crowd.state(slug);
+        const pending = Math.max(0, state.target - state.people);
+        if ((await seatsLeft(slug)) - pending < ids.length) return "room_full";
+        const real = (await io.in(roomKey(slug)).fetchSockets()).map(
+          (member) => (member.data as SocketData).nickname,
+        );
+        const added: FakeMember[] = [];
+        for (const id of ids) {
+          const who = {
+            ...fakeMember(
+              [...made, ...added].map((person) => person.nickname).concat(real),
+              "member",
+            ),
+            guestId: id,
+          };
+          added.push(who);
+        }
+        fakeMembers.set(slug, [...made, ...added]);
+        added.forEach((who) => announceFake(slug, "joined", who));
+        await emitPresence(slug);
+      }),
+    );
+
     adminTool("admin:fake:remove", async (slug) => {
       const made = fakeMembers.get(slug) ?? [];
       const who = made[made.length - 1];

@@ -206,14 +206,14 @@ describe("direct messages", () => {
       expect(female).not.toHaveAttribute("aria-describedby");
       expect(female).toHaveAttribute("aria-pressed", "false");
       expect(
-        panel.getByRole("button", { name: "Profile: Ada Mod" }),
+        panel.getByRole("button", { name: "Message Ada Mod" }),
       ).toBeInTheDocument();
       await user.click(panel.getByRole("button", { name: "Moderator" }));
 
       present(server, [bob]);
       expect(panel.queryByRole("button", { name: "Moderator" })).toBeNull();
       expect(
-        panel.getByRole("button", { name: "Profile: Bob" }),
+        panel.getByRole("button", { name: "Message Bob" }),
       ).toBeInTheDocument();
       present(server, [ada]);
       expect(panel.getByRole("button", { name: "Moderator" })).toHaveAttribute(

@@ -30,6 +30,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Room } from "../api";
 import type { CrowdState, QueueTestSettings } from "../chat/types";
+import type { ActionResult } from "../chat/useChat";
 import { MENU_ITEM } from "./dropdown";
 import { AdminToolsPanel } from "./AdminToolsPanel";
 import { Button } from "./Button";
@@ -37,7 +38,10 @@ import { SelectField } from "./Field";
 import { CheckboxField } from "./Checkbox";
 import { MutedText, SectionHeading } from "./Typography";
 import { useMemberFeatures } from "./MemberFeatures";
-import { MemberSimulationControls } from "./MemberSimulationControls";
+import {
+  MemberSimulationControls,
+  useMemberPresets,
+} from "./MemberSimulationControls";
 import {
   dismissToastPreviews,
   showToastPreview,
@@ -422,7 +426,7 @@ export function AdminMenu({
   previewPeople?: number;
   queueTest: QueueTestSettings;
   actAsModerator: boolean;
-  onTool: (event: string, payload?: unknown) => void;
+  onTool: (event: string, payload?: unknown) => Promise<ActionResult>;
   onAdvance?: () => Promise<unknown>;
 }) {
   const { t } = useTranslation();
@@ -430,6 +434,13 @@ export function AdminMenu({
   const memberSimulation = features?.simulationFavoritesOnly
     ? null
     : features?.simulation;
+  const presets = useMemberPresets(
+    memberSimulation ?? null,
+    (ids) => onTool("admin:fake:scenario", { slug: roomSlug, ids }),
+    () => {
+      if (!features?.simulationActive) features?.toggleSimulation?.();
+    },
+  );
   const enableMemberSimulation = useEffectEvent(() => {
     if (memberSimulation && !features?.simulationActive)
       features?.toggleSimulation?.();
@@ -798,7 +809,10 @@ export function AdminMenu({
             <MessageSquare aria-hidden="true" className="size-4" />
             {t("members.inbox")}
           </button>
-          <MemberSimulationControls simulation={memberSimulation} />
+          <MemberSimulationControls
+            simulation={memberSimulation}
+            presets={presets}
+          />
         </AdminSection>
       )}
     </AdminToolsPanel>

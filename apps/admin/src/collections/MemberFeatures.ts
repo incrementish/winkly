@@ -42,6 +42,7 @@ export const MemberContacts = privateCollection('member-contacts', [
   },
   { name: 'introduction', type: 'textarea', maxLength: 500 },
   { name: 'introducedAt', type: 'date', index: true },
+  { name: 'introductionReadAt', type: 'date' },
   { name: 'acceptedAt', type: 'date' },
   { name: 'introductionExpiresAt', type: 'date', index: true },
   // The emoji the recipient gave the introduction, as a list of strings.

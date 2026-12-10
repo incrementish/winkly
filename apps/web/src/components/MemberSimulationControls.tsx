@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   MEMBER_INTRODUCTION_LIMIT,
@@ -6,6 +6,7 @@ import {
 } from "../../../../shared/memberProtocol.mjs";
 import {
   MEMBER_SCENARIOS,
+  type MemberPreset,
   type MemberScenario,
   type MemberSimulation,
 } from "../memberSimulation";
@@ -13,11 +14,87 @@ import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { SelectField } from "./Field";
 import { SectionHeading } from "./Typography";
+import type { ActionResult } from "../chat/useChat";
+
+export function useMemberPresets(
+  simulation: MemberSimulation | null,
+  onAddPeople: (ids: string[]) => Promise<ActionResult>,
+  enableSimulation: () => void,
+) {
+  const { t } = useTranslation();
+  const [error, setError] = useState<string | null>(null);
+  const [presetBusy, setPresetBusy] = useState(false);
+  const [presetDone, setPresetDone] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  useEffect(() => () => controller.current?.abort(), [simulation]);
+  const runPreset = async (preset: MemberPreset) => {
+    if (!simulation || presetBusy || controller.current) return;
+    const abort = new AbortController();
+    controller.current = abort;
+    setPresetBusy(true);
+    setPresetDone(false);
+    setError(null);
+    const ids = Array.from({ length: 9 }, () => `fake-${crypto.randomUUID()}`);
+    try {
+      enableSimulation();
+      const result = await onAddPeople(ids);
+      if (abort.signal.aborted) return;
+      if (!result.ok) throw new Error(result.error);
+      await new Promise<void>((resolve, reject) => {
+        const check = () => {
+          if (
+            ids.every((id) =>
+              simulation.here.some(
+                (person) => simulation.personFor(person.id)?.guestId === id,
+              ),
+            )
+          ) {
+            cleanup();
+            resolve();
+          }
+        };
+        const cancelled = () => {
+          cleanup();
+          reject(new DOMException("Aborted", "AbortError"));
+        };
+        const timeout = setTimeout(() => {
+          cleanup();
+          reject(new Error("unavailable"));
+        }, 15000);
+        const unsubscribe = simulation.subscribe(check);
+        const cleanup = () => {
+          clearTimeout(timeout);
+          unsubscribe();
+          abort.signal.removeEventListener("abort", cancelled);
+        };
+        abort.signal.addEventListener("abort", cancelled, { once: true });
+        check();
+      });
+      if (abort.signal.aborted) return;
+      simulation.applyPreset(
+        preset,
+        ids,
+        t("admin.members.introductionText"),
+        t("admin.members.replyText"),
+      );
+      setPresetDone(true);
+    } catch (failure) {
+      if (!abort.signal.aborted)
+        setError(failure instanceof Error ? failure.message : "unavailable");
+    } finally {
+      if (controller.current === abort) controller.current = null;
+      setPresetBusy(false);
+    }
+  };
+  return { runPreset, presetBusy, presetDone, error };
+}
 
 export function MemberSimulationControls({
   simulation,
+  presets,
 }: {
   simulation: MemberSimulation;
+  presets?: ReturnType<typeof useMemberPresets>;
 }) {
   const { t } = useTranslation();
   const titleId = useId();
@@ -60,6 +137,39 @@ export function MemberSimulationControls({
           {t("admin.members.instructions")}
         </p>
       </div>
+      {presets && (
+        <div className="space-y-2">
+          <p className="text-sm font-semibold">{t("admin.members.presets")}</p>
+          <p className="text-xs text-neutral-400">
+            {t("admin.members.presetsHint")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              disabled={presets.presetBusy}
+              onClick={() => void presets.runPreset("mixed")}
+            >
+              {t("admin.members.presetMixed")}
+            </Button>
+            <Button
+              disabled={presets.presetBusy}
+              onClick={() => void presets.runPreset("requests")}
+            >
+              {t("admin.members.presetRequests")}
+            </Button>
+          </div>
+          {presets.presetBusy && (
+            <p role="status" className="text-xs">
+              {t("admin.members.presetLoading")}
+            </p>
+          )}
+          {presets.presetDone && (
+            <p role="status" className="text-xs">
+              {t("admin.members.presetDone")}
+            </p>
+          )}
+          <ErrorAlert code={presets.error} />
+        </div>
+      )}
       {!people.length && (
         <p className="text-sm">{t("admin.members.noPeople")}</p>
       )}
