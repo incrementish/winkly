@@ -86,7 +86,51 @@ export function useMemberPresets(
       setPresetBusy(false);
     }
   };
-  return { runPreset, presetBusy, presetDone, error };
+  const clearStatus = () => {
+    setPresetDone(false);
+    setError(null);
+  };
+  return { runPreset, presetBusy, presetDone, error, clearStatus };
+}
+
+export function MemberPresets({
+  presets,
+}: {
+  presets: ReturnType<typeof useMemberPresets>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-neutral-400">
+        {t("admin.members.presetsHint")}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          disabled={presets.presetBusy}
+          onClick={() => void presets.runPreset("mixed")}
+        >
+          {t("admin.members.presetMixed")}
+        </Button>
+        <Button
+          disabled={presets.presetBusy}
+          onClick={() => void presets.runPreset("requests")}
+        >
+          {t("admin.members.presetRequests")}
+        </Button>
+      </div>
+      {presets.presetBusy && (
+        <p role="status" className="text-xs">
+          {t("admin.members.presetLoading")}
+        </p>
+      )}
+      {presets.presetDone && (
+        <p role="status" className="text-xs">
+          {t("admin.members.presetDone")}
+        </p>
+      )}
+      <ErrorAlert code={presets.error} />
+    </div>
+  );
 }
 
 export function MemberSimulationControls({
@@ -137,39 +181,7 @@ export function MemberSimulationControls({
           {t("admin.members.instructions")}
         </p>
       </div>
-      {presets && (
-        <div className="space-y-2">
-          <p className="text-sm font-semibold">{t("admin.members.presets")}</p>
-          <p className="text-xs text-neutral-400">
-            {t("admin.members.presetsHint")}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              disabled={presets.presetBusy}
-              onClick={() => void presets.runPreset("mixed")}
-            >
-              {t("admin.members.presetMixed")}
-            </Button>
-            <Button
-              disabled={presets.presetBusy}
-              onClick={() => void presets.runPreset("requests")}
-            >
-              {t("admin.members.presetRequests")}
-            </Button>
-          </div>
-          {presets.presetBusy && (
-            <p role="status" className="text-xs">
-              {t("admin.members.presetLoading")}
-            </p>
-          )}
-          {presets.presetDone && (
-            <p role="status" className="text-xs">
-              {t("admin.members.presetDone")}
-            </p>
-          )}
-          <ErrorAlert code={presets.error} />
-        </div>
-      )}
+      {presets && <MemberPresets presets={presets} />}
       {!people.length && (
         <p className="text-sm">{t("admin.members.noPeople")}</p>
       )}
@@ -261,16 +273,6 @@ export function MemberSimulationControls({
             disabled={!selected || (textScenario && !text.trim())}
           >
             {t("admin.members.trigger")}
-          </Button>
-          <Button
-            role="button"
-            variant="ghost"
-            onClick={() => {
-              simulation.reset();
-              setError(null);
-            }}
-          >
-            {t("admin.members.reset")}
           </Button>
         </div>
       </form>

@@ -80,6 +80,10 @@ export type PublicMessage =
 
 const historyKey = (slug: string) => `chatter:history:${slug}`;
 
+export async function clearHistory(slug: string): Promise<void> {
+  await redis.del(historyKey(slug));
+}
+
 // One Redis list per room, so every server node sees the same history. It expires after a quiet period.
 export async function recordMessage(message: StoredMessage): Promise<void> {
   await append(message);

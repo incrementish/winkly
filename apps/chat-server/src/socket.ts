@@ -28,6 +28,7 @@ import {
 import { env } from "./env.js";
 import { verifyHuman } from "./turnstile.js";
 import {
+  clearHistory,
   getHistory,
   markAway,
   recordMessage,
@@ -2167,6 +2168,22 @@ export function createSocketServer(
         stopCrowdTyping(slug);
         await crowd.stop(slug);
         fakeMembers.delete(slug);
+        await emitPresence(slug);
+      }),
+    );
+
+    adminTool("admin:lab:reset", (slug) =>
+      withRoomLock(slug, async () => {
+        try {
+          await clearHistory(slug);
+        } catch (error) {
+          log.error("Failed to clear test room history", error);
+          return "unavailable";
+        }
+        stopCrowdTyping(slug);
+        await crowd.stop(slug);
+        fakeMembers.delete(slug);
+        io.to(roomKey(slug)).emit("room:history:cleared", { roomSlug: slug });
         await emitPresence(slug);
       }),
     );

@@ -95,17 +95,21 @@ export function ComposerBar({
   useLayoutEffect(() => {
     if (!anchor) return;
     const measure = () => {
-      const bounds = Array.from(
+      const form = Array.from(
         document.querySelectorAll<HTMLFormElement>("form[data-composer]"),
-        (form) => form.getBoundingClientRect(),
-      ).find((rect) => rect.height > 0);
-      if (bounds) {
+      ).find((element) => element.getBoundingClientRect().height > 0);
+      if (form) {
         document.documentElement.style.setProperty(
           "--composer-top",
-          `${bounds.top}px`,
+          `${form.getBoundingClientRect().top}px`,
+        );
+        document.documentElement.style.setProperty(
+          "--composer-surface-top",
+          `${form.parentElement?.getBoundingClientRect().top ?? form.getBoundingClientRect().top}px`,
         );
       } else {
         document.documentElement.style.removeProperty("--composer-top");
+        document.documentElement.style.removeProperty("--composer-surface-top");
       }
     };
     measure();

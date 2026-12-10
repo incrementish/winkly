@@ -486,6 +486,18 @@ export function useChat(
           }
         });
 
+        socket.on("room:history:cleared", (value: unknown) => {
+          if (
+            !isCurrent() ||
+            !isRecord(value) ||
+            value.roomSlug !== roomRef.current
+          )
+            return;
+          knownRoomEventIds.current.clear();
+          setMessages([]);
+          setRoomEvents([]);
+        });
+
         socket.on("crowd:state", (next: CrowdState) => {
           if (isCurrent()) setCrowd(next);
         });

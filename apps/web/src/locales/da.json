@@ -179,6 +179,7 @@
     "moveHint": "Træk i denne overskrift for at flytte panelet, eller brug piletasterne, mens den har fokus.",
     "members": {
       "menu": "Test af profil og indbakke",
+      "simulatePerson": "Simuler en person",
       "actAsModerator": "Brug moderatorrettigheder her (ingen godkendelse nødvendig)",
       "enabled": "Simuler medlemsprofiler",
       "title": "Simulation: {title}",
@@ -199,6 +200,9 @@
       "text": "Simuleret besked",
       "trigger": "Udfør handling",
       "reset": "Nulstil simulation",
+      "resetHint": "Fjerner simulerede personer, grupper, skriveindikatorer og dine simulerede chats og sletter hele testlaboratoriets rumhistorik permanent, også rigtige brugeres beskeder. Rigtige brugere forbliver forbundet.",
+      "confirmReset": "Ryd testlaboratoriet",
+      "cancelReset": "Annuller",
       "bio": "En fiktiv profil til at teste beskeder med samtykke.",
       "introductionText": "Jeg så, at vi begge kan lide vandreture. Hvilken rute er din favorit?",
       "replyText": "Det lyder godt! Fortæl mig mere om det.",
@@ -276,7 +280,7 @@
       "set": "Skift"
     },
     "sections": {
-      "people": "Simulerede personer",
+      "people": "Simulation",
       "capacity": "Rumkapacitet",
       "previews": "Forhåndsvisninger"
     },
@@ -286,6 +290,7 @@
         "hint": "Kommer ind med det samme og skriver aldrig."
       },
       "crowd": {
+        "active": "Aktive personer",
         "hint": "Kommer ind efterhånden og skriver af sig selv."
       },
       "typing": {

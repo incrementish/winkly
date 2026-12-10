@@ -34,11 +34,13 @@ import type { ActionResult } from "../chat/useChat";
 import { MENU_ITEM } from "./dropdown";
 import { AdminToolsPanel } from "./AdminToolsPanel";
 import { Button } from "./Button";
+import { ErrorAlert } from "./ErrorAlert";
 import { SelectField } from "./Field";
 import { CheckboxField } from "./Checkbox";
 import { MutedText, SectionHeading } from "./Typography";
 import { useMemberFeatures } from "./MemberFeatures";
 import {
+  MemberPresets,
   MemberSimulationControls,
   useMemberPresets,
 } from "./MemberSimulationControls";
@@ -75,17 +77,14 @@ function AdminSection({
   return (
     <details
       open={defaultOpen}
-      className="group rounded-md border border-neutral-700"
+      className="rounded-md border border-neutral-700 [&[open]>summary>svg]:rotate-180"
     >
       <summary
         role="button"
         className="glass-item flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden"
       >
         <span className="min-w-0 flex-1">{title}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className="size-4 shrink-0 group-open:rotate-180"
-        />
+        <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </summary>
       <div className="space-y-3 border-t border-neutral-700 p-3">
         {children}
@@ -454,6 +453,9 @@ export function AdminMenu({
   const [submitted, setSubmitted] = useState(false);
   const [typingCounts, setTypingCounts] = useState({ room: "3", direct: "1" });
   const [advancing, setAdvancing] = useState(false);
+  const [resetConfirm, setResetConfirm] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState<string | null>(null);
   const inLab = room !== null && roomSlug === room.slug;
   const status = crowd?.status ?? "stopped";
   const pending = Math.max(0, (crowd?.target ?? 0) - (crowd?.people ?? 0));
@@ -468,7 +470,7 @@ export function AdminMenu({
   const people = /^\d+$/.test(amount) ? Number(amount) : 0;
   const valid = people >= 1 && people <= limit;
   // The room is named, so that the tools work from outside it too.
-  const use = (event: string, payload?: object) =>
+  const runTool = (event: string, payload?: object) =>
     onTool(event, { ...payload, slug: room?.slug });
 
   return (
@@ -478,210 +480,302 @@ export function AdminMenu({
       withinDialog={withinDialog}
     >
       {room && (
-        <AdminSection defaultOpen title={t("admin.sections.people")}>
-          <CheckboxField
-            label={t("admin.members.actAsModerator")}
-            role="checkbox"
-            checked={actAsModerator}
-            onChange={() =>
-              use("admin:moderator:act", { enabled: !actAsModerator })
-            }
-          />
-          <AdminGroup>
-            <SelectField
-              id={roleId}
-              label={t("admin.crowd.accountType")}
-              labelClassName="block text-xs text-neutral-400"
-              role="combobox"
-              value={role}
-              className="text-sm"
-              onChange={(event) => {
-                const next = event.target.value;
-                if (next === "guest" || next === "member") setRole(next);
-              }}
-            >
-              <option role="option" value="guest">
-                {t("admin.crowd.guests")}
-              </option>
-              <option role="option" value="member">
-                {t("admin.crowd.members")}
-              </option>
-            </SelectField>
+        <>
+          <div className="space-y-2 rounded-md border border-neutral-700 p-3">
+            <p className="text-sm font-semibold">{t("admin.members.reset")}</p>
             <p className="text-xs text-neutral-400">
-              {t("admin.crowd.accountTypeHint")}
+              {t("admin.members.resetHint")}
             </p>
-          </AdminGroup>
-          <AdminGroup
-            title={t("admin.groups.quiet.title")}
-            hint={t("admin.groups.quiet.hint")}
-          >
-            <div className="grid grid-cols-2 gap-1">
-              {(
-                [
-                  ["admin:fake:add", { role }, Plus, "addPerson"],
-                  [
-                    "admin:fake:add",
-                    { role: "member" },
-                    UserRoundPlus,
-                    "addMember",
-                  ],
-                  ["admin:fake:remove", undefined, Minus, "removePerson"],
-                  ["admin:fake:fill", { role }, UsersRound, "fillRoom"],
-                  ["admin:fake:clear", undefined, UserX, "clearPeople"],
-                ] as const
-              ).map(([event, payload, Icon, label]) => (
-                <button
-                  key={label}
-                  type="button"
-                  onClick={(click) => {
-                    click.preventDefault();
-                    use(event, payload);
+            <ErrorAlert code={resetError} />
+            {resetConfirm ? (
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={resetBusy || presets.presetBusy}
+                  onClick={async () => {
+                    if (resetBusy || presets.presetBusy) return;
+                    setResetBusy(true);
+                    setResetError(null);
+                    try {
+                      const result = await runTool("admin:lab:reset");
+                      if (!result.ok) {
+                        setResetError(result.error);
+                        return;
+                      }
+                      features?.simulation?.reset();
+                      presets.clearStatus();
+                      setTypingCounts({ room: "3", direct: "1" });
+                      setResetConfirm(false);
+                    } catch (failure) {
+                      setResetError(
+                        failure instanceof Error
+                          ? failure.message
+                          : "unavailable",
+                      );
+                    } finally {
+                      setResetBusy(false);
+                    }
                   }}
-                  className={`${previewItem} ${label === "clearPeople" ? "col-span-2" : ""}`}
                 >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  {t(`admin.${label}`)}
-                </button>
-              ))}
-            </div>
-          </AdminGroup>
-          <AdminGroup
-            title={t("admin.crowd.title")}
-            hint={t("admin.groups.crowd.hint")}
-            aside={
-              crowd
-                ? status === "stopped"
-                  ? t("admin.crowd.stopped")
-                  : `${t(`admin.crowd.${status}`)} · ${t("admin.crowd.count", { people: crowd.people, target: crowd.target })}`
-                : null
-            }
-          >
-            <label
-              htmlFor="crowd-amount"
-              className="block text-xs text-neutral-400"
-            >
-              {t("admin.crowd.amount")}
-            </label>
-            <form
-              noValidate
-              onSubmit={(event) => {
-                event.preventDefault();
-                setSubmitted(true);
-
-                if (!valid) return;
-
-                use("admin:crowd:add", { people, role });
-              }}
-              className="flex flex-wrap gap-1"
-            >
-              <input
-                id="crowd-amount"
-                type="text"
-                role="textbox"
-                inputMode="numeric"
-                value={amount}
-                disabled={limit === 0}
-                aria-label={t("admin.crowd.amount")}
-                aria-invalid={submitted && !valid}
-                aria-describedby={
-                  submitted && !valid ? "crowd-amount-error" : "crowd-available"
-                }
-                onChange={(event) => setAmount(event.target.value)}
-                className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
-              />
-              <Button
-                type="submit"
-                role="button"
-                disabled={limit === 0}
-                aria-label={t("admin.crowd.add")}
-                title={t("admin.crowd.add")}
-                variant="icon"
-              >
-                <Plus aria-hidden="true" className="size-4" />
-              </Button>
-              {submitted && !valid && (
-                <p
-                  id="crowd-amount-error"
-                  role="alert"
-                  className="order-last basis-full text-xs text-red-300"
+                  {t("admin.members.confirmReset")}
+                </Button>
+                <Button
+                  variant="ghost"
+                  disabled={resetBusy}
+                  onClick={() => setResetConfirm(false)}
                 >
-                  {limit > 0
-                    ? t("errors.number_range", { min: 1, max: limit })
-                    : t("errors.room_full")}
-                </p>
-              )}
-            </form>
-            {status !== "stopped" && (
-              <div className="grid grid-cols-2 gap-1">
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    use(
-                      status === "paused"
-                        ? "admin:crowd:resume"
-                        : "admin:crowd:pause",
-                    );
-                  }}
-                  className={previewItem}
-                >
-                  {status === "paused" ? (
-                    <Play aria-hidden="true" className="size-4 shrink-0" />
-                  ) : (
-                    <Pause aria-hidden="true" className="size-4 shrink-0" />
-                  )}
-                  {t(
-                    status === "paused"
-                      ? "admin.crowd.resume"
-                      : "admin.crowd.pause",
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={(event) => {
-                    event.preventDefault();
-                    use("admin:crowd:stop");
-                  }}
-                  className={previewItem}
-                >
-                  <Square aria-hidden="true" className="size-4 shrink-0" />
-                  {t("admin.crowd.stop")}
-                </button>
+                  {t("admin.members.cancelReset")}
+                </Button>
               </div>
+            ) : (
+              <Button
+                disabled={presets.presetBusy}
+                onClick={() => setResetConfirm(true)}
+              >
+                {t("admin.members.reset")}
+              </Button>
             )}
-            <p id="crowd-available" className="text-xs text-neutral-400">
-              {t("admin.crowd.available", { count: limit })}
-            </p>
-          </AdminGroup>
-
-          {inLab && (
-            <AdminGroup
-              title={t("admin.crowd.typing.title")}
-              hint={t("admin.groups.typing.hint")}
-            >
-              <TypingPreviewForm
-                key={room.slug}
-                people={previewPeople}
-                maxPeople={Math.min(
-                  MAX_AMOUNT,
-                  Math.max(
-                    room?.maxMembers ?? MAX_AMOUNT,
-                    previewPeople,
-                    crowd?.target ?? 0,
-                  ),
-                )}
-                counts={typingCounts}
-                onChange={(target, value) =>
-                  setTypingCounts((current) => ({
-                    ...current,
-                    [target]: value,
-                  }))
-                }
-                onApply={(counts) => use("admin:crowd:typing", counts)}
-              />
+          </div>
+          <fieldset disabled={resetBusy || resetConfirm} className="space-y-3">
+            <CheckboxField
+              label={t("admin.members.actAsModerator")}
+              role="checkbox"
+              checked={actAsModerator}
+              onChange={() =>
+                runTool("admin:moderator:act", { enabled: !actAsModerator })
+              }
+            />
+            <AdminGroup>
+              <SelectField
+                id={roleId}
+                label={t("admin.crowd.accountType")}
+                labelClassName="block text-xs text-neutral-400"
+                role="combobox"
+                value={role}
+                className="text-sm"
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (next === "guest" || next === "member") setRole(next);
+                }}
+              >
+                <option role="option" value="guest">
+                  {t("admin.crowd.guests")}
+                </option>
+                <option role="option" value="member">
+                  {t("admin.crowd.members")}
+                </option>
+              </SelectField>
+              <p className="text-xs text-neutral-400">
+                {t("admin.crowd.accountTypeHint")}
+              </p>
             </AdminGroup>
-          )}
-        </AdminSection>
+            <AdminSection title={t("admin.groups.quiet.title")}>
+              <p className="text-xs text-neutral-400">
+                {t("admin.groups.quiet.hint")}
+              </p>
+              <div className="grid grid-cols-2 gap-1">
+                {(
+                  [
+                    ["admin:fake:add", { role }, Plus, "addPerson"],
+                    [
+                      "admin:fake:add",
+                      { role: "member" },
+                      UserRoundPlus,
+                      "addMember",
+                    ],
+                    ["admin:fake:remove", undefined, Minus, "removePerson"],
+                    ["admin:fake:fill", { role }, UsersRound, "fillRoom"],
+                    ["admin:fake:clear", undefined, UserX, "clearPeople"],
+                  ] as const
+                ).map(([event, payload, Icon, label]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={(click) => {
+                      click.preventDefault();
+                      runTool(event, payload);
+                    }}
+                    className={`${previewItem} ${label === "clearPeople" ? "col-span-2" : ""}`}
+                  >
+                    <Icon aria-hidden="true" className="size-4 shrink-0" />
+                    {t(`admin.${label}`)}
+                  </button>
+                ))}
+              </div>
+            </AdminSection>
+            <AdminSection title={t("admin.groups.crowd.active")}>
+              <AdminGroup
+                title={t("admin.crowd.title")}
+                hint={t("admin.groups.crowd.hint")}
+                aside={
+                  crowd
+                    ? status === "stopped"
+                      ? t("admin.crowd.stopped")
+                      : `${t(`admin.crowd.${status}`)} · ${t("admin.crowd.count", { people: crowd.people, target: crowd.target })}`
+                    : null
+                }
+              >
+                <label
+                  htmlFor="crowd-amount"
+                  className="block text-xs text-neutral-400"
+                >
+                  {t("admin.crowd.amount")}
+                </label>
+                <form
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setSubmitted(true);
+
+                    if (!valid) return;
+
+                    runTool("admin:crowd:add", { people, role });
+                  }}
+                  className="flex flex-wrap gap-1"
+                >
+                  <input
+                    id="crowd-amount"
+                    type="text"
+                    role="textbox"
+                    inputMode="numeric"
+                    value={amount}
+                    disabled={limit === 0}
+                    aria-label={t("admin.crowd.amount")}
+                    aria-invalid={submitted && !valid}
+                    aria-describedby={
+                      submitted && !valid
+                        ? "crowd-amount-error"
+                        : "crowd-available"
+                    }
+                    onChange={(event) => setAmount(event.target.value)}
+                    className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
+                  />
+                  <Button
+                    type="submit"
+                    role="button"
+                    disabled={limit === 0}
+                    aria-label={t("admin.crowd.add")}
+                    title={t("admin.crowd.add")}
+                    variant="icon"
+                  >
+                    <Plus aria-hidden="true" className="size-4" />
+                  </Button>
+                  {submitted && !valid && (
+                    <p
+                      id="crowd-amount-error"
+                      role="alert"
+                      className="order-last basis-full text-xs text-red-300"
+                    >
+                      {limit > 0
+                        ? t("errors.number_range", { min: 1, max: limit })
+                        : t("errors.room_full")}
+                    </p>
+                  )}
+                </form>
+                {status !== "stopped" && (
+                  <div className="grid grid-cols-2 gap-1">
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        runTool(
+                          status === "paused"
+                            ? "admin:crowd:resume"
+                            : "admin:crowd:pause",
+                        );
+                      }}
+                      className={previewItem}
+                    >
+                      {status === "paused" ? (
+                        <Play aria-hidden="true" className="size-4 shrink-0" />
+                      ) : (
+                        <Pause aria-hidden="true" className="size-4 shrink-0" />
+                      )}
+                      {t(
+                        status === "paused"
+                          ? "admin.crowd.resume"
+                          : "admin.crowd.pause",
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(event) => {
+                        event.preventDefault();
+                        runTool("admin:crowd:stop");
+                      }}
+                      className={previewItem}
+                    >
+                      <Square aria-hidden="true" className="size-4 shrink-0" />
+                      {t("admin.crowd.stop")}
+                    </button>
+                  </div>
+                )}
+                <p id="crowd-available" className="text-xs text-neutral-400">
+                  {t("admin.crowd.available", { count: limit })}
+                </p>
+              </AdminGroup>
+
+              {inLab && (
+                <AdminGroup
+                  title={t("admin.crowd.typing.title")}
+                  hint={t("admin.groups.typing.hint")}
+                >
+                  <TypingPreviewForm
+                    key={room.slug}
+                    people={previewPeople}
+                    maxPeople={Math.min(
+                      MAX_AMOUNT,
+                      Math.max(
+                        room?.maxMembers ?? MAX_AMOUNT,
+                        previewPeople,
+                        crowd?.target ?? 0,
+                      ),
+                    )}
+                    counts={typingCounts}
+                    onChange={(target, value) =>
+                      setTypingCounts((current) => ({
+                        ...current,
+                        [target]: value,
+                      }))
+                    }
+                    onApply={(counts) => runTool("admin:crowd:typing", counts)}
+                  />
+                </AdminGroup>
+              )}
+            </AdminSection>
+            {memberSimulation && (
+              <>
+                <AdminSection title={t("admin.members.presets")}>
+                  <MemberPresets presets={presets} />
+                </AdminSection>
+                <AdminSection title={t("admin.members.simulatePerson")}>
+                  <CheckboxField
+                    label={t("admin.members.enabled")}
+                    role="checkbox"
+                    checked={Boolean(features?.simulationActive)}
+                    onChange={() => features?.toggleSimulation?.()}
+                  />
+                  <button
+                    type="button"
+                    className={item}
+                    onClick={() => features?.openProfile("self")}
+                  >
+                    <UsersRound aria-hidden="true" className="size-4" />
+                    {t("members.myProfile")}
+                  </button>
+                  <button
+                    type="button"
+                    className={item}
+                    onClick={() => features?.openInbox()}
+                  >
+                    <MessageSquare aria-hidden="true" className="size-4" />
+                    {t("members.inbox")}
+                  </button>
+                  <MemberSimulationControls simulation={memberSimulation} />
+                </AdminSection>
+              </>
+            )}
+          </fieldset>
+        </>
       )}
 
       <AdminSection defaultOpen={!room} title={t("admin.sections.capacity")}>
@@ -693,7 +787,9 @@ export function AdminMenu({
             <RoomLimitForm
               key={`${room.slug}-${room.maxMembers}`}
               room={room}
-              onApply={(maxMembers) => use("admin:room:limit", { maxMembers })}
+              onApply={(maxMembers) =>
+                runTool("admin:room:limit", { maxMembers })
+              }
             />
           </AdminGroup>
         )}
@@ -703,7 +799,7 @@ export function AdminMenu({
         >
           <QueueSettingsForm
             settings={queueTest}
-            onApply={(settings) => use("admin:queue:settings", settings)}
+            onApply={(settings) => runTool("admin:queue:settings", settings)}
           />
           {onAdvance && (
             <button
@@ -785,36 +881,6 @@ export function AdminMenu({
           </AdminGroup>
         )}
       </AdminSection>
-      {memberSimulation && (
-        <AdminSection title={t("admin.members.menu")}>
-          <CheckboxField
-            label={t("admin.members.enabled")}
-            role="checkbox"
-            checked={Boolean(features?.simulationActive)}
-            onChange={() => features?.toggleSimulation?.()}
-          />
-          <button
-            type="button"
-            className={item}
-            onClick={() => features?.openProfile("self")}
-          >
-            <UsersRound aria-hidden="true" className="size-4" />
-            {t("members.myProfile")}
-          </button>
-          <button
-            type="button"
-            className={item}
-            onClick={() => features?.openInbox()}
-          >
-            <MessageSquare aria-hidden="true" className="size-4" />
-            {t("members.inbox")}
-          </button>
-          <MemberSimulationControls
-            simulation={memberSimulation}
-            presets={presets}
-          />
-        </AdminSection>
-      )}
     </AdminToolsPanel>
   );
 }

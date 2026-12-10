@@ -59,8 +59,7 @@ async function openTools(user: ReturnType<typeof userEvent.setup>) {
   const panel = await screen.findByRole("region", { name: "Admin tools" });
   for (const section of panel.querySelectorAll("details")) {
     const summary = section.querySelector("summary");
-    if (!section.open && summary && !section.parentElement?.closest("details"))
-      await user.click(summary);
+    if (!section.open && summary) await user.click(summary);
   }
 }
 
@@ -74,6 +73,71 @@ async function enterTestLab(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("the admin's rooms", () => {
+  it("organizes simulation tools in independent accordions", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const { user } = setup();
+    await enterTestLab(user);
+    await user.click(
+      await screen.findByRole("button", { name: "Admin tools" }),
+    );
+    expect(
+      screen.getByRole("button", { name: "Reset simulation" }),
+    ).toBeVisible();
+    expect(
+      screen
+        .getByRole("button", { name: "Reset simulation" })
+        .closest("details"),
+    ).toBeNull();
+    expect(
+      screen
+        .getByRole("region", { name: "Admin tools" })
+        .querySelector("details details"),
+    ).toBeNull();
+    expect(
+      screen.getByRole("button", { name: "Quiet people" }).closest("details"),
+    ).not.toHaveAttribute("open");
+    expect(
+      screen
+        .getByRole("button", { name: "Quick scenarios" })
+        .closest("details"),
+    ).not.toHaveAttribute("open");
+    await user.click(screen.getByRole("button", { name: "Quiet people" }));
+    expect(screen.getByRole("button", { name: "Add a person" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Quick scenarios" }));
+    expect(screen.getByRole("button", { name: "Mixed chats" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add a person" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Active people" }));
+    expect(screen.getByRole("button", { name: "Add people" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Simulate a person" }));
+    expect(
+      screen.getByRole("combobox", { name: "Simulated action" }),
+    ).toBeVisible();
+  });
+
+  it("confirms reset and reports a failure without clearing the scenario", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer();
+    server.acks["admin:lab:reset"] = () => ({
+      ok: false,
+      error: "unavailable",
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await openTools(user);
+    expect(screen.getByRole("button", { name: "Mixed chats" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add a person" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Reset simulation" }));
+    expect(server.latest.emittedEvents("admin:lab:reset")).toHaveLength(0);
+    await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
+    await waitFor(() =>
+      expect(server.latest.emittedEvents("admin:lab:reset")).toHaveLength(1),
+    );
+    expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
+    expect(
+      screen.getByRole("button", { name: "Clear Test lab" }),
+    ).toBeVisible();
+  });
+
   it("creates the mixed scenario from the tools and shows its unread chats", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer();
@@ -91,6 +155,22 @@ describe("the admin's rooms", () => {
             nickname: `Scenario ${index + 1}`,
             role: "member",
           })),
+        ],
+      });
+      return { ok: true };
+    };
+    server.acks["admin:lab:reset"] = () => {
+      server.latest.serverEmit("room:history:cleared", {
+        roomSlug: "admin-lab",
+      });
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "admin-lab",
+        members: [
+          {
+            guestId: server.latest.guestId,
+            nickname: "Ada Admin",
+            role: "moderator",
+          },
         ],
       });
       return { ok: true };
@@ -113,6 +193,16 @@ describe("the admin's rooms", () => {
       within(list).getByRole("heading", { name: "Accepted chats" }),
     ).toBeVisible();
     expect(within(list).getByText("2 unread messages")).toBeInTheDocument();
+    await openTools(user);
+    await user.click(screen.getByRole("button", { name: "Reset simulation" }));
+    await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
+    await waitFor(() => {
+      expect(server.latest.emittedEvents("admin:lab:reset")).toEqual([
+        { slug: "admin-lab" },
+      ]);
+      expect(screen.queryByText("Scenario ready.")).toBeNull();
+      expect(within(list).queryByText("2 unread messages")).toBeNull();
+    });
   });
 
   it("are in the list of rooms for an admin, and not for a moderator", async () => {
@@ -511,6 +601,7 @@ describe("the admin's tools", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await openTools(user);
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
+    await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("region", { name: "Admin tools" })).toBeVisible();
   });

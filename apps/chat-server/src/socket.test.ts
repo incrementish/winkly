@@ -24,6 +24,7 @@ import {
 const {
   isBanned,
   getCachedPublicRooms,
+  clearHistory,
   recordMessage,
   recordMovement,
   markAway,
@@ -52,6 +53,7 @@ const {
 } = vi.hoisted(() => ({
   isBanned: vi.fn(),
   getCachedPublicRooms: vi.fn(),
+  clearHistory: vi.fn(),
   recordMessage: vi.fn(),
   recordMovement: vi.fn(),
   markAway: vi.fn(),
@@ -138,6 +140,7 @@ vi.mock("./names.js", async (importOriginal) => ({
   rememberModerator,
 }));
 vi.mock("./history.js", () => ({
+  clearHistory,
   recordMessage,
   recordMovement,
   markAway,
@@ -321,6 +324,7 @@ beforeEach(() => {
   claimGuestAccount.mockReset().mockResolvedValue({ token: "member-token" });
   isBanned.mockReset().mockResolvedValue(false);
   getCachedPublicRooms.mockReset().mockResolvedValue(ROOMS);
+  clearHistory.mockReset().mockResolvedValue(undefined);
   recordMessage.mockReset().mockResolvedValue(undefined);
   recordMovement.mockReset().mockResolvedValue(undefined);
   markAway.mockReset().mockResolvedValue(undefined);
@@ -6140,7 +6144,7 @@ describe("admin tools", () => {
       role: "moderator",
       admin: true,
       adminRooms: [
-        expect.objectContaining({ slug: "admin-lab", maxMembers: 10 }),
+        expect.objectContaining({ slug: "admin-lab", maxMembers: 100 }),
       ],
     });
     expect(moderator.session).not.toHaveProperty("admin");
@@ -6159,19 +6163,66 @@ describe("admin tools", () => {
     }
   });
 
+  it("resets the test room and its history, but only for admins", async () => {
+    const admin = await signIn(7, "Ada Admin");
+    const moderator = await signIn(8, "Grace");
+    await emit(admin.socket, "room:join", { slug: "admin-lab" });
+    await emit(admin.socket, "admin:fake:add");
+    expect(
+      await emit(moderator.socket, "admin:lab:reset", { slug: "admin-lab" }),
+    ).toEqual({ ok: false, error: "forbidden" });
+    expect(clearHistory).not.toHaveBeenCalled();
+
+    const cleared = waitFor(admin.socket, "room:history:cleared");
+    const presence = waitFor<Presence>(
+      admin.socket,
+      "room:presence",
+      (value) =>
+        !value.members.some((member) => member.guestId.startsWith("fake-")),
+    );
+    expect(await emit(admin.socket, "admin:lab:reset")).toEqual({ ok: true });
+    expect(await cleared).toEqual({ roomSlug: "admin-lab" });
+    expect((await presence).members).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ nickname: "Ada Admin" }),
+      ]),
+    );
+    expect(clearHistory).toHaveBeenCalledWith("admin-lab");
+  });
+
+  it("reports history reset failures without removing simulated people", async () => {
+    const { socket } = await signIn(7, "Ada Admin");
+    await emit(socket, "room:join", { slug: "admin-lab" });
+    await emit(socket, "admin:fake:add");
+    clearHistory.mockRejectedValueOnce(new Error("redis down"));
+    expect(await emit(socket, "admin:lab:reset")).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    const presence = waitFor<Presence>(
+      socket,
+      "room:presence",
+      (value) =>
+        value.members.filter((member) => member.guestId.startsWith("fake-"))
+          .length === 2,
+    );
+    await emit(socket, "admin:fake:add");
+    await presence;
+  });
+
   it("fills a test room with people who are not there, up to its limit", async () => {
     const { socket } = await signIn(7, "Ada Admin");
     await emit(socket, "room:join", { slug: "admin-lab" });
     const full = waitFor<Presence>(
       socket,
       "room:presence",
-      (presence) => presence.members.length === 11,
+      (presence) => presence.members.length === 101,
     );
 
     expect(await emit(socket, "admin:fake:fill")).toEqual({ ok: true });
     expect(
       (await full).members.filter((m) => m.guestId.startsWith("fake-")),
-    ).toHaveLength(10);
+    ).toHaveLength(100);
     expect(await emit(socket, "admin:fake:fill")).toEqual({
       ok: false,
       error: "room_full",
@@ -6725,6 +6776,10 @@ describe("admin tools", () => {
 
     it("adds mixed batches without replacing existing people and rejects batches that do not fit", async () => {
       const { socket, port } = await signIn(7, "Ada Admin");
+      await emit(socket, "admin:room:limit", {
+        slug: "admin-lab",
+        maxMembers: 10,
+      });
       await emit(socket, "room:join", { slug: "admin-lab" });
       const members = waitFor<Presence>(
         socket,
@@ -6836,6 +6891,10 @@ describe("admin tools", () => {
 
     it("takes no more people than the room has seats, and refuses more than it holds", async () => {
       const { socket } = await signIn(7, "Ada Admin");
+      await emit(socket, "admin:room:limit", {
+        slug: "admin-lab",
+        maxMembers: 10,
+      });
       await emit(socket, "room:join", { slug: "admin-lab" });
       const full = waitFor<Presence>(
         socket,

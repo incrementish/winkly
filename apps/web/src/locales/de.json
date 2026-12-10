@@ -179,6 +179,7 @@
     "moveHint": "Ziehe diese Titelleiste, um das Fenster zu verschieben, oder verwende die Pfeiltasten, solange sie fokussiert ist.",
     "members": {
       "menu": "Profil und Posteingang testen",
+      "simulatePerson": "Person simulieren",
       "actAsModerator": "Moderatorrechte hier nutzen (keine Genehmigung nötig)",
       "enabled": "Mitgliederprofile simulieren",
       "title": "Simulation: {title}",
@@ -199,6 +200,9 @@
       "text": "Simulierte Nachricht",
       "trigger": "Aktion auslösen",
       "reset": "Simulation zurücksetzen",
+      "resetHint": "Entfernt simulierte Personen, Gruppen, Tippanzeigen und deine simulierten Chats und löscht den gesamten Raumverlauf des Testlabors dauerhaft, einschließlich Nachrichten echter Nutzer. Echte Nutzer bleiben verbunden.",
+      "confirmReset": "Testlabor leeren",
+      "cancelReset": "Abbrechen",
       "bio": "Ein fiktives Profil zum Testen von Nachrichten mit Zustimmung.",
       "introductionText": "Ich habe gesehen, dass wir beide gerne wandern. Welche Route magst du am liebsten?",
       "replyText": "Das klingt toll! Erzähl mir mehr darüber.",
@@ -276,7 +280,7 @@
       "set": "Ändern"
     },
     "sections": {
-      "people": "Simulierte Personen",
+      "people": "Simulation",
       "capacity": "Raumkapazität",
       "previews": "Vorschauen"
     },
@@ -286,6 +290,7 @@
         "hint": "Treten sofort bei und schreiben nie."
       },
       "crowd": {
+        "active": "Aktive Personen",
         "hint": "Treten nach und nach bei und schreiben von selbst."
       },
       "typing": {

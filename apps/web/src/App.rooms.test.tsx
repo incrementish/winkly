@@ -1160,6 +1160,36 @@ describe("inside a room", () => {
     expect(server.latest.emittedEvents("room:leave")).toEqual([]);
   });
 
+  it("tracks the top of the whole composer footer as it changes", async () => {
+    const { user } = await enterRoom();
+    const form = document.querySelector<HTMLFormElement>(
+      "form[data-composer]",
+    )!;
+    const footer = form.parentElement!;
+    vi.spyOn(form, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ y: 500, height: 40 }),
+    );
+    const footerBounds = vi.spyOn(footer, "getBoundingClientRect");
+    footerBounds.mockReturnValue(DOMRect.fromRect({ y: 450, height: 90 }));
+    fireEvent.scroll(window);
+    expect(
+      document.documentElement.style.getPropertyValue("--composer-surface-top"),
+    ).toBe("450px");
+    footerBounds.mockReturnValue(DOMRect.fromRect({ y: 400, height: 140 }));
+    fireEvent.scroll(window);
+    expect(
+      document.documentElement.style.getPropertyValue("--composer-surface-top"),
+    ).toBe("400px");
+    await leaveRoom(user);
+    await waitFor(() =>
+      expect(
+        document.documentElement.style.getPropertyValue(
+          "--composer-surface-top",
+        ),
+      ).toBe(""),
+    );
+  });
+
   it("removes the outgoing room's header controls during a room transition", async () => {
     MotionGlobalConfig.skipAnimations = false;
     try {
@@ -1658,6 +1688,20 @@ describe("message history", () => {
     ]);
 
     expect(shown()).toEqual(["earlier one", "earlier two"]);
+  });
+
+  it("clears the visible history only for the room named by the server", async () => {
+    const { server } = await joinWithHistory([
+      message({ text: "earlier one", sentAt: at(1) }),
+    ]);
+    act(() =>
+      server.latest.serverEmit("room:history:cleared", { roomSlug: "other" }),
+    );
+    expect(shown()).toEqual(["earlier one"]);
+    act(() =>
+      server.latest.serverEmit("room:history:cleared", { roomSlug: "general" }),
+    );
+    expect(shown()).toEqual([]);
   });
 
   it("shows a message once when it is both in the history and delivered live", async () => {

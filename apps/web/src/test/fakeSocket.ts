@@ -124,6 +124,7 @@ export class FakeSocket implements ChatSocket {
                     id: -1,
                     name: "Test lab",
                     slug: "admin-lab",
+                    // A small capacity makes room-full scenarios practical in UI tests.
                     maxMembers: 10,
                   },
                 ],

@@ -19,12 +19,15 @@ function constrain(panel: HTMLDivElement, next: Position): Position {
     Number.parseFloat(
       getComputedStyle(root).getPropertyValue("--header-height"),
     ) || 56;
+  const composerTop = Number.parseFloat(
+    getComputedStyle(root).getPropertyValue("--composer-surface-top"),
+  );
+  const bottom = Number.isFinite(composerTop)
+    ? Math.min(root.clientHeight, composerTop)
+    : root.clientHeight;
   return {
     x: Math.max(8, Math.min(next.x, root.clientWidth - bounds.width - 8)),
-    y: Math.max(
-      header + 8,
-      Math.min(next.y, root.clientHeight - bounds.height - 8),
-    ),
+    y: Math.max(header + 8, Math.min(next.y, bottom - bounds.height - 8)),
   };
 }
 
@@ -70,9 +73,25 @@ export function AdminToolsPanel({
     const observer = new ResizeObserver(fit);
     observer.observe(panel);
     observer.observe(document.documentElement);
+    let composerTop = document.documentElement.style.getPropertyValue(
+      "--composer-surface-top",
+    );
+    const composerObserver = new MutationObserver(() => {
+      const next = document.documentElement.style.getPropertyValue(
+        "--composer-surface-top",
+      );
+      if (next === composerTop) return;
+      composerTop = next;
+      fit();
+    });
+    composerObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["style"],
+    });
     window.addEventListener("resize", fit);
     return () => {
       observer.disconnect();
+      composerObserver.disconnect();
       window.removeEventListener("resize", fit);
       drag.current = null;
     };
@@ -108,7 +127,7 @@ export function AdminToolsPanel({
               left: position?.x,
               right: position ? undefined : "var(--page-gutter,1rem)",
               maxHeight:
-                "max(0px, calc(100dvh - var(--header-height,3.5rem) - 1rem))",
+                "max(0px, calc(min(var(--composer-surface-top,100dvh),100dvh) - var(--header-height,3.5rem) - 1rem))",
             }}
           >
             <div className="relative z-10 flex shrink-0 items-center border-b border-neutral-700">

@@ -9,7 +9,7 @@ export const ADMIN_ROOMS = [
     id: -1,
     name: "Test lab",
     slug: "admin-lab",
-    maxMembers: 10,
+    maxMembers: 100,
     slowModeSeconds: null,
     description: "A private room for testing the chat.",
   },

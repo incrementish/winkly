@@ -31,6 +31,7 @@ vi.mock("./redis.js", () => ({
 }));
 
 const {
+  clearHistory,
   getHistory,
   markAway,
   recordMessage,
@@ -89,6 +90,18 @@ describe("recordMessage", () => {
       ["ltrim", "chatter:history:general", -50, -1],
       ["expire", "chatter:history:general", 3600],
     ]);
+  });
+
+  describe("clearHistory", () => {
+    it("deletes only the named room's history and propagates failures", async () => {
+      redis.del
+        .mockReset()
+        .mockResolvedValueOnce(1)
+        .mockRejectedValueOnce(new Error("redis down"));
+      await clearHistory("admin-lab");
+      expect(redis.del).toHaveBeenCalledWith("chatter:history:admin-lab");
+      await expect(clearHistory("admin-lab")).rejects.toThrow("redis down");
+    });
   });
 
   it("keeps each room's history under its own key", async () => {

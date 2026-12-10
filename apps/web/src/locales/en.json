@@ -179,6 +179,7 @@
     "moveHint": "Drag this header to move the panel, or use the arrow keys while it is focused.",
     "members": {
       "menu": "Profile and inbox testing",
+      "simulatePerson": "Simulate a person",
       "actAsModerator": "Use moderator powers here (no approval needed)",
       "enabled": "Simulate member profiles",
       "title": "Simulation: {title}",
@@ -199,6 +200,9 @@
       "text": "Simulated message",
       "trigger": "Trigger action",
       "reset": "Reset simulation",
+      "resetHint": "Removes simulated people, crowds, typing and your simulated chats, and permanently clears all Test lab room history, including real users' messages. Real users stay connected.",
+      "confirmReset": "Clear Test lab",
+      "cancelReset": "Cancel",
       "bio": "A simulated profile for testing consent-based messages.",
       "introductionText": "I noticed we share an interest in hiking. What is your favorite trail?",
       "replyText": "That sounds great! Tell me more about it.",
@@ -276,7 +280,7 @@
       "set": "Change"
     },
     "sections": {
-      "people": "Simulated people",
+      "people": "Simulation",
       "capacity": "Room capacity",
       "previews": "Previews"
     },
@@ -286,6 +290,7 @@
         "hint": "Join at once and never write."
       },
       "crowd": {
+        "active": "Active people",
         "hint": "Join gradually and chat on their own."
       },
       "typing": {
