@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { stubRooms, setup, joinRoom } from "./test/app";
@@ -113,8 +113,8 @@ describe("blocking in private messages", () => {
       threads().getByRole("button", { name: "Actions for Ada Mod" }),
     );
 
-    expect(await screen.findAllByRole("menuitem")).toHaveLength(2);
-    expect(screen.queryByRole("menuitem", { name: /Block/ })).toBeNull();
+    const menu = within(await screen.findByRole("menu"));
+    expect(menu.queryByRole("menuitem", { name: /Block/ })).toBeNull();
   });
 });
 

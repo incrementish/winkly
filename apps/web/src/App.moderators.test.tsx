@@ -19,7 +19,17 @@ beforeEach(() => {
   stubRooms();
 });
 
+function stubModeratorBackend(login: () => unknown) {
+  const fallback = globalThis.fetch;
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
+    url.endsWith("/moderator/login") ? login() : fallback(url, init),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
 describe("moderators", () => {
+  const stubBackend = stubModeratorBackend;
   const accepted = () => ({
     ok: true,
     status: 200,
@@ -35,16 +45,6 @@ describe("moderators", () => {
     status,
     json: async () => ({ error }),
   });
-
-  function stubBackend(login: () => unknown) {
-    const fetchMock = vi.fn(async (url: string) =>
-      url.endsWith("/moderator/login")
-        ? login()
-        : { ok: true, json: async () => ROOMS },
-    );
-    vi.stubGlobal("fetch", fetchMock);
-    return fetchMock;
-  }
 
   async function openDialog(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole("button", { name: "Sign in" }));
@@ -520,18 +520,11 @@ describe("announcements", () => {
   }
 
   async function enterAsModerator() {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (url: string) =>
-        url.endsWith("/moderator/login")
-          ? {
-              ok: true,
-              status: 200,
-              json: async () => ({ token: "signed-token", name: "Ada Mod" }),
-            }
-          : { ok: true, json: async () => ROOMS },
-      ),
-    );
+    stubModeratorBackend(() => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ token: "signed-token", name: "Ada Mod" }),
+    }));
     const result = setup();
     await result.user.click(
       await screen.findByRole("button", { name: "Sign in" }),
