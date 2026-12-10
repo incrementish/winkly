@@ -67,6 +67,41 @@ describe("the page's scroll position around a dialog", () => {
     expect(page.scrollTop).toBe(600);
   });
 
+  describe("the room navigation scroll lock", () => {
+    it("holds the page while open and restores it when closed", async () => {
+      await scrollTo(600);
+      const panel = document.createElement("aside");
+      panel.setAttribute("data-room-navigation", "");
+      document.body.appendChild(panel);
+      panel.setAttribute("data-open", "");
+      await settle();
+      await scrollTo(900);
+      expect(page.scrollTop).toBe(600);
+      page.scrollTop = 300;
+      panel.removeAttribute("data-open");
+      await settle();
+      expect(page.scrollTop).toBe(600);
+      window.dispatchEvent(new Event("wheel"));
+      await scrollTo(100);
+      expect(page.scrollTop).toBe(100);
+    });
+
+    it("does not unlock the page when a dialog remains open", async () => {
+      await scrollTo(600);
+      const panel = document.createElement("aside");
+      panel.setAttribute("data-room-navigation", "");
+      panel.setAttribute("data-open", "");
+      document.body.appendChild(panel);
+      await settle();
+      const dialog = await openDialog();
+      panel.removeAttribute("data-open");
+      await settle();
+      await scrollTo(900);
+      expect(page.scrollTop).toBe(600);
+      await closeDialog(dialog);
+    });
+  });
+
   it("is put back when the dialog goes and the page was clamped meanwhile", async () => {
     await scrollTo(600);
     const dialog = await openDialog();

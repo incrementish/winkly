@@ -1043,17 +1043,18 @@ export function ChatRoom({
                     </PopoverButton>,
                     roomsToggleTarget,
                   )}
-                  <PopoverBackdrop className="fixed inset-x-0 bottom-[max(0px,calc(100dvh-min(var(--composer-surface-top,100dvh),100dvh)))] top-(--header-height) z-20 bg-black/40" />
+                  <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40" />
                   <PopoverPanel
                     as="aside"
                     id={`room-navigation-${roomSlug}`}
+                    data-room-navigation=""
                     aria-label={t("lobby.heading")}
                     aria-hidden={!open}
                     inert={!open}
                     focus={keyboardPanel}
                     transition={!keyboardPanel}
                     unmount={false}
-                    className="panel fixed right-0 top-(--header-height) z-25 h-[max(0px,calc(min(var(--composer-surface-top,100dvh),100dvh)-var(--header-height)))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:translate-x-full motion-reduce:transition-none"
+                    className="panel fixed right-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:translate-x-full aria-hidden:translate-x-full motion-reduce:transition-none"
                   >
                     {roomsPanel}
                   </PopoverPanel>

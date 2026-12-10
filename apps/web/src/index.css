@@ -805,6 +805,14 @@ html:has(#headlessui-portal-root [role="dialog"][aria-modal="true"]) {
   padding-right: var(--scrollbar-width, 0px) !important;
 }
 
+html:has([data-room-navigation][data-open]) {
+  overflow: hidden !important;
+}
+
+html:has([data-room-navigation][data-open]) .os-scrollbar {
+  visibility: hidden;
+}
+
 /* Headless UI draws an anchored dropdown in the page's corner for a frame before it has worked out where it goes (left
    and top both 0). Until it has, it is only not shown (not hidden, which would stop it from being focused as it opens). */
 [data-anchor][style*="left: 0px"][style*="top: 0px"] {
@@ -934,7 +942,8 @@ html:has(#headlessui-portal-root [role="dialog"][aria-modal="true"]) {
   scrollbar-gutter: stable;
 }
 
-.panel > .people-panel {
+.panel > .people-panel,
+.panel > .room-navigation {
   height: calc(100% + var(--panel-padding) + var(--panel-padding));
   margin: calc(-1 * var(--panel-padding));
   padding: 0;
@@ -943,13 +952,15 @@ html:has(#headlessui-portal-root [role="dialog"][aria-modal="true"]) {
   scrollbar-gutter: stable;
 }
 
-.panel .people-panel-header {
+.panel .people-panel-header,
+.panel .room-navigation-header {
   padding: var(--panel-padding) calc(var(--panel-padding) - 0.75rem) 0.75rem
     var(--panel-padding);
   background-color: var(--color-neutral-950);
 }
 
-.panel .people-panel-list {
+.panel .people-panel-list,
+.panel .room-navigation-list {
   position: relative;
   padding: 0 calc(var(--panel-padding) - 0.75rem) var(--panel-padding)
     var(--panel-padding);
@@ -990,7 +1001,8 @@ html:has(#headlessui-portal-root [role="dialog"][aria-modal="true"]) {
     padding-inline-end: calc(var(--panel-padding) - 0.75rem);
   }
 
-  .panel .people-panel-header {
+  .panel .people-panel-header,
+  .panel .room-navigation-header {
     position: sticky;
     z-index: 1;
     top: 0;

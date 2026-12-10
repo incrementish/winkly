@@ -1898,6 +1898,61 @@ test("the sidebar scrollbar spans the panel while its controls stay fixed", asyn
     .toBeGreaterThan(0);
 });
 
+test("room navigation fills the viewport and scrolls independently", async ({
+  browser,
+}) => {
+  const guest = await newGuest(browser);
+  await guest.setViewportSize({ width: 1280, height: 800 });
+  await enterRoom(guest, LOUNGE.name, "Room Panel Guest");
+  await guest.addStyleTag({
+    content: ".room-navigation-list { min-height: 1200px; }",
+  });
+  const rooms = guest.getByRole("complementary", { name: "Public rooms" });
+  const toggle = guest.getByRole("button", { name: /^(Show|Hide) rooms$/ });
+  const scroller = rooms.locator(".room-navigation");
+  const heading = rooms.getByRole("heading", { name: "Public rooms" });
+  const header = rooms.locator(".room-navigation-header");
+
+  for (const width of [1280, 390]) {
+    await guest.setViewportSize({ width, height: 800 });
+    await toggle.click();
+    await expect(rooms).toBeVisible();
+    await waitForLayoutAnimations(guest);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 0;
+    });
+    const bounds = (await rooms.boundingBox())!;
+    const headingBefore = (await heading.boundingBox())!;
+    expect(bounds.y + bounds.height).toBeCloseTo(800, 0);
+    expect(headingBefore.x).toBeGreaterThan(bounds.x);
+    await expect(header).toHaveCSS("background-image", "none");
+    expect(
+      await header.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    ).toBe(
+      await rooms.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    );
+    await expect(guest.locator("html")).toHaveCSS("overflow-y", "hidden");
+    const pageScroll = await guest.evaluate(
+      () => document.documentElement.scrollTop,
+    );
+    await guest.mouse.move(bounds.x + 30, bounds.y + 100);
+    await guest.mouse.wheel(0, 200);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(0);
+    expect((await heading.boundingBox())!.y).toBeCloseTo(headingBefore.y, 0);
+    expect(await guest.evaluate(() => document.documentElement.scrollTop)).toBe(
+      pageScroll,
+    );
+    await toggle.click();
+    await expect(rooms).toBeHidden();
+  }
+});
+
 test("the private conversation header identifies its recipient above the composer on mobile and desktop", async ({
   browser,
 }, testInfo) => {

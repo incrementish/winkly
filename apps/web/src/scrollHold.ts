@@ -1,6 +1,7 @@
 // While a popup is on the page, changes to the page's scroll lock can clamp its position. Nothing the guest did moved
 // it, so this puts it back: while locked its position is held where it was, and once the popup is gone it is restored.
-const POPUP = '[role="dialog"], [role="menu"], [role="listbox"]';
+const ROOM_NAVIGATION = "[data-room-navigation][data-open]";
+const POPUP = `[role="dialog"], [role="menu"], [role="listbox"], ${ROOM_NAVIGATION}`;
 const MODAL = '[role="dialog"][aria-modal="true"]';
 
 // Layout settles over a few frames after the scrollbar returns.
@@ -20,7 +21,9 @@ export function holdScrollWhilePopups() {
   const popupOpen = () => document.querySelector(POPUP) !== null;
   // OverlayScrollbars keeps computed overflow hidden to suppress native bars, so it cannot identify a page lock.
   const locked = () =>
-    page.style.overflow === "hidden" || document.querySelector(MODAL) !== null;
+    page.style.overflow === "hidden" ||
+    document.querySelector(MODAL) !== null ||
+    document.querySelector(ROOM_NAVIGATION) !== null;
 
   // Where the page was before any popup, kept from its scroll events: by the time a popup is seen, whatever opened it
   // may already have moved the page.
@@ -119,6 +122,11 @@ export function holdScrollWhilePopups() {
   };
 
   const observer = new MutationObserver(update);
-  observer.observe(document.body, { childList: true, subtree: true });
+  observer.observe(document.body, {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ["data-open"],
+  });
   observer.observe(page, { attributes: true, attributeFilter: ["style"] });
 }
