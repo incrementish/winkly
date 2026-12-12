@@ -25,6 +25,53 @@ describe("keeping your place", () => {
   const goTo = (to: string) => window.history.replaceState(null, "", to);
 
   describe("the address", () => {
+    it("restores the closed sidebar and open inbox from the address after reload", async () => {
+      const { user, server, unmount } = setup();
+      await joinRoom(user);
+      await user.click(
+        await screen.findByRole("button", { name: "Hide sidebar" }),
+      );
+      await user.click(screen.getByRole("button", { name: "Inbox" }));
+      await screen.findByRole("dialog", { name: "Inbox" });
+      await waitFor(() => {
+        expect(new URLSearchParams(window.location.search).get("sidebar")).toBe(
+          "closed",
+        );
+        expect(new URLSearchParams(window.location.search).get("inbox")).toBe(
+          "open",
+        );
+      });
+
+      unmount();
+      localStorage.setItem("chatter.sidebarOpen", "true");
+      const reloaded = setup(server);
+      const inbox = await screen.findByRole("dialog", { name: "Inbox" });
+      await reloaded.user.click(
+        within(inbox).getByRole("button", { name: "Close" }),
+      );
+      await waitFor(() =>
+        expect(new URLSearchParams(window.location.search).has("inbox")).toBe(
+          false,
+        ),
+      );
+      await reloaded.user.click(
+        screen.getByRole("button", { name: "Show sidebar" }),
+      );
+      await waitFor(() =>
+        expect(new URLSearchParams(window.location.search).has("sidebar")).toBe(
+          false,
+        ),
+      );
+    });
+
+    it("clears an inbox address when no identity can open it", async () => {
+      goTo("/?inbox=open");
+      setup();
+      await screen.findByRole("heading", { name: "Public rooms" });
+      await waitFor(() => expect(window.location.search).toBe(""));
+      expect(screen.queryByRole("dialog", { name: "Inbox" })).toBeNull();
+    });
+
     it("shows the room in the address once the guest is in it", async () => {
       const { user } = setup();
 

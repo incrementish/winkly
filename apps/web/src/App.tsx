@@ -223,9 +223,17 @@ export function App({
   const soundPreferences = useNotificationPreferences(soundToken);
   const {
     open: sidebarOpen,
+    desktopOpen,
     change: setSidebarOpen,
     mobile: mobileSidebar,
-  } = useSidebarPreference(soundToken);
+    status: sidebarStatus,
+  } = useSidebarPreference(soundToken, reloadUi.sidebarClosed);
+  const syncSidebarAddress = useEffectEvent((open: boolean) =>
+    reloadUi.setSidebarClosed(!open),
+  );
+  useEffect(() => {
+    if (settled && sidebarStatus !== "loading") syncSidebarAddress(desktopOpen);
+  }, [settled, sidebarStatus, desktopOpen]);
   const [sidebarToggleTarget, setSidebarToggleTarget] =
     useState<HTMLSpanElement | null>(null);
   const [roomsToggleTarget, setRoomsToggleTarget] =
@@ -1547,6 +1555,9 @@ export function App({
       }
       simulation={memberSimulation}
       simulationFavoritesOnly={Boolean(memberSimulation && !inTestLab)}
+      ready={settled}
+      initialInboxOpen={reloadUi.inboxOpen}
+      onInboxChange={reloadUi.setInboxOpen}
       inRoom={inRoom}
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}

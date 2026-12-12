@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { fetchSidebarPreference, updateSidebarPreference } from "./api";
 import { loadSidebarOpen, saveSidebarOpen } from "./preferences";
 
-export function useSidebarPreference(token?: string) {
-  const [open, setOpen] = useState(loadSidebarOpen);
+export function useSidebarPreference(token?: string, initiallyClosed = false) {
+  const [open, setOpen] = useState(() => !initiallyClosed && loadSidebarOpen());
   const [mobile, setMobile] = useState(
     () =>
       typeof matchMedia === "function" &&
@@ -14,6 +14,7 @@ export function useSidebarPreference(token?: string) {
     "saved" | "loading" | "saving" | "error"
   >("saved");
   const revision = useRef(0);
+  const urlOverride = useRef(initiallyClosed);
   const owner = useRef(token);
   const writes = useRef(Promise.resolve());
 
@@ -31,7 +32,7 @@ export function useSidebarPreference(token?: string) {
   useEffect(() => {
     owner.current = token;
     const version = ++revision.current;
-    setOpen(loadSidebarOpen());
+    setOpen(!urlOverride.current && loadSidebarOpen());
     setStatus(token ? "loading" : "saved");
     let cancelled = false;
     if (token) {
@@ -39,7 +40,7 @@ export function useSidebarPreference(token?: string) {
         .then(() => fetchSidebarPreference(token))
         .then((saved) => {
           if (cancelled || revision.current !== version) return;
-          setOpen(saved);
+          if (!urlOverride.current) setOpen(saved);
           setStatus("saved");
         })
         .catch(() => {
@@ -52,6 +53,7 @@ export function useSidebarPreference(token?: string) {
   }, [token]);
 
   function change(next: boolean) {
+    urlOverride.current = false;
     setOpen(next);
     const version = ++revision.current;
     if (!token) {
@@ -74,6 +76,7 @@ export function useSidebarPreference(token?: string) {
 
   return {
     open: mobile ? mobileOpen : open,
+    desktopOpen: open,
     change: mobile ? setMobileOpen : change,
     closeMobile: () => setMobileOpen(false),
     mobile,

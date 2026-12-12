@@ -36,6 +36,9 @@ export function MemberFeaturesProvider({
   identity = token,
   simulation = null,
   simulationFavoritesOnly = false,
+  ready = true,
+  initialInboxOpen = false,
+  onInboxChange,
   onOpenOwnProfile,
   onOpenOverlay,
   ownId,
@@ -47,6 +50,9 @@ export function MemberFeaturesProvider({
   identity?: string | null;
   simulation?: MemberSimulation | null;
   simulationFavoritesOnly?: boolean;
+  ready?: boolean;
+  initialInboxOpen?: boolean;
+  onInboxChange?: (open: boolean) => void;
   onOpenOwnProfile?: () => void;
   onOpenOverlay?: () => void;
   ownId?: string;
@@ -102,6 +108,7 @@ export function MemberFeaturesProvider({
     [simulation, token],
   );
   const [view, setView] = useState<View | null>(null);
+  const restoreInbox = useRef(initialInboxOpen);
   // On by default: fake people must go through the same approval flow as real ones.
   const [simulationActive, setSimulationActive] = useState(true);
   const [unread, setUnread] = useState(0);
@@ -176,6 +183,20 @@ export function MemberFeaturesProvider({
     }
   };
   const notifyOverlayOpen = useEffectEvent(() => onOpenOverlay?.());
+  const notifyInboxChange = useEffectEvent((open: boolean) =>
+    onInboxChange?.(open),
+  );
+  useEffect(() => {
+    if (!ready) return;
+    if (restoreInbox.current) {
+      if (enabled && view?.kind !== "inbox") {
+        setView({ kind: "inbox" });
+        return;
+      }
+      restoreInbox.current = false;
+    }
+    notifyInboxChange(enabled && view?.kind === "inbox");
+  }, [ready, enabled, view]);
   useEffect(() => {
     if (view) notifyOverlayOpen();
   }, [view]);

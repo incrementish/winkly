@@ -82,6 +82,21 @@ describe("sidebar preference synchronization", () => {
     expect(result.current.open).toBe(false);
   });
 
+  it("keeps a URL-closed sidebar closed after loading an open account preference", async () => {
+    vi.mocked(fetchSidebarPreference).mockResolvedValueOnce(true);
+    const { result } = renderHook(() =>
+      useSidebarPreference("account-a", true),
+    );
+    expect(result.current.open).toBe(false);
+    await waitFor(() => expect(result.current.status).toBe("saved"));
+    expect(result.current.open).toBe(false);
+    act(() => result.current.change(true));
+    await waitFor(() =>
+      expect(updateSidebarPreference).toHaveBeenCalledWith("account-a", true),
+    );
+    expect(result.current.open).toBe(true);
+  });
+
   it("ignores a delayed response after switching accounts", async () => {
     let finish!: (open: boolean) => void;
     vi.mocked(fetchSidebarPreference).mockImplementationOnce(

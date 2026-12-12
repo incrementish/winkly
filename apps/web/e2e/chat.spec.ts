@@ -636,10 +636,55 @@ test("reload state restores menus and private drafts without history replay", as
   await profile.getByRole("button", { name: "Close", exact: true }).click();
   await page.getByRole("button", { name: "Show rooms" }).click();
   await expect(page).toHaveURL(/\?menu=rooms$/);
+  await page.addInitScript(() => {
+    const state = { positions: [] as number[], transitions: [] as string[] };
+    Object.assign(window, { restoredRoomsProbe: state });
+    document.addEventListener(
+      "transitionrun",
+      (event) => {
+        if (
+          event.target instanceof HTMLElement &&
+          event.target.hasAttribute("data-room-navigation")
+        )
+          state.transitions.push(event.propertyName);
+      },
+      true,
+    );
+    let frames = 0;
+    const sample = () => {
+      const panel = document.querySelector<HTMLElement>(
+        "[data-room-navigation]",
+      );
+      if (panel?.getAttribute("aria-hidden") === "false")
+        state.positions.push(panel.getBoundingClientRect().right - innerWidth);
+      if (state.positions.length < 8 && ++frames < 1200)
+        requestAnimationFrame(sample);
+    };
+    requestAnimationFrame(sample);
+  });
   await page.reload();
   await expect(
     page.getByRole("button", { name: "Leave room", exact: true }),
   ).toBeVisible();
+  const roomsProbe = () =>
+    page.evaluate(
+      () =>
+        (
+          window as typeof window & {
+            restoredRoomsProbe: { positions: number[]; transitions: string[] };
+          }
+        ).restoredRoomsProbe,
+    );
+  await expect.poll(async () => (await roomsProbe()).positions.length).toBe(8);
+  const restored = await roomsProbe();
+  expect(restored.positions.every((offset) => offset <= 1)).toBe(true);
+  expect(restored.transitions).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(new RegExp(`/rooms/${room.slug}$`));
+  await page.getByRole("button", { name: "Show rooms" }).click();
+  await expect
+    .poll(async () => (await roomsProbe()).transitions)
+    .toContain("translate");
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(new RegExp(`/rooms/${room.slug}$`));
   await page.goBack();

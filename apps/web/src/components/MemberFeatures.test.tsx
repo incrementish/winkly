@@ -119,6 +119,35 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("restores the inbox after identity loading and tracks later changes", async () => {
+    const onInboxChange = vi.fn();
+    const page = (ready: boolean, token: string | null) => (
+      <StrictMode>
+        <MemberFeaturesProvider
+          token={token}
+          ready={ready}
+          initialInboxOpen
+          onInboxChange={onInboxChange}
+        >
+          <Chat />
+        </MemberFeaturesProvider>
+      </StrictMode>
+    );
+    const { rerender } = render(page(false, null));
+    expect(onInboxChange).not.toHaveBeenCalled();
+    rerender(page(true, "member-token"));
+    const inbox = await screen.findByRole("dialog", { name: "Inbox" });
+    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(true));
+    const user = userEvent.setup();
+    await user.click(within(inbox).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(false));
+    await user.click(await screen.findByRole("button", { name: "Inbox" }));
+    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(true));
+    rerender(page(true, null));
+    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(false));
+    expect(screen.queryByRole("dialog", { name: "Inbox" })).toBeNull();
+  });
+
   it("reacts to a received private message with the bar the rooms have, and only the recipient does", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },

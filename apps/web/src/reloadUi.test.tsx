@@ -37,6 +37,16 @@ function Page() {
       <output aria-label="Admin tools">
         {ui.adminTools ? "open" : "closed"}
       </output>
+      <output aria-label="Sidebar">
+        {ui.sidebarClosed ? "closed" : "open"}
+      </output>
+      <output aria-label="Inbox">{ui.inboxOpen ? "open" : "closed"}</output>
+      <button onClick={() => ui.setSidebarClosed(!ui.sidebarClosed)}>
+        Toggle sidebar
+      </button>
+      <button onClick={() => ui.setInboxOpen(!ui.inboxOpen)}>
+        Toggle inbox
+      </button>
       <button onClick={() => ui.setAdminTools(!ui.adminTools)}>
         Toggle tools
       </button>
@@ -57,6 +67,28 @@ function Page() {
 }
 
 describe("reload UI state", () => {
+  it("keeps sidebar and inbox flags independent of menus and navigation", async () => {
+    render(
+      <MemoryRouter initialEntries={["/?keep=yes&sidebar=closed&inbox=open"]}>
+        <Page />
+      </MemoryRouter>,
+    );
+    expect(screen.getByLabelText("Sidebar")).toHaveTextContent("closed");
+    expect(screen.getByLabelText("Inbox")).toHaveTextContent("open");
+    fireEvent.click(screen.getByText("Switch menus"));
+    fireEvent.click(screen.getByText("About"));
+    await waitFor(() => {
+      expect(screen.getByLabelText("Address")).toHaveTextContent(
+        "/about?sidebar=closed&inbox=open",
+      );
+    });
+    fireEvent.click(screen.getByText("Toggle sidebar"));
+    fireEvent.click(screen.getByText("Toggle inbox"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Address")).toHaveTextContent(/^\/about$/),
+    );
+  });
+
   it.each(["tools=admin", "menu=admin"])(
     "restores persistent admin tools from %s independently of menus, dialogs and navigation",
     async (flag) => {

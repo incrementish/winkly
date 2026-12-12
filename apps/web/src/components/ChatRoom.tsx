@@ -49,6 +49,7 @@ import {
   REACTION_FOLLOW_EVENT,
 } from "../messageNavigation";
 import { dropHeldScroll } from "../scrollHold";
+import { useReloadUiContext } from "../reloadUi";
 import { NAV_STOP_CLASS, navStop, useRowNavigation } from "../rowNavigation";
 import { useKept } from "../useKept";
 import { DirectChat } from "./DirectChat";
@@ -81,6 +82,67 @@ import { ThreadActions } from "./ThreadActions";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
+
+function RoomNavigationPanel({
+  open,
+  keyboardPanel,
+  roomSlug,
+  children,
+}: {
+  open: boolean;
+  keyboardPanel: boolean;
+  roomSlug: string;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const ui = useReloadUiContext();
+  const [restoring, setRestoring] = useState(
+    () => ui?.menu === "rooms" && !ui.dialog,
+  );
+  const panel = useRef<HTMLElement>(null);
+  const restoredOpen = useRef(false);
+  useLayoutEffect(() => {
+    if (!restoring) return;
+    if (!open) {
+      if (restoredOpen.current || (ui?.ready && ui.menu !== "rooms"))
+        setRestoring(false);
+      return;
+    }
+    restoredOpen.current = true;
+    // Keep the panel in place until Headless UI has finished its initial enter frames.
+    let frame = requestAnimationFrame(() => {
+      const finish = () => {
+        if (panel.current?.hasAttribute("data-enter")) {
+          frame = requestAnimationFrame(finish);
+          return;
+        }
+        panel.current?.getBoundingClientRect();
+        setRestoring(false);
+      };
+      frame = requestAnimationFrame(finish);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, restoring, ui?.menu, ui?.ready]);
+
+  return (
+    <PopoverPanel
+      ref={panel}
+      as="aside"
+      id={`room-navigation-${roomSlug}`}
+      data-room-navigation=""
+      aria-label={t("lobby.heading")}
+      aria-hidden={!open}
+      inert={!open}
+      focus={keyboardPanel}
+      transition={!keyboardPanel}
+      unmount={false}
+      style={restoring && open ? { translate: "none" } : undefined}
+      className={`panel fixed right-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 ${restoring ? "transition-none" : "transition-transform"} duration-200 data-closed:translate-x-full aria-hidden:translate-x-full motion-reduce:transition-none`}
+    >
+      {children}
+    </PopoverPanel>
+  );
+}
 
 // Who an item in the log is by, so that what somebody wrote in a row is shown together. A private message is by its
 // sender to one person, and a message whose author was banned stands alone.
@@ -1044,20 +1106,13 @@ export function ChatRoom({
                     roomsToggleTarget,
                   )}
                   <PopoverBackdrop className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40" />
-                  <PopoverPanel
-                    as="aside"
-                    id={`room-navigation-${roomSlug}`}
-                    data-room-navigation=""
-                    aria-label={t("lobby.heading")}
-                    aria-hidden={!open}
-                    inert={!open}
-                    focus={keyboardPanel}
-                    transition={!keyboardPanel}
-                    unmount={false}
-                    className="panel fixed right-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 transition-transform duration-200 data-closed:translate-x-full aria-hidden:translate-x-full motion-reduce:transition-none"
+                  <RoomNavigationPanel
+                    open={open}
+                    keyboardPanel={keyboardPanel}
+                    roomSlug={roomSlug}
                   >
                     {roomsPanel}
-                  </PopoverPanel>
+                  </RoomNavigationPanel>
                 </>
               )}
             </ReloadPopover>

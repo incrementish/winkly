@@ -62,6 +62,14 @@ export function stubRooms(
         const command = (await request.json()) as { action?: string };
         if (command.action === "unread")
           return Response.json({ kind: "unread", count: 0, now: Date.now() });
+        if (command.action === "inbox")
+          return Response.json({
+            kind: "inbox",
+            requests: [],
+            conversations: [],
+            nextPage: false,
+            now: Date.now(),
+          });
         if (command.action === "favorites")
           return Response.json({
             kind: "favorites",
