@@ -1,14 +1,15 @@
-import { Portal } from "@headlessui/react";
 import { FlaskConical, GripHorizontal, X } from "lucide-react";
 import {
-  Fragment,
   useId,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
+
+import { roomVars } from "../roomThemes";
 
 type Position = { x: number; y: number };
 
@@ -34,12 +35,12 @@ function constrain(panel: HTMLDivElement, next: Position): Position {
 export function AdminToolsPanel({
   open,
   onToggle,
-  withinDialog = false,
+  roomSlug,
   children,
 }: {
   open: boolean;
   onToggle: () => void;
-  withinDialog?: boolean;
+  roomSlug?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -48,13 +49,42 @@ export function AdminToolsPanel({
   const handle = useRef<HTMLButtonElement>(null);
   const keyboardOpen = useRef(false);
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const [portal, setPortal] = useState<HTMLDivElement | null>(null);
   const drag = useRef<{
     pointer: number;
     start: Position;
     origin: Position;
   } | null>(null);
   const [position, setPosition] = useState<Position | null>(null);
-  const Container = withinDialog ? Portal : Fragment;
+
+  useLayoutEffect(() => {
+    // A separate body root keeps Headless UI popovers and dialogs from treating the tools as outside clicks.
+    const root = document.createElement("div");
+    root.dataset.adminToolsPortal = "";
+    document.body.append(root);
+    setPortal(root);
+    return () => root.remove();
+  }, []);
+
+  useLayoutEffect(() => {
+    const isTrigger = (event: Event) =>
+      event.target instanceof Node && trigger.current?.contains(event.target);
+    // The trigger remains in the header, so protect it from the same outside-click and focus dismissal.
+    const pointerUp = (event: PointerEvent | TouchEvent) => {
+      if (isTrigger(event)) event.stopPropagation();
+    };
+    const focus = (event: FocusEvent) => {
+      if (isTrigger(event)) event.stopPropagation();
+    };
+    window.addEventListener("pointerup", pointerUp, true);
+    window.addEventListener("touchend", pointerUp, true);
+    window.addEventListener("focus", focus, true);
+    return () => {
+      window.removeEventListener("pointerup", pointerUp, true);
+      window.removeEventListener("touchend", pointerUp, true);
+      window.removeEventListener("focus", focus, true);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     if (!open || !panel) return;
@@ -107,28 +137,34 @@ export function AdminToolsPanel({
         aria-controls={open ? id : undefined}
         data-open={open ? "" : undefined}
         onClick={(event) => {
+          event.stopPropagation();
           keyboardOpen.current = !open && event.detail === 0;
           onToggle();
         }}
+        onKeyDown={(event) => event.stopPropagation()}
         className="control-icon button-outline size-9"
       >
         <FlaskConical aria-hidden="true" className="size-5" />
       </button>
-      {open && (
-        <Container>
+      {open &&
+        portal &&
+        createPortal(
           <div
             ref={setPanel}
             id={id}
             role="region"
             aria-label={t("admin.open")}
-            className="glass-surface glass-menu fixed z-30 flex w-md max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))] flex-col overflow-hidden rounded-lg [color-scheme:dark]"
+            className="glass-surface glass-menu fixed z-[2147483647] flex w-md max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))] flex-col overflow-hidden rounded-lg [color-scheme:dark]"
             style={{
+              ...roomVars(roomSlug),
               top: position?.y ?? "calc(var(--header-height,3.5rem) + 0.5rem)",
               left: position?.x,
               right: position ? undefined : "0.5rem",
               maxHeight:
                 "max(0px, calc(min(var(--composer-surface-top,100dvh),100dvh) - var(--header-height,3.5rem) - 1rem))",
             }}
+            onKeyDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="relative z-10 flex shrink-0 items-center border-b border-neutral-700">
               <button
@@ -198,7 +234,15 @@ export function AdminToolsPanel({
                 aria-label={t("room.closePanel")}
                 className="control-icon button-outline m-2 size-8 shrink-0"
                 onClick={() => {
-                  trigger.current?.focus({ preventScroll: true });
+                  const dialogs = document.querySelectorAll<HTMLElement>(
+                    '[role="dialog"][aria-modal="true"]:not([inert])',
+                  );
+                  const dialog = dialogs.item(dialogs.length - 1);
+                  const focus =
+                    dialog && !dialog.contains(trigger.current)
+                      ? dialog
+                      : trigger.current;
+                  focus?.focus({ preventScroll: true });
                   onToggle();
                 }}
               >
@@ -211,9 +255,9 @@ export function AdminToolsPanel({
             <div className="relative z-10 min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2">
               {children}
             </div>
-          </div>
-        </Container>
-      )}
+          </div>,
+          portal,
+        )}
     </>
   );
 }

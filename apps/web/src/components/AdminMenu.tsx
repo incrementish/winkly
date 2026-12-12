@@ -404,7 +404,6 @@ function RoomLimitForm({
 export function AdminMenu({
   open,
   onToggle,
-  withinDialog,
   room,
   roomSlug,
   crowd,
@@ -416,7 +415,6 @@ export function AdminMenu({
 }: {
   open: boolean;
   onToggle: () => void;
-  withinDialog?: boolean;
   // The test room the tools are for; with none, the tools for it are left out.
   room: Room | null;
   // The room the admin is in now; none in the lobby.
@@ -477,7 +475,7 @@ export function AdminMenu({
     <AdminToolsPanel
       open={open}
       onToggle={onToggle}
-      withinDialog={withinDialog}
+      roomSlug={roomSlug ?? undefined}
     >
       {room && (
         <>

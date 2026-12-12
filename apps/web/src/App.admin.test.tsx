@@ -838,6 +838,52 @@ describe("the admin's tools", () => {
     );
   });
 
+  it("keeps the rooms sidebar open when interacting with the admin tools", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const { user } = setup();
+    await enterTestLab(user);
+    await openTools(user);
+    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    const sidebar = screen.getByRole("complementary", { name: "Public rooms" });
+    expect(sidebar).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Add a person" }));
+    expect(sidebar).toBeVisible();
+    const handle = screen.getByRole("button", { name: "Move Admin tools" });
+    handle.focus();
+    await user.keyboard("{ArrowLeft}{Escape}");
+    expect(sidebar).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Admin tools" }));
+    expect(sidebar).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Admin tools" }));
+    expect(sidebar).toBeVisible();
+    await user.click(screen.getByRole("textbox", { name: /^Message$/ }));
+    await waitFor(() => expect(sidebar).not.toBeVisible());
+  });
+
+  it("keeps a dialog open and the admin tools usable when interacting with them", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const { user } = setup();
+    await enterTestLab(user);
+    await openTools(user);
+    await user.click(
+      screen.getByRole("button", { name: "Account menu: Ada Admin" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Settings" }));
+    const dialog = await screen.findByRole("dialog", { name: "Settings" });
+    const tools = screen.getByRole("region", { name: "Admin tools" });
+    await user.click(
+      within(tools).getByRole("button", { name: "Add a person" }),
+    );
+    await user.keyboard("{Escape}");
+    expect(dialog).toBeVisible();
+    expect(tools).toBeVisible();
+    await user.click(within(tools).getByRole("button", { name: /^Close$/ }));
+    expect(dialog).toBeVisible();
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
   it("uses normal keyboard buttons and stays open on Escape", async () => {
     stubLogin("admin-token", "Ada Admin");
     const { user, server } = setup();

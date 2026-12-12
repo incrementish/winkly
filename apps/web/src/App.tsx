@@ -1101,7 +1101,6 @@ export function App({
       <AdminMenu
         open={reloadUi.adminTools}
         onToggle={() => reloadUi.setAdminTools(!reloadUi.adminTools)}
-        withinDialog={Boolean(chat.queue)}
         room={testRoom}
         roomSlug={chat.roomSlug}
         queueTest={chat.session.queueTest ?? { enabled: false, ahead: 0 }}

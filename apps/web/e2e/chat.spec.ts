@@ -4135,6 +4135,31 @@ for (const viewport of [
         .boundingBox())!;
       expect(bounds.y - header.y - header.height).toBeCloseTo(8, 0);
       expect(viewport.width - bounds.x - bounds.width).toBeCloseTo(8, 0);
+      await panel.getByRole("button", { name: "Success", exact: true }).click();
+      const toast = page.locator("[data-sonner-toast]").filter({
+        hasText: "Changes saved.",
+      });
+      await expect(toast).toBeVisible();
+      await expect
+        .poll(() =>
+          toast.evaluate((element) => {
+            const panel = document.querySelector(
+              '[data-admin-tools-portal] [role="region"]',
+            );
+            if (!panel) return false;
+            const panelBounds = panel.getBoundingClientRect();
+            const toastBounds = element.getBoundingClientRect();
+            const left = Math.max(panelBounds.left, toastBounds.left);
+            const right = Math.min(panelBounds.right, toastBounds.right);
+            const top = Math.max(panelBounds.top, toastBounds.top);
+            const bottom = Math.min(panelBounds.bottom, toastBounds.bottom);
+            if (left >= right || top >= bottom) return false;
+            return panel.contains(
+              document.elementFromPoint((left + right) / 2, (top + bottom) / 2),
+            );
+          }),
+        )
+        .toBe(true);
       for (const name of ["Add a person", "Add a person", "Fill the room"]) {
         await panel.getByRole("button", { name }).click();
         await expect(panel).toBeVisible();
@@ -4177,6 +4202,8 @@ for (const viewport of [
       await advance.click();
       await expect(dialog.getByRole("status")).toContainText("Position 3");
       await expect(panel).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
       await panel.getByRole("button", { name: "Close", exact: true }).click();
       await expect(panel).toHaveCount(0);
       await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -4194,6 +4221,29 @@ for (const viewport of [
       await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
       await expect(dialog).toHaveCount(0);
       await openAdminTools(page);
+      await page.getByRole("button", { name: "Show rooms" }).click();
+      const sidebar = page.getByRole("complementary", { name: "Public rooms" });
+      await expect(sidebar).toBeVisible();
+      const handle = panel.getByRole("button", { name: "Move Admin tools" });
+      const handleBounds = (await handle.boundingBox())!;
+      await page.mouse.move(
+        handleBounds.x + handleBounds.width / 2,
+        handleBounds.y + handleBounds.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        handleBounds.x + handleBounds.width / 2 - 30,
+        handleBounds.y + handleBounds.height / 2 + 10,
+        { steps: 4 },
+      );
+      await page.mouse.up();
+      await expect(sidebar).toBeVisible();
+      await tools.click();
+      await expect(sidebar).toBeVisible();
+      await tools.click();
+      await expect(panel).toBeVisible();
+      await expect(sidebar).toBeVisible();
+      await page.getByRole("button", { name: "Hide rooms" }).click();
       const queueEnabled = page.getByRole("checkbox", {
         name: "Queue when rooms are full",
       });
