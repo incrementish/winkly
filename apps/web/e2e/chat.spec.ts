@@ -3213,26 +3213,15 @@ test("header dropdowns stay within the composer and viewport bounds", async ({
       expect(composer).not.toBeNull();
       expect(bounds!.x).toBeGreaterThanOrEqual(0);
       expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width);
+      const header = (await guest
+        .getByRole("banner")
+        .locator("..")
+        .boundingBox())!;
+      expect(bounds!.y - header.y - header.height).toBeCloseTo(8, 0);
+      expect(viewport.width - bounds!.x - bounds!.width).toBeCloseTo(8, 0);
       expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(
         composer!.y - 8 + 1,
       );
-      if (viewport.width < 768) {
-        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
-          composer!.x + composer!.width + 1,
-        );
-        await expect
-          .poll(async () => {
-            const panel = await dropdown.boundingBox();
-            const box = await guest
-              .locator("#message")
-              .locator("xpath=ancestor::form")
-              .boundingBox();
-            return panel && box
-              ? Math.abs(panel.x + panel.width - box.x - box.width)
-              : Infinity;
-          })
-          .toBeLessThan(1);
-      }
       await guest.keyboard.press("Escape");
 
       if (peopleOpen) {
@@ -4139,6 +4128,13 @@ for (const viewport of [
         exact: true,
       });
       const panel = await openAdminTools(page);
+      const bounds = (await panel.boundingBox())!;
+      const header = (await page
+        .getByRole("banner")
+        .locator("..")
+        .boundingBox())!;
+      expect(bounds.y - header.y - header.height).toBeCloseTo(8, 0);
+      expect(viewport.width - bounds.x - bounds.width).toBeCloseTo(8, 0);
       for (const name of ["Add a person", "Add a person", "Fill the room"]) {
         await panel.getByRole("button", { name }).click();
         await expect(panel).toBeVisible();

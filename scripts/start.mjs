@@ -4,7 +4,15 @@ import { spawnSync } from "node:child_process";
 
 import { concurrently } from "concurrently";
 
+import { ensureDocker } from "./docker.mjs";
 import { DATABASE_PORTS, SERVICES, listening } from "./services.mjs";
+
+try {
+  ensureDocker();
+} catch (error) {
+  console.error(error.message);
+  process.exit(1);
+}
 
 const databaseUp = (await Promise.all(DATABASE_PORTS.map(listening))).every(
   Boolean,

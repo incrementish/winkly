@@ -45,10 +45,12 @@ export interface MenuProfile {
 export function MainMenu({
   profile,
   pending = false,
+  edgeAligned = false,
   onSettings,
 }: {
   profile?: MenuProfile;
   pending?: boolean;
+  edgeAligned?: boolean;
   onSettings: () => void;
 }) {
   const { t } = useTranslation();
@@ -94,7 +96,10 @@ export function MainMenu({
           />
         </MenuButton>
         <div className="absolute right-0 w-0">
-          <MenuItems modal={false} className={HEADER_MENU}>
+          <MenuItems
+            modal={false}
+            className={`${HEADER_MENU} ${edgeAligned ? "right-2 max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))]" : "-translate-x-full max-w-[calc(100%-2*var(--page-gutter)-var(--fixed-scrollbar-inset,0px))]"}`}
+          >
             {profile && (
               <>
                 <div className="flex items-center gap-3 px-2 py-2">

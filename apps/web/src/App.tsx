@@ -1260,6 +1260,7 @@ export function App({
                     <MainMenu
                       onSettings={() => setSettingsOpen(true)}
                       pending={!settled}
+                      edgeAligned={inRoom}
                       profile={
                         chat.session
                           ? {

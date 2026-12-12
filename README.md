@@ -17,6 +17,10 @@ npm run setup    # first time only: dependencies, .env files, Postgres and Redis
 npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to stop)
 ```
 
+`npm start` and `npm run restart` start Docker Desktop automatically on Windows and macOS if needed, then wait for
+the Docker engine. The Docker Desktop CLI must be available; on Linux, start the Docker daemon manually. The first-time
+setup still requires Docker to be running before `npm run setup`.
+
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,
 `npm run setup` creates it from the example. Edit the root `.env` and run `npm run env:generate` after changes; generated

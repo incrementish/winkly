@@ -19,6 +19,6 @@ export const MENU_ITEM =
 
 // The header's dropdowns stay fixed, with an 8px gap from both the header and the message box.
 export const HEADER_DROPDOWN =
-  "fixed top-[calc(var(--header-height,3.5rem)+0.5rem)] z-50 max-h-[max(0px,calc(var(--composer-top,100dvh)-var(--header-height,3.5rem)-1rem))] max-w-[calc(100%-2*var(--page-gutter)-var(--fixed-scrollbar-inset,0px))]";
+  "fixed top-[calc(var(--header-height,3.5rem)+0.5rem)] z-50 max-h-[max(0px,calc(var(--composer-top,100dvh)-var(--header-height,3.5rem)-1rem))]";
 
-export const HEADER_MENU = `${HEADER_DROPDOWN} -translate-x-full w-64 space-y-1 ${MENU_SURFACE}`;
+export const HEADER_MENU = `${HEADER_DROPDOWN} w-64 space-y-1 ${MENU_SURFACE}`;

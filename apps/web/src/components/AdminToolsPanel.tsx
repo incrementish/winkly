@@ -125,7 +125,7 @@ export function AdminToolsPanel({
             style={{
               top: position?.y ?? "calc(var(--header-height,3.5rem) + 0.5rem)",
               left: position?.x,
-              right: position ? undefined : "var(--page-gutter,1rem)",
+              right: position ? undefined : "0.5rem",
               maxHeight:
                 "max(0px, calc(min(var(--composer-surface-top,100dvh),100dvh) - var(--header-height,3.5rem) - 1rem))",
             }}
