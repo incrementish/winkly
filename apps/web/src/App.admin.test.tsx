@@ -110,7 +110,7 @@ describe("the admin's rooms", () => {
     expect(screen.getByRole("button", { name: "Add people" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Simulate a person" }));
     expect(
-      screen.getByRole("combobox", { name: "Simulated action" }),
+      screen.getByRole("button", { name: "Simulated action" }),
     ).toBeVisible();
   });
 
@@ -512,10 +512,10 @@ describe("the admin's tools", () => {
     const { user } = setup(server);
     await enterTestLab(user);
     await openTools(user);
-    await user.selectOptions(
-      screen.getByRole("combobox", { name: "Simulated account type" }),
-      "member",
+    await user.click(
+      screen.getByRole("button", { name: "Simulated account type" }),
     );
+    await user.click(screen.getByRole("option", { name: "Members" }));
     expect(server.latest.emittedEvents("admin:crowd:role")).toEqual([]);
     const amount = screen.getByRole("textbox", { name: "People to add" });
     await user.clear(amount);
@@ -563,10 +563,9 @@ describe("the admin's tools", () => {
     expect(within(profile).queryByRole("button", { name: "Inbox" })).toBeNull();
     await user.click(within(profile).getByRole("button", { name: "Close" }));
     await openTools(user);
-    const scenario = screen.getByRole("combobox", { name: "Simulated action" });
-    expect(
-      within(scenario).queryByRole("option", { name: /follow/i }),
-    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Simulated action" }));
+    expect(screen.queryByRole("option", { name: /follow/i })).toBeNull();
+    await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "My member profile" }));
     const own = await screen.findByRole("dialog", {
       name: "Your profile",
@@ -847,6 +846,13 @@ describe("the admin's tools", () => {
     const sidebar = screen.getByRole("complementary", { name: "Public rooms" });
     expect(sidebar).toBeVisible();
 
+    await user.click(
+      screen.getByRole("button", { name: "Simulated account type" }),
+    );
+    const options = screen.getByRole("listbox");
+    expect(options.closest("[data-admin-tools-portal]")).not.toBeNull();
+    await user.click(within(options).getByRole("option", { name: "Members" }));
+    expect(sidebar).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Add a person" }));
     expect(sidebar).toBeVisible();
     const handle = screen.getByRole("button", { name: "Move Admin tools" });
@@ -873,6 +879,11 @@ describe("the admin's tools", () => {
     await user.click(screen.getByRole("menuitem", { name: "Settings" }));
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     const tools = screen.getByRole("region", { name: "Admin tools" });
+    await user.click(
+      within(tools).getByRole("button", { name: "Simulated account type" }),
+    );
+    await user.click(screen.getByRole("option", { name: "Members" }));
+    expect(dialog).toBeVisible();
     await user.click(
       within(tools).getByRole("button", { name: "Add a person" }),
     );
@@ -1443,15 +1454,17 @@ describe("the crowd", () => {
     const { user, server } = setup();
     await enterTestLab(user);
     await openTools(user);
-    const accountType = screen.getByRole("combobox", {
+    const accountType = screen.getByRole("button", {
       name: "Simulated account type",
     });
     const amount = screen.getByRole("textbox", { name: "People to add" });
     const add = screen.getByRole("button", { name: "Add people" });
-    await user.selectOptions(accountType, "member");
+    await user.click(accountType);
+    await user.click(screen.getByRole("option", { name: "Members" }));
     await user.clear(amount);
     await user.type(amount, "2{Enter}");
-    await user.selectOptions(accountType, "guest");
+    await user.click(accountType);
+    await user.click(screen.getByRole("option", { name: "Guests" }));
     act(() =>
       server.latest.serverEmit("crowd:state", {
         roomSlug: "admin-lab",
@@ -1461,7 +1474,7 @@ describe("the crowd", () => {
         role: "member",
       }),
     );
-    expect(accountType).toHaveValue("guest");
+    expect(accountType).toHaveTextContent("Guests");
     await user.clear(amount);
     await user.type(amount, "3{Enter}");
     expect(server.latest.emittedEvents("admin:crowd:add")).toEqual([
@@ -1487,7 +1500,7 @@ describe("the crowd", () => {
         role: "member",
       }),
     );
-    expect(accountType).toHaveValue("guest");
+    expect(accountType).toHaveTextContent("Guests");
     await user.clear(amount);
     await user.type(amount, "5{Enter}");
     expect(server.latest.emittedEvents("admin:crowd:add").at(-1)).toEqual({

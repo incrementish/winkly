@@ -14,6 +14,17 @@ beforeEach(async () => {
 });
 
 describe("test controls", () => {
+  it("disables the person selector when no simulated people are available", () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    render(<MemberSimulationControls simulation={simulation} />);
+    expect(
+      screen.getByRole("button", { name: "Simulated person" }),
+    ).toBeDisabled();
+  });
+
   it.each([
     ["Mixed chats", 2, 2, 3],
     ["Message requests", 4, 4, 0],
@@ -193,18 +204,28 @@ describe("test controls", () => {
     ]);
     render(<MemberSimulationControls simulation={simulation} />);
     const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Simulated person" }));
     expect(screen.getByRole("option", { name: "Guesty" })).toBeInTheDocument();
-    const action = screen.getByRole("combobox", { name: "Simulated action" });
-    expect(within(action).getAllByRole("option").length).toBeGreaterThan(4);
+    await user.keyboard("{Escape}");
+    const action = screen.getByRole("button", { name: "Simulated action" });
+    await user.click(action);
+    const options = screen.getByRole("listbox");
+    expect(within(options).getAllByRole("option").length).toBeGreaterThan(4);
     expect(
-      within(action).getByRole("option", {
+      within(options).getByRole("option", {
         name: "Receive a message request",
         selected: true,
       }),
     ).toBeInTheDocument();
     expect(
-      within(action).getByRole("option", { name: "Receive a message" }),
+      within(options).getByRole("option", { name: "Receive a message" }),
     ).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    action.focus();
+    await user.keyboard("{ArrowDown}{ArrowDown}{Enter}");
+    expect(action).toHaveTextContent("Accept my message request");
+    await user.keyboard("{ArrowUp}{ArrowUp}{Enter}");
+    expect(action).toHaveTextContent("Receive a message request");
     expect(simulation.isMember("fake-guest")).toBe(true);
     await user.click(screen.getByRole("button", { name: "Trigger action" }));
     expect(

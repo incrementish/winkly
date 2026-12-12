@@ -4243,6 +4243,11 @@ for (const viewport of [
         animations: "disabled",
       });
       await openAdminTools(page);
+      await panel
+        .getByRole("button", { name: "Simulated account type" })
+        .click();
+      await page.getByRole("option", { name: "Members" }).click();
+      await expect(dialog).toBeVisible();
       const advance = panel.getByRole("button", { name: "Advance queue" });
       await advance.click();
       await expect(dialog.getByRole("status")).toContainText("Position 3");
@@ -4268,6 +4273,11 @@ for (const viewport of [
       await openAdminTools(page);
       await page.getByRole("button", { name: "Show rooms" }).click();
       const sidebar = page.getByRole("complementary", { name: "Public rooms" });
+      await expect(sidebar).toBeVisible();
+      await panel
+        .getByRole("button", { name: "Simulated account type" })
+        .click();
+      await page.getByRole("option", { name: "Guests" }).click();
       await expect(sidebar).toBeVisible();
       const handle = panel.getByRole("button", { name: "Move Admin tools" });
       const handleBounds = (await handle.boundingBox())!;

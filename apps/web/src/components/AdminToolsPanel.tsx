@@ -1,3 +1,4 @@
+import { Portal } from "@headlessui/react";
 import { FlaskConical, GripHorizontal, X } from "lucide-react";
 import {
   useId,
@@ -12,6 +13,10 @@ import { useTranslation } from "react-i18next";
 import { roomVars } from "../roomThemes";
 
 type Position = { x: number; y: number };
+
+// This version exports the portal group only through its deprecated alias.
+// eslint-disable-next-line @typescript-eslint/no-deprecated
+const AdminPortalGroup = Portal.Group;
 
 function constrain(panel: HTMLDivElement, next: Position): Position {
   const root = document.documentElement;
@@ -50,6 +55,7 @@ export function AdminToolsPanel({
   const keyboardOpen = useRef(false);
   const [panel, setPanel] = useState<HTMLDivElement | null>(null);
   const [portal, setPortal] = useState<HTMLDivElement | null>(null);
+  const portalTarget = useRef<HTMLElement | null>(null);
   const drag = useRef<{
     pointer: number;
     start: Position;
@@ -62,6 +68,7 @@ export function AdminToolsPanel({
     const root = document.createElement("div");
     root.dataset.adminToolsPortal = "";
     document.body.append(root);
+    portalTarget.current = root;
     setPortal(root);
     return () => root.remove();
   }, []);
@@ -252,9 +259,11 @@ export function AdminToolsPanel({
             <p id={`${id}-instructions`} className="sr-only">
               {t("admin.moveHint")}
             </p>
-            <div className="relative z-10 min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2">
-              {children}
-            </div>
+            <AdminPortalGroup target={portalTarget}>
+              <div className="relative z-10 min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2">
+                {children}
+              </div>
+            </AdminPortalGroup>
           </div>,
           portal,
         )}

@@ -1,8 +1,16 @@
+import {
+  Listbox,
+  ListboxButton,
+  ListboxOption,
+  ListboxOptions,
+} from "@headlessui/react";
 import { cva, type VariantProps } from "class-variance-authority";
 import clsx from "clsx";
-import { Eye, EyeOff } from "lucide-react";
+import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+
+import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 
 const input = cva("control-field aria-invalid:border-red-500", {
   variants: { width: { full: "w-full", short: "w-16 text-center" } },
@@ -141,7 +149,7 @@ export function Field({
   );
 }
 
-export function SelectField({
+export function SelectField<Value extends string>({
   id,
   label,
   hint,
@@ -150,9 +158,19 @@ export function SelectField({
   required,
   labelClassName,
   className,
-  children,
-  ...props
-}: Omit<ComponentProps<"select">, "id"> & FieldMetadata) {
+  value,
+  onChange,
+  options,
+  disabled,
+  "aria-describedby": describedBy,
+}: FieldMetadata & {
+  value: Value;
+  onChange: (value: Value) => void;
+  options: readonly { value: Value; label: string }[];
+  disabled?: boolean;
+  className?: string;
+  "aria-describedby"?: string;
+}) {
   const metadata = {
     id,
     label,
@@ -164,16 +182,42 @@ export function SelectField({
   };
   return (
     <FieldLayout {...metadata}>
-      <select
-        {...props}
-        {...fieldAttributes(metadata, props["aria-describedby"])}
-        className={clsx(
-          "control-field w-full aria-invalid:border-red-500",
-          className,
-        )}
-      >
-        {children}
-      </select>
+      <Listbox value={value} onChange={onChange} disabled={disabled}>
+        <ListboxButton
+          {...fieldAttributes(metadata, describedBy)}
+          className={clsx(
+            "control-field flex w-full items-center justify-between gap-2 text-left aria-invalid:border-red-500",
+            className,
+          )}
+        >
+          <span className="truncate">
+            {options.find((option) => option.value === value)?.label}
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className="size-4 shrink-0 text-neutral-400"
+          />
+        </ListboxButton>
+        <ListboxOptions
+          anchor={{ to: "bottom start", gap: 4, padding: 8 }}
+          modal={false}
+          className={`${MENU_SURFACE} z-[2147483647] max-h-64 w-(--button-width)`}
+        >
+          {options.map((option) => (
+            <ListboxOption
+              key={option.value}
+              value={option.value}
+              className={`${MENU_ITEM} group gap-2 px-2 py-1.5`}
+            >
+              <span className="min-w-0 flex-1">{option.label}</span>
+              <Check
+                aria-hidden="true"
+                className="invisible size-4 shrink-0 group-data-selected:visible"
+              />
+            </ListboxOption>
+          ))}
+        </ListboxOptions>
+      </Listbox>
     </FieldLayout>
   );
 }

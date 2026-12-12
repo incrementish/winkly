@@ -547,21 +547,14 @@ export function AdminMenu({
                 id={roleId}
                 label={t("admin.crowd.accountType")}
                 labelClassName="block text-xs text-neutral-400"
-                role="combobox"
                 value={role}
                 className="text-sm"
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (next === "guest" || next === "member") setRole(next);
-                }}
-              >
-                <option role="option" value="guest">
-                  {t("admin.crowd.guests")}
-                </option>
-                <option role="option" value="member">
-                  {t("admin.crowd.members")}
-                </option>
-              </SelectField>
+                onChange={setRole}
+                options={[
+                  { value: "guest", label: t("admin.crowd.guests") },
+                  { value: "member", label: t("admin.crowd.members") },
+                ]}
+              />
               <p className="text-xs text-neutral-400">
                 {t("admin.crowd.accountTypeHint")}
               </p>

@@ -207,46 +207,33 @@ export function MemberSimulationControls({
           id={`${titleId}-person`}
           label={t("admin.members.person")}
           labelClassName="block text-sm"
-          role="combobox"
           value={selected}
           disabled={!people.length}
-          onChange={(event) => {
-            setPeer(event.target.value);
+          onChange={(person) => {
+            setPeer(person);
             setTyped(null);
             setError(null);
           }}
-        >
-          {people.map((person) => (
-            <option role="option" key={person.id} value={person.id}>
-              {person.nickname}
-            </option>
-          ))}
-        </SelectField>
+          options={people.map((person) => ({
+            value: person.id,
+            label: person.nickname,
+          }))}
+        />
         <SelectField
           id={`${titleId}-scenario`}
           label={t("admin.members.scenario")}
           labelClassName="block text-sm"
-          role="combobox"
           value={action}
-          onChange={(event) => {
-            const next = MEMBER_SCENARIOS.find(
-              (value) => value === event.target.value,
-            );
-            if (!next) {
-              setError("invalid_request");
-              return;
-            }
+          onChange={(next) => {
             setScenario(next);
             setTyped(null);
             setError(null);
           }}
-        >
-          {MEMBER_SCENARIOS.map((value) => (
-            <option role="option" key={value} value={value}>
-              {t(`admin.members.scenarios.${value}`)}
-            </option>
-          ))}
-        </SelectField>
+          options={MEMBER_SCENARIOS.map((value) => ({
+            value,
+            label: t(`admin.members.scenarios.${value}`),
+          }))}
+        />
         {textScenario && (
           <>
             <label className="block space-y-1 text-sm">
