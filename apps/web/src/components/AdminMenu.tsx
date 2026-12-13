@@ -174,7 +174,7 @@ const KICK_ICONS = {
 };
 
 // What the crowd is when nothing else is chosen, and the most it can be in a room with no limit.
-const DEFAULT_AMOUNT = 10;
+const DEFAULT_AMOUNT = 20;
 const MAX_AMOUNT = 200;
 
 function QueueSettingsForm({
@@ -463,8 +463,13 @@ export function AdminMenu({
     : features?.simulation;
   const presets = useMemberPresets(
     memberSimulation ?? null,
-    (ids, roomMessages) =>
-      onTool("admin:fake:scenario", { slug: roomSlug, ids, roomMessages }),
+    (ids, roomMessages, ownRoomMessages) =>
+      onTool("admin:fake:scenario", {
+        slug: roomSlug,
+        ids,
+        roomMessages,
+        ownRoomMessages,
+      }),
     () => {
       if (!features?.simulationActive) features?.toggleSimulation?.();
     },

@@ -26,7 +26,7 @@ export const MEMBER_SCENARIOS = [
 ] as const;
 export type MemberScenario = (typeof MEMBER_SCENARIOS)[number];
 export const MEMBER_PRESETS = {
-  all: 9,
+  all: 20,
   incoming: 2,
   outgoing: 2,
   accepted: 3,
@@ -739,6 +739,10 @@ export function createMemberSimulation(self: Member, bio: string) {
           block(peer, false, true);
         } else if (blocked && index === incoming + outgoing + accepted + 1) {
           block(peer, true, true);
+        }
+        if (preset === "all") {
+          if (index >= 9 && index <= 12) peer.favorite = true;
+          if (index >= 11 && index <= 14) block(peer, true, true);
         }
       });
       changed();

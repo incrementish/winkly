@@ -213,7 +213,13 @@ describe("the admin's rooms", () => {
   it("creates the mixed scenario from the tools and shows its unread chats", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer();
-    server.acks["admin:fake:scenario"] = (payload: { ids: string[] }) => {
+    let scenario!: {
+      ids: string[];
+      roomMessages: string[];
+      ownRoomMessages: string[];
+    };
+    server.acks["admin:fake:scenario"] = (payload: typeof scenario) => {
+      scenario = payload;
       server.latest.serverEmit("room:presence", {
         roomSlug: "admin-lab",
         members: [
@@ -229,6 +235,30 @@ describe("the admin's rooms", () => {
           })),
         ],
       });
+      payload.roomMessages.forEach((text, index) =>
+        server.latest.serverEmit(
+          "message:new",
+          message({
+            roomSlug: "admin-lab",
+            guestId: payload.ids[index],
+            nickname: `Scenario ${index + 1}`,
+            role: "member",
+            text,
+          }),
+        ),
+      );
+      payload.ownRoomMessages.forEach((text) =>
+        server.latest.serverEmit("message:new", {
+          ...message({
+            roomSlug: "admin-lab",
+            guestId: server.latest.guestId,
+            nickname: "Ada Admin",
+            role: "moderator",
+            text,
+          }),
+          moderatorStyle: false,
+        }),
+      );
       return { ok: true };
     };
     server.acks["admin:lab:reset"] = () => {
@@ -249,6 +279,13 @@ describe("the admin's rooms", () => {
     };
     const { user } = setup(server);
     await enterTestLab(user);
+    act(() =>
+      server.latest.serverEmit("admin:rooms", {
+        rooms: [
+          { id: -1, name: "Test lab", slug: "admin-lab", maxMembers: 100 },
+        ],
+      }),
+    );
     await openTools(user);
     await user.click(screen.getByRole("button", { name: "All scenarios" }));
     await screen.findByText("Scenario ready.");
@@ -265,6 +302,47 @@ describe("the admin's rooms", () => {
       within(list).getByRole("heading", { name: "Accepted chats" }),
     ).toBeVisible();
     expect(within(list).getByText("2 unread messages")).toBeInTheDocument();
+    expect(scenario.ids).toHaveLength(20);
+    expect(scenario.roomMessages).toHaveLength(20);
+    expect(scenario.ownRoomMessages).toHaveLength(2);
+    const log = within(screen.getByRole("log", { name: "Test lab" }));
+    const roomRow = (index: number) =>
+      within(log.getByText(scenario.roomMessages[index]).closest("li")!);
+    for (const text of scenario.ownRoomMessages) {
+      expect(log.getByText(text).closest("li")).toHaveAttribute(
+        "data-side",
+        "right",
+      );
+    }
+    expect(roomRow(15).queryByTitle("Favorite")).toBeNull();
+    expect(roomRow(15).queryByText("Blocked")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Favorites" }));
+    const favorites = screen.getByRole("list", { name: "People" });
+    for (const index of [9, 10, 11, 12]) {
+      const sidebarRow = within(
+        within(favorites)
+          .getByRole("button", { name: `Message Scenario ${index + 1}` })
+          .closest("li")!,
+      );
+      expect(await sidebarRow.findByTitle("Favorite")).toBeInTheDocument();
+      expect(await roomRow(index).findByTitle("Favorite")).toBeInTheDocument();
+      expect(sidebarRow.queryByTitle("Blocked") !== null).toBe(index >= 11);
+      expect(roomRow(index).queryByText("Blocked") !== null).toBe(index >= 11);
+    }
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
+    const blocked = screen.getByRole("list", { name: "People" });
+    for (const index of [8, 11, 12, 13, 14]) {
+      const sidebarRow = within(
+        within(blocked)
+          .getByRole("button", { name: `Message Scenario ${index + 1}` })
+          .closest("li")!,
+      );
+      expect(await sidebarRow.findByTitle("Blocked")).toBeInTheDocument();
+      expect(await roomRow(index).findByText("Blocked")).toBeVisible();
+    }
+    await user.click(screen.getByRole("button", { name: "All" }));
     await openTools(user);
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
     await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
@@ -1636,17 +1714,24 @@ describe("the crowd", () => {
     ]);
   });
 
-  it("starts with the number typed, 10 until another is", async () => {
+  it("starts with the number typed, 20 until another is", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer();
     const { user } = setup(server);
 
     await enterTestLab(user);
+    act(() =>
+      server.latest.serverEmit("admin:rooms", {
+        rooms: [
+          { id: -1, name: "Test lab", slug: "admin-lab", maxMembers: 100 },
+        ],
+      }),
+    );
     await openTools(user);
     await user.click(await screen.findByRole("button", { name: "Add people" }));
 
     expect(server.latest.emittedEvents("admin:crowd:add")).toEqual([
-      { people: 10, role: "guest", slug: "admin-lab" },
+      { people: 20, role: "guest", slug: "admin-lab" },
     ]);
 
     const amount = screen.getByRole("textbox", {
@@ -1658,7 +1743,7 @@ describe("the crowd", () => {
     await user.click(screen.getByRole("button", { name: "Add people" }));
 
     expect(server.latest.emittedEvents("admin:crowd:add")).toEqual([
-      { people: 10, role: "guest", slug: "admin-lab" },
+      { people: 20, role: "guest", slug: "admin-lab" },
       { people: 6, role: "guest", slug: "admin-lab" },
     ]);
   });

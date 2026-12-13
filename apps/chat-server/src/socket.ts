@@ -2105,20 +2105,36 @@ export function createSocketServer(
     adminTool("admin:fake:scenario", (slug, payload) =>
       withRoomLock(slug, async () => {
         if (data.roomSlug !== slug) return "not_in_test_room";
-        const { ids, roomMessages = [] } = (payload ?? {}) as {
+        const {
+          ids,
+          roomMessages = [],
+          ownRoomMessages = [],
+        } = (payload ?? {}) as {
           ids?: unknown;
           roomMessages?: unknown;
+          ownRoomMessages?: unknown;
         };
         if (
           !Array.isArray(ids) ||
           ids.length < 1 ||
-          ids.length > 9 ||
+          ids.length > 20 ||
           !Array.isArray(roomMessages) ||
           (roomMessages.length !== 0 &&
             (slug !== "admin-lab" ||
-              ids.length < 3 ||
-              roomMessages.length !== 3 ||
+              ids.length < roomMessages.length ||
+              (roomMessages.length !== 3 && roomMessages.length !== 20) ||
               !roomMessages.every(
+                (text) =>
+                  typeof text === "string" &&
+                  text.trim().length > 0 &&
+                  text.length <= 500,
+              ))) ||
+          !Array.isArray(ownRoomMessages) ||
+          (ownRoomMessages.length !== 0 &&
+            (slug !== "admin-lab" ||
+              roomMessages.length !== 20 ||
+              ownRoomMessages.length !== 2 ||
+              !ownRoomMessages.every(
                 (text) =>
                   typeof text === "string" &&
                   text.trim().length > 0 &&
@@ -2157,8 +2173,21 @@ export function createSocketServer(
         fakeMembers.set(slug, [...made, ...added]);
         added.forEach((who) => announceFake(slug, "joined", who));
         await emitPresence(slug);
-        for (const [index, text] of roomMessages.entries()) {
-          const who = added[index];
+        const scenarioMessages: {
+          who: FakeMember | SocketData | undefined;
+          text: string;
+        }[] = roomMessages.map((text, index) => ({ who: added[index], text }));
+        if (ownRoomMessages.length) {
+          scenarioMessages.splice(3, 0, {
+            who: data,
+            text: ownRoomMessages[0],
+          });
+          scenarioMessages.splice(13, 0, {
+            who: data,
+            text: ownRoomMessages[1],
+          });
+        }
+        for (const { who, text } of scenarioMessages) {
           if (!who) {
             log.error("Scenario message has no simulated author");
             return "scenario_message_failed";
@@ -2169,6 +2198,7 @@ export function createSocketServer(
             guestId: who.guestId,
             nickname: who.nickname,
             role: who.role,
+            ...(who === data && !moderating() ? { moderatorStyle: false } : {}),
             avatar: who.avatar,
             picture: who.picture,
             text,

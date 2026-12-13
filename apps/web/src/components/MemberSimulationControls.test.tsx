@@ -26,7 +26,7 @@ describe("test controls", () => {
   });
 
   it.each([
-    ["All scenarios", 9, 2, 2, 3, 3],
+    ["All scenarios", 20, 2, 2, 3, 20],
     ["Incoming requests", 2, 2, 0, 0, 0],
     ["Outgoing requests", 2, 0, 2, 0, 0],
     ["Accepted chats", 3, 0, 0, 3, 0],
@@ -51,17 +51,23 @@ describe("test controls", () => {
         target,
         text: "Existing request",
       });
-      const add = vi.fn(async (ids: string[], _roomMessages: string[]) => {
-        simulation.setPeople([
-          existing,
-          ...ids.map((guestId, index) => ({
-            guestId,
-            nickname: `Person ${index}`,
-            role: "member" as const,
-          })),
-        ]);
-        return { ok: true as const };
-      });
+      const add = vi.fn(
+        async (
+          ids: string[],
+          _roomMessages: string[],
+          _ownRoomMessages: string[],
+        ) => {
+          simulation.setPeople([
+            existing,
+            ...ids.map((guestId, index) => ({
+              guestId,
+              nickname: `Person ${index}`,
+              role: "member" as const,
+            })),
+          ]);
+          return { ok: true as const };
+        },
+      );
       function Controls() {
         const presets = useMemberPresets(simulation, add, () => {});
         return (
@@ -76,6 +82,10 @@ describe("test controls", () => {
       expect(add).toHaveBeenCalledOnce();
       expect(add.mock.calls[0][0]).toHaveLength(people);
       expect(add.mock.calls[0][1]).toHaveLength(roomMessages);
+      expect(add.mock.calls[0][2]).toHaveLength(
+        label === "All scenarios" ? 2 : 0,
+      );
+      expect(new Set(add.mock.calls[0][0]).size).toBe(people);
       const chats = await simulation.request({
         action: "private-chats",
         page: 1,
@@ -110,9 +120,12 @@ describe("test controls", () => {
           action: "blocked",
           page: 1,
         });
-        expect(blocked).toMatchObject({
-          people: [{ profile: { blocked: true } }],
-        });
+        if (blocked.kind !== "blocked")
+          throw new Error("Expected blocked people");
+        expect(blocked.people).toHaveLength(label === "All scenarios" ? 5 : 1);
+        expect(blocked.people.every(({ profile }) => profile.blocked)).toBe(
+          true,
+        );
         const blockedBy = simulation.targetFor(
           add.mock.calls[0][0][label === "All scenarios" ? 7 : 0],
         )!;
@@ -121,6 +134,29 @@ describe("test controls", () => {
         ).toMatchObject({
           profile: { contact: "unavailable", blocked: false },
         });
+      }
+      if (label === "All scenarios") {
+        for (const [index, guestId] of add.mock.calls[0][0].entries()) {
+          const seededTarget = simulation.targetFor(guestId)!;
+          const favorite = index >= 9 && index <= 12;
+          const blocked = index === 8 || (index >= 11 && index <= 14);
+          expect(
+            await simulation.request({
+              action: "profile",
+              target: seededTarget,
+            }),
+          ).toMatchObject({ profile: { favorite, blocked } });
+        }
+        const favorites = await simulation.request({
+          action: "favorites",
+          page: 1,
+        });
+        if (favorites.kind !== "favorites")
+          throw new Error("Expected favorites");
+        expect(favorites.people).toHaveLength(4);
+        expect(
+          favorites.people.filter((profile) => profile.blocked),
+        ).toHaveLength(2);
       }
       expect(
         await simulation.request({ action: "profile", target }),

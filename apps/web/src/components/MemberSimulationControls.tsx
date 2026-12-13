@@ -19,7 +19,11 @@ import type { ActionResult } from "../chat/useChat";
 
 export function useMemberPresets(
   simulation: MemberSimulation | null,
-  onAddPeople: (ids: string[], roomMessages: string[]) => Promise<ActionResult>,
+  onAddPeople: (
+    ids: string[],
+    roomMessages: string[],
+    ownRoomMessages: string[],
+  ) => Promise<ActionResult>,
   enableSimulation: () => void,
 ) {
   const { t } = useTranslation();
@@ -41,15 +45,20 @@ export function useMemberPresets(
     );
     const roomMessages =
       preset === "all" || preset === "room"
+        ? Array.from({ length: ids.length }, (_, index) =>
+            t(`admin.members.roomMessage${index + 1}`),
+          )
+        : [];
+    const ownRoomMessages =
+      preset === "all"
         ? [
-            t("admin.members.roomMessage1"),
-            t("admin.members.roomMessage2"),
-            t("admin.members.roomMessage3"),
+            t("admin.members.ownRoomMessage1"),
+            t("admin.members.ownRoomMessage2"),
           ]
         : [];
     try {
       enableSimulation();
-      const result = await onAddPeople(ids, roomMessages);
+      const result = await onAddPeople(ids, roomMessages, ownRoomMessages);
       if (abort.signal.aborted) return;
       if (!result.ok) throw new Error(result.error);
       await new Promise<void>((resolve, reject) => {
