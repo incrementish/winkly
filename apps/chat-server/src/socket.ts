@@ -2105,10 +2105,25 @@ export function createSocketServer(
     adminTool("admin:fake:scenario", (slug, payload) =>
       withRoomLock(slug, async () => {
         if (data.roomSlug !== slug) return "not_in_test_room";
-        const ids = (payload as { ids?: unknown } | null)?.ids;
+        const { ids, roomMessages = [] } = (payload ?? {}) as {
+          ids?: unknown;
+          roomMessages?: unknown;
+        };
         if (
           !Array.isArray(ids) ||
-          ids.length !== 9 ||
+          ids.length < 1 ||
+          ids.length > 9 ||
+          !Array.isArray(roomMessages) ||
+          (roomMessages.length !== 0 &&
+            (slug !== "admin-lab" ||
+              ids.length < 3 ||
+              roomMessages.length !== 3 ||
+              !roomMessages.every(
+                (text) =>
+                  typeof text === "string" &&
+                  text.trim().length > 0 &&
+                  text.length <= 500,
+              ))) ||
           !ids.every(
             (id): id is string =>
               typeof id === "string" &&
@@ -2142,6 +2157,32 @@ export function createSocketServer(
         fakeMembers.set(slug, [...made, ...added]);
         added.forEach((who) => announceFake(slug, "joined", who));
         await emitPresence(slug);
+        for (const [index, text] of roomMessages.entries()) {
+          const who = added[index];
+          if (!who) {
+            log.error("Scenario message has no simulated author");
+            return "scenario_message_failed";
+          }
+          const message = {
+            id: crypto.randomUUID(),
+            roomSlug: slug,
+            guestId: who.guestId,
+            nickname: who.nickname,
+            role: who.role,
+            avatar: who.avatar,
+            picture: who.picture,
+            text,
+            sentAt: new Date().toISOString(),
+          };
+          try {
+            await recordMessage({ ...message, ipHash: "" });
+          } catch (error) {
+            log.error("Failed to record a scenario message", error);
+            return "scenario_message_failed";
+          }
+          io.to(roomKey(slug)).emit("message:new", message);
+          crowd.heard(slug, message);
+        }
       }),
     );
 

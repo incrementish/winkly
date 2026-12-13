@@ -51,6 +51,7 @@ const ERROR_CODES = [
   "unavailable",
   "room_not_found",
   "room_full",
+  "scenario_message_failed",
   "not_in_room",
   "invalid_message",
   "rate_limited",

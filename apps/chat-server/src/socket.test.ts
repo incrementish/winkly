@@ -6774,6 +6774,66 @@ describe("admin tools", () => {
       ).toEqual({ ok: false, error: "forbidden" });
     });
 
+    it("adds smaller scenarios and saves room messages from their simulated members", async () => {
+      const { socket } = await signIn(7, "Ada Admin");
+      await emit(socket, "room:join", { slug: "admin-lab" });
+      const ids = Array.from(
+        { length: 3 },
+        () => `fake-${crypto.randomUUID()}`,
+      );
+      const texts = ["Hello everyone", "Hello back", "Nice to see you"];
+      const received: { guestId: string; text: string }[] = [];
+      socket.on("message:new", (message) => received.push(message));
+      expect(
+        await emit(socket, "admin:fake:scenario", {
+          ids,
+          roomMessages: texts,
+        }),
+      ).toEqual({ ok: true });
+      await vi.waitFor(() => expect(received).toHaveLength(3));
+      expect(received.map(({ guestId, text }) => ({ guestId, text }))).toEqual(
+        ids.map((guestId, index) => ({ guestId, text: texts[index] })),
+      );
+      expect(recordMessage).toHaveBeenCalledTimes(3);
+      expect(recordMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roomSlug: "admin-lab",
+          guestId: ids[0],
+          text: texts[0],
+          ipHash: "",
+        }),
+      );
+      const two = Array.from(
+        { length: 2 },
+        () => `fake-${crypto.randomUUID()}`,
+      );
+      expect(
+        await emit(socket, "admin:fake:scenario", {
+          ids: two,
+          roomMessages: texts,
+        }),
+      ).toEqual({ ok: false, error: "invalid_request" });
+      expect(await emit(socket, "admin:fake:scenario", { ids: two })).toEqual({
+        ok: true,
+      });
+    });
+
+    it("reports room message storage failures", async () => {
+      const { socket } = await signIn(7, "Ada Admin");
+      await emit(socket, "room:join", { slug: "admin-lab" });
+      recordMessage.mockRejectedValueOnce(new Error("redis down"));
+      const ids = Array.from(
+        { length: 3 },
+        () => `fake-${crypto.randomUUID()}`,
+      );
+      expect(
+        await emit(socket, "admin:fake:scenario", {
+          ids,
+          roomMessages: ["One", "Two", "Three"],
+        }),
+      ).toEqual({ ok: false, error: "scenario_message_failed" });
+    });
+
     it("adds mixed batches without replacing existing people and rejects batches that do not fit", async () => {
       const { socket, port } = await signIn(7, "Ada Admin");
       await emit(socket, "admin:room:limit", {

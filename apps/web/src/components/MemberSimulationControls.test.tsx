@@ -26,11 +26,15 @@ describe("test controls", () => {
   });
 
   it.each([
-    ["Mixed chats", 2, 2, 3],
-    ["Message requests", 4, 4, 0],
+    ["All scenarios", 9, 2, 2, 3, 3],
+    ["Incoming requests", 2, 2, 0, 0, 0],
+    ["Outgoing requests", 2, 0, 2, 0, 0],
+    ["Accepted chats", 3, 0, 0, 3, 0],
+    ["Blocked people", 2, 0, 0, 0, 0],
+    ["Room messages", 3, 0, 0, 0, 3],
   ] as const)(
     "sets up %s without changing existing conversations",
-    async (label, incoming, outgoing, accepted) => {
+    async (label, people, incoming, outgoing, accepted, roomMessages) => {
       const simulation = createMemberSimulation(
         { guestId: "admin", nickname: "Admin" },
         "Demo",
@@ -47,7 +51,7 @@ describe("test controls", () => {
         target,
         text: "Existing request",
       });
-      const add = vi.fn(async (ids: string[]) => {
+      const add = vi.fn(async (ids: string[], _roomMessages: string[]) => {
         simulation.setPeople([
           existing,
           ...ids.map((guestId, index) => ({
@@ -70,6 +74,8 @@ describe("test controls", () => {
         .click(screen.getByRole("button", { name: label }));
       await screen.findByText("Scenario ready.");
       expect(add).toHaveBeenCalledOnce();
+      expect(add.mock.calls[0][0]).toHaveLength(people);
+      expect(add.mock.calls[0][1]).toHaveLength(roomMessages);
       const chats = await simulation.request({
         action: "private-chats",
         page: 1,
@@ -85,7 +91,7 @@ describe("test controls", () => {
       expect(
         seeded.filter((chat) => chat.profile.contact === "accepted"),
       ).toHaveLength(accepted);
-      if (label === "Mixed chats") {
+      if (accepted) {
         expect(
           seeded.filter(
             (chat) =>
@@ -98,6 +104,8 @@ describe("test controls", () => {
               chat.profile.contact === "accepted" && (chat.unread ?? 0) > 0,
           )?.unread,
         ).toBe(2);
+      }
+      if (label === "All scenarios" || label === "Blocked people") {
         const blocked = await simulation.request({
           action: "blocked",
           page: 1,
@@ -105,7 +113,9 @@ describe("test controls", () => {
         expect(blocked).toMatchObject({
           people: [{ profile: { blocked: true } }],
         });
-        const blockedBy = simulation.targetFor(add.mock.calls[0][0][7])!;
+        const blockedBy = simulation.targetFor(
+          add.mock.calls[0][0][label === "All scenarios" ? 7 : 0],
+        )!;
         expect(
           await simulation.request({ action: "profile", target: blockedBy }),
         ).toMatchObject({
@@ -157,7 +167,7 @@ describe("test controls", () => {
     }
     const user = userEvent.setup();
     render(<Controls />);
-    await user.click(screen.getByRole("button", { name: "Mixed chats" }));
+    await user.click(screen.getByRole("button", { name: "All scenarios" }));
     await user.click(screen.getByRole("button", { name: "Toggle tools" }));
     await act(async () => finish({ ok: true }));
     await user.click(screen.getByRole("button", { name: "Toggle tools" }));
@@ -187,7 +197,7 @@ describe("test controls", () => {
     render(<Controls />);
     await userEvent
       .setup()
-      .click(screen.getByRole("button", { name: "Mixed chats" }));
+      .click(screen.getByRole("button", { name: "All scenarios" }));
     expect(await screen.findByRole("alert")).toBeVisible();
     expect(simulation.people).toHaveLength(0);
     expect(screen.queryByText("Scenario ready.")).toBeNull();

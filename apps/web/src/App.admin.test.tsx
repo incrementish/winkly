@@ -104,7 +104,7 @@ describe("the admin's rooms", () => {
     await user.click(screen.getByRole("button", { name: "Quiet people" }));
     expect(screen.getByRole("button", { name: "Add a person" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Quick scenarios" }));
-    expect(screen.getByRole("button", { name: "Mixed chats" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "All scenarios" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Add a person" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Active people" }));
     expect(screen.getByRole("button", { name: "Add people" })).toBeVisible();
@@ -124,7 +124,7 @@ describe("the admin's rooms", () => {
     const { user } = setup(server);
     await enterTestLab(user);
     await openTools(user);
-    expect(screen.getByRole("button", { name: "Mixed chats" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "All scenarios" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Add a person" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
     expect(server.latest.emittedEvents("admin:lab:reset")).toHaveLength(0);
@@ -178,7 +178,7 @@ describe("the admin's rooms", () => {
     const { user } = setup(server);
     await enterTestLab(user);
     await openTools(user);
-    await user.click(screen.getByRole("button", { name: "Mixed chats" }));
+    await user.click(screen.getByRole("button", { name: "All scenarios" }));
     await screen.findByText("Scenario ready.");
     expect(server.latest.emittedEvents("admin:fake:scenario")).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: "Admin tools" }));

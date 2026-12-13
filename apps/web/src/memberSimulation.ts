@@ -25,7 +25,15 @@ export const MEMBER_SCENARIOS = [
   "expire",
 ] as const;
 export type MemberScenario = (typeof MEMBER_SCENARIOS)[number];
-export type MemberPreset = "mixed" | "requests";
+export const MEMBER_PRESETS = {
+  all: 9,
+  incoming: 2,
+  outgoing: 2,
+  accepted: 3,
+  blocked: 2,
+  room: 3,
+} as const;
+export type MemberPreset = keyof typeof MEMBER_PRESETS;
 type Contact = {
   state: "pending" | "accepted" | "declined";
   incoming: boolean;
@@ -664,7 +672,10 @@ export function createMemberSimulation(self: Member, bio: string) {
       introductionText: string,
       replyText: string,
     ) => {
-      if (guestIds.length !== 9 || new Set(guestIds).size !== 9)
+      if (
+        guestIds.length !== MEMBER_PRESETS[preset] ||
+        new Set(guestIds).size !== guestIds.length
+      )
         throw new Error("invalid_request");
       const selected = guestIds.map((id) => peers.get(id));
       if (
@@ -684,8 +695,10 @@ export function createMemberSimulation(self: Member, bio: string) {
       const people = selected.filter(
         (peer): peer is Peer => peer !== undefined,
       );
-      const incoming = preset === "mixed" ? 2 : 4;
-      const outgoing = preset === "mixed" ? 2 : 4;
+      const incoming = preset === "all" || preset === "incoming" ? 2 : 0;
+      const outgoing = preset === "all" || preset === "outgoing" ? 2 : 0;
+      const accepted = preset === "all" || preset === "accepted" ? 3 : 0;
+      const blocked = preset === "all" || preset === "blocked";
       const now = new Date().toISOString();
       people.forEach((peer, index) => {
         if (index < incoming + outgoing) {
@@ -700,7 +713,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             ),
           };
           peer.activityAt = now;
-        } else if (preset === "mixed" && index < 7) {
+        } else if (index < incoming + outgoing + accepted) {
           peer.contact = {
             state: "accepted",
             incoming: false,
@@ -713,15 +726,18 @@ export function createMemberSimulation(self: Member, bio: string) {
           };
           peer.messages = [
             { ...message(replyText, true, true), read: true },
-            { ...message(replyText, false, true), read: index !== 4 },
-            ...(index === 4
+            {
+              ...message(replyText, false, true),
+              read: index !== incoming + outgoing,
+            },
+            ...(index === incoming + outgoing
               ? [{ ...message(replyText, false, true), read: false }]
               : []),
           ];
           peer.activityAt = now;
-        } else if (preset === "mixed" && index === 7) {
+        } else if (blocked && index === incoming + outgoing + accepted) {
           block(peer, false, true);
-        } else if (preset === "mixed" && index === 8) {
+        } else if (blocked && index === incoming + outgoing + accepted + 1) {
           block(peer, true, true);
         }
       });

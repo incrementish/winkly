@@ -6,6 +6,7 @@ import {
 } from "../../../../shared/memberProtocol.mjs";
 import {
   MEMBER_SCENARIOS,
+  MEMBER_PRESETS,
   type MemberPreset,
   type MemberScenario,
   type MemberSimulation,
@@ -18,7 +19,7 @@ import type { ActionResult } from "../chat/useChat";
 
 export function useMemberPresets(
   simulation: MemberSimulation | null,
-  onAddPeople: (ids: string[]) => Promise<ActionResult>,
+  onAddPeople: (ids: string[], roomMessages: string[]) => Promise<ActionResult>,
   enableSimulation: () => void,
 ) {
   const { t } = useTranslation();
@@ -34,10 +35,21 @@ export function useMemberPresets(
     setPresetBusy(true);
     setPresetDone(false);
     setError(null);
-    const ids = Array.from({ length: 9 }, () => `fake-${crypto.randomUUID()}`);
+    const ids = Array.from(
+      { length: MEMBER_PRESETS[preset] },
+      () => `fake-${crypto.randomUUID()}`,
+    );
+    const roomMessages =
+      preset === "all" || preset === "room"
+        ? [
+            t("admin.members.roomMessage1"),
+            t("admin.members.roomMessage2"),
+            t("admin.members.roomMessage3"),
+          ]
+        : [];
     try {
       enableSimulation();
-      const result = await onAddPeople(ids);
+      const result = await onAddPeople(ids, roomMessages);
       if (abort.signal.aborted) return;
       if (!result.ok) throw new Error(result.error);
       await new Promise<void>((resolve, reject) => {
@@ -105,18 +117,15 @@ export function MemberPresets({
         {t("admin.members.presetsHint")}
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={presets.presetBusy}
-          onClick={() => void presets.runPreset("mixed")}
-        >
-          {t("admin.members.presetMixed")}
-        </Button>
-        <Button
-          disabled={presets.presetBusy}
-          onClick={() => void presets.runPreset("requests")}
-        >
-          {t("admin.members.presetRequests")}
-        </Button>
+        {(Object.keys(MEMBER_PRESETS) as MemberPreset[]).map((preset) => (
+          <Button
+            key={preset}
+            disabled={presets.presetBusy}
+            onClick={() => void presets.runPreset(preset)}
+          >
+            {t(`admin.members.preset.${preset}`)}
+          </Button>
+        ))}
       </div>
       {presets.presetBusy && (
         <p role="status" className="text-xs">

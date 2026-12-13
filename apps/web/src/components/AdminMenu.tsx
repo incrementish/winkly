@@ -463,7 +463,8 @@ export function AdminMenu({
     : features?.simulation;
   const presets = useMemberPresets(
     memberSimulation ?? null,
-    (ids) => onTool("admin:fake:scenario", { slug: roomSlug, ids }),
+    (ids, roomMessages) =>
+      onTool("admin:fake:scenario", { slug: roomSlug, ids, roomMessages }),
     () => {
       if (!features?.simulationActive) features?.toggleSimulation?.();
     },
