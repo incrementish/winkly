@@ -415,7 +415,6 @@
     "online": "Online",
     "offline": "Offline",
     "message": "Message {name}",
-    "openChat": "Open private chat",
     "report": "Report message"
   },
   "report": {

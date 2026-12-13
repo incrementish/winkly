@@ -67,7 +67,7 @@ describe("the options button of a message", () => {
     ).toBeInTheDocument();
   });
 
-  it("offers to write to the person, open the private chat, or block them", async () => {
+  it("offers one chat action and a block action", async () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
 
@@ -81,9 +81,7 @@ describe("the options button of a message", () => {
     expect(
       menu.getByRole("menuitem", { name: "Message Bob" }),
     ).toBeInTheDocument();
-    expect(
-      menu.getByRole("menuitem", { name: "Open private chat" }),
-    ).toBeInTheDocument();
+    expect(menu.getAllByRole("menuitem")).toHaveLength(2);
     expect(
       menu.getByRole("menuitem", { name: "Block Bob" }),
     ).toBeInTheDocument();
@@ -104,24 +102,6 @@ describe("the options button of a message", () => {
 
     expect(
       await screen.findByRole("textbox", { name: "Message to Bob" }),
-    ).toBeInTheDocument();
-  });
-
-  it("opens the private chat", async () => {
-    const { user, server } = await enter();
-    say(server, BOB, "from bob");
-
-    await user.click(
-      within(screen.getByRole("log")).getByRole("button", {
-        name: "Actions for Bob",
-      }),
-    );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Open private chat" }),
-    );
-
-    expect(
-      await screen.findByRole("button", { name: "Back to the room" }),
     ).toBeInTheDocument();
   });
 
@@ -151,6 +131,26 @@ describe("the options button of a message", () => {
     expect(
       await screen.findByRole("menuitem", { name: "Unblock Bob" }),
     ).toBeInTheDocument();
+  });
+
+  it("shows a block failure from the message menu", async () => {
+    const { user, server } = await enter();
+    say(server, BOB, "from bob");
+    server.latest.acks["dm:block"] = () => ({
+      ok: false,
+      error: "unavailable",
+    });
+    await user.click(
+      within(screen.getByRole("log")).getByRole("button", {
+        name: "Actions for Bob",
+      }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Block Bob" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The chat is temporarily unavailable",
+    );
   });
 
   it("is reached with the arrow keys from the message, and Escape from the menu returns to its button", async () => {
@@ -276,13 +276,10 @@ describe("somebody who has left the room", () => {
     const menu = await openMenu(user);
 
     expect(
-      menu.getByRole("menuitem", { name: "Open private chat" }),
-    ).not.toHaveAttribute("aria-disabled", "true");
-    expect(
       menu.getByRole("menuitem", { name: "Message Bob" }),
     ).not.toHaveAttribute("aria-disabled", "true");
 
-    await user.click(menu.getByRole("menuitem", { name: "Open private chat" }));
+    await user.click(menu.getByRole("menuitem", { name: "Message Bob" }));
     expect(
       await screen.findByRole("log", { name: "Private chat with Bob" }),
     ).toBeInTheDocument();
@@ -296,9 +293,6 @@ describe("somebody who has left the room", () => {
     const row = within(screen.getByText("from bob").closest("li")!);
     expect(row.queryByText("Left the room")).toBeNull();
     const menu = await openMenu(user);
-    expect(
-      menu.getByRole("menuitem", { name: "Open private chat" }),
-    ).toHaveAttribute("aria-disabled", "true");
     expect(menu.getByRole("menuitem", { name: "Message Bob" })).toHaveAttribute(
       "aria-disabled",
       "true",
@@ -327,7 +321,11 @@ describe("somebody who has left the room", () => {
     const menu = await openMenu(user);
 
     expect(
-      menu.getByRole("menuitem", { name: "Open private chat" }),
+      menu.getByRole("menuitem", { name: "Message Bob" }),
     ).not.toHaveAttribute("aria-disabled", "true");
+    await user.click(menu.getByRole("menuitem", { name: "Message Bob" }));
+    expect(
+      await screen.findByRole("log", { name: "Private chat with Bob" }),
+    ).toBeInTheDocument();
   });
 });

@@ -277,6 +277,10 @@ export function ChatRoom({
   const [blockFailure, setBlockFailure] = useState<
     ActionResult & { ok: false }
   >();
+  const [messageActionFailure, setMessageActionFailure] = useState<{
+    error: string;
+    name: string;
+  } | null>(null);
 
   // Every message is a stop for the arrow keys, the only way to move through a long chat without a mouse; the notices
   // between them have nothing to read or do.
@@ -494,9 +498,17 @@ export function ChatRoom({
   ];
 
   function openConversation(partner: Partner) {
-    if (memberFeatures?.canOpenProfile(partner.guestId)) {
+    const offlineSimulatedMember =
+      partner.role === "member" &&
+      connected &&
+      !direct.isPresent(partner.guestId) &&
+      memberFeatures?.simulation?.targetFor(partner.guestId) != null;
+    if (
+      memberFeatures?.canOpenProfile(partner.guestId) ||
+      offlineSimulatedMember
+    ) {
       if (direct.active) direct.close();
-      memberFeatures.openConversation(partner.guestId);
+      memberFeatures?.openConversation(partner.guestId);
       return;
     }
     if (memberConversation) memberFeatures?.closeConversation();
@@ -610,8 +622,10 @@ export function ChatRoom({
       value={{
         selfGuestId: session.guestId,
         onMessage: openConversationStable,
-        onSetBlocked: setBlocked,
+        onSetBlocked: direct.setBlocked,
         onSetMuted: direct.setMuted,
+        onActionError: (error, name) =>
+          setMessageActionFailure(error ? { error, name } : null),
         blockedIds: direct.blockedIds,
         threads: direct.threads,
       }}
@@ -633,6 +647,13 @@ export function ChatRoom({
             <div
               className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 pt-4 empty:hidden ${privateOpen ? "chat-slide-forward" : ""}`}
             >
+              {messageActionFailure && (
+                <ErrorAlert
+                  code={messageActionFailure.error}
+                  values={{ name: messageActionFailure.name }}
+                  onDismiss={() => setMessageActionFailure(null)}
+                />
+              )}
               {direct.active && !memberConversation && blockFailure && (
                 <ErrorAlert
                   code={blockFailure.error}

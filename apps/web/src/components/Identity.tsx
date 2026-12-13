@@ -21,6 +21,7 @@ type IdentityActionHandlers = {
   onMessage: (person: Partner) => void;
   onSetBlocked: (guestId: string, blocked: boolean) => Promise<ActionResult>;
   onSetMuted: (guestId: string, muted: boolean) => void;
+  onActionError: (error: string | null, name: string) => void;
   blockedIds: string[];
   threads: DirectThread[];
 };
@@ -38,6 +39,7 @@ export function MessagePersonActions({
   const { t } = useTranslation();
   const names = useIdentityNames();
   const actions = useIdentityActions();
+  const features = useMemberFeatures();
 
   if (!actions || actions.selfGuestId === person.guestId) return null;
 
@@ -45,7 +47,45 @@ export function MessagePersonActions({
   const thread = actions.threads.find(
     (candidate) => candidate.guestId === person.guestId,
   );
-  const blocked = actions.blockedIds.includes(person.guestId);
+  const simulation = features?.simulation;
+  const target = simulation?.targetFor(person.guestId);
+  const simulated = Boolean(
+    target &&
+    (features?.simulationActive ||
+      features?.simulationFavoritesOnly ||
+      (!present && person.role === "member")),
+  );
+  const simulatedBlocked = simulated
+    ? (simulation?.people.find((peer) => peer.id === target)?.blocked ?? false)
+    : false;
+  const directBlocked = actions.blockedIds.includes(person.guestId);
+  const blocked = directBlocked || simulatedBlocked;
+  const setBlocked = async () => {
+    actions.onActionError(null, name);
+    try {
+      if (simulated && features && target) {
+        if (directBlocked) {
+          const result = await actions.onSetBlocked(person.guestId, false);
+          if (!result.ok) throw new Error(result.error);
+        }
+        if (!blocked || simulatedBlocked) {
+          const result = await features.request({
+            action: blocked ? "unblock" : "block",
+            target,
+          });
+          if (result.kind !== "ok") throw new Error("unavailable");
+        }
+      } else {
+        const result = await actions.onSetBlocked(person.guestId, !blocked);
+        if (!result.ok) throw new Error(result.error);
+      }
+    } catch (error) {
+      actions.onActionError(
+        error instanceof Error ? error.message : "unavailable",
+        name,
+      );
+    }
+  };
 
   return (
     <ActionMenu
@@ -55,23 +95,16 @@ export function MessagePersonActions({
       triggerClassName="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
     >
       <ActionMenuItem
-        disabled={!present}
+        disabled={!present && !thread && !simulated}
         onClick={() => actions.onMessage(person)}
         className="wrap-anywhere"
       >
         {t("person.message", { name })}
       </ActionMenuItem>
-      <ActionMenuItem
-        disabled={!present && !thread}
-        onClick={() => actions.onMessage(person)}
-        className="wrap-anywhere"
-      >
-        {t("person.openChat")}
-      </ActionMenuItem>
       {person.role !== "moderator" && (
         <ActionMenuItem
           aria-label={t(blocked ? "dm.unblock" : "dm.block", { name })}
-          onClick={() => void actions.onSetBlocked(person.guestId, !blocked)}
+          onClick={() => void setBlocked()}
           className="wrap-anywhere"
         >
           {t(blocked ? "dm.unblockAction" : "dm.blockAction")}

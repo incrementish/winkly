@@ -434,6 +434,127 @@ describe("reloading in a room", () => {
 });
 
 describe("the admin's tools", () => {
+  it.each([true, false])(
+    "opens and blocks an offline simulated member from a message (simulation enabled: %s)",
+    async (enabled) => {
+      stubLogin("admin-token", "Ada Admin");
+      const server = makeFakeServer({ others: [] });
+      server.acks["room:join"] = () => ({
+        ok: true,
+        history: [
+          message({
+            roomSlug: "admin-lab",
+            guestId: "fake-offline-ida",
+            nickname: "Ida",
+            role: "member",
+            text: "Hello from Ida",
+          }),
+        ],
+      });
+      const { user } = setup(server);
+      await enterTestLab(user);
+      await screen.findByText("Hello from Ida");
+      if (!enabled) {
+        await openTools(user);
+        await user.click(
+          screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+        );
+        await user.click(screen.getByRole("button", { name: "Admin tools" }));
+      }
+      const openMenu = async () => {
+        await user.click(
+          within(screen.getByRole("log")).getByRole("button", {
+            name: "Actions for Ida",
+          }),
+        );
+        return within(await screen.findByRole("menu"));
+      };
+      let menu = await openMenu();
+      expect(menu.getAllByRole("menuitem")).toHaveLength(2);
+      expect(menu.getByRole("menuitem", { name: "Message Ida" })).toBeEnabled();
+      await user.click(menu.getByRole("menuitem", { name: "Block Ida" }));
+      menu = await openMenu();
+      expect(menu.getByRole("menuitem", { name: "Unblock Ida" })).toBeEnabled();
+      expect(server.latest.emittedEvents("dm:block")).toHaveLength(0);
+      await user.click(menu.getByRole("menuitem", { name: "Unblock Ida" }));
+      menu = await openMenu();
+      await user.click(menu.getByRole("menuitem", { name: "Message Ida" }));
+      expect(
+        await screen.findByRole("textbox", { name: "Your first message" }),
+      ).toBeInTheDocument();
+      expect(server.latest.emittedEvents("dm:unblock")).toHaveLength(0);
+    },
+  );
+
+  it("can undo an earlier guest-DM block on a simulated member who has gone offline", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const ida = { guestId: "fake-ida", nickname: "Ida", role: "member" };
+    const server = makeFakeServer({ others: [ida] });
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [
+        message({
+          roomSlug: "admin-lab",
+          guestId: ida.guestId,
+          nickname: ida.nickname,
+          role: ida.role,
+          text: "Hello from Ida",
+        }),
+      ],
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await screen.findByText("Hello from Ida");
+    await openTools(user);
+    await user.click(
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Admin tools" }));
+    const openMenu = async () => {
+      await user.click(
+        within(screen.getByRole("log")).getByRole("button", {
+          name: "Actions for Ida",
+        }),
+      );
+      return within(await screen.findByRole("menu"));
+    };
+    let menu = await openMenu();
+    await user.click(menu.getByRole("menuitem", { name: "Block Ida" }));
+    await waitFor(() =>
+      expect(server.latest.emittedEvents("dm:block")).toEqual([
+        { guestId: ida.guestId },
+      ]),
+    );
+    act(() => {
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "admin-lab",
+        members: [
+          {
+            guestId: server.latest.guestId,
+            nickname: "Ada Admin",
+            role: "moderator",
+          },
+        ],
+      });
+      server.latest.serverEmit("dm:presence", {
+        guestIds: [ida.guestId],
+        members: [],
+      });
+    });
+    menu = await openMenu();
+    await user.click(menu.getByRole("menuitem", { name: "Unblock Ida" }));
+    await waitFor(() =>
+      expect(server.latest.emittedEvents("dm:unblock")).toEqual([
+        { guestId: ida.guestId },
+      ]),
+    );
+    menu = await openMenu();
+    await user.click(menu.getByRole("menuitem", { name: "Message Ida" }));
+    expect(
+      await screen.findByRole("textbox", { name: "Your first message" }),
+    ).toBeInTheDocument();
+  });
+
   it("can open an offline simulated member captured only by a mention", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer({ others: [] });
