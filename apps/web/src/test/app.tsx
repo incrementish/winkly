@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Editor } from "@tiptap/core";
 import type { ComponentProps } from "react";
@@ -10,6 +10,19 @@ import { PICTURE_PATTERN } from "../chat/picture";
 import { FakeSocket, makeFakeServer } from "./fakeSocket";
 
 const createLobbySocket = () => new FakeSocket("Lobby");
+
+export async function openMessageMenu(
+  user: ReturnType<typeof userEvent.setup>,
+  text: string,
+) {
+  const message = within(screen.getByRole("log"))
+    .getByText(text)
+    .closest<HTMLElement>("[data-message]")!;
+  await user.click(
+    within(message).getByRole("button", { name: /^Actions for / }),
+  );
+  return within(await screen.findByRole("menu"));
+}
 
 // What a guest who joined through the dialog connects with: a picture was chosen for them, at random.
 export const anyPicture = expect.stringMatching(PICTURE_PATTERN);

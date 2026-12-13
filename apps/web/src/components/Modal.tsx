@@ -81,6 +81,7 @@ export function PanelHeader({
         {actions}
         <Button
           variant="icon"
+          data-autofocus
           onClick={onClose}
           aria-label={t("room.closePanel")}
         >

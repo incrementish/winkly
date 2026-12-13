@@ -71,6 +71,8 @@ import { MentionsProvider, type MentionsValue } from "./Mentions";
 import { ReportDialog } from "./ReportDialog";
 import { MessageEffectsContext } from "./messageEffects";
 import { RoomPanel } from "./RoomPanel";
+import { sidebarPeople } from "./sidebarPeople";
+import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
 import { ReloadPopover } from "./ReloadMenu";
 import {
   IdentityActionsProvider,
@@ -578,6 +580,53 @@ export function ChatRoom({
     const credential = `guest:${session.guestId}.${session.resumeSecret}`;
     return (command, signal) => memberAction(credential, command, signal);
   }, [session.guestId, session.resumeSecret, session.role]);
+  const [personReportRevision, setPersonReportRevision] = useState(0);
+  const hasRealReportTarget = hasStaffReportTarget(
+    [...members, ...messages, ...direct.threads, ...direct.blockedPeople],
+    session.guestId,
+    memberFeatures?.simulation?.isMember,
+  );
+  const peopleLists = useSidebarPeople(
+    memberFeatures?.request,
+    memberFeatures?.simulationFavoritesOnly ?? false,
+    memberFeatures?.revision ?? 0,
+    memberFeatures?.chatsRevision ?? 0,
+    memberFeatures?.favoritesRevision ?? 0,
+    !memberFeatures?.simulation || hasRealReportTarget
+      ? staffReportRequest
+      : undefined,
+    personReportRevision,
+  );
+  const personReports = [
+    ...peopleLists.reports.values,
+    ...peopleLists.staffReports.values,
+  ];
+  const peopleState = new Map(
+    sidebarPeople({
+      members,
+      threads: direct.threads,
+      chats: peopleLists.chats.values,
+      favorites: peopleLists.favorites.values,
+      blocked: peopleLists.blocked.values,
+      reports: personReports,
+      simulationPerson: memberFeatures?.simulation?.personFor,
+    }).map((person) => [person.person.guestId, person]),
+  );
+  const reportedIds = new Set(
+    personReports.map(
+      (report) =>
+        memberFeatures?.simulation?.personFor(report.target)?.guestId ??
+        report.target,
+    ),
+  );
+  const statusFor = (guestId: string) => ({
+    favorite: peopleState.get(guestId)?.favorite ?? false,
+    blocked:
+      direct.blockedIds.includes(guestId) ||
+      (peopleState.get(guestId)?.blocked ?? false) ||
+      reportedIds.has(guestId),
+    reported: reportedIds.has(guestId),
+  });
 
   function peoplePanel(close?: () => void) {
     return (
@@ -598,6 +647,8 @@ export function ChatRoom({
         onSetMuted={direct.setMuted}
         onRemoveChat={direct.hideChat}
         staffReportRequest={staffReportRequest}
+        peopleLists={peopleLists}
+        onReportsChanged={() => setPersonReportRevision((value) => value + 1)}
         onReportPerson={
           session.resumeSecret
             ? async (command) => {
@@ -627,6 +678,7 @@ export function ChatRoom({
         onActionError: (error, name) =>
           setMessageActionFailure(error ? { error, name } : null),
         blockedIds: direct.blockedIds,
+        blockedByIds: direct.blockedByIds,
         threads: direct.threads,
       }}
     >
@@ -840,9 +892,7 @@ export function ChatRoom({
                         role={first.partner.role}
                         avatar={first.partner.avatar}
                         picture={first.partner.picture}
-                        blocked={direct.blockedIds.includes(
-                          first.partner.guestId,
-                        )}
+                        {...statusFor(first.partner.guestId)}
                         gone={hasLeft(first.partner.guestId)}
                         direct={{
                           label: t(mine ? "dm.to" : "dm.from", {
@@ -926,7 +976,7 @@ export function ChatRoom({
                       moderatorStyle={first.message.moderatorStyle}
                       avatar={author.avatar}
                       picture={author.picture}
-                      blocked={direct.blockedIds.includes(author.guestId)}
+                      {...statusFor(author.guestId)}
                       gone={!mine && hasLeft(author.guestId)}
                       messages={entries.map(({ message }) => ({
                         id: message.id,

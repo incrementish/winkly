@@ -100,6 +100,13 @@ beforeEach(async () => {
     .mockImplementation(async (_token: string, command: MemberCommand) => {
       if (command.action === "unread")
         return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "person-reports")
+        return {
+          kind: "person-reports",
+          reports: [],
+          nextPage: false,
+          now: Date.now(),
+        };
       if (command.action === "profile")
         return {
           kind: "profile",
@@ -1239,6 +1246,13 @@ describe("member overlays", () => {
     api.mockImplementation(async (_token: string, command: MemberCommand) => {
       if (command.action === "unread")
         return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "person-reports")
+        return {
+          kind: "person-reports",
+          reports: [],
+          nextPage: false,
+          now: Date.now(),
+        };
       if (command.action === "profile")
         return {
           kind: "profile",
@@ -1441,6 +1455,13 @@ describe("member overlays", () => {
     api.mockImplementation(async (_token: string, command: MemberCommand) => {
       if (command.action === "unread")
         return { kind: "unread", count: 0, now: Date.now() };
+      if (command.action === "person-reports")
+        return {
+          kind: "person-reports",
+          reports: [],
+          nextPage: false,
+          now: Date.now(),
+        };
       if (command.action === "profile")
         return {
           kind: "profile",

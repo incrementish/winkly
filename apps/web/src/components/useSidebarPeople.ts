@@ -5,6 +5,23 @@ import type {
   MemberReply,
 } from "../../../../shared/memberProtocol.mjs";
 import type { MemberRequest } from "../memberApi";
+import type { Member } from "../chat/useChat";
+
+export function hasStaffReportTarget(
+  people: Pick<Member, "guestId" | "role">[],
+  selfGuestId: string,
+  isSimulated?: (guestId: string) => boolean,
+) {
+  return people.some(
+    (person) =>
+      person.guestId !== selfGuestId &&
+      person.role !== "moderator" &&
+      /^(m-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(
+        person.guestId,
+      ) &&
+      !isSimulated?.(person.guestId),
+  );
+}
 
 type Chat = Extract<MemberReply, { kind: "private-chats" }>["chats"][number];
 type PersonReport = Extract<
@@ -19,7 +36,7 @@ type Lists = {
 };
 type Kind = keyof Lists;
 
-function usePagedList<K extends Kind>(
+export function usePagedList<K extends Kind>(
   request: MemberRequest | undefined,
   kind: K,
   revision: string,

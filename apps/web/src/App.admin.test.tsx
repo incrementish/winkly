@@ -10,7 +10,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 
 import { saveModerator, saveSession } from "./session";
-import { ROOMS, setup, stubRooms, message, fillBox } from "./test/app";
+import {
+  ROOMS,
+  setup,
+  stubRooms,
+  message,
+  fillBox,
+  openMessageMenu,
+} from "./test/app";
 import { FakeSocket, makeFakeServer } from "./test/fakeSocket";
 
 beforeEach(() => {
@@ -434,6 +441,135 @@ describe("reloading in a room", () => {
 });
 
 describe("the admin's tools", () => {
+  it("keeps favorite, block, and person-report indicators synchronized between the sidebar and retained room messages", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer({ others: [] });
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [
+        message({
+          roomSlug: "admin-lab",
+          guestId: "fake-offline-ida",
+          nickname: "Ida",
+          role: "member",
+          text: "Hello from Ida",
+        }),
+      ],
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    const log = within(await screen.findByRole("log", { name: "Test lab" }));
+    const messageRow = () =>
+      within(log.getByText("Hello from Ida").closest("li")!);
+    const chooseMessageAction = async (name: string) =>
+      user.click(
+        (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+          name,
+        }),
+      );
+    await chooseMessageAction("View profile");
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    expect(within(profile).getByText("Ida")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(profile.contains(document.activeElement)).toBe(true),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await chooseMessageAction("Add to favorites");
+    expect(await messageRow().findByTitle("Favorite")).toBeInTheDocument();
+    expect(
+      (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+        name: "Remove from favorites",
+      }),
+    ).toBeEnabled();
+    await user.keyboard("{Escape}");
+    const sidebarRow = () =>
+      within(
+        screen.getByRole("button", { name: "Message Ida" }).closest("li")!,
+      );
+    expect(
+      (await sidebarRow().findByTitle("Favorite")).querySelector("svg"),
+    ).toHaveClass("text-yellow-400");
+    expect(
+      messageRow().getByTitle("Favorite").querySelector("svg"),
+    ).toHaveClass("text-yellow-400");
+    await chooseMessageAction("Block");
+    expect(await messageRow().findByText("Blocked")).toBeVisible();
+    expect(await sidebarRow().findByTitle("Blocked")).toBeVisible();
+    let menu = await openMessageMenu(user, "Hello from Ida");
+    expect(
+      menu.queryByRole("menuitem", { name: "Add to favorites" }),
+    ).toBeNull();
+    expect(
+      menu.getByRole("menuitem", { name: "Remove from favorites" }),
+    ).toBeEnabled();
+    await user.keyboard("{Escape}");
+    await user.click(
+      sidebarRow().getByRole("button", { name: "Actions for Ida" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Report person" }),
+    );
+    const report = await screen.findByRole("dialog", { name: "Report person" });
+    await user.click(
+      within(report).getByRole("button", { name: "Report and block" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      await messageRow().findByTitle("You reported this person"),
+    ).toBeVisible();
+    expect(
+      await sidebarRow().findByTitle("You reported this person"),
+    ).toBeVisible();
+    expect(messageRow().getByTitle("Favorite")).toBeVisible();
+    menu = await openMessageMenu(user, "Hello from Ida");
+    expect(
+      menu.getByRole("menuitem", { name: "Remove from favorites" }),
+    ).toBeEnabled();
+    expect(menu.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.click(
+      sidebarRow().getByRole("button", { name: "Actions for Ida" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "You reported this person" }),
+    );
+    const details = await screen.findByRole("dialog", {
+      name: "Your reports about Ida",
+    });
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw report" }),
+    );
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw and unblock" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => {
+      expect(messageRow().queryByTitle("You reported this person")).toBeNull();
+      expect(messageRow().queryByText("Blocked")).toBeNull();
+      expect(sidebarRow().queryByTitle("You reported this person")).toBeNull();
+      expect(sidebarRow().queryByTitle("Blocked")).toBeNull();
+    });
+    expect(messageRow().getByTitle("Favorite")).toBeVisible();
+    await chooseMessageAction("Remove from favorites");
+    await waitFor(() =>
+      expect(messageRow().queryByTitle("Favorite")).toBeNull(),
+    );
+    await chooseMessageAction("Block");
+    menu = await openMessageMenu(user, "Hello from Ida");
+    expect(
+      menu.queryByRole("menuitem", { name: "Add to favorites" }),
+    ).toBeNull();
+    await user.click(menu.getByRole("menuitem", { name: "Unblock" }));
+    expect(
+      (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+        name: "Add to favorites",
+      }),
+    ).toBeEnabled();
+  });
+
   it.each([true, false])(
     "opens and blocks an offline simulated member from a message (simulation enabled: %s)",
     async (enabled) => {
@@ -461,24 +597,20 @@ describe("the admin's tools", () => {
         );
         await user.click(screen.getByRole("button", { name: "Admin tools" }));
       }
-      const openMenu = async () => {
-        await user.click(
-          within(screen.getByRole("log")).getByRole("button", {
-            name: "Actions for Ida",
-          }),
-        );
-        return within(await screen.findByRole("menu"));
-      };
-      let menu = await openMenu();
-      expect(menu.getAllByRole("menuitem")).toHaveLength(2);
-      expect(menu.getByRole("menuitem", { name: "Message Ida" })).toBeEnabled();
-      await user.click(menu.getByRole("menuitem", { name: "Block Ida" }));
-      menu = await openMenu();
-      expect(menu.getByRole("menuitem", { name: "Unblock Ida" })).toBeEnabled();
+      await user.click(
+        (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+          name: "Block",
+        }),
+      );
+      const menu = await openMessageMenu(user, "Hello from Ida");
+      expect(menu.getByRole("menuitem", { name: "Unblock" })).toBeEnabled();
       expect(server.latest.emittedEvents("dm:block")).toHaveLength(0);
-      await user.click(menu.getByRole("menuitem", { name: "Unblock Ida" }));
-      menu = await openMenu();
-      await user.click(menu.getByRole("menuitem", { name: "Message Ida" }));
+      await user.click(menu.getByRole("menuitem", { name: "Unblock" }));
+      await user.click(
+        (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+          name: "Private chat",
+        }),
+      );
       expect(
         await screen.findByRole("textbox", { name: "Your first message" }),
       ).toBeInTheDocument();
@@ -510,16 +642,11 @@ describe("the admin's tools", () => {
       screen.getByRole("checkbox", { name: "Simulate member profiles" }),
     );
     await user.click(screen.getByRole("button", { name: "Admin tools" }));
-    const openMenu = async () => {
-      await user.click(
-        within(screen.getByRole("log")).getByRole("button", {
-          name: "Actions for Ida",
-        }),
-      );
-      return within(await screen.findByRole("menu"));
-    };
-    let menu = await openMenu();
-    await user.click(menu.getByRole("menuitem", { name: "Block Ida" }));
+    await user.click(
+      (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+        name: "Block",
+      }),
+    );
     await waitFor(() =>
       expect(server.latest.emittedEvents("dm:block")).toEqual([
         { guestId: ida.guestId },
@@ -541,15 +668,21 @@ describe("the admin's tools", () => {
         members: [],
       });
     });
-    menu = await openMenu();
-    await user.click(menu.getByRole("menuitem", { name: "Unblock Ida" }));
+    await user.click(
+      (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+        name: "Unblock",
+      }),
+    );
     await waitFor(() =>
       expect(server.latest.emittedEvents("dm:unblock")).toEqual([
         { guestId: ida.guestId },
       ]),
     );
-    menu = await openMenu();
-    await user.click(menu.getByRole("menuitem", { name: "Message Ida" }));
+    await user.click(
+      (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
+        name: "Private chat",
+      }),
+    );
     expect(
       await screen.findByRole("textbox", { name: "Your first message" }),
     ).toBeInTheDocument();

@@ -75,6 +75,7 @@ export function ReportDialog({
               <Radio
                 key={option}
                 value={option}
+                data-autofocus={reason === option || undefined}
                 className="group flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors hover:bg-neutral-700 data-focus:outline-2 data-focus:outline-indigo-400 data-disabled:cursor-not-allowed data-disabled:opacity-50"
               >
                 <span

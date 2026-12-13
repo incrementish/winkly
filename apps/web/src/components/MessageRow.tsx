@@ -8,7 +8,7 @@ import type { Reaction } from "../chat/reactions";
 import type { Member, Role } from "../chat/useChat";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
 import { AvatarIcon, GenderMark } from "./Avatar";
-import { BlockedTag } from "./DirectLists";
+import { PersonStatusTags } from "./DirectLists";
 import { GifImage } from "./GifImage";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import { MessageEntry, type ReactionOptions } from "./MessageEntry";
@@ -47,6 +47,8 @@ function MessageGroupView({
   picture,
   messages,
   blocked = false,
+  favorite = false,
+  reported = false,
   gone = false,
   direct,
   onSeen,
@@ -69,6 +71,8 @@ function MessageGroupView({
   picture?: string;
   messages: GroupMessage[];
   blocked?: boolean;
+  favorite?: boolean;
+  reported?: boolean;
   // They have left the room; their messages stay, with a dimmed avatar.
   gone?: boolean;
   // A private message among the room's: says who it is to or from, in place of the name.
@@ -80,8 +84,7 @@ function MessageGroupView({
   nav?: { stopId: string | null };
   // Lets the guest react to the messages.
   reactions?: ReactionOptions;
-  // What can be done with the person, from the "…" button of a message's hover bar.
-  // Reports one of the messages, from the same menu. Absent where they cannot be reported.
+  // Reports one of the messages from its hover bar. Absent where they cannot be reported.
   onReport?: (message: GroupMessage) => void;
   virtualIndex?: number;
   virtualCount?: number;
@@ -109,10 +112,7 @@ function MessageGroupView({
   const moderator = hasModeratorStyle({ role, moderatorStyle });
   const appearance = messagePresentation({ mine, moderator, direct: !!direct });
   const last = messages[messages.length - 1];
-  const personActions =
-    person && !mine && identityActions ? (
-      <MessagePersonActions person={person} present={!gone} />
-    ) : undefined;
+  const hasPersonActions = Boolean(person && !mine && identityActions);
   // What the name and the avatar do when clicked: choosing the person (not for somebody who cannot be written to now)
   // and, always, having seen what they wrote. Only the first looks like something that can be clicked.
 
@@ -264,7 +264,11 @@ function MessageGroupView({
           {(!mine || direct) && (
             <GenderMark avatar={avatar} picture={picture} />
           )}
-          {blocked && <BlockedTag />}
+          <PersonStatusTags
+            favorite={favorite}
+            blocked={blocked}
+            reported={reported}
+          />
           {!direct && moderator && (
             <span className="rounded bg-green-500/20 px-1.5 py-0.5 font-semibold uppercase text-green-300">
               {t("room.moderatorBadge")}
@@ -299,7 +303,18 @@ function MessageGroupView({
               reactions={reactable ? reactions : undefined}
               reacted={message.reactions ?? []}
               onReport={onReport && !mine ? () => onReport(message) : undefined}
-              actions={personActions}
+              actions={
+                hasPersonActions && person ? (
+                  <MessagePersonActions
+                    person={person}
+                    present={!gone}
+                    favorite={favorite}
+                    unavailable={blocked || reported}
+                    reported={reported}
+                    onReport={onReport ? () => onReport(message) : undefined}
+                  />
+                ) : undefined
+              }
             >
               <div className="relative">
                 {!mine && index === messages.length - 1 && (

@@ -93,7 +93,7 @@ describe("messages by the same person", () => {
       "gap-1",
     );
     expect(
-      within(row).getAllByRole("button", { name: "Report message" }),
+      within(row).getAllByRole("button", { name: "Actions for Bob" }),
     ).toHaveLength(3);
   });
 
@@ -121,7 +121,7 @@ describe("messages by the same person", () => {
       const avatar = within(row).getByRole("button", { name: "Profile: Bob" });
       const name = within(row).getByRole("button", { name: "Bob" });
       const text = within(row).getByText("first");
-      const tool = within(row).getByRole("button", { name: "Report message" });
+      const tool = within(row).getByRole("button", { name: "Actions for Bob" });
       fireEvent.pointerOver(name, { pointerType: "mouse" });
       fireEvent.pointerOut(name, {
         pointerType: "mouse",

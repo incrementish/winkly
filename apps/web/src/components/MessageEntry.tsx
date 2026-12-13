@@ -135,7 +135,6 @@ export function MessageEntry({
 }) {
   const { t } = useTranslation();
   const addRef = useRef<HTMLButtonElement>(null);
-  const reportRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const followReaction = useReactionFollow(
     wrapperRef,
@@ -282,7 +281,7 @@ export function MessageEntry({
     ) {
       event.preventDefault();
       setBarHeld(true);
-      reportRef.current?.click();
+      onReport();
     } else {
       toggleGifOnP(event);
     }
@@ -371,9 +370,12 @@ export function MessageEntry({
         <div
           data-bar
           data-held={barHeld || undefined}
-          className={`absolute inset-x-0 bottom-full z-20 hidden ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
+          className={`pointer-events-none absolute inset-x-0 bottom-full z-20 hidden ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
         >
-          <div ref={pillRef} className="min-w-0 max-w-full shrink-0 pb-1">
+          <div
+            ref={pillRef}
+            className="pointer-events-auto min-w-0 max-w-full shrink-0 pb-1"
+          >
             <div className="grid min-w-0 max-w-full grid-cols-1 rounded-xl border border-neutral-700 bg-neutral-900 shadow-lg">
               {info && (
                 <span
@@ -414,16 +416,15 @@ export function MessageEntry({
                       />
                     </>
                   )}
-                  {actions}
-                  {(canReact || actions) && onReport && (
+                  {canReact && (actions || onReport) && (
                     <span
                       aria-hidden
                       className="mx-1 h-5 w-px shrink-0 bg-neutral-700"
                     />
                   )}
-                  {onReport && (
+                  {actions}
+                  {onReport && !actions && (
                     <button
-                      ref={reportRef}
                       type="button"
                       tabIndex={-1}
                       title={t("person.report")}
@@ -439,7 +440,7 @@ export function MessageEntry({
                     >
                       <TriangleAlert
                         aria-hidden="true"
-                        className="size-[18px] fill-red-500 stroke-white stroke-[2.5] [&>path:first-child]:stroke-none"
+                        className="size-[18px]"
                       />
                     </button>
                   )}

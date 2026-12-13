@@ -1,5 +1,11 @@
-import { Check, Copy } from "lucide-react";
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { Check, Copy, Flag, MessageSquare, UserRound } from "lucide-react";
+import {
+  createContext,
+  useContext,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import { createIdentityDirectory, type PublicPerson } from "../identity";
@@ -12,6 +18,7 @@ import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { ThreadActions } from "./ThreadActions";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
+import { BlockPersonAction, FavoritePersonAction } from "./PersonActions";
 
 const IdentityContext = createContext(createIdentityDirectory([]));
 export const IdentityProvider = IdentityContext.Provider;
@@ -23,6 +30,7 @@ type IdentityActionHandlers = {
   onSetMuted: (guestId: string, muted: boolean) => void;
   onActionError: (error: string | null, name: string) => void;
   blockedIds: string[];
+  blockedByIds?: string[];
   threads: DirectThread[];
 };
 const IdentityActions = createContext<IdentityActionHandlers | null>(null);
@@ -32,21 +40,29 @@ export const useIdentityActions = () => useContext(IdentityActions);
 export function MessagePersonActions({
   person,
   present,
+  favorite = false,
+  unavailable = false,
+  reported = false,
+  onReport,
 }: {
   person: Partner;
   present: boolean;
+  favorite?: boolean;
+  unavailable?: boolean;
+  reported?: boolean;
+  onReport?: () => void;
 }) {
   const { t } = useTranslation();
   const names = useIdentityNames();
   const actions = useIdentityActions();
   const features = useMemberFeatures();
+  const { openProfile, dialog } = useIdentityProfile({ ...person, present });
+  const [busy, setBusy] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
 
   if (!actions || actions.selfGuestId === person.guestId) return null;
 
   const name = names.label(person);
-  const thread = actions.threads.find(
-    (candidate) => candidate.guestId === person.guestId,
-  );
   const simulation = features?.simulation;
   const target = simulation?.targetFor(person.guestId);
   const simulated = Boolean(
@@ -60,9 +76,38 @@ export function MessagePersonActions({
     : false;
   const directBlocked = actions.blockedIds.includes(person.guestId);
   const blocked = directBlocked || simulatedBlocked;
-  const setBlocked = async () => {
+  const thread = actions.threads.find(
+    (value) => value.guestId === person.guestId,
+  );
+  const blockedBy =
+    actions.blockedByIds?.includes(person.guestId) ||
+    actions.threads.some(
+      (thread) => thread.guestId === person.guestId && thread.blockedBy,
+    ) ||
+    (simulated &&
+      simulation?.people.some(
+        (peer) => peer.id === target && peer.contact === "unavailable",
+      ));
+  const favoritable =
+    person.role === "member" &&
+    features &&
+    (features.canOpenProfile(person.guestId) || simulated);
+  const run = async (action: () => Promise<void>) => {
     actions.onActionError(null, name);
+    setBusy(true);
     try {
+      await action();
+    } catch (error) {
+      actions.onActionError(
+        error instanceof Error ? error.message : "unavailable",
+        name,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const setBlocked = () =>
+    run(async () => {
       if (simulated && features && target) {
         if (directBlocked) {
           const result = await actions.onSetBlocked(person.guestId, false);
@@ -79,38 +124,67 @@ export function MessagePersonActions({
         const result = await actions.onSetBlocked(person.guestId, !blocked);
         if (!result.ok) throw new Error(result.error);
       }
-    } catch (error) {
-      actions.onActionError(
-        error instanceof Error ? error.message : "unavailable",
-        name,
-      );
-    }
+    });
+
+  const openDialog = (open: () => void) => {
+    menuButton.current?.focus({ preventScroll: true });
+    open();
   };
 
   return (
-    <ActionMenu
-      label={t("person.actions", { name })}
-      title={t("person.actions", { name })}
-      tabIndex={-1}
-      triggerClassName="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
-    >
-      <ActionMenuItem
-        disabled={!present && !thread && !simulated}
-        onClick={() => actions.onMessage(person)}
-        className="wrap-anywhere"
+    <>
+      <ActionMenu
+        label={t("person.actions", { name })}
+        title={t("person.actions", { name })}
+        tabIndex={-1}
+        buttonRef={menuButton}
+        triggerClassName="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
       >
-        {t("person.message", { name })}
-      </ActionMenuItem>
-      {person.role !== "moderator" && (
+        <ActionMenuItem onClick={() => openDialog(openProfile)}>
+          <UserRound aria-hidden="true" className="size-4" />
+          {t("person.viewProfile")}
+        </ActionMenuItem>
         <ActionMenuItem
-          aria-label={t(blocked ? "dm.unblock" : "dm.block", { name })}
-          onClick={() => void setBlocked()}
+          disabled={!present && !thread && !simulated}
+          onClick={() => actions.onMessage(person)}
           className="wrap-anywhere"
         >
-          {t(blocked ? "dm.unblockAction" : "dm.blockAction")}
+          <MessageSquare aria-hidden="true" className="size-4" />
+          {t("dm.openChat")}
         </ActionMenuItem>
-      )}
-    </ActionMenu>
+        {favoritable && (
+          <FavoritePersonAction
+            favorite={favorite}
+            unavailable={unavailable || blocked || !!blockedBy}
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                const result = await features.request({
+                  action: favorite ? "unfavorite" : "favorite",
+                  target: simulated && target ? target : person.guestId,
+                });
+                if (result.kind !== "ok") throw new Error("unavailable");
+                features.refreshFavorites();
+              })
+            }
+          />
+        )}
+        {person.role !== "moderator" && !reported && (
+          <BlockPersonAction
+            blocked={blocked}
+            onClick={() => void setBlocked()}
+            disabled={busy}
+          />
+        )}
+        {onReport && (
+          <ActionMenuItem onClick={() => openDialog(onReport)}>
+            <Flag aria-hidden="true" className="size-4" />
+            {t("person.report")}
+          </ActionMenuItem>
+        )}
+      </ActionMenu>
+      {dialog}
+    </>
   );
 }
 

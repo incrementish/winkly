@@ -2,7 +2,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App } from "./test/app";
+import { App, openMessageMenu } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
 const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
@@ -53,9 +53,9 @@ async function openReport(
   text: string,
 ) {
   await user.click(
-    within(
-      screen.getByText(text).closest("[data-message]") as HTMLElement,
-    ).getByRole("button", { name: "Report message" }),
+    (await openMessageMenu(user, text)).getByRole("menuitem", {
+      name: "Report message",
+    }),
   );
   return screen.findByRole("dialog", { name: "Report this message" });
 }
@@ -64,11 +64,16 @@ const HIDDEN = "Message hidden after being reported";
 
 describe("reporting a message", () => {
   it("is offered on other people's messages, not on the guest's own", async () => {
-    await enter([message("m1", BOB, "from bob"), message("m2", ME, "from me")]);
+    const { user } = await enter([
+      message("m1", BOB, "from bob"),
+      message("m2", ME, "from me"),
+    ]);
 
     expect(
-      row("from bob").getByRole("button", { name: "Report message" }),
-    ).toHaveAttribute("title", "Report message");
+      (await openMessageMenu(user, "from bob")).getByRole("menuitem", {
+        name: "Report message",
+      }),
+    ).toBeInTheDocument();
     expect(
       within(
         screen.getByText("from me").closest("li") as HTMLElement,
@@ -77,32 +82,42 @@ describe("reporting a message", () => {
   });
 
   it("is not offered on a moderator's message", async () => {
-    await enter([message("m1", BOB, "from the mod", { role: "moderator" })]);
+    const { user } = await enter([
+      message("m1", BOB, "from the mod", { role: "moderator" }),
+    ]);
     expect(
-      row("from the mod").queryByRole("button", { name: "Report message" }),
+      (await openMessageMenu(user, "from the mod")).queryByRole("menuitem", {
+        name: "Report message",
+      }),
     ).toBeNull();
   });
 
-  it("opens the report dialog directly and restores keyboard focus", async () => {
+  it("opens the report dialog from the menu and restores keyboard focus", async () => {
     const { user } = await enter([message("m1", BOB, "from bob")]);
     const stop = screen
       .getByText("from bob")
       .closest<HTMLElement>("[data-nav-id]")!;
-    const report = row("from bob").getByRole("button", {
-      name: "Report message",
+    const options = row("from bob").getByRole("button", {
+      name: "Actions for Bob",
     });
     stop.focus();
     await user.keyboard(
-      "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}",
+      "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}",
     );
-    expect(report).toHaveFocus();
+    expect(options).toHaveFocus();
     await user.keyboard("{Enter}");
-    expect(
-      await screen.findByRole("dialog", { name: "Report this message" }),
-    ).toBeVisible();
+    await screen.findByRole("menu");
+    await user.keyboard("{End}{Enter}");
+    const report = await screen.findByRole("dialog", {
+      name: "Report this message",
+    });
+    expect(report).toBeVisible();
+    await waitFor(() =>
+      expect(report.contains(document.activeElement)).toBe(true),
+    );
     expect(screen.queryByRole("menu")).toBeNull();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(report).toHaveFocus());
+    await waitFor(() => expect(options).toHaveFocus());
   });
 
   it("opens the report dialog with the context-menu key", async () => {
@@ -117,13 +132,7 @@ describe("reporting a message", () => {
     ).toBeVisible();
     expect(screen.queryByRole("menu")).toBeNull();
     await user.keyboard("{Escape}");
-    await waitFor(() =>
-      expect(
-        row("from bob").getByRole("button", {
-          name: "Report message",
-        }),
-      ).toHaveFocus(),
-    );
+    await waitFor(() => expect(stop).toHaveFocus());
   });
 
   it("asks why, and sends optional details with the message reference, never client-supplied evidence", async () => {

@@ -7,6 +7,211 @@ import { MemberFeaturesProvider } from "./MemberFeatures";
 import { RoomPanel } from "./RoomPanel";
 
 describe("unified people sidebar", () => {
+  it("marks favorites with a yellow star in every people filter", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    const ada = {
+      guestId: "fake-ada",
+      nickname: "Ada",
+      role: "member" as const,
+    };
+    simulation.setPeople([ada]);
+    await simulation.request({
+      action: "favorite",
+      target: simulation.targetFor(ada.guestId)!,
+    });
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <RoomPanel
+          members={[ada]}
+          selfGuestId="admin"
+          threads={[]}
+          onOpen={() => {}}
+          onSetMuted={() => {}}
+          blockedIds={[]}
+          blockedByIds={[]}
+          onSetBlocked={() => {}}
+          onOpenFavorite={() => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    for (const name of ["All", "In room", "Favorites"]) {
+      await user.click(screen.getByRole("button", { name }));
+      const row = (
+        await screen.findByRole("button", { name: "Message Ada" })
+      ).closest("li")!;
+      const star = await within(row).findByTitle("Favorite");
+      expect(star.querySelector("svg")).toHaveClass(
+        "text-yellow-400",
+        "fill-yellow-400",
+      );
+      expect(within(star).getByText("Favorite")).toHaveClass("sr-only");
+    }
+  });
+
+  it.each([false, true])(
+    "keeps blocked-person favorite actions consistent with the profile (favorite: %s)",
+    async (favorite) => {
+      const simulation = createMemberSimulation(
+        { guestId: "admin", nickname: "Admin" },
+        "Demo",
+      );
+      const ada = {
+        guestId: "fake-ada",
+        nickname: "Ada",
+        role: "member" as const,
+      };
+      simulation.setPeople([ada]);
+      const target = simulation.targetFor(ada.guestId)!;
+      if (favorite) await simulation.request({ action: "favorite", target });
+      await simulation.request({ action: "block", target });
+      render(
+        <MemberFeaturesProvider token={null} simulation={simulation}>
+          <RoomPanel
+            members={[ada]}
+            selfGuestId="admin"
+            threads={[]}
+            onOpen={() => {}}
+            onSetMuted={() => {}}
+            blockedIds={[]}
+            blockedByIds={[]}
+            onSetBlocked={() => {}}
+            onOpenFavorite={() => {}}
+          />
+        </MemberFeaturesProvider>,
+      );
+      const user = userEvent.setup();
+      await user.click(
+        await screen.findByRole("button", { name: "Actions for Ada" }),
+      );
+      expect(
+        screen.queryByRole("menuitem", { name: "Add to favorites" }),
+      ).toBeNull();
+      if (favorite)
+        expect(
+          screen.getByRole("menuitem", { name: "Remove from favorites" }),
+        ).toBeVisible();
+      expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
+      await user.click(screen.getByRole("menuitem", { name: "View profile" }));
+      const profile = await screen.findByRole("dialog", {
+        name: "Simulation: Member profile",
+      });
+      await user.click(
+        await within(profile).findByRole("button", { name: "Actions for Ada" }),
+      );
+      expect(
+        screen.queryByRole("menuitem", { name: "Add to favorites" }),
+      ).toBeNull();
+      if (favorite)
+        expect(
+          screen.getByRole("menuitem", { name: "Remove from favorites" }),
+        ).toBeVisible();
+      expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
+      expect(
+        await screen.findByRole("menuitem", { name: "Report person" }),
+      ).toBeVisible();
+      if (favorite) {
+        await user.click(
+          screen.getByRole("menuitem", { name: "Remove from favorites" }),
+        );
+        await waitFor(() => expect(simulation.people[0].favorite).toBe(false));
+        await user.click(
+          within(profile).getByRole("button", { name: "Actions for Ada" }),
+        );
+        expect(
+          screen.queryByRole("menuitem", { name: "Add to favorites" }),
+        ).toBeNull();
+      }
+    },
+  );
+
+  it("reports a person from their profile and offers the same report withdrawal as the sidebar", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    const ada = {
+      guestId: "fake-ada",
+      nickname: "Ada",
+      role: "member" as const,
+    };
+    simulation.setPeople([ada]);
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <RoomPanel
+          members={[ada]}
+          selfGuestId="admin"
+          threads={[]}
+          onOpen={() => {}}
+          onSetMuted={() => {}}
+          blockedIds={[]}
+          blockedByIds={[]}
+          onSetBlocked={() => {}}
+          onOpenFavorite={() => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole("button", { name: "Actions for Ada" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "View profile" }));
+    const profile = await screen.findByRole("dialog", {
+      name: "Simulation: Member profile",
+    });
+    await user.click(
+      await within(profile).findByRole("button", { name: "Actions for Ada" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Report person" }),
+    );
+    const report = await screen.findByRole("dialog", { name: "Report person" });
+    const request = simulation.request;
+    const fail = vi
+      .spyOn(simulation, "request")
+      .mockImplementation(async (command, signal) => {
+        if (command.action === "report-person") throw new Error("unavailable");
+        return request(command, signal);
+      });
+    await user.click(
+      within(report).getByRole("button", { name: "Report and block" }),
+    );
+    expect(await within(report).findByRole("alert")).toBeVisible();
+    expect(simulation.people[0].blocked).toBe(false);
+    fail.mockRestore();
+    await user.click(
+      within(report).getByRole("button", { name: "Report and block" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Report person" }),
+      ).toBeNull(),
+    );
+    await user.click(
+      within(profile).getByRole("button", { name: "Actions for Ada" }),
+    );
+    expect(
+      screen.queryByRole("menuitem", { name: "Add to favorites" }),
+    ).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
+    await user.click(
+      await screen.findByRole("menuitem", { name: "You reported this person" }),
+    );
+    const details = await screen.findByRole("dialog", {
+      name: "Your reports about Ada",
+    });
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw report" }),
+    );
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw and unblock" }),
+    );
+    await waitFor(() => expect(simulation.people[0].blocked).toBe(false));
+  });
+
   it("shows staff their own reports even after their former expiry", async () => {
     const now = Date.now();
     const target = "11111111-1111-1111-1111-111111111111";
@@ -154,6 +359,7 @@ describe("unified people sidebar", () => {
     );
     expect(screen.getByText("Details")).toBeVisible();
     expect(screen.getByTitle("Blocked")).toBeVisible();
+    expect(screen.getByTitle("You reported this person")).toBeVisible();
   });
 
   it("groups people once, with blocked people taking priority over favorites", async () => {

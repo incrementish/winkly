@@ -1,6 +1,6 @@
 import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
 import { Ellipsis } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
@@ -9,6 +9,7 @@ export function ActionMenu({
   label,
   title,
   tabIndex,
+  buttonRef,
   triggerClassName = "grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-800 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-800",
   width,
   children,
@@ -16,11 +17,12 @@ export function ActionMenu({
   label: string;
   title?: string;
   tabIndex?: number;
+  buttonRef?: Ref<HTMLButtonElement>;
   triggerClassName?: string;
   width?: number;
   children: ReactNode;
 }) {
-  const [button, setButton] = useSharedRef<HTMLButtonElement>();
+  const [button, setButton] = useSharedRef<HTMLButtonElement>(buttonRef);
   return (
     <Menu>
       <MenuButton

@@ -66,12 +66,12 @@ describe("reacting to a private message", () => {
     ]);
   });
 
-  it("keeps the options for the person next to it", async () => {
+  it("keeps the person menu next to it", async () => {
     const { server } = await enter();
     receive(server, dm({ text: "hi Alice" }));
 
     expect(
-      row("hi Alice").getByRole("button", { name: /^Actions for Bob/ }),
+      row("hi Alice").getByRole("button", { name: "Actions for Bob" }),
     ).toBeInTheDocument();
   });
 

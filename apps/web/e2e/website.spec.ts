@@ -1,5 +1,146 @@
 import { expect, test } from "@playwright/test";
 
+test("sidebar and room messages show yellow favorite stars and distinct block/report indicators", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    const paths = [
+      "/node_modules/.vite/deps/react.js",
+      "/node_modules/.vite/deps/react-dom_client.js",
+      "/src/components/DirectLists.tsx",
+      "/src/components/MessageRow.tsx",
+    ];
+    const [
+      { default: React },
+      { default: ReactDOM },
+      { PersonListRow },
+      { MessageGroup },
+    ] = await Promise.all(paths.map((path) => import(path)));
+    document.getElementById("root")!.style.display = "none";
+    const fixture = document.createElement("main");
+    fixture.id = "person-status-fixture";
+    fixture.style.cssText = "padding:32px";
+    document.body.append(fixture);
+    const status = { favorite: true, blocked: true, reported: true };
+    const person = {
+      guestId: "bob",
+      nickname: "Bob",
+      role: "member",
+      avatar: "other",
+    };
+    ReactDOM.createRoot(fixture).render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(PersonListRow, { person, ...status }),
+        React.createElement(
+          "ul",
+          null,
+          React.createElement(MessageGroup, {
+            ...person,
+            ...status,
+            mine: false,
+            messages: [
+              {
+                id: "status-message",
+                text: "Hello",
+                sentAt: new Date().toISOString(),
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+  });
+  const fixture = page.locator("#person-status-fixture");
+  await expect(fixture.locator("svg.lucide-star")).toHaveCount(2);
+  const yellow = await page.evaluate(() => {
+    const sample = document.createElement("span");
+    sample.style.color = "var(--color-yellow-400)";
+    document.body.append(sample);
+    const color = getComputedStyle(sample).color;
+    sample.remove();
+    return color;
+  });
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const star of await fixture.locator("svg.lucide-star").all()) {
+      await expect(star).toBeVisible();
+      await expect(star).toHaveCSS("color", yellow);
+      await expect(star).toHaveCSS("fill", yellow);
+    }
+    await expect(fixture.locator("svg.lucide-ban")).toHaveCount(2);
+    await expect(fixture.locator("svg.lucide-flag")).toHaveCount(2);
+    expect(
+      await page.evaluate(() => document.body.scrollWidth),
+    ).toBeLessThanOrEqual(width);
+  }
+});
+
+for (const width of [1280, 375]) {
+  test(`message action bars close immediately outside either edge at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await page.evaluate(async () => {
+      const paths = [
+        "/node_modules/.vite/deps/react.js",
+        "/node_modules/.vite/deps/react-dom_client.js",
+        "/src/components/MessageEntry.tsx",
+      ];
+      const [{ default: React }, { default: ReactDOM }, { MessageEntry }] =
+        await Promise.all(paths.map((path) => import(path)));
+      document.getElementById("root")!.style.display = "none";
+      const fixture = document.createElement("main");
+      fixture.style.cssText =
+        "margin:100px 32px;width:min(600px,calc(100vw - 64px))";
+      document.body.append(fixture);
+      ReactDOM.createRoot(fixture).render(
+        React.createElement(
+          MessageEntry,
+          {
+            id: "hover-fixture",
+            mine: false,
+            reacted: [],
+            reactions: { ownIds: ["self"], onReact: () => {} },
+            onReport: () => {},
+            actions: React.createElement("button", { type: "button" }, "Block"),
+          },
+          React.createElement(
+            "div",
+            { style: { height: 80, background: "#262626" } },
+            "Hover fixture message",
+          ),
+        ),
+      );
+    });
+    const bubble = page.getByText("Hover fixture message", { exact: true });
+    const bar = page.locator("[data-bar]");
+    const pill = bar.locator(":scope > div > div");
+    for (const side of ["left", "right"] as const) {
+      await bubble.hover();
+      await expect(bar).toBeVisible();
+      const bounds = (await pill.boundingBox())!;
+      const messageBounds = (await bubble.boundingBox())!;
+      expect(bounds.x - messageBounds.x).toBeGreaterThan(4);
+      await page.mouse.move(
+        bounds.x + bounds.width / 2,
+        bounds.y + bounds.height + 2,
+      );
+      await expect(bar).toBeVisible();
+      await pill.getByRole("button", { name: "Block", exact: true }).hover();
+      await expect(bar).toBeVisible();
+      await page.mouse.move(
+        side === "left" ? bounds.x - 2 : bounds.x + bounds.width + 2,
+        bounds.y + bounds.height / 2,
+      );
+      await expect(bar).toBeHidden();
+    }
+  });
+}
+
 for (const width of [1280, 375, 320]) {
   test(`page navigation starts at the top without moving the outgoing view at ${width}px`, async ({
     page,

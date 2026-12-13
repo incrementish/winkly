@@ -1,4 +1,4 @@
-import { Ban, MapPin, Pencil, Star, UserCheck } from "lucide-react";
+import { MapPin, Pencil } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,7 +13,9 @@ import type { Reaction } from "../chat/reactions";
 import { type MemberRequest } from "../memberApi";
 import type { MemberSimulation } from "../memberSimulation";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
-import { ActionMenu, ActionMenuItem } from "./ActionMenu";
+import { ActionMenu } from "./ActionMenu";
+import { BlockPersonAction, FavoritePersonAction } from "./PersonActions";
+import { usePersonReportActions } from "./usePersonReportActions";
 import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
 import {
@@ -364,10 +366,23 @@ export function MemberOverlayContent({
       {t("report.title")}
     </Button>
   );
+  const personReports = usePersonReportActions(
+    request,
+    reply?.kind === "profile" || reply?.kind === "conversation"
+      ? reply.profile.owner
+        ? null
+        : reply.profile
+      : null,
+    revision,
+    simulated,
+    () => refresh(),
+  );
   const profileActions = (profile: MemberProfile) => (
     <ActionMenu label={t("person.actions", { name: profile.nickname })}>
       {profile.favoritable && (
-        <ActionMenuItem
+        <FavoritePersonAction
+          favorite={profile.favorite}
+          unavailable={profile.blocked || profile.contact === "unavailable"}
           disabled={busy}
           onClick={() =>
             void act({
@@ -375,29 +390,21 @@ export function MemberOverlayContent({
               target: profile.id,
             })
           }
-        >
-          <Star aria-hidden="true" className="size-4" />
-          {t(
-            profile.favorite ? "members.removeFavorite" : "members.addFavorite",
-          )}
-        </ActionMenuItem>
+        />
       )}
-      <ActionMenuItem
-        disabled={busy}
-        onClick={() =>
-          void act({
-            action: profile.blocked ? "unblock" : "block",
-            target: profile.id,
-          })
-        }
-      >
-        {profile.blocked ? (
-          <UserCheck aria-hidden="true" className="size-4" />
-        ) : (
-          <Ban aria-hidden="true" className="size-4" />
-        )}
-        {t(profile.blocked ? "members.unblock" : "members.block")}
-      </ActionMenuItem>
+      {personReports.ready && !personReports.reported && (
+        <BlockPersonAction
+          blocked={profile.blocked}
+          disabled={busy}
+          onClick={() =>
+            void act({
+              action: profile.blocked ? "unblock" : "block",
+              target: profile.id,
+            })
+          }
+        />
+      )}
+      {personReports.item}
     </ActionMenu>
   );
   const messageContent = (message: MemberMessage) => {
@@ -557,6 +564,7 @@ export function MemberOverlayContent({
           {lostContact}
         </div>
       )}
+      {personReports.dialogs}
       {(error || (loadError && !denied)) && (
         <div className="space-y-2 pb-3">
           <ErrorAlert

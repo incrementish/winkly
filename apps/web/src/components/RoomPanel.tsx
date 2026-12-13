@@ -1,13 +1,4 @@
-import {
-  Ban,
-  Bell,
-  BellOff,
-  Flag,
-  Star,
-  UserRound,
-  UserCheck,
-  X,
-} from "lucide-react";
+import { Bell, BellOff, Flag, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -17,6 +8,7 @@ import type { MemberCommand } from "../../../../shared/memberProtocol.mjs";
 import { createIdentityDirectory } from "../identity";
 import type { MemberRequest } from "../memberApi";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
+import { BlockPersonAction, FavoritePersonAction } from "./PersonActions";
 import { Button } from "./Button";
 import { PersonListRow } from "./DirectLists";
 import { ErrorAlert } from "./ErrorAlert";
@@ -28,7 +20,7 @@ import { SearchBox } from "./SearchBox";
 import { ReportDialog } from "./ReportDialog";
 import { sidebarPeople } from "./sidebarPeople";
 import type { SidebarPerson } from "./sidebarPeople";
-import { useSidebarPeople } from "./useSidebarPeople";
+import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
 
 type Selection = "all" | "room" | "chats" | "favorites" | "blocked";
 type Section =
@@ -74,6 +66,8 @@ export function RoomPanel({
   onRemoveChat,
   onReportPerson,
   staffReportRequest,
+  peopleLists,
+  onReportsChanged,
 }: {
   roomSlug?: string;
   members: Member[];
@@ -95,34 +89,33 @@ export function RoomPanel({
     command: Extract<MemberCommand, { action: "report-person" }>,
   ) => Promise<void>;
   staffReportRequest?: MemberRequest;
+  peopleLists?: ReturnType<typeof useSidebarPeople>;
+  onReportsChanged?: () => void;
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
   const [staffReportRevision, setStaffReportRevision] = useState(0);
-  const hasRealReportTarget = [
-    ...members,
-    ...threads,
-    ...(blockedPeople ?? []),
-  ].some(
-    (person) =>
-      person.guestId !== selfGuestId &&
-      person.role !== "moderator" &&
-      /^(m-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/.test(
-        person.guestId,
-      ) &&
-      !features?.simulation?.isMember(person.guestId),
+  const hasRealReportTarget = hasStaffReportTarget(
+    [...members, ...threads, ...(blockedPeople ?? [])],
+    selfGuestId,
+    features?.simulation?.isMember,
   );
-  const lists = useSidebarPeople(
-    features?.request,
+  const ownLists = useSidebarPeople(
+    peopleLists ? undefined : features?.request,
     features?.simulationFavoritesOnly ?? false,
     features?.revision ?? 0,
     features?.chatsRevision ?? 0,
     features?.favoritesRevision ?? 0,
-    !features?.simulation || hasRealReportTarget
+    !peopleLists && (!features?.simulation || hasRealReportTarget)
       ? staffReportRequest
       : undefined,
     staffReportRevision,
   );
+  const lists = peopleLists ?? ownLists;
+  const refreshReports = () => {
+    setStaffReportRevision((value) => value + 1);
+    onReportsChanged?.();
+  };
   const [selection, setSelection] = useState<Selection>("all");
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<{
@@ -366,6 +359,8 @@ export function RoomPanel({
                     person={person}
                     self={own}
                     blocked={blocked}
+                    favorite={row.favorite}
+                    reported={personReports.length > 0}
                     blockedBy={blockedBy}
                     unread={(thread?.unread ?? 0) + (chat?.unread ?? 0)}
                     onMessage={
@@ -395,7 +390,9 @@ export function RoomPanel({
                                 {t("person.viewProfile")}
                               </ActionMenuItem>
                               {favoritable && (
-                                <ActionMenuItem
+                                <FavoritePersonAction
+                                  favorite={row.favorite}
+                                  unavailable={blocked || blockedBy}
                                   onClick={() =>
                                     run(() =>
                                       act(
@@ -406,14 +403,7 @@ export function RoomPanel({
                                       ),
                                     )
                                   }
-                                >
-                                  <Star aria-hidden="true" className="size-4" />
-                                  {t(
-                                    row.favorite
-                                      ? "members.removeFavorite"
-                                      : "members.addFavorite",
-                                  )}
-                                </ActionMenuItem>
+                                />
                               )}
                               {thread && (
                                 <ActionMenuItem
@@ -442,7 +432,8 @@ export function RoomPanel({
                               {person.role !== "moderator" &&
                                 reportLookupReady &&
                                 personReports.length === 0 && (
-                                  <ActionMenuItem
+                                  <BlockPersonAction
+                                    blocked={blocked}
                                     onClick={() =>
                                       run(async () => {
                                         if (
@@ -463,24 +454,7 @@ export function RoomPanel({
                                         }
                                       })
                                     }
-                                  >
-                                    {blocked ? (
-                                      <UserCheck
-                                        aria-hidden="true"
-                                        className="size-4"
-                                      />
-                                    ) : (
-                                      <Ban
-                                        aria-hidden="true"
-                                        className="size-4"
-                                      />
-                                    )}
-                                    {t(
-                                      blocked
-                                        ? "dm.unblockAction"
-                                        : "dm.blockAction",
-                                    )}
-                                  </ActionMenuItem>
+                                  />
                                 )}
                               {canReport &&
                                 reportLookupReady &&
@@ -582,7 +556,7 @@ export function RoomPanel({
                   if (result && !result.ok) throw new Error(result.error);
                 }
               }
-              setStaffReportRevision((value) => value + 1);
+              refreshReports();
               setReport(null);
               return { ok: true };
             } catch (failure) {
@@ -670,7 +644,7 @@ export function RoomPanel({
                     if (unblocked && !unblocked.ok)
                       throw new Error(unblocked.error);
                   }
-                  setStaffReportRevision((value) => value + 1);
+                  refreshReports();
                   setReportDetails(null);
                 } catch (failure) {
                   setWithdrawalError(

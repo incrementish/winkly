@@ -1,4 +1,4 @@
-import { MessageSquare, Ban } from "lucide-react";
+import { MessageSquare, Ban, Flag, Star } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -59,6 +59,51 @@ export function BlockedByTag({ compact = false }: { compact?: boolean }) {
   );
 }
 
+export function PersonStatusTags({
+  favorite = false,
+  blocked = false,
+  reported = false,
+  compact = false,
+}: {
+  favorite?: boolean;
+  blocked?: boolean;
+  reported?: boolean;
+  compact?: boolean;
+}) {
+  const { t } = useTranslation();
+  const tag = (label: string, icon: ReactNode) => (
+    <span
+      title={label}
+      className={
+        compact
+          ? "inline-flex shrink-0 text-amber-300"
+          : "inline-flex shrink-0 items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300"
+      }
+    >
+      {icon}
+      <span className={compact ? "sr-only" : undefined}>{label}</span>
+    </span>
+  );
+  return (
+    <>
+      {favorite &&
+        tag(
+          t("dm.favoriteTag"),
+          <Star
+            aria-hidden="true"
+            className="size-3.5 fill-yellow-400 text-yellow-400"
+          />,
+        )}
+      {blocked && <BlockedTag compact={compact} />}
+      {reported &&
+        tag(
+          t("peopleFilter.reported"),
+          <Flag aria-hidden="true" className="size-3.5" />,
+        )}
+    </>
+  );
+}
+
 // How old somebody said they are, shown small next to their name.
 function AgeBadge({ age }: { age?: number }) {
   const { t } = useTranslation();
@@ -78,6 +123,8 @@ export function PersonListRow({
   self = false,
   blocked = false,
   blockedBy = false,
+  favorite = false,
+  reported = false,
   unread = 0,
   actions,
   onMessage,
@@ -87,6 +134,8 @@ export function PersonListRow({
   self?: boolean;
   blocked?: boolean;
   blockedBy?: boolean;
+  favorite?: boolean;
+  reported?: boolean;
   unread?: number;
   actions?: ReactNode | ((openProfile: () => void) => ReactNode);
   onMessage?: () => void;
@@ -108,7 +157,12 @@ export function PersonListRow({
       {self && (
         <span className="shrink-0 text-neutral-500">({t("room.you")})</span>
       )}
-      {blocked && <BlockedTag compact />}
+      <PersonStatusTags
+        favorite={favorite}
+        blocked={blocked}
+        reported={reported}
+        compact
+      />
       {blockedBy && !blocked && <BlockedByTag compact />}
       {showTrailing && (
         <span className="ml-auto flex shrink-0 items-center gap-2">
