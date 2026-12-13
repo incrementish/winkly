@@ -78,6 +78,29 @@ export interface MemberMessage {
   // The emoji the recipient has given it.
   reactions: string[];
 }
+export interface MemberConversationEvent {
+  key: string;
+  event: "blocked" | "unblocked" | "reported" | "report-withdrawn";
+  own: boolean;
+  sentAt: string;
+}
+export type StoredMemberConversationEvent = Omit<
+  MemberConversationEvent,
+  "own"
+> & {
+  actor: string;
+};
+export function appendMemberEvent(
+  events: unknown,
+  actor: string,
+  event: MemberConversationEvent["event"],
+  now: number,
+): StoredMemberConversationEvent[];
+export function memberEventsFor(
+  events: unknown,
+  actor: string,
+  now: number,
+): MemberConversationEvent[];
 export type MemberReply =
   | {
       kind: "person-reports";
@@ -130,6 +153,8 @@ export type MemberReply =
       kind: "conversation";
       profile: MemberProfile;
       messages: MemberMessage[];
+      events?: MemberConversationEvent[];
+      blockedBy?: boolean;
       nextPage: boolean;
       now: number;
     };

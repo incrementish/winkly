@@ -444,6 +444,15 @@ export interface MemberContact {
     | null;
   messageActivityAt?: string | null;
   blockedBy?: (number | User)[] | null;
+  conversationEvents?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -824,6 +833,7 @@ export interface MemberContactsSelect<T extends boolean = true> {
   hiddenFrom?: T;
   messageActivityAt?: T;
   blockedBy?: T;
+  conversationEvents?: T;
   updatedAt?: T;
   createdAt?: T;
 }

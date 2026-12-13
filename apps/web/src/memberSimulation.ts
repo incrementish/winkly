@@ -5,10 +5,14 @@ import {
   MEMBER_REACTION_KINDS,
   memberCommandSchema,
   memberReplySchema,
+  appendMemberEvent,
+  memberEventsFor,
   type MemberCommand,
   type MemberMessage,
   type MemberProfile,
   type MemberReply,
+  type StoredMemberConversationEvent,
+  type MemberConversationEvent,
 } from "../../../shared/memberProtocol.mjs";
 import type { Member } from "./chat/types";
 import type { MemberRequest } from "./memberApi";
@@ -50,6 +54,7 @@ type Peer = {
   messages: (MemberMessage & { read: boolean })[];
   hidden?: boolean;
   activityAt?: string;
+  events?: StoredMemberConversationEvent[];
 };
 
 const unavailable = () => new Error("member_contact_unavailable");
@@ -161,7 +166,23 @@ export function createMemberSimulation(self: Member, bio: string) {
         Date.now() + MEMBER_DAY_MS,
       ).toISOString();
   };
-  const block = (peer: Peer, incoming: boolean, on: boolean) => {
+  const block = (
+    peer: Peer,
+    incoming: boolean,
+    on: boolean,
+    event: MemberConversationEvent["event"] = on ? "blocked" : "unblocked",
+  ) => {
+    const actor = incoming ? "self" : peer.id;
+    const previous = incoming ? peer.blocked : peer.blockedBy;
+    const now = Date.now();
+    if (
+      previous !== on ||
+      (event === "reported" &&
+        memberEventsFor(peer.events, actor, now)
+          .reverse()
+          .find((value) => value.own)?.event !== event)
+    )
+      peer.events = appendMemberEvent(peer.events, actor, event, now);
     if (incoming) peer.blocked = on;
     else peer.blockedBy = on;
     if (on && peer.contact?.state === "pending") {
@@ -192,6 +213,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       peer.contact = null;
       peer.messages = [];
+      peer.events = [];
       peer.hidden = false;
       peer.activityAt = undefined;
       peer.blocked = peer.blockedBy = false;
@@ -370,10 +392,14 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "conversation": {
         const peer = peerFor(command.target);
-        if (!visible(peer)) throw unavailable();
+        const status = {
+          events: memberEventsFor(peer.events, "self", now),
+          blockedBy: peer.blockedBy,
+        };
         if (peer.contact?.state !== "accepted")
           return {
             kind: "conversation",
+            ...status,
             profile: profile(peer),
             messages:
               command.page === 1 &&
@@ -394,6 +420,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         const intro = peer.contact?.introduction;
         return {
           kind: "conversation",
+          ...status,
           profile: profile(peer),
           messages: [
             ...(command.page === 1 && intro && live(intro, now) ? [intro] : []),
@@ -445,7 +472,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           if (report.kind === "person" && report.target === peer.id)
             reports.delete(key);
         }
-        block(peer, true, false);
+        block(peer, true, false, "report-withdrawn");
         break;
       }
       case "favorite":
@@ -537,7 +564,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         const peer = peerFor(command.target);
         if (reports.has(command.key)) {
           if (reports.get(command.key)?.target !== peer.id) throw unavailable();
-          block(peer, true, true);
+          block(peer, true, true, "reported");
           break;
         }
         if (!visible(peer)) throw unavailable();
@@ -555,7 +582,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           reportedAt: new Date(now).toISOString(),
           expiresAt: now + 30 * MEMBER_DAY_MS,
         });
-        block(peer, true, true);
+        block(peer, true, true, "reported");
         break;
       }
       case "report-person": {
@@ -573,7 +600,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             reportedAt: new Date(now).toISOString(),
             expiresAt: now + 30 * MEMBER_DAY_MS,
           });
-        block(peer, true, true);
+        block(peer, true, true, "reported");
         break;
       }
       case "prune":

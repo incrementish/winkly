@@ -341,16 +341,12 @@ export function createMemberFeaturesRouter(
             ...(command.note ? { note: command.note } : {}),
           });
           if (typeof guest === "string" || inGuestStore(command.target)) {
-            await guestContactAction(
-              reporter,
-              { action: "block", target: command.target },
-              directory,
-            );
+            await guestContactAction(reporter, command, directory);
           } else {
             if (typeof actor !== "number" || !targetMember)
               throw new Error("Missing member identity");
             await requestMemberAction(
-              { action: "block", target: targetMember },
+              { ...command, target: targetMember },
               actor,
             );
           }
@@ -385,17 +381,16 @@ export function createMemberFeaturesRouter(
                 .status(409)
                 .json({ error: "person_report_active" });
             if (typeof guest === "string" || inGuestStore(command.target)) {
-              await guestContactAction(
-                reporter,
-                { action: "unblock", target: command.target },
-                directory,
-              );
+              await guestContactAction(reporter, command, directory);
             } else {
               if (typeof actor !== "number")
                 throw new Error("Missing member identity");
               const target = await memberIdOfTag(command.target);
               if (target)
-                await requestMemberAction({ action: "unblock", target }, actor);
+                await requestMemberAction(
+                  { action: "withdraw-person-report", target },
+                  actor,
+                );
             }
             return void res.json({ kind: "ok", now: Date.now() });
           }

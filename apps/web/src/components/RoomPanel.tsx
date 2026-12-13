@@ -372,6 +372,7 @@ export function RoomPanel({
                               : onOpen(person)
                     }
                     messageDisabled={
+                      !memberAction &&
                       !thread &&
                       (blocked || blockedBy || (!row.inRoom && !memberAction))
                     }

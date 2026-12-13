@@ -224,20 +224,26 @@ describe("member overlays", () => {
     simulation.trigger("receive-introduction", target, "Hello there.");
     await simulation.request({ action: "accept", target });
     simulation.trigger("receive-message", target, "Said before the block.");
+    await simulation.request({ action: "block", target });
+    function BlockedChat() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(target)}>
+            Open conversation
+          </button>
+          {features?.conversation}
+        </>
+      );
+    }
     render(
-      <MemberFeaturesProvider token={null} simulation={simulation}>
-        <Chat />
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <BlockedChat />
       </MemberFeaturesProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Inbox" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Quiet person" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
     await screen.findByText("Said before the block.");
-    await act(async () => {
-      await simulation.request({ action: "block", target });
-    });
     const notice = await screen.findByRole("alert", {}, { timeout: 4500 });
     await waitFor(() =>
       expect(notice).toHaveTextContent("You have blocked Quiet person."),
@@ -249,6 +255,105 @@ describe("member overlays", () => {
       await screen.findByRole("textbox", { name: "Message" }),
     ).toBeVisible();
     expect(screen.queryByRole("alert")).toBeNull();
+    const log = screen.getByRole("log", {
+      name: "Private chat with Quiet person",
+    });
+    expect(
+      within(log).getByText("You have blocked Quiet person."),
+    ).toBeVisible();
+    expect(
+      within(log).getByText("You have unblocked Quiet person."),
+    ).toBeVisible();
+  });
+
+  it("opens an already reported inline chat, withdraws from its footer, and retains notifications when reopened", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-reported", nickname: "Reported person" },
+    ]);
+    const target = simulation.people[0].id;
+    simulation.trigger("receive-introduction", target, "Original request");
+    await simulation.request({ action: "accept", target });
+    simulation.trigger("receive-message", target, "A received message");
+    await simulation.request({
+      action: "report-person",
+      target,
+      key: crypto.randomUUID(),
+      reason: "spam",
+    });
+    const dispatch = simulation.request;
+    let failWithdrawal = true;
+    vi.spyOn(simulation, "request").mockImplementation(
+      async (command, signal) => {
+        if (command.action === "withdraw-person-report" && failWithdrawal)
+          throw new Error("unavailable");
+        return dispatch(command, signal);
+      },
+    );
+    function InlineChat() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(target)}>
+            Open conversation
+          </button>
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <InlineChat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
+    const log = await screen.findByRole("log", {
+      name: "Private chat with Reported person",
+    });
+    expect(within(log).getByText("A received message")).toBeVisible();
+    expect(log.lastElementChild).toHaveTextContent(
+      "You have reported and blocked Reported person.",
+    );
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    const footer = await screen.findByRole("alert");
+    await user.click(
+      await within(footer).findByRole("button", { name: "Withdraw report" }),
+    );
+    await user.click(
+      within(footer).getByRole("button", { name: "Withdraw and unblock" }),
+    );
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    failWithdrawal = false;
+    await user.click(
+      within(footer).getByRole("button", { name: "Withdraw and unblock" }),
+    );
+    expect(
+      await screen.findByRole("textbox", { name: "Message" }),
+    ).toBeVisible();
+    expect(log.lastElementChild).toHaveTextContent(
+      "You have withdrawn your report and unblocked Reported person.",
+    );
+    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
+    const reopened = await screen.findByRole("log", {
+      name: "Private chat with Reported person",
+    });
+    expect(
+      within(reopened).getByText(
+        "You have reported and blocked Reported person.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(reopened).getByText(
+        "You have withdrawn your report and unblocked Reported person.",
+      ),
+    ).toBeVisible();
+    expect(within(reopened).getByText("A received message")).toBeVisible();
   });
 
   it("brings the composer back in the room when the person who blocked the member unblocks them", async () => {
@@ -1003,18 +1108,36 @@ describe("member overlays", () => {
         within(report).getByRole("button", { name: "Report and block" }),
       );
       const inbox = await screen.findByRole("dialog", {
-        name: "Simulation: Inbox",
+        name: kind === "request" ? "Simulation: Inbox" : "Simulation: Messages",
       });
-      await within(inbox).findByText(
-        "Report submitted. Reported person has been blocked and removed from your inbox.",
-      );
-      await within(inbox).findByText("No message requests right now.");
-      expect(
-        within(inbox).queryByText("The original received message."),
-      ).toBeNull();
-      expect(
-        within(inbox).queryByRole("button", { name: "Reported person" }),
-      ).toBeNull();
+      if (kind === "request") {
+        await within(inbox).findByText(
+          "Report submitted. Reported person has been blocked and removed from your inbox.",
+        );
+        await within(inbox).findByText("No message requests right now.");
+        expect(
+          within(inbox).queryByText("The original received message."),
+        ).toBeNull();
+        expect(
+          within(inbox).queryByRole("button", { name: "Reported person" }),
+        ).toBeNull();
+      } else {
+        const log = within(inbox).getByRole("log", {
+          name: "Private chat with Reported person",
+        });
+        expect(
+          within(log).getByText("The original received message."),
+        ).toBeVisible();
+        expect(log.lastElementChild).toHaveTextContent(
+          "You have reported and blocked Reported person.",
+        );
+        expect(
+          within(inbox).queryByRole("textbox", { name: "Message" }),
+        ).toBeNull();
+        expect(
+          within(inbox).getByRole("button", { name: "Unblock" }),
+        ).toBeVisible();
+      }
       expect(
         request.mock.calls
           .filter(([command]) => command.action === "report")

@@ -58,6 +58,14 @@
     "contactUnavailable": "Du kan ikke skrive til {name}, medmindre personen tillader det.",
     "blockedBy": "Du er blevet blokeret af {name}.",
     "youBlocked": "Du har blokeret {name}.",
+    "youReported": "Du har anmeldt og blokeret {name}.",
+    "unblockedBy": "{name} har fjernet blokeringen af dig.",
+    "chatEvents": {
+      "blocked": "Du har blokeret {name}.",
+      "unblocked": "Du har fjernet blokeringen af {name}.",
+      "reported": "Du har anmeldt og blokeret {name}.",
+      "report-withdrawn": "Du har trukket din anmeldelse tilbage og fjernet blokeringen af {name}."
+    },
     "requestsExplanation": "Dette er første beskeder fra personer, der gerne vil chatte. Accepter for at starte en samtale, eller afvis. Anmodninger bliver, til du beslutter dig.",
     "expiryExplanation": "Beskeder forsvinder 24 timer efter afsendelse, læst eller ulæst. Den første besked forsvinder 24 timer efter, at du accepterer anmodningen. I kan stadig chatte videre.",
     "expires": "Udløber: {time}",

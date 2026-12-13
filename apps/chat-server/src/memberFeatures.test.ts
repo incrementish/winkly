@@ -144,7 +144,7 @@ describe("member HTTP identity and privacy", () => {
         const body = JSON.parse(String(init.body));
         return (
           body.actor === 7 &&
-          body.command?.action === "block" &&
+          body.command?.action === "report-person" &&
           body.command.target === 8
         );
       }),

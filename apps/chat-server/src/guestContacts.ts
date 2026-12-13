@@ -5,9 +5,13 @@ import {
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
+  appendMemberEvent,
+  memberEventsFor,
   type MemberCommand,
   type MemberProfile,
   type MemberReply,
+  type MemberConversationEvent,
+  type StoredMemberConversationEvent,
 } from "../../../shared/memberProtocol.mjs";
 import { redis } from "./redis.js";
 
@@ -76,6 +80,7 @@ interface Contact {
   updatedAt: number;
   messages: StoredMessage[];
   reports: StoredReport[];
+  events?: StoredMemberConversationEvent[];
 }
 
 const TTL_SECONDS = 2 * 24 * 60 * 60;
@@ -255,7 +260,19 @@ async function perform(
     if (!contact || blockOnly(contact)) throw unavailable();
     return contact;
   };
-  const setBlocked = async (value: Contact, on: boolean) => {
+  const setBlocked = async (
+    value: Contact,
+    on: boolean,
+    event: MemberConversationEvent["event"] = on ? "blocked" : "unblocked",
+  ) => {
+    if (
+      value.blockedBy.includes(actor) !== on ||
+      (event === "reported" &&
+        memberEventsFor(value.events, actor, now)
+          .reverse()
+          .find((entry) => entry.own)?.event !== event)
+    )
+      value.events = appendMemberEvent(value.events, actor, event, now);
     value.blockedBy = on
       ? [...new Set([...value.blockedBy, actor])]
       : value.blockedBy.filter((id) => id !== actor);
@@ -358,17 +375,28 @@ async function perform(
       return ok;
     }
     case "block":
-    case "unblock": {
+    case "unblock":
+    case "report-person":
+    case "withdraw-person-report": {
       if (actor === target)
         throw new ContactError("invalid_member_target", 400);
-      if (command.action === "block") await profile(target);
+      const on =
+        command.action === "block" || command.action === "report-person";
+      const event =
+        command.action === "report-person"
+          ? "reported"
+          : command.action === "withdraw-person-report"
+            ? "report-withdrawn"
+            : on
+              ? "blocked"
+              : "unblocked";
+      if (on) await profile(target);
       if (!contact) {
-        if (command.action === "block") {
+        if (on) {
           const value = newContact(target);
-          value.blockedBy = [actor];
-          await save(value, now);
+          await setBlocked(value, true, event);
         }
-      } else await setBlocked(contact, command.action === "block");
+      } else await setBlocked(contact, on, event);
       return ok;
     }
     case "favorite":
@@ -508,10 +536,14 @@ async function perform(
     }
     case "conversation": {
       if (target === actor) throw unavailable();
+      const status = {
+        events: memberEventsFor(contact?.events, actor, now),
+        blockedBy: Boolean(contact?.blockedBy.some((id) => id !== actor)),
+      };
       if (!contact || blockOnly(contact) || contact.state !== "accepted") {
-        if (contact && blocked(contact)) throw unavailable();
         return {
           kind: "conversation",
+          ...status,
           profile: await profile(target),
           messages:
             command.page === 1 &&
@@ -524,7 +556,6 @@ async function perform(
           now,
         };
       }
-      if (blocked(contact)) throw unavailable();
       const messages = liveMessages(contact, now).sort(
         (x, y) => y.sentAt - x.sentAt,
       );
@@ -538,6 +569,7 @@ async function perform(
           : [];
       return {
         kind: "conversation",
+        ...status,
         profile: await profile(target),
         messages: [
           ...intro,
@@ -649,7 +681,7 @@ async function perform(
       );
       if (existing) {
         if (existing.sender !== target) throw unavailable();
-        await setBlocked(value, true);
+        await setBlocked(value, true, "reported");
         return ok;
       }
       const intro = introductionOf(value, actor);
@@ -673,12 +705,10 @@ async function perform(
         note: command.note || null,
         reportedAt: now,
       });
-      await setBlocked(value, true);
+      await setBlocked(value, true, "reported");
       return ok;
     }
-    case "report-person":
     case "person-reports":
-    case "withdraw-person-report":
       throw new ContactError("invalid_member_request", 400);
   }
 }

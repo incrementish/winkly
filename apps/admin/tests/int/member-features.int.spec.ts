@@ -320,7 +320,57 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       messages: [],
     })
     await call(a, { action: 'block', target: b })
-    expect((await call(a, { action: 'conversation', target: b, page: 1 })).status).toBe(409)
+    expect((await call(a, { action: 'conversation', target: b, page: 1 })).body).toMatchObject({
+      profile: { blocked: true },
+      events: [{ event: 'blocked', own: true }],
+    })
+  })
+
+  it('keeps accepted history while blocked and retains private report events after withdrawal', async () => {
+    const a = member(0),
+      b = member(1)
+    await accept(a, b)
+    await call(b, { action: 'send', target: a, key: randomUUID(), text: 'A reply' })
+    const key = randomUUID()
+    expect(
+      (await call(a, { action: 'report-person', target: b, key, reason: 'spam' })).status,
+    ).toBe(200)
+    expect(
+      (await call(a, { action: 'report-person', target: b, key, reason: 'spam' })).status,
+    ).toBe(200)
+    const own = await call(a, { action: 'conversation', target: b, page: 1 })
+    expect(own.body).toMatchObject({
+      profile: { blocked: true },
+      messages: [{ text: 'I also enjoy hiking.' }, { text: 'A reply' }],
+      events: [{ event: 'reported', own: true }],
+      blockedBy: false,
+    })
+    const other = await call(b, { action: 'conversation', target: a, page: 1 })
+    expect(other.body).toMatchObject({
+      profile: { blocked: false },
+      blockedBy: true,
+      messages: [{ text: 'I also enjoy hiking.' }, { text: 'A reply' }],
+      events: [{ event: 'blocked', own: false }],
+    })
+    expect(JSON.stringify(other.body.events)).not.toMatch(/report|actor|reason|note/)
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Blocked' })).status,
+    ).toBe(409)
+    expect(
+      (await call(b, { action: 'send', target: a, key: randomUUID(), text: 'Blocked' })).status,
+    ).toBe(409)
+    expect((await call(a, { action: 'withdraw-person-report', target: b })).status).toBe(200)
+    expect((await call(a, { action: 'conversation', target: b, page: 1 })).body).toMatchObject({
+      profile: { contact: 'accepted', blocked: false },
+      events: [{ event: 'reported' }, { event: 'report-withdrawn', own: true }],
+    })
+    expect((await call(b, { action: 'conversation', target: a, page: 1 })).body).toMatchObject({
+      blockedBy: false,
+      events: [{ event: 'blocked' }, { event: 'unblocked', own: false }],
+    })
+    expect(
+      (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Unlocked' })).status,
+    ).toBe(200)
   })
 
   it('keeps profile output whitelisted without follow metadata', async () => {

@@ -202,9 +202,12 @@ describe("isolated member simulation", () => {
       profile: { contact: "accepted" },
     });
     simulation.trigger("block", target, "");
-    await expect(
-      request({ action: "conversation", target, page: 1 }),
-    ).rejects.toThrow("member_contact_unavailable");
+    expect(
+      await request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({
+      blockedBy: true,
+      events: [{ event: "blocked", own: false }],
+    });
   });
 
   it("shows incoming requests in their conversation and keeps declined contacts unavailable", async () => {
@@ -361,9 +364,9 @@ describe("isolated member simulation", () => {
       profile: { contact: "accepted" },
     });
     simulation.trigger("block", target, "");
-    await expect(
-      request({ action: "conversation", target, page: 1 }),
-    ).rejects.toThrow("member_contact_unavailable");
+    expect(
+      await request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({ blockedBy: true });
     expect(await request({ action: "inbox", page: 1 })).toMatchObject({
       conversations: [],
     });
@@ -446,6 +449,9 @@ describe("isolated member simulation", () => {
     expect(
       await simulation.request({ action: "profile", target }),
     ).toMatchObject({ profile: { contact: "none" } });
+    expect(
+      await simulation.request({ action: "conversation", target, page: 1 }),
+    ).toMatchObject({ events: [] });
   });
 
   it("rejects real targets and invalid message lengths, and retains the rolling introduction quota after decline", async () => {

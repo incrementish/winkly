@@ -68,13 +68,14 @@ describe("unified people sidebar", () => {
       const target = simulation.targetFor(ada.guestId)!;
       if (favorite) await simulation.request({ action: "favorite", target });
       await simulation.request({ action: "block", target });
+      const open = vi.fn();
       render(
         <MemberFeaturesProvider token={null} simulation={simulation}>
           <RoomPanel
             members={[ada]}
             selfGuestId="admin"
             threads={[]}
-            onOpen={() => {}}
+            onOpen={open}
             onSetMuted={() => {}}
             blockedIds={[]}
             blockedByIds={[]}
@@ -84,6 +85,12 @@ describe("unified people sidebar", () => {
         </MemberFeaturesProvider>,
       );
       const user = userEvent.setup();
+      const message = await screen.findByRole("button", {
+        name: "Message Ada",
+      });
+      expect(message).toBeEnabled();
+      await user.click(message);
+      expect(open).toHaveBeenCalledWith(expect.objectContaining(ada));
       await user.click(
         await screen.findByRole("button", { name: "Actions for Ada" }),
       );
@@ -99,6 +106,9 @@ describe("unified people sidebar", () => {
       const profile = await screen.findByRole("dialog", {
         name: "Simulation: Member profile",
       });
+      expect(
+        await within(profile).findByRole("button", { name: "Private chat" }),
+      ).toBeEnabled();
       await user.click(
         await within(profile).findByRole("button", { name: "Actions for Ada" }),
       );
@@ -125,6 +135,16 @@ describe("unified people sidebar", () => {
           screen.queryByRole("menuitem", { name: "Add to favorites" }),
         ).toBeNull();
       }
+      await user.keyboard("{Escape}");
+      await user.click(
+        within(profile).getByRole("button", { name: "Private chat" }),
+      );
+      expect(
+        await screen.findByRole("log", { name: "Private chat with Ada" }),
+      ).toBeVisible();
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "You have blocked Ada.",
+      );
     },
   );
 

@@ -58,6 +58,14 @@
     "contactUnavailable": "Du kannst {name} nicht schreiben, solange die Person es nicht erlaubt.",
     "blockedBy": "Du wurdest von {name} blockiert.",
     "youBlocked": "Du hast {name} blockiert.",
+    "youReported": "Du hast {name} gemeldet und blockiert.",
+    "unblockedBy": "{name} hat deine Blockierung aufgehoben.",
+    "chatEvents": {
+      "blocked": "Du hast {name} blockiert.",
+      "unblocked": "Du hast die Blockierung von {name} aufgehoben.",
+      "reported": "Du hast {name} gemeldet und blockiert.",
+      "report-withdrawn": "Du hast deine Meldung zurückgezogen und die Blockierung von {name} aufgehoben."
+    },
     "requestsExplanation": "Dies sind erste Nachrichten von Personen, die chatten möchten. Nimm an, um ein Gespräch zu beginnen, oder lehne ab. Anfragen bleiben, bis du entscheidest.",
     "expiryExplanation": "Nachrichten verschwinden 24 Stunden nach dem Senden, gelesen oder ungelesen. Die erste Nachricht verschwindet 24 Stunden nach Annahme der Anfrage. Ihr könnt weiterhin chatten.",
     "expires": "Läuft ab: {time}",

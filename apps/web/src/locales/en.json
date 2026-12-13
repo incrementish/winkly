@@ -56,6 +56,14 @@
     "contactUnavailable": "You cannot message {name} unless they allow it.",
     "blockedBy": "You have been blocked by {name}.",
     "youBlocked": "You have blocked {name}.",
+    "youReported": "You have reported and blocked {name}.",
+    "unblockedBy": "{name} has unblocked you.",
+    "chatEvents": {
+      "blocked": "You have blocked {name}.",
+      "unblocked": "You have unblocked {name}.",
+      "reported": "You have reported and blocked {name}.",
+      "report-withdrawn": "You have withdrawn your report and unblocked {name}."
+    },
     "awaitingResponse": "Awaiting a response from {name}.",
     "introductionSent": "Request sent. Awaiting a response from {name}.",
     "requestsExplanation": "These are first messages from people who want to chat. Accept to start a conversation or decline. Requests stay until you decide.",

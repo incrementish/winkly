@@ -118,6 +118,45 @@ const message = z.object({
     .max(MEMBER_REACTION_KINDS)
     .default([]),
 });
+const conversationEvent = z.object({
+  key: z.string().uuid(),
+  event: z.enum(["blocked", "unblocked", "reported", "report-withdrawn"]),
+  own: z.boolean(),
+  sentAt: z.string().datetime(),
+});
+const storedConversationEvents = z.array(
+  conversationEvent.omit({ own: true }).extend({ actor: z.string().min(1) }),
+);
+export function appendMemberEvent(events, actor, event, now) {
+  return [
+    ...storedConversationEvents
+      .parse(events ?? [])
+      .filter((value) => Date.parse(value.sentAt) > now - MEMBER_DAY_MS),
+    {
+      key: crypto.randomUUID(),
+      actor,
+      event,
+      sentAt: new Date(now).toISOString(),
+    },
+  ];
+}
+export function memberEventsFor(events, actor, now) {
+  return storedConversationEvents
+    .parse(events ?? [])
+    .filter((value) => Date.parse(value.sentAt) > now - MEMBER_DAY_MS)
+    .map(({ actor: sender, event, ...value }) => ({
+      ...value,
+      own: sender === actor,
+      event:
+        sender === actor
+          ? event
+          : event === "reported"
+            ? "blocked"
+            : event === "report-withdrawn"
+              ? "unblocked"
+              : event,
+    }));
+}
 export const memberReplySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("person-reports"),
@@ -190,6 +229,8 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
     kind: z.literal("conversation"),
     profile: memberProfileSchema,
     messages: z.array(message),
+    events: z.array(conversationEvent).default([]),
+    blockedBy: z.boolean().default(false),
     nextPage: z.boolean(),
     now: z.number(),
   }),

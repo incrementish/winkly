@@ -7,9 +7,12 @@ import {
   MEMBER_REACTION_KINDS,
   memberCommandSchema,
   memberReplySchema,
+  appendMemberEvent,
+  memberEventsFor,
   type MemberCommand,
   type MemberProfile,
   type MemberReply,
+  type MemberConversationEvent,
 } from '../../../shared/memberProtocol.mjs'
 import type { MemberContact, User } from './payload-types'
 import { lockMembers } from './memberLock'
@@ -129,14 +132,34 @@ async function perform(
       if (!contact || blockOnly(contact) || !participant(contact, actor)) throw unavailable()
       return contact
     }
-    const setBlocked = async (value: MemberContact, on: boolean) => {
+    const setBlocked = async (
+      value: MemberContact,
+      on: boolean,
+      event: MemberConversationEvent['event'] = on ? 'blocked' : 'unblocked',
+    ) => {
       const ids = value.blockedBy?.map(idOf) ?? []
+      const changed =
+        ids.includes(actor) !== on ||
+        (event === 'reported' &&
+          memberEventsFor(value.conversationEvents, String(actor), now)
+            .reverse()
+            .find((value) => value.own)?.event !== event)
       await payload.update({
         collection: 'member-contacts',
         id: value.id,
         req,
         data: {
           blockedBy: on ? [...new Set([...ids, actor])] : ids.filter((id) => id !== actor),
+          ...(changed
+            ? {
+                conversationEvents: appendMemberEvent(
+                  value.conversationEvents,
+                  String(actor),
+                  event,
+                  now,
+                ),
+              }
+            : {}),
           ...(on && value.state === 'pending'
             ? { state: 'declined' as const, introduction: null }
             : {}),
@@ -283,11 +306,22 @@ async function perform(
         break
       }
       case 'block':
-      case 'unblock': {
+      case 'unblock':
+      case 'report-person':
+      case 'withdraw-person-report': {
         if (actor === target) throw new APIError('invalid_member_target', 400)
         await profile(target)
+        const on = command.action === 'block' || command.action === 'report-person'
+        const event =
+          command.action === 'report-person'
+            ? 'reported'
+            : command.action === 'withdraw-person-report'
+              ? 'report-withdrawn'
+              : on
+                ? 'blocked'
+                : 'unblocked'
         if (!contact) {
-          if (command.action === 'block')
+          if (on)
             await payload.create({
               collection: 'member-contacts',
               data: {
@@ -297,10 +331,11 @@ async function perform(
                 initiator: target,
                 state: 'declined',
                 blockedBy: [actor],
+                conversationEvents: appendMemberEvent([], String(actor), event, now),
               },
               req,
             })
-        } else await setBlocked(contact, command.action === 'block')
+        } else await setBlocked(contact, on, event)
         break
       }
       case 'favorite':
@@ -504,10 +539,14 @@ async function perform(
       }
       case 'conversation': {
         if (target === actor) throw unavailable()
+        const status = {
+          events: memberEventsFor(contact?.conversationEvents, String(actor), now),
+          blockedBy: Boolean(contact?.blockedBy?.some((value) => idOf(value) !== actor)),
+        }
         if (!contact || blockOnly(contact) || contact.state !== 'accepted') {
-          if (contact && blocked(contact)) throw unavailable()
           reply = {
             kind: 'conversation',
+            ...status,
             profile: await profile(target),
             messages:
               command.page === 1 &&
@@ -522,7 +561,7 @@ async function perform(
           break
         }
         const value = requireContact()
-        if (blocked(value) || value.state !== 'accepted') throw unavailable()
+        if (value.state !== 'accepted') throw unavailable()
         const messages = await payload.find({
           collection: 'member-messages',
           where: {
@@ -543,6 +582,7 @@ async function perform(
             : []
         reply = {
           kind: 'conversation',
+          ...status,
           profile: await profile(target),
           messages: [
             ...intro,
@@ -715,7 +755,7 @@ async function perform(
         ).docs[0]
         if (existing) {
           if (existing.sender !== target) throw unavailable()
-          await setBlocked(value, true)
+          await setBlocked(value, true, 'reported')
           break
         }
         const intro = introduction(value)
@@ -760,13 +800,10 @@ async function perform(
           },
           req,
         })
-        await setBlocked(value, true)
+        await setBlocked(value, true, 'reported')
         break
       }
       case 'prune':
-        throw new APIError('forbidden', 403)
-      case 'report-person':
-      case 'withdraw-person-report':
         throw new APIError('forbidden', 403)
     }
     const result = memberReplySchema.parse(reply)

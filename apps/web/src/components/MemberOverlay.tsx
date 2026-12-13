@@ -29,6 +29,7 @@ import { MutedText, SectionHeading } from "./Typography";
 import { GifImage } from "./GifImage";
 import { MemberComposer, MemberInlineComposer } from "./MemberComposer";
 import { MessageEntry } from "./MessageEntry";
+import { StatusRow } from "./MessageRow";
 import { Modal } from "./Modal";
 import { Notice } from "./Notice";
 import { ProfileListField } from "./ProfileListField";
@@ -148,24 +149,10 @@ export function MemberOverlayContent({
     view.kind === "conversation" &&
     reply?.kind === "conversation" &&
     loadError === "member_contact_unavailable";
-  // Whether the member did the stopping, which decides what the notice offers; unknown until asked.
-  const [blockedByMe, setBlockedByMe] = useState<boolean | null>(null);
-  useEffect(() => {
-    if (!denied || view.kind !== "conversation") {
-      setBlockedByMe(null);
-      return;
-    }
-    const controller = new AbortController();
-    request({ action: "profile", target: view.target }, controller.signal)
-      .then((value) => {
-        if (!controller.signal.aborted)
-          setBlockedByMe(value.kind === "profile" && value.profile.blocked);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setBlockedByMe(false);
-      });
-    return () => controller.abort();
-  }, [denied, request, view]);
+  const restricted =
+    reply?.kind === "conversation" &&
+    (reply.profile.blocked || reply.blockedBy || denied);
+  const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
@@ -301,15 +288,7 @@ export function MemberOverlayContent({
       if (command.action === "favorite" || command.action === "unfavorite")
         features?.refreshFavorites();
       if (!active.current) return true;
-      if (
-        command.action === "report" ||
-        (command.action === "block" && view.kind === "conversation")
-      ) {
-        generation.current++;
-        setReply(null);
-        setLoadError(null);
-        if (command.action === "block") setView({ kind: "inbox" });
-      } else await refresh();
+      await refresh();
       return true;
     } catch (failure) {
       if (active.current)
@@ -443,7 +422,7 @@ export function MemberOverlayContent({
   };
   const messageBody = (profile: MemberProfile, message: MemberMessage) => {
     // Nothing can be reacted to before the contact is accepted.
-    const reactable = profile.contact === "accepted" && !denied;
+    const reactable = profile.contact === "accepted" && !restricted;
     // Only the recipient reacts, so what a message has is its recipient's.
     const reacted: Reaction[] = message.reactions.map((emoji) => ({
       emoji,
@@ -751,27 +730,26 @@ export function MemberOverlayContent({
                   )}
                 </div>
               )}
-              {!reply.profile.owner &&
-                (returnTo ||
-                  (!reply.profile.blocked &&
-                    (reply.profile.contact !== "unavailable" ||
-                      reply.profile.pendingIntroduction !== null))) && (
-                  <Button
-                    onClick={() =>
-                      setView({
-                        kind: "conversation",
-                        target: returnTo?.target ?? reply.profile.id,
-                        ...(returnTo && { scrollTop: returnTo.scrollTop }),
-                      })
-                    }
-                  >
-                    {t(
-                      returnTo
-                        ? "members.backToConversation"
+              {!reply.profile.owner && (
+                <Button
+                  onClick={() =>
+                    setView({
+                      kind: "conversation",
+                      target: returnTo?.target ?? reply.profile.id,
+                      ...(returnTo && { scrollTop: returnTo.scrollTop }),
+                    })
+                  }
+                >
+                  {t(
+                    returnTo
+                      ? "members.backToConversation"
+                      : reply.profile.contact === "unavailable" &&
+                          reply.profile.pendingIntroduction === null
+                        ? "dm.openChat"
                         : "members.message",
-                    )}
-                  </Button>
-                )}
+                  )}
+                </Button>
+              )}
               {!reply.profile.owner &&
                 reply.profile.contact === "unavailable" &&
                 reply.profile.pendingIntroduction === null && (
@@ -874,16 +852,40 @@ export function MemberOverlayContent({
                 : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto pb-3 pt-8"
             }
           >
-            {messages
-              .filter(
-                (message) =>
-                  (!message.expiresAt ||
-                    Date.parse(message.expiresAt) > clock) &&
-                  reply.profile.pendingIntroduction === null,
-              )
-              .map((message) => messageBody(reply.profile, message))}
+            {[
+              ...messages
+                .filter(
+                  (message) =>
+                    (!message.expiresAt ||
+                      Date.parse(message.expiresAt) > clock) &&
+                    reply.profile.pendingIntroduction === null,
+                )
+                .map((message) => ({
+                  sentAt: message.sentAt,
+                  node: messageBody(reply.profile, message),
+                })),
+              ...(reply.events ?? []).map((event) => ({
+                sentAt: event.sentAt,
+                node: (
+                  <StatusRow
+                    key={event.key}
+                    sentAt={event.sentAt}
+                    text={t(
+                      event.own
+                        ? `members.chatEvents.${event.event}`
+                        : event.event === "blocked"
+                          ? "members.blockedBy"
+                          : "members.unblockedBy",
+                      { name: reply.profile.nickname },
+                    )}
+                  />
+                ),
+              })),
+            ]
+              .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt))
+              .map(({ node }) => node)}
           </ul>
-          {reply.profile.contact === "incoming" && !denied && (
+          {reply.profile.contact === "incoming" && !restricted && (
             <div
               className={
                 inline
@@ -907,42 +909,59 @@ export function MemberOverlayContent({
               ))}
             </div>
           )}
-          {denied ? (
-            blockedByMe !== null && (
-              <div
-                className={
-                  inline
-                    ? "sticky bottom-0 z-10 bg-neutral-950 pb-3 pt-2"
-                    : undefined
-                }
-              >
-                <Notice
-                  role="alert"
-                  tone="error"
-                  className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2"
+          {restricted ? (
+            <div
+              role="alert"
+              className={
+                inline
+                  ? "composer-surface sticky bottom-0 z-20 flex flex-wrap items-center gap-2 bg-neutral-950 py-4"
+                  : "flex flex-wrap items-center gap-2"
+              }
+            >
+              <span className="text-sm text-neutral-400">
+                {t(
+                  reply.profile.blocked
+                    ? personReports.reported
+                      ? "members.youReported"
+                      : "members.youBlocked"
+                    : "members.blockedBy",
+                  { name: reply.profile.nickname },
+                )}
+              </span>
+              {confirmWithdrawal && (
+                <p className="text-sm">
+                  {t("peopleFilter.withdrawConfirmation")}
+                </p>
+              )}
+              {reply.profile.blocked && (
+                <Button
+                  disabled={busy || !personReports.ready}
+                  onClick={async () => {
+                    if (personReports.reported && !confirmWithdrawal) {
+                      setConfirmWithdrawal(true);
+                      return;
+                    }
+                    if (
+                      await act({
+                        action: personReports.reported
+                          ? "withdraw-person-report"
+                          : "unblock",
+                        target: reply.profile.id,
+                      })
+                    )
+                      setConfirmWithdrawal(false);
+                  }}
                 >
-                  <span>
-                    {t(
-                      blockedByMe ? "members.youBlocked" : "members.blockedBy",
-                      { name: reply.profile.nickname },
-                    )}
-                  </span>
-                  {blockedByMe && (
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        void act({
-                          action: "unblock",
-                          target: reply.profile.id,
-                        })
-                      }
-                    >
-                      {t("members.unblock")}
-                    </Button>
+                  {t(
+                    personReports.reported
+                      ? confirmWithdrawal
+                        ? "peopleFilter.confirmWithdrawal"
+                        : "peopleFilter.withdrawReport"
+                      : "members.unblock",
                   )}
-                </Notice>
-              </div>
-            )
+                </Button>
+              )}
+            </div>
           ) : reply.profile.contact === "none" ||
             reply.profile.contact === "accepted" ||
             reply.profile.pendingIntroduction !== null ? (
@@ -1018,7 +1037,8 @@ export function MemberOverlayContent({
             });
             if (success) {
               setReport(null);
-              setView({ kind: "inbox", reported: report.profile.nickname });
+              if (view.kind !== "conversation")
+                setView({ kind: "inbox", reported: report.profile.nickname });
               return { ok: true };
             }
             return { ok: false, error: "unavailable" };

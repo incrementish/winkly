@@ -91,6 +91,139 @@ beforeEach(() => {
 });
 
 describe("private conversations with guests", () => {
+  it("preserves locked chat history and keeps report notifications private after withdrawal", async () => {
+    await run(ALICE, { action: "introduction", target: BOB, text: "Hello" });
+    await run(BOB, { action: "accept", target: ALICE });
+    await run(BOB, {
+      action: "send",
+      target: ALICE,
+      text: "Reply",
+      key: crypto.randomUUID(),
+    });
+    await run(ALICE, { action: "block", target: BOB });
+    expect(
+      await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+    ).toMatchObject({
+      profile: { blocked: true },
+      messages: [{ text: "Hello" }, { text: "Reply" }],
+      events: [{ event: "blocked", own: true }],
+      blockedBy: false,
+    });
+    const key = crypto.randomUUID();
+    await run(ALICE, {
+      action: "report-person",
+      target: BOB,
+      key,
+      reason: "spam",
+    });
+    await run(ALICE, {
+      action: "report-person",
+      target: BOB,
+      key,
+      reason: "spam",
+    });
+    const own = await run(ALICE, {
+      action: "conversation",
+      target: BOB,
+      page: 1,
+    });
+    expect(own).toMatchObject({
+      events: [{ event: "blocked" }, { event: "reported", own: true }],
+    });
+    const other = await run(BOB, {
+      action: "conversation",
+      target: ALICE,
+      page: 1,
+    });
+    expect(other).toMatchObject({
+      profile: { blocked: false },
+      blockedBy: true,
+      messages: [{ text: "Hello" }, { text: "Reply" }],
+      events: [
+        { event: "blocked", own: false },
+        { event: "blocked", own: false },
+      ],
+    });
+    if (other.kind !== "conversation") throw new Error("Expected conversation");
+    expect(JSON.stringify(other.events)).not.toMatch(
+      /report|actor|reason|note/,
+    );
+    for (const [actor, target] of [
+      [ALICE, BOB],
+      [BOB, ALICE],
+    ]) {
+      await expect(
+        run(actor, {
+          action: "send",
+          target,
+          text: "Blocked",
+          key: crypto.randomUUID(),
+        }),
+      ).rejects.toThrow("member_contact_unavailable");
+    }
+    await run(ALICE, { action: "withdraw-person-report", target: BOB });
+    expect(
+      await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+    ).toMatchObject({
+      profile: { blocked: false, contact: "accepted" },
+      events: [
+        { event: "blocked" },
+        { event: "reported" },
+        { event: "report-withdrawn", own: true },
+      ],
+    });
+    expect(
+      await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+    ).toMatchObject({
+      blockedBy: false,
+      events: [
+        { event: "blocked" },
+        { event: "blocked" },
+        { event: "unblocked", own: false },
+      ],
+    });
+    await run(ALICE, {
+      action: "send",
+      target: BOB,
+      text: "Unlocked",
+      key: crypto.randomUUID(),
+    });
+  });
+
+  it("keeps a reciprocal block locked when only one person unblocks", async () => {
+    await run(ALICE, { action: "block", target: BOB });
+    await run(BOB, { action: "block", target: ALICE });
+    await run(ALICE, { action: "unblock", target: BOB });
+    expect(
+      await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+    ).toMatchObject({
+      profile: { blocked: false },
+      blockedBy: true,
+      events: [
+        { event: "blocked", own: true },
+        { event: "blocked", own: false },
+        { event: "unblocked", own: true },
+      ],
+    });
+  });
+
+  it("expires event visibility with the chat's 24-hour window without lifting a block", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const now = Date.now();
+      await run(ALICE, { action: "block", target: BOB });
+      vi.setSystemTime(now + 24 * 60 * 60 * 1000 - 1);
+      expect(
+        await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+      ).toMatchObject({ events: [{ event: "blocked" }] });
+      vi.setSystemTime(now + 24 * 60 * 60 * 1000);
+      expect(
+        await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+      ).toMatchObject({ profile: { blocked: true }, events: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("hides a chat only for its owner until a new message, without deleting history", async () => {
     await run(ALICE, { action: "introduction", target: BOB, text: "hello" });
     expect(

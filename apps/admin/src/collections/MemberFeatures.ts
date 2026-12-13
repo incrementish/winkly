@@ -50,6 +50,7 @@ export const MemberContacts = privateCollection('member-contacts', [
   { name: 'hiddenFrom', type: 'json' },
   { name: 'messageActivityAt', type: 'date', index: true },
   { name: 'blockedBy', type: 'relationship', relationTo: 'users', hasMany: true },
+  { name: 'conversationEvents', type: 'json' },
 ])
 
 export const MemberMessages = privateCollection('member-messages', [
