@@ -262,8 +262,7 @@
         "waiting": "Needs {count} simulated people ({available} available)"
       },
       "title": "Crowd",
-      "accountType": "Simulated account type",
-      "accountTypeHint": "Only newly added people use this account type.",
+      "accountTypeFor": "Account type for {action}",
       "add": "Add people",
       "available": "Available places: {count}",
       "guests": "Guests",
@@ -310,7 +309,6 @@
       }
     },
     "addPerson": "Add a person",
-    "addMember": "Add a member",
     "fillRoom": "Fill the room",
     "removePerson": "Remove a person",
     "clearPeople": "Remove everybody",

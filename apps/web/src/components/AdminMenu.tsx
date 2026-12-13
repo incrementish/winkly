@@ -15,7 +15,6 @@ import {
   Square,
   Trash2,
   TriangleAlert,
-  UserRoundPlus,
   UserX,
   UsersRound,
 } from "lucide-react";
@@ -125,6 +124,37 @@ function AdminGroup({
         </div>
       )}
       {children}
+    </div>
+  );
+}
+
+type SimulatedRole = "guest" | "member";
+
+function AccountTypeSelect({
+  action,
+  value,
+  onChange,
+}: {
+  action: string;
+  value: SimulatedRole;
+  onChange: (value: SimulatedRole) => void;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  return (
+    <div className="w-31 shrink-0">
+      <SelectField
+        id={id}
+        label={t("admin.crowd.accountTypeFor", { action })}
+        labelClassName="sr-only"
+        className="gap-1 px-2 text-sm"
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: "guest", label: t("admin.crowd.guests") },
+          { value: "member", label: t("admin.crowd.members") },
+        ]}
+      />
     </div>
   );
 }
@@ -446,8 +476,15 @@ export function AdminMenu({
     if (crowd?.role === "member") enableMemberSimulation();
   }, [crowd?.role, memberSimulation]);
   const [amount, setAmount] = useState(String(DEFAULT_AMOUNT));
-  const [role, setRole] = useState<"guest" | "member">(crowd?.role ?? "guest");
-  const roleId = useId();
+  const [personRole, setPersonRole] = useState<SimulatedRole>(
+    crowd?.role ?? "guest",
+  );
+  const [fillRole, setFillRole] = useState<SimulatedRole>(
+    crowd?.role ?? "guest",
+  );
+  const [crowdRole, setCrowdRole] = useState<SimulatedRole>(
+    crowd?.role ?? "guest",
+  );
   const [submitted, setSubmitted] = useState(false);
   const [typingCounts, setTypingCounts] = useState({ room: "3", direct: "1" });
   const [advancing, setAdvancing] = useState(false);
@@ -542,50 +579,61 @@ export function AdminMenu({
                 runTool("admin:moderator:act", { enabled: !actAsModerator })
               }
             />
-            <AdminGroup>
-              <SelectField
-                id={roleId}
-                label={t("admin.crowd.accountType")}
-                labelClassName="block text-xs text-neutral-400"
-                value={role}
-                className="text-sm"
-                onChange={setRole}
-                options={[
-                  { value: "guest", label: t("admin.crowd.guests") },
-                  { value: "member", label: t("admin.crowd.members") },
-                ]}
-              />
-              <p className="text-xs text-neutral-400">
-                {t("admin.crowd.accountTypeHint")}
-              </p>
-            </AdminGroup>
             <AdminSection title={t("admin.groups.quiet.title")}>
               <p className="text-xs text-neutral-400">
                 {t("admin.groups.quiet.hint")}
               </p>
+              <div className="space-y-1">
+                {(
+                  [
+                    [
+                      "admin:fake:add",
+                      personRole,
+                      setPersonRole,
+                      Plus,
+                      "addPerson",
+                    ],
+                    [
+                      "admin:fake:fill",
+                      fillRole,
+                      setFillRole,
+                      UsersRound,
+                      "fillRoom",
+                    ],
+                  ] as const
+                ).map(([event, role, setRole, Icon, label]) => (
+                  <div key={label} className="flex items-center gap-1">
+                    <AccountTypeSelect
+                      action={t(`admin.${label}`)}
+                      value={role}
+                      onChange={setRole}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => runTool(event, { role })}
+                      className={`${previewItem} min-w-0 flex-1`}
+                    >
+                      <Icon aria-hidden="true" className="size-4 shrink-0" />
+                      {t(`admin.${label}`)}
+                    </button>
+                  </div>
+                ))}
+              </div>
               <div className="grid grid-cols-2 gap-1">
                 {(
                   [
-                    ["admin:fake:add", { role }, Plus, "addPerson"],
-                    [
-                      "admin:fake:add",
-                      { role: "member" },
-                      UserRoundPlus,
-                      "addMember",
-                    ],
-                    ["admin:fake:remove", undefined, Minus, "removePerson"],
-                    ["admin:fake:fill", { role }, UsersRound, "fillRoom"],
-                    ["admin:fake:clear", undefined, UserX, "clearPeople"],
+                    ["admin:fake:remove", Minus, "removePerson"],
+                    ["admin:fake:clear", UserX, "clearPeople"],
                   ] as const
-                ).map(([event, payload, Icon, label]) => (
+                ).map(([event, Icon, label]) => (
                   <button
                     key={label}
                     type="button"
                     onClick={(click) => {
                       click.preventDefault();
-                      runTool(event, payload);
+                      runTool(event);
                     }}
-                    className={`${previewItem} ${label === "clearPeople" ? "col-span-2" : ""}`}
+                    className={previewItem}
                   >
                     <Icon aria-hidden="true" className="size-4 shrink-0" />
                     {t(`admin.${label}`)}
@@ -619,37 +667,44 @@ export function AdminMenu({
 
                     if (!valid) return;
 
-                    runTool("admin:crowd:add", { people, role });
+                    runTool("admin:crowd:add", { people, role: crowdRole });
                   }}
-                  className="flex flex-wrap gap-1"
+                  className="flex flex-wrap items-center gap-1"
                 >
-                  <input
-                    id="crowd-amount"
-                    type="text"
-                    role="textbox"
-                    inputMode="numeric"
-                    value={amount}
-                    disabled={limit === 0}
-                    aria-label={t("admin.crowd.amount")}
-                    aria-invalid={submitted && !valid}
-                    aria-describedby={
-                      submitted && !valid
-                        ? "crowd-amount-error"
-                        : "crowd-available"
-                    }
-                    onChange={(event) => setAmount(event.target.value)}
-                    className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
+                  <AccountTypeSelect
+                    action={t("admin.crowd.add")}
+                    value={crowdRole}
+                    onChange={setCrowdRole}
                   />
-                  <Button
-                    type="submit"
-                    role="button"
-                    disabled={limit === 0}
-                    aria-label={t("admin.crowd.add")}
-                    title={t("admin.crowd.add")}
-                    variant="icon"
-                  >
-                    <Plus aria-hidden="true" className="size-4" />
-                  </Button>
+                  <div className="flex min-w-[5.25rem] flex-1 gap-1">
+                    <input
+                      id="crowd-amount"
+                      type="text"
+                      role="textbox"
+                      inputMode="numeric"
+                      value={amount}
+                      disabled={limit === 0}
+                      aria-label={t("admin.crowd.amount")}
+                      aria-invalid={submitted && !valid}
+                      aria-describedby={
+                        submitted && !valid
+                          ? "crowd-amount-error"
+                          : "crowd-available"
+                      }
+                      onChange={(event) => setAmount(event.target.value)}
+                      className="control-field min-w-0 flex-1 px-1 aria-invalid:border-red-500"
+                    />
+                    <Button
+                      type="submit"
+                      role="button"
+                      disabled={limit === 0}
+                      aria-label={t("admin.crowd.add")}
+                      title={t("admin.crowd.add")}
+                      variant="icon"
+                    >
+                      <Plus aria-hidden="true" className="size-4" />
+                    </Button>
+                  </div>
                   {submitted && !valid && (
                     <p
                       id="crowd-amount-error"

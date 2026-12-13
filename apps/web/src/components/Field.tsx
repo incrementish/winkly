@@ -201,7 +201,7 @@ export function SelectField<Value extends string>({
         <ListboxOptions
           anchor={{ to: "bottom start", gap: 4, padding: 8 }}
           modal={false}
-          className={`${MENU_SURFACE} z-[2147483647] max-h-64 w-(--button-width)`}
+          className={`${MENU_SURFACE} z-[2147483647] max-h-64 w-(--button-width) min-w-36`}
         >
           {options.map((option) => (
             <ListboxOption

@@ -513,7 +513,7 @@ describe("the admin's tools", () => {
     await enterTestLab(user);
     await openTools(user);
     await user.click(
-      screen.getByRole("button", { name: "Simulated account type" }),
+      screen.getByRole("button", { name: "Account type for Add people" }),
     );
     await user.click(screen.getByRole("option", { name: "Members" }));
     expect(server.latest.emittedEvents("admin:crowd:role")).toEqual([]);
@@ -810,7 +810,6 @@ describe("the admin's tools", () => {
     for (const name of [
       "Add a person",
       "Add a person",
-      "Add a member",
       "Fill the room",
       "Remove a person",
       "Remove everybody",
@@ -821,7 +820,6 @@ describe("the admin's tools", () => {
     expect(server.latest.emittedEvents("admin:fake:add")).toEqual([
       { slug: "admin-lab", role: "guest" },
       { slug: "admin-lab", role: "guest" },
-      { slug: "admin-lab", role: "member" },
     ]);
     expect(server.latest.emittedEvents("admin:fake:fill")).toHaveLength(1);
     expect(server.latest.emittedEvents("admin:fake:remove")).toHaveLength(1);
@@ -847,7 +845,7 @@ describe("the admin's tools", () => {
     expect(sidebar).toBeVisible();
 
     await user.click(
-      screen.getByRole("button", { name: "Simulated account type" }),
+      screen.getByRole("button", { name: "Account type for Add a person" }),
     );
     const options = screen.getByRole("listbox");
     expect(options.closest("[data-admin-tools-portal]")).not.toBeNull();
@@ -868,6 +866,68 @@ describe("the admin's tools", () => {
     await waitFor(() => expect(sidebar).not.toBeVisible());
   });
 
+  it("uses an independent account type beside each simulated-person action", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const { user, server } = setup();
+    await enterTestLab(user);
+    await openTools(user);
+    const person = screen.getByRole("button", {
+      name: "Account type for Add a person",
+    });
+    const fill = screen.getByRole("button", {
+      name: "Account type for Fill the room",
+    });
+    const crowd = screen.getByRole("button", {
+      name: "Account type for Add people",
+    });
+    expect(
+      screen.getByRole("button", { name: "Add a person" }).parentElement,
+    ).toContainElement(person);
+    expect(
+      screen.getByRole("button", { name: "Fill the room" }).parentElement,
+    ).toContainElement(fill);
+    expect(
+      screen.getByRole("textbox", { name: "People to add" }).closest("form"),
+    ).toContainElement(crowd);
+    expect(screen.queryByRole("button", { name: "Add a member" })).toBeNull();
+
+    await user.click(person);
+    await user.click(screen.getByRole("option", { name: "Members" }));
+    await user.click(crowd);
+    await user.click(screen.getByRole("option", { name: "Members" }));
+    expect(fill).toHaveTextContent("Guests");
+    await user.click(screen.getByRole("button", { name: "Add a person" }));
+    await user.click(screen.getByRole("button", { name: "Fill the room" }));
+    const amount = screen.getByRole("textbox", { name: "People to add" });
+    await user.clear(amount);
+    await user.type(amount, "1{Enter}");
+    expect(server.latest.emittedEvents("admin:fake:add")).toEqual([
+      { slug: "admin-lab", role: "member" },
+    ]);
+    expect(server.latest.emittedEvents("admin:fake:fill")).toEqual([
+      { slug: "admin-lab", role: "guest" },
+    ]);
+    expect(server.latest.emittedEvents("admin:crowd:add")).toEqual([
+      { slug: "admin-lab", people: 1, role: "member" },
+    ]);
+
+    await user.click(fill);
+    await user.click(screen.getByRole("option", { name: "Members" }));
+    await user.click(person);
+    await user.click(screen.getByRole("option", { name: "Guests" }));
+    expect(crowd).toHaveTextContent("Members");
+    await user.click(screen.getByRole("button", { name: "Add a person" }));
+    await user.click(screen.getByRole("button", { name: "Fill the room" }));
+    expect(server.latest.emittedEvents("admin:fake:add").at(-1)).toEqual({
+      slug: "admin-lab",
+      role: "guest",
+    });
+    expect(server.latest.emittedEvents("admin:fake:fill").at(-1)).toEqual({
+      slug: "admin-lab",
+      role: "member",
+    });
+  });
+
   it("keeps a dialog open and the admin tools usable when interacting with them", async () => {
     stubLogin("admin-token", "Ada Admin");
     const { user } = setup();
@@ -880,7 +940,9 @@ describe("the admin's tools", () => {
     const dialog = await screen.findByRole("dialog", { name: "Settings" });
     const tools = screen.getByRole("region", { name: "Admin tools" });
     await user.click(
-      within(tools).getByRole("button", { name: "Simulated account type" }),
+      within(tools).getByRole("button", {
+        name: "Account type for Add a person",
+      }),
     );
     await user.click(screen.getByRole("option", { name: "Members" }));
     expect(dialog).toBeVisible();
@@ -1455,7 +1517,7 @@ describe("the crowd", () => {
     await enterTestLab(user);
     await openTools(user);
     const accountType = screen.getByRole("button", {
-      name: "Simulated account type",
+      name: "Account type for Add people",
     });
     const amount = screen.getByRole("textbox", { name: "People to add" });
     const add = screen.getByRole("button", { name: "Add people" });

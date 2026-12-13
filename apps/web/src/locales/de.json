@@ -262,8 +262,7 @@
         "waiting": "Benötigt {count} simulierte Personen ({available} verfügbar)"
       },
       "title": "Menschenmenge",
-      "accountType": "Simulierter Kontotyp",
-      "accountTypeHint": "Dieser Kontotyp gilt nur für neu hinzugefügte Personen.",
+      "accountTypeFor": "Kontotyp für {action}",
       "add": "Personen hinzufügen",
       "available": "Freie Plätze: {count}",
       "guests": "Gäste",
@@ -310,7 +309,6 @@
       }
     },
     "addPerson": "Person hinzufügen",
-    "addMember": "Mitglied hinzufügen",
     "fillRoom": "Raum füllen",
     "removePerson": "Person entfernen",
     "clearPeople": "Alle entfernen",

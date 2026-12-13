@@ -4244,7 +4244,7 @@ for (const viewport of [
       });
       await openAdminTools(page);
       await panel
-        .getByRole("button", { name: "Simulated account type" })
+        .getByRole("button", { name: "Account type for Add a person" })
         .click();
       await page.getByRole("option", { name: "Members" }).click();
       await expect(dialog).toBeVisible();
@@ -4275,7 +4275,7 @@ for (const viewport of [
       const sidebar = page.getByRole("complementary", { name: "Public rooms" });
       await expect(sidebar).toBeVisible();
       await panel
-        .getByRole("button", { name: "Simulated account type" })
+        .getByRole("button", { name: "Account type for Add a person" })
         .click();
       await page.getByRole("option", { name: "Guests" }).click();
       await expect(sidebar).toBeVisible();

@@ -262,8 +262,7 @@
         "waiting": "Kræver {count} simulerede personer ({available} tilgængelige)"
       },
       "title": "Menneskemængde",
-      "accountType": "Simuleret kontotype",
-      "accountTypeHint": "Kontotypen bruges kun til personer, du tilføjer.",
+      "accountTypeFor": "Kontotype for {action}",
       "add": "Tilføj personer",
       "available": "Ledige pladser: {count}",
       "guests": "Gæster",
@@ -310,7 +309,6 @@
       }
     },
     "addPerson": "Tilføj en person",
-    "addMember": "Tilføj et medlem",
     "fillRoom": "Fyld rummet",
     "removePerson": "Fjern en person",
     "clearPeople": "Fjern alle",
