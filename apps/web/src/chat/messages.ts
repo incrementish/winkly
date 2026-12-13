@@ -98,6 +98,7 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
         : value.role === "member"
           ? "member"
           : "guest",
+    ...(value.moderatorStyle === false ? { moderatorStyle: false } : {}),
     avatar: parseAvatar(value.avatar),
     ...(parsePicture(value.picture) === undefined
       ? {}

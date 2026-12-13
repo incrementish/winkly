@@ -6163,6 +6163,59 @@ describe("admin tools", () => {
     }
   });
 
+  it("uses the chosen moderator styling for new test-room messages without changing staff identity", async () => {
+    const { socket } = await signIn(7, "Ada Admin");
+    await emit(socket, "room:join", { slug: "admin-lab" });
+    const received = waitFor<Record<string, unknown>>(socket, "message:new");
+    expect(await emit(socket, "message:send", { text: "Ordinary" })).toEqual({
+      ok: true,
+    });
+    expect(await received).toMatchObject({
+      role: "moderator",
+      moderatorStyle: false,
+    });
+    expect(recordMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        role: "moderator",
+        moderatorStyle: false,
+        ipHash: "",
+      }),
+    );
+
+    await emit(socket, "admin:moderator:act", { enabled: true });
+    const moderated = waitFor<Record<string, unknown>>(socket, "message:new");
+    expect(await emit(socket, "message:send", { text: "Moderated" })).toEqual({
+      ok: true,
+    });
+    expect(await moderated).toMatchObject({ role: "moderator" });
+    expect((await moderated).moderatorStyle).toBeUndefined();
+
+    await emit(socket, "admin:moderator:act", { enabled: false });
+    const ordinaryAgain = waitFor<Record<string, unknown>>(
+      socket,
+      "message:new",
+    );
+    expect(
+      await emit(socket, "message:send", { text: "Ordinary again" }),
+    ).toEqual({
+      ok: true,
+    });
+    expect(await ordinaryAgain).toMatchObject({
+      role: "moderator",
+      moderatorStyle: false,
+    });
+    await emit(socket, "room:join", { slug: "general" });
+    const publicMessage = waitFor<Record<string, unknown>>(
+      socket,
+      "message:new",
+    );
+    expect(await emit(socket, "message:send", { text: "Public" })).toEqual({
+      ok: true,
+    });
+    expect(await publicMessage).toMatchObject({ role: "moderator" });
+    expect((await publicMessage).moderatorStyle).toBeUndefined();
+  });
+
   it("resets the test room and its history, but only for admins", async () => {
     const admin = await signIn(7, "Ada Admin");
     const moderator = await signIn(8, "Grace");

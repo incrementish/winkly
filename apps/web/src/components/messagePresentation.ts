@@ -6,6 +6,13 @@ const bubbles = {
   received: "bg-neutral-800",
 };
 
+export function hasModeratorStyle(message: {
+  role?: string;
+  moderatorStyle?: boolean;
+}) {
+  return message.role === "moderator" && message.moderatorStyle !== false;
+}
+
 export function messagePresentation({
   mine,
   moderator,

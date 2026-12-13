@@ -73,6 +73,71 @@ async function enterTestLab(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("the admin's rooms", () => {
+  it("renders adjacent test-room messages using their saved moderator styling, including search", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const server = makeFakeServer();
+    const author = {
+      roomSlug: "admin-lab",
+      guestId: "mod-other",
+      nickname: "Other Admin",
+      role: "moderator",
+    };
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [
+        {
+          ...message({ ...author, text: "Example ordinary" }),
+          moderatorStyle: false,
+        },
+        message({ ...author, text: "Example moderator" }),
+        {
+          ...message({ ...author, text: "Example ordinary again" }),
+          moderatorStyle: false,
+        },
+      ],
+    });
+    const { user } = setup(server);
+    await enterTestLab(user);
+    await screen.findByText("Example ordinary");
+    for (const [text, variant] of [
+      ["Example ordinary", "received"],
+      ["Example moderator", "moderator"],
+      ["Example ordinary again", "received"],
+    ] as const) {
+      expect(
+        screen.getByText(text).closest("[data-message-variant]"),
+      ).toHaveAttribute("data-message-variant", variant);
+    }
+    act(() => {
+      server.latest.serverEmit("message:new", {
+        ...message({
+          roomSlug: "admin-lab",
+          guestId: server.latest.guestId,
+          nickname: "Ada Admin",
+          role: "moderator",
+          text: "My ordinary message",
+        }),
+        moderatorStyle: false,
+      });
+    });
+    expect(
+      screen.getByText("My ordinary message").closest("[data-message-variant]"),
+    ).toHaveAttribute("data-message-variant", "sent");
+    const search = screen.getByRole("combobox", { name: "Search messages" });
+    await user.click(search);
+    await user.type(search, "Example ordinary");
+    const results = await screen.findByRole("listbox", {
+      name: "Message results",
+    });
+    const result = within(results).getByRole("option", {
+      name: /Example ordinary$/,
+    });
+    expect(result.closest("li")).toHaveAttribute(
+      "data-message-variant",
+      "received",
+    );
+  });
+
   it("organizes simulation tools in independent accordions", async () => {
     stubLogin("admin-token", "Ada Admin");
     const { user } = setup();

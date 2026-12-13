@@ -14,7 +14,7 @@ import { YouTubeEmbed } from "./YouTubeEmbed";
 import { MessageEntry, type ReactionOptions } from "./MessageEntry";
 import { MentionedText } from "./Mentions";
 import { Timestamp } from "./Timestamp";
-import { messagePresentation } from "./messagePresentation";
+import { hasModeratorStyle, messagePresentation } from "./messagePresentation";
 import { MessageEffectsContext } from "./messageEffects";
 import {
   IdentityName,
@@ -42,6 +42,7 @@ function MessageGroupView({
   mine,
   nickname,
   role,
+  moderatorStyle,
   avatar,
   picture,
   messages,
@@ -62,6 +63,7 @@ function MessageGroupView({
   // Who the click chooses; in a private message that is the other person, not the author.
   nickname: string;
   role: Role;
+  moderatorStyle?: boolean;
   avatar: Avatar;
   // The picture of an account, shown where a guest has their avatar's symbol (which then goes beside the name).
   picture?: string;
@@ -104,7 +106,7 @@ function MessageGroupView({
       );
     }
   }, [effects, messages, mine]);
-  const moderator = role === "moderator";
+  const moderator = hasModeratorStyle({ role, moderatorStyle });
   const appearance = messagePresentation({ mine, moderator, direct: !!direct });
   const last = messages[messages.length - 1];
   const personActions =

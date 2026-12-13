@@ -2404,6 +2404,7 @@ export function createSocketServer(
         guestId: data.guestId,
         nickname: data.nickname,
         role: data.role,
+        ...(data.admin && !moderating() ? { moderatorStyle: false } : {}),
         avatar: data.avatar,
         ...pictureOf(data),
         text,

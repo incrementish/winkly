@@ -49,6 +49,8 @@ export interface ChatMessage {
   sentAt: string;
   // Who the server says sent it; absent means an ordinary guest.
   role?: Role;
+  // Test-room admins can write without moderator styling while retaining their staff identity.
+  moderatorStyle?: boolean;
   avatar?: Avatar;
   picture?: string;
   // People resolved when this message was sent, including those who have since left.

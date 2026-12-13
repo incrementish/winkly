@@ -128,6 +128,17 @@ describe("recordMessage", () => {
 });
 
 describe("getHistory", () => {
+  it("preserves a test-room admin message's non-moderator styling", async () => {
+    const entry = {
+      ...stored(1, "admin-lab"),
+      role: "moderator",
+      moderatorStyle: false,
+    };
+    redis.lrange.mockResolvedValue([JSON.stringify(entry)]);
+    expect(await getHistory("admin-lab")).toEqual([
+      { ...message(1, "admin-lab"), role: "moderator", moderatorStyle: false },
+    ]);
+  });
   it("retains the public identities captured for mentions", async () => {
     const mentions = [
       { guestId: "guest-bob", nickname: "Bob", role: "member", avatar: "male" },

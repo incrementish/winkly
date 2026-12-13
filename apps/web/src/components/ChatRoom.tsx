@@ -62,6 +62,7 @@ import {
 } from "./ChatHeader";
 import { ComposerBar } from "./ComposerBar";
 import { Timestamp } from "./Timestamp";
+import { hasModeratorStyle } from "./messagePresentation";
 import { ErrorAlert } from "./ErrorAlert";
 import { MessageGroup, StatusRow } from "./MessageRow";
 import { MessageLog } from "./MessageLog";
@@ -148,7 +149,7 @@ function RoomNavigationPanel({
 // sender to one person, and a message whose author was banned stands alone.
 function runAuthor(item: TimelineItem): string | undefined {
   if (item.kind === "message" && !item.message.banned) {
-    return `room:${item.message.guestId}`;
+    return `room:${item.message.guestId}:${hasModeratorStyle(item.message)}`;
   }
 
   if (item.kind === "direct") {
@@ -901,6 +902,7 @@ export function ChatRoom({
                       mine={mine}
                       nickname={author.nickname}
                       role={author.role}
+                      moderatorStyle={first.message.moderatorStyle}
                       avatar={author.avatar}
                       picture={author.picture}
                       blocked={direct.blockedIds.includes(author.guestId)}

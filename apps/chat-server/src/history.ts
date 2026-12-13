@@ -31,6 +31,7 @@ const storedSchema = z.object({
   nickname: z.string(),
   // Messages stored before roles existed were all from guests.
   role: chatRoleSchema.default("guest"),
+  moderatorStyle: z.boolean().optional(),
   avatar: avatarSchema.catch("other"),
   // Only an account's messages have one.
   picture: pictureSchema.optional().catch(undefined),

@@ -24,7 +24,7 @@ import { messageParts } from "../chat/gifs";
 import { useGridNavigation } from "../gridNavigation";
 import { AvatarIcon } from "./Avatar";
 import { Timestamp } from "./Timestamp";
-import { messagePresentation } from "./messagePresentation";
+import { hasModeratorStyle, messagePresentation } from "./messagePresentation";
 import { useTabText } from "../tabDraft";
 import { useReloadUiContext } from "../reloadUi";
 import { revealMessage } from "../messageNavigation";
@@ -36,6 +36,7 @@ type SearchMessage = Pick<
   | "guestId"
   | "nickname"
   | "role"
+  | "moderatorStyle"
   | "text"
   | "sentAt"
   | "avatar"
@@ -374,7 +375,7 @@ export function RoomSearch({
             >
               {results.map((message) => {
                 const mine = ownGuestIds.includes(message.guestId);
-                const moderator = message.role === "moderator";
+                const moderator = hasModeratorStyle(message);
                 const appearance = messagePresentation({
                   mine,
                   moderator,
