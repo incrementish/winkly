@@ -9,8 +9,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import type { MemberReply } from "../../../../shared/memberProtocol.mjs";
 import { useTranslation } from "react-i18next";
 import { memberAction, type MemberRequest } from "../memberApi";
+import { transitionChat } from "../chatTransition";
 import type { MemberSimulation } from "../memberSimulation";
 import { Button } from "./Button";
 import {
@@ -108,6 +110,11 @@ export function MemberFeaturesProvider({
     [simulation, token],
   );
   const [view, setView] = useState<View | null>(null);
+  const [conversationLoad, setConversationLoad] = useState<{
+    target: string;
+    reply: MemberReply | Error;
+  } | null>(null);
+  const conversationRequest = useRef<AbortController | null>(null);
   const restoreInbox = useRef(initialInboxOpen);
   // On by default: fake people must go through the same approval flow as real ones.
   const [simulationActive, setSimulationActive] = useState(true);
@@ -130,12 +137,14 @@ export function MemberFeaturesProvider({
   const [previousReset, setPreviousReset] = useState(resetVersion);
   if (resetVersion !== previousReset) {
     setPreviousReset(resetVersion);
+    setConversationLoad(null);
     drafts.current.clear();
     if (simulation && view)
       setView(simulationFavoritesOnly ? null : { kind: "inbox" });
   }
   if (identity !== previousIdentity) {
     setPreviousIdentity(identity);
+    setConversationLoad(null);
     setView(null);
     setSimulationActive(true);
     setUnread(0);
@@ -176,10 +185,52 @@ export function MemberFeaturesProvider({
     [simulation, onOpenOwnProfile, ownId, inRoom],
   );
   const navigate = (next: View | null) => {
+    conversationRequest.current?.abort();
     if (next?.kind === "profile" && next.target === "self") {
       openProfile("self");
     } else {
-      setView(next);
+      const currentTarget =
+        view?.kind === "conversation"
+          ? view.target
+          : view?.kind === "profile"
+            ? view.returnTo?.target
+            : undefined;
+      const nextTarget =
+        next?.kind === "conversation"
+          ? next.target
+          : next?.kind === "profile"
+            ? next.returnTo?.target
+            : undefined;
+      if (inRoom && currentTarget !== nextTarget) {
+        if (nextTarget) {
+          const controller = new AbortController();
+          conversationRequest.current = controller;
+          const load = async () => {
+            let reply: MemberReply | Error;
+            try {
+              reply = await request(
+                { action: "conversation", target: nextTarget, page: 1 },
+                controller.signal,
+              );
+            } catch (failure) {
+              if (controller.signal.aborted) return;
+              reply =
+                failure instanceof Error ? failure : new Error("unavailable");
+            }
+            if (controller.signal.aborted) return;
+            transitionChat(true, () => {
+              setConversationLoad({ target: nextTarget, reply });
+              setView(next);
+            });
+          };
+          void load();
+        } else {
+          transitionChat(false, () => {
+            setConversationLoad(null);
+            setView(next);
+          });
+        }
+      } else setView(next);
     }
   };
   const notifyOverlayOpen = useEffectEvent(() => onOpenOverlay?.());
@@ -206,7 +257,7 @@ export function MemberFeaturesProvider({
   }, [simulation]);
   const openConversation = (target: string) => {
     if (simulation) setSimulationActive(true);
-    setView({
+    navigate({
       kind: "conversation",
       target: simulation?.targetFor(target) ?? target,
     });
@@ -223,6 +274,10 @@ export function MemberFeaturesProvider({
           ? { kind: "conversation", ...view.returnTo }
           : null,
     [inRoom, view],
+  );
+  useEffect(
+    () => () => conversationRequest.current?.abort(),
+    [identity, resetVersion, inRoom, request, view],
   );
   useEffect(() => {
     if (!enabled) {
@@ -267,7 +322,7 @@ export function MemberFeaturesProvider({
           ? {
               openProfile,
               openConversation,
-              closeConversation: () => setView(null),
+              closeConversation: () => navigate(null),
               conversationTarget:
                 inlineConversation?.kind === "conversation"
                   ? inlineConversation.target
@@ -277,6 +332,11 @@ export function MemberFeaturesProvider({
                   <MemberOverlayContent
                     key={`conversation:${inlineConversation.target}:${resetVersion}`}
                     request={request}
+                    initialReply={
+                      conversationLoad?.target === inlineConversation.target
+                        ? conversationLoad.reply
+                        : undefined
+                    }
                     revision={revision}
                     simulated={Boolean(simulation)}
                     view={inlineConversation}

@@ -719,12 +719,195 @@ html:has([data-room-search] input:focus) {
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .chat-slide-forward {
-    animation: chat-slide-forward 250ms ease-out;
+:root {
+  --chat-transition-duration: 250ms;
+  --chat-chrome-transition-duration: 500ms;
+}
+
+@property --chat-chrome-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@supports not (view-transition-name: none) {
+  @media (prefers-reduced-motion: no-preference) {
+    .chat-slide-forward {
+      animation: chat-slide-forward var(--chat-transition-duration) ease-out;
+    }
+    .chat-slide-back {
+      animation: chat-slide-back var(--chat-transition-duration) ease-out;
+    }
   }
-  .chat-slide-back {
-    animation: chat-slide-back 250ms ease-out;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+:root:active-view-transition-type(chat-forward)::view-transition-group(root),
+:root:active-view-transition-type(chat-forward)::view-transition-old(root),
+:root:active-view-transition-type(chat-forward)::view-transition-new(root),
+:root:active-view-transition-type(chat-back)::view-transition-group(root),
+:root:active-view-transition-type(chat-back)::view-transition-old(root),
+:root:active-view-transition-type(chat-back)::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(.chat-forward),
+::view-transition-new(.chat-forward),
+::view-transition-old(.chat-back),
+::view-transition-new(.chat-back),
+::view-transition-old(.chat-header),
+::view-transition-new(.chat-header),
+::view-transition-old(.chat-footer),
+::view-transition-new(.chat-footer) {
+  height: auto;
+}
+
+::view-transition-group(.chat-header),
+::view-transition-group(.chat-footer) {
+  animation-duration: var(--chat-chrome-transition-duration);
+  animation-timing-function: ease-out;
+  animation-fill-mode: both;
+  box-sizing: border-box;
+  overflow: hidden;
+  background-color: var(--color-neutral-950);
+}
+
+::view-transition-group(.chat-header) {
+  --chat-chrome-height: var(--chat-new-header-height);
+  animation-name: chat-header-resize;
+  height: var(--chat-chrome-height);
+  border-bottom: min(1px, var(--chat-chrome-height)) solid
+    var(--color-neutral-700);
+  z-index: 1;
+}
+
+::view-transition-group(.chat-footer) {
+  --chat-chrome-height: var(--chat-new-footer-height);
+  animation-name: chat-footer-resize;
+  height: var(--chat-chrome-height);
+  transform: translate(var(--chat-new-footer-left), var(--chat-new-footer-top));
+  border-top: min(1px, var(--chat-chrome-height)) solid
+    var(--room-border, var(--color-neutral-800));
+  z-index: 2;
+}
+
+::view-transition-old(.chat-header),
+::view-transition-old(.chat-footer) {
+  animation: chat-chrome-out var(--chat-chrome-transition-duration) ease-out
+    both;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(.chat-header),
+::view-transition-new(.chat-footer) {
+  animation: chat-chrome-in var(--chat-chrome-transition-duration) ease-out both;
+  mix-blend-mode: normal;
+}
+
+/* Keep fading snapshots clear of the borders at the animated surface edges. */
+::view-transition-old(.chat-header),
+::view-transition-new(.chat-header) {
+  clip-path: inset(0 0 max(1px, calc(100% - var(--chat-chrome-height) + 1px)));
+}
+
+::view-transition-old(.chat-footer),
+::view-transition-new(.chat-footer) {
+  top: auto;
+  bottom: 0;
+  clip-path: inset(max(1px, calc(100% - var(--chat-chrome-height) + 1px)) 0 0);
+}
+
+::view-transition-group(.chat-forward),
+::view-transition-group(.chat-back) {
+  animation: none;
+  transform: translate(var(--chat-new-left), var(--chat-new-top));
+  /* Clip to the viewport below the site header, not the incoming chat's box. */
+  clip-path: inset(
+    calc(var(--header-height) - var(--chat-new-top))
+      calc(var(--chat-new-left) + 100% - 100vw)
+      calc(var(--chat-new-top) + 100% - 100dvh) calc(0px - var(--chat-new-left))
+  );
+}
+
+::view-transition-old(.chat-forward),
+::view-transition-old(.chat-back) {
+  top: calc(var(--chat-old-top) - var(--chat-new-top));
+  left: calc(var(--chat-old-left) - var(--chat-new-left));
+  width: var(--chat-old-width);
+}
+
+::view-transition-old(.chat-forward) {
+  animation: chat-slide-out-left var(--chat-transition-duration) ease-out both;
+}
+
+::view-transition-new(.chat-forward) {
+  animation: chat-slide-forward var(--chat-transition-duration) ease-out both;
+}
+
+::view-transition-old(.chat-back) {
+  animation: chat-slide-out-right var(--chat-transition-duration) ease-out both;
+}
+
+::view-transition-new(.chat-back) {
+  animation: chat-slide-back var(--chat-transition-duration) ease-out both;
+}
+
+@keyframes chat-header-resize {
+  from {
+    --chat-chrome-height: var(--chat-old-header-height);
+  }
+}
+
+@keyframes chat-footer-resize {
+  from {
+    --chat-chrome-height: var(--chat-old-footer-height);
+    transform: translate(
+      var(--chat-old-footer-left),
+      var(--chat-old-footer-top)
+    );
+  }
+}
+
+@keyframes chat-chrome-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes chat-chrome-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes chat-slide-out-left {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+}
+
+@keyframes chat-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(32px);
   }
 }
 
@@ -747,6 +930,29 @@ html:has([data-room-search] input:focus) {
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.chat-header),
+  ::view-transition-group(.chat-footer) {
+    animation: none;
+  }
+
+  ::view-transition-group(.chat-forward),
+  ::view-transition-group(.chat-back) {
+    animation-duration: 0s;
+  }
+
+  ::view-transition-old(.chat-forward),
+  ::view-transition-old(.chat-back),
+  ::view-transition-new(.chat-forward),
+  ::view-transition-new(.chat-back),
+  ::view-transition-old(.chat-header),
+  ::view-transition-new(.chat-header),
+  ::view-transition-old(.chat-footer),
+  ::view-transition-new(.chat-footer) {
+    animation-name: none;
   }
 }
 
@@ -779,6 +985,30 @@ html:has([data-room-search] input:focus) {
 
 .chat-header-surface::before {
   border-bottom: 1px solid var(--color-neutral-700);
+}
+
+.chat-header-surface {
+  view-transition-name: private-chat-header;
+  view-transition-class: chat-header;
+  view-transition-group: none;
+  width: var(--composer-column-width);
+  margin-inline: calc((100% - var(--composer-column-width)) / 2);
+}
+
+.composer-surface {
+  --composer-content-gutter: max(
+    var(--page-gutter),
+    calc(
+      (var(--composer-column-width) - var(--page-container-width)) / 2 +
+        var(--page-gutter)
+    )
+  );
+  view-transition-name: chat-footer;
+  view-transition-class: chat-footer;
+  view-transition-group: none;
+  width: var(--composer-column-width);
+  margin-inline: calc((100% - var(--composer-column-width)) / 2);
+  padding-inline: var(--composer-content-gutter);
 }
 
 @media (min-width: 48rem) {

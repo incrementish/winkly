@@ -53,7 +53,7 @@ export function ScrollToEnd() {
       }}
       aria-label={t("room.scrollToEnd")}
       title={t("room.scrollToEnd")}
-      className="absolute bottom-full -left-px mb-3 grid size-[38px] place-items-center rounded-full border border-neutral-600 bg-neutral-800 text-neutral-100 shadow-lg hover:bg-neutral-700"
+      className="absolute bottom-full left-[calc(var(--composer-content-gutter,0px)-1px)] mb-3 grid size-[38px] place-items-center rounded-full border border-neutral-600 bg-neutral-800 text-neutral-100 shadow-lg hover:bg-neutral-700"
     >
       <ArrowDown aria-hidden="true" className="h-5 w-5" />
     </button>

@@ -116,6 +116,7 @@ export function MemberOverlay({
 
 export function MemberOverlayContent({
   request,
+  initialReply,
   revision,
   simulated,
   view,
@@ -127,6 +128,7 @@ export function MemberOverlayContent({
   editorOnly = false,
 }: {
   request: MemberRequest;
+  initialReply?: MemberReply | Error;
   revision: number;
   simulated: boolean;
   view: View;
@@ -140,11 +142,17 @@ export function MemberOverlayContent({
   const { t } = useTranslation();
   const features = useMemberFeatures();
   const returnTo = view.kind === "profile" ? view.returnTo : undefined;
-  const [reply, setReply] = useState<MemberReply | null>(null);
+  const initialValue = initialReply instanceof Error ? null : initialReply;
+  const firstReply = useRef(initialReply);
+  const [reply, setReply] = useState<MemberReply | null>(initialValue ?? null);
   // Who the conversation is with, kept when an error clears the reply.
-  const [contact, setContact] = useState<MemberProfile | null>(null);
+  const [contact, setContact] = useState<MemberProfile | null>(
+    initialValue?.kind === "conversation" ? initialValue.profile : null,
+  );
   const [error, setError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(
+    initialReply instanceof Error ? initialReply.message : null,
+  );
   // The person has stopped the conversation, which is still shown as last seen.
   const denied =
     view.kind === "conversation" &&
@@ -158,7 +166,7 @@ export function MemberOverlayContent({
   const [editorVersion, setEditorVersion] = useState(0);
   const [saved, setSaved] = useState(false);
   const [page, setPage] = useState(1);
-  const [clock, setClock] = useState(Date.now());
+  const [clock, setClock] = useState(initialValue?.now ?? Date.now());
   const historyList = useRef<HTMLUListElement | null>(null);
   const restoreHistory = useCallback(
     (element: HTMLUListElement | null) => {
@@ -172,7 +180,7 @@ export function MemberOverlayContent({
     },
     [view],
   );
-  const offset = useRef(0);
+  const offset = useRef(initialValue ? initialValue.now - Date.now() : 0);
   const active = useRef(true);
   const generation = useRef(0);
   const readKeys = useRef(new Set<string>());
@@ -180,7 +188,11 @@ export function MemberOverlayContent({
     async (signal?: AbortSignal) => {
       const requestGeneration = ++generation.current;
       try {
-        const value = await request(commandFor(view, page), signal);
+        const initial = firstReply.current;
+        firstReply.current = undefined;
+        if (initial instanceof Error) throw initial;
+        const value =
+          initial ?? (await request(commandFor(view, page), signal));
         if (
           !active.current ||
           signal?.aborted ||

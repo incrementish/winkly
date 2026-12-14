@@ -302,13 +302,19 @@ export function MessageLog({
     target instanceof Element &&
     !!target.closest("[data-message-variant], [data-message-reaction-panel]");
 
-  const visible = enabled
-    ? virtual.getVirtualItems()
-    : entries.map((entry, index) => ({
-        index,
-        key: entry.key,
-        start: 0,
-      }));
+  const cachedRange = useRef<ReturnType<typeof virtual.getVirtualItems>>([]);
+  useLayoutEffect(() => {
+    if (enabled) cachedRange.current = virtual.getVirtualItems();
+  });
+  const visible = !active
+    ? cachedRange.current.filter((item) => item.index < entries.length)
+    : enabled
+      ? virtual.getVirtualItems()
+      : entries.map((entry, index) => ({
+          index,
+          key: entry.key,
+          start: 0,
+        }));
 
   return (
     <MessageEffectsContext value={effects}>

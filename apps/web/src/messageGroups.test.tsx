@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 import { saveShowMovements } from "./preferences";
+import { MessageLog } from "./components/MessageLog";
 
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const CAROL = { guestId: "guest-carol", nickname: "Carol" };
@@ -232,6 +233,35 @@ describe("messages by the same person", () => {
     } finally {
       scrollBy.mockRestore();
     }
+  });
+
+  it("keeps the last visible range instead of expanding hidden chat history", async () => {
+    const entries = Array.from({ length: 200 }, (_, index) => (
+      <li key={index} data-nav-id={`cached-${index}`}>
+        Message {index}
+      </li>
+    ));
+    const { rerender } = render(
+      <MessageLog label="Cached">{entries}</MessageLog>,
+    );
+    const log = screen.getByRole("log", { name: "Cached" });
+    await waitFor(() => expect(log.children.length).toBeGreaterThan(0));
+    const visible = Array.from(log.children, (element) => element.textContent);
+    expect(visible.length).toBeLessThan(entries.length);
+    rerender(
+      <MessageLog label="Cached" active={false}>
+        {entries}
+      </MessageLog>,
+    );
+    expect(Array.from(log.children, (element) => element.textContent)).toEqual(
+      visible,
+    );
+    rerender(
+      <MessageLog label="Cached" active={false}>
+        {[]}
+      </MessageLog>,
+    );
+    expect(log.children).toHaveLength(0);
   });
 
   it("are shown together under one name, with the time of the last", async () => {

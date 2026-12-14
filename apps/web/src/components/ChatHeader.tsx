@@ -32,15 +32,17 @@ export function ChatHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="space-y-4 chat-header-surface sticky top-(--header-height) z-20 -mt-4 bg-neutral-950 pb-3 pt-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-2">
-          {back}
-          {person}
+    <div className="chat-header-surface sticky top-(--header-height) z-20 -mt-4 bg-neutral-950">
+      <div className="mx-auto w-full max-w-(--page-container-width) space-y-4 px-(--page-gutter) pb-3 pt-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {back}
+            {person}
+          </div>
+          {actions}
         </div>
-        {actions}
+        {children}
       </div>
-      {children}
     </div>
   );
 }

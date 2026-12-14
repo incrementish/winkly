@@ -946,6 +946,81 @@ describe("member overlays", () => {
     );
   });
 
+  it.each([false, true])(
+    "keeps the public chat until the incoming conversation is ready (failure: %s)",
+    async (failed) => {
+      let finish!: (value: unknown) => void;
+      const pending = new Promise((resolve, reject) => {
+        finish = (value) =>
+          value instanceof Error ? reject(value) : resolve(value);
+      });
+      api.mockImplementation(async (_token: string, command: MemberCommand) =>
+        command.action === "conversation"
+          ? pending
+          : { kind: "unread", count: 0, now: Date.now() },
+      );
+      function InlineChat() {
+        const features = useMemberFeatures();
+        return (
+          <>
+            <button onClick={() => features?.openConversation(tag)}>
+              Open conversation
+            </button>
+            {features?.conversation ?? <p>Public room</p>}
+          </>
+        );
+      }
+      render(
+        <MemberFeaturesProvider token="member-token" inRoom>
+          <InlineChat />
+        </MemberFeaturesProvider>,
+      );
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole("button", { name: "Open conversation" }),
+      );
+      expect(screen.getByText("Public room")).toBeVisible();
+      expect(
+        screen.queryByRole("button", { name: "Back to the room" }),
+      ).toBeNull();
+      await act(async () => {
+        finish(
+          failed
+            ? new Error("unavailable")
+            : {
+                kind: "conversation",
+                profile: { ...profile, contact: "accepted" },
+                messages: [
+                  {
+                    key: "received",
+                    text: "Ready with the header",
+                    own: false,
+                    sentAt: new Date().toISOString(),
+                    expiresAt: new Date(Date.now() + 60000).toISOString(),
+                  },
+                ],
+                nextPage: false,
+                now: Date.now(),
+              },
+        );
+      });
+      if (failed) {
+        expect(await screen.findByRole("alert")).toBeVisible();
+      } else {
+        expect(await screen.findByText("Ready with the header")).toBeVisible();
+        expect(
+          screen.getByRole("button", { name: "Back to the room" }),
+        ).toBeVisible();
+      }
+      expect(screen.queryByText("Public room")).toBeNull();
+      expect(
+        api.mock.calls.filter(
+          ([, command]) => command.action === "conversation",
+        ),
+      ).toHaveLength(1);
+    },
+  );
+
   it("shows inline conversations with messages on each side and a counter-free composer", async () => {
     const expiresAt = new Date(Date.now() + 60000).toISOString();
     const messages = [

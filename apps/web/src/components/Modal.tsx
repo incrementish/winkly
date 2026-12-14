@@ -173,6 +173,8 @@ export function Modal({
       transition
       open={open && entered && !closing}
       onClose={() => setClosing(true)}
+      inert={!open || closing}
+      style={{ pointerEvents: !open || closing ? "none" : undefined }}
       className="fixed inset-0 z-40"
     >
       <TransitionChild

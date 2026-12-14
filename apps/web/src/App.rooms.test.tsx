@@ -1160,6 +1160,38 @@ describe("inside a room", () => {
     expect(server.latest.emittedEvents("room:leave")).toEqual([]);
   });
 
+  it.each(["pointer", "keyboard"])(
+    "releases the rooms backdrop immediately when closing after %s opening",
+    async (input) => {
+      const { user, server } = await enterRoom();
+      await waitFor(() =>
+        expect(document.querySelector('[role="dialog"]')).toBeNull(),
+      );
+      const toggle = screen.getByRole("button", { name: "Show rooms" });
+      if (input === "keyboard") {
+        toggle.focus();
+        await user.keyboard("{Enter}");
+      } else {
+        await user.click(toggle);
+      }
+      await screen.findByRole("button", { name: "Join Music" });
+      const backdrop = document.querySelector("[data-rooms-backdrop]");
+      expect(backdrop).toHaveStyle({ opacity: "1", pointerEvents: "auto" });
+      const panel = document.querySelector("[data-room-navigation]");
+      if (input === "keyboard")
+        await waitFor(() =>
+          expect(panel?.contains(document.activeElement)).toBe(true),
+        );
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded", "false");
+      expect(backdrop).toBeInTheDocument();
+      expect(backdrop).toHaveStyle({ opacity: "0", pointerEvents: "none" });
+      expect(panel).toHaveAttribute("inert");
+      expect(panel).toHaveAttribute("aria-hidden", "true");
+      expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);
+    },
+  );
+
   it("tracks the top of the whole composer footer as it changes", async () => {
     const { user } = await enterRoom();
     const form = document.querySelector<HTMLFormElement>(
@@ -1253,6 +1285,9 @@ describe("inside a room", () => {
     expect(toggle).toHaveAccessibleName("Show sidebar");
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(room).toHaveAttribute("data-sidebar-open", "false");
+    expect(sidebar).toBeInTheDocument();
+    expect(sidebar).toHaveAttribute("inert");
+    expect(sidebar).toHaveAttribute("aria-hidden", "true");
     expect(localStorage.getItem("chatter.sidebarOpen")).toBe("false");
 
     await user.keyboard("{Enter}");
@@ -1261,6 +1296,98 @@ describe("inside a room", () => {
     expect(room).toHaveAttribute("data-sidebar-open", "true");
     expect(localStorage.getItem("chatter.sidebarOpen")).toBe("true");
     expect(screen.getByRole("complementary")).toBe(sidebar);
+    expect(sidebar).not.toHaveAttribute("inert");
+  });
+
+  it("updates chat snapshot coordinates when scrolling or resizing changes the visible history", async () => {
+    await enterRoom();
+    const column = screen.getByRole("region", {
+      name: "General",
+    }).firstElementChild;
+    if (!(column instanceof HTMLElement))
+      throw new Error("Missing chat column");
+    const bounds = vi.spyOn(column, "getBoundingClientRect");
+    bounds.mockReturnValue(
+      DOMRect.fromRect({ x: 760, y: -2042, height: 3017 }),
+    );
+    fireEvent.scroll(window);
+    expect(
+      document.documentElement.style.getPropertyValue("--chat-new-top"),
+    ).toBe("-2042px");
+    bounds.mockReturnValue(
+      DOMRect.fromRect({ x: 760, y: -1031, height: 2005 }),
+    );
+    fireEvent(window, new Event("resize"));
+    expect(
+      document.documentElement.style.getPropertyValue("--chat-new-top"),
+    ).toBe("-1031px");
+    expect(
+      document.documentElement.style.getPropertyValue("--chat-new-left"),
+    ).toBe("760px");
+  });
+
+  it("starts the middle column and sidebar slides on the same frame", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const { user } = await enterRoom();
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).toBeNull(),
+    );
+    const room = screen.getByRole("region", { name: "General" });
+    const middle = room.firstElementChild;
+    const sidebar = screen.getByRole("complementary", {
+      name: "People and private chats",
+    });
+    if (!(middle instanceof HTMLElement))
+      throw new Error("Missing chat column");
+    const animations: Animation[] = [];
+    const elements = [middle, sidebar];
+    const animate = elements.map((element, index) => {
+      vi.spyOn(element, "getBoundingClientRect").mockImplementation(() =>
+        DOMRect.fromRect({
+          x:
+            index === 0
+              ? room.dataset.sidebarOpen === "true"
+                ? 160
+                : 0
+              : room.dataset.sidebarOpen === "true"
+                ? 0
+                : -320,
+        }),
+      );
+      element.animate = vi.fn((keyframes, options) => {
+        const animation = new Animation(
+          new KeyframeEffect(element, keyframes, options),
+        );
+        vi.spyOn(animation, "play").mockImplementation(() => {});
+        animations.push(animation);
+        return animation;
+      });
+      return vi.mocked(element.animate);
+    });
+    fillBox(screen.getByRole("textbox", { name: "Message" }), "draft");
+    await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    await waitFor(() => {
+      expect(animations).toHaveLength(2);
+      animations.forEach((animation) =>
+        expect(animation.play).toHaveBeenCalledOnce(),
+      );
+    });
+    expect(animations[0].startTime).toBe(animations[1].startTime);
+    expect(animate[0]).toHaveBeenCalledWith(
+      [{ transform: "translateX(160px)" }, { transform: "translateX(0)" }],
+      expect.objectContaining({ duration: 200 }),
+    );
+    expect(animate[1]).toHaveBeenCalledWith(
+      [{ transform: "translateX(320px)" }, { transform: "translateX(0)" }],
+      expect.objectContaining({ duration: 200 }),
+    );
   });
 
   it.each([false, true])(
