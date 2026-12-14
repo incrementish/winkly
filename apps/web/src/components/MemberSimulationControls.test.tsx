@@ -31,7 +31,7 @@ describe("test controls", () => {
     ["Incoming requests", 2, 2, 0, 0, 0],
     ["Outgoing requests", 2, 0, 2, 0, 0],
     ["Accepted chats", 3, 0, 0, 3, 0],
-    ["Blocked people", 2, 0, 0, 0, 0],
+    ["Blocked & reported people", 8, 0, 0, 2, 0],
     ["Room messages", 3, 0, 0, 0, 3],
   ] as const)(
     "sets up %s without changing existing conversations",
@@ -108,27 +108,30 @@ describe("test controls", () => {
             (chat) =>
               (chat.unread ?? 0) > 0 && chat.profile.contact === "accepted",
           ),
-        ).toHaveLength(1);
-        expect(
-          seeded.find(
-            (chat) =>
-              chat.profile.contact === "accepted" && (chat.unread ?? 0) > 0,
-          )?.unread,
-        ).toBe(2);
+        ).toHaveLength(
+          label === "All scenarios" || label === "Accepted chats" ? 1 : 0,
+        );
+        if (label !== "Blocked & reported people")
+          expect(
+            seeded.find(
+              (chat) =>
+                chat.profile.contact === "accepted" && (chat.unread ?? 0) > 0,
+            )?.unread,
+          ).toBe(2);
       }
-      if (label === "All scenarios" || label === "Blocked people") {
+      if (label === "All scenarios" || label === "Blocked & reported people") {
         const blocked = await simulation.request({
           action: "blocked",
           page: 1,
         });
         if (blocked.kind !== "blocked")
           throw new Error("Expected blocked people");
-        expect(blocked.people).toHaveLength(label === "All scenarios" ? 6 : 1);
+        expect(blocked.people).toHaveLength(label === "All scenarios" ? 6 : 5);
         expect(blocked.people.every(({ profile }) => profile.blocked)).toBe(
           true,
         );
         const blockedBy = simulation.targetFor(
-          add.mock.calls[0][0][label === "All scenarios" ? 7 : 0],
+          add.mock.calls[0][0][label === "All scenarios" ? 7 : 3],
         )!;
         expect(
           await simulation.request({ action: "profile", target: blockedBy }),
@@ -250,6 +253,272 @@ describe("test controls", () => {
       ).toMatchObject({
         profile: { pendingIntroduction: "Existing request" },
       });
+    },
+  );
+
+  it("seeds blocks and reports at distinct contact stages with retained evidence and matching unlock behavior", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    const people = Array.from({ length: 8 }, (_, index) => ({
+      guestId: `fake-blocked-${index}`,
+      nickname: `Scenario ${index + 1}`,
+      role: "member" as const,
+    }));
+    simulation.setPeople(people);
+    simulation.applyPreset(
+      "blocked",
+      people.map((person) => person.guestId),
+      "Original request",
+      "A chat reply",
+    );
+    const reports = await simulation.request({
+      action: "person-reports",
+      page: 1,
+    });
+    if (reports.kind !== "person-reports") throw new Error("Expected reports");
+    expect(reports.reports).toHaveLength(3);
+    for (const [
+      index,
+      ownBlocked,
+      blockedBy,
+      messageSides,
+      evidenceCount,
+      restored,
+    ] of [
+      [0, false, false, [true, true, false, true, false], 0, "accepted"],
+      [1, true, false, [], 0, "none"],
+      [2, true, false, [false], 0, "unavailable"],
+      [3, false, true, [true], 0, "unavailable"],
+      [4, true, false, [], 0, "none"],
+      [5, true, false, [false], 1, "unavailable"],
+      [6, false, false, [true, true, false, true, false], 0, "accepted"],
+      [7, true, false, [true, true, false, true, false], 2, "accepted"],
+    ] as const) {
+      const target = simulation.targetFor(people[index].guestId)!;
+      const conversation = await simulation.request({
+        action: "conversation",
+        target,
+        page: 1,
+      });
+      if (conversation.kind !== "conversation")
+        throw new Error("Expected conversation");
+      expect(conversation.profile).toMatchObject({
+        blocked: ownBlocked,
+        contact: ownBlocked || blockedBy ? "unavailable" : "accepted",
+      });
+      expect(conversation.blockedBy).toBe(blockedBy);
+      expect(conversation.messages.map((value) => value.own)).toEqual(
+        messageSides,
+      );
+      expect(
+        conversation.events?.map(({ event, own }) => ({ event, own })),
+      ).toEqual(
+        index === 0
+          ? [
+              { event: "blocked", own: false },
+              { event: "unblocked", own: false },
+            ]
+          : index === 6
+            ? [
+                { event: "reported", own: true },
+                { event: "report-withdrawn", own: true },
+              ]
+            : index === 7
+              ? [
+                  { event: "blocked", own: true },
+                  { event: "unblocked", own: true },
+                  { event: "reported", own: true },
+                ]
+              : [
+                  {
+                    event: index >= 4 ? "reported" : "blocked",
+                    own: ownBlocked,
+                  },
+                ],
+      );
+      const timeline = [
+        ...conversation.messages.map((value) => ({
+          sentAt: value.sentAt,
+          kind: "message",
+        })),
+        ...(conversation.events ?? []).map((value) => ({
+          sentAt: value.sentAt,
+          kind: value.event,
+        })),
+      ].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
+      expect(timeline.map(({ kind }) => kind)).toEqual(
+        index === 0
+          ? [
+              "message",
+              "message",
+              "message",
+              "blocked",
+              "unblocked",
+              "message",
+              "message",
+            ]
+          : index === 6
+            ? [
+                "message",
+                "message",
+                "message",
+                "reported",
+                "report-withdrawn",
+                "message",
+                "message",
+              ]
+            : index === 7
+              ? [
+                  "message",
+                  "message",
+                  "message",
+                  "blocked",
+                  "unblocked",
+                  "message",
+                  "message",
+                  "reported",
+                ]
+              : [
+                  ...messageSides.map(() => "message"),
+                  index >= 4 ? "reported" : "blocked",
+                ],
+      );
+      const report = reports.reports.find((value) => value.target === target);
+      expect(!!report).toBe(index >= 4 && index !== 6);
+      expect(report?.messages ?? []).toHaveLength(evidenceCount);
+      for (const evidence of report?.messages ?? []) {
+        expect(evidence).toMatchObject({
+          kind: "private",
+          text: index === 5 ? "Original request" : "A chat reply",
+          sentAt: expect.any(String),
+        });
+      }
+      if (report)
+        await expect(
+          simulation.request({ action: "unblock", target }),
+        ).rejects.toThrow("person_report_active");
+      if (blockedBy) simulation.trigger("unblock", target, "");
+      else if (ownBlocked)
+        await simulation.request({
+          action: index >= 4 ? "withdraw-person-report" : "unblock",
+          target,
+        });
+      expect(
+        await simulation.request({ action: "profile", target }),
+      ).toMatchObject({ profile: { blocked: false, contact: restored } });
+    }
+  });
+
+  it.each([0, 5, 6, 7])(
+    "renders the chronological history and report controls for blocked scenario %s",
+    async (index) => {
+      const simulation = createMemberSimulation(
+        { guestId: "admin", nickname: "Admin" },
+        "Demo",
+      );
+      const people = Array.from({ length: 8 }, (_, index) => ({
+        guestId: `fake-${index}`,
+        nickname: `Scenario ${index + 1}`,
+        role: "member" as const,
+      }));
+      simulation.setPeople(people);
+      simulation.applyPreset(
+        "blocked",
+        people.map((person) => person.guestId),
+        "Original request",
+        "A chat reply",
+      );
+      const target = simulation.targetFor(people[index].guestId)!;
+      function Chat() {
+        const features = useMemberFeatures();
+        return (
+          <>
+            <button onClick={() => features?.openConversation(target)}>
+              Open chat
+            </button>
+            {features?.conversation}
+          </>
+        );
+      }
+      render(
+        <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+          <Chat />
+        </MemberFeaturesProvider>,
+      );
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Open chat" }));
+      const log = await screen.findByRole("log", {
+        name: `Private chat with Scenario ${index + 1}`,
+      });
+      if (index === 0 || index === 6) {
+        expect(log.children[3]).toHaveTextContent(
+          index === 0
+            ? `You have been blocked by Scenario ${index + 1}.`
+            : `You have reported and blocked Scenario ${index + 1}.`,
+        );
+        expect(log.children[4]).toHaveTextContent(
+          index === 0
+            ? `Scenario ${index + 1} has unblocked you.`
+            : `You have withdrawn your report and unblocked Scenario ${index + 1}.`,
+        );
+        expect(log.children[5]).toHaveTextContent("A chat reply");
+        expect(log.lastElementChild).toHaveTextContent("A chat reply");
+        expect(
+          await screen.findByRole("textbox", { name: "Message" }),
+        ).toBeVisible();
+        expect(screen.queryByRole("alert")).toBeNull();
+        return;
+      }
+      if (index === 7) {
+        expect(log.children[3]).toHaveTextContent(
+          "You have blocked Scenario 8.",
+        );
+        expect(log.children[4]).toHaveTextContent(
+          "You have unblocked Scenario 8.",
+        );
+        expect(log.children[5]).toHaveTextContent("A chat reply");
+        expect(log.children[6]).toHaveTextContent("A chat reply");
+        expect(log.lastElementChild).toHaveTextContent(
+          "You have reported and blocked Scenario 8.",
+        );
+      }
+      const footer = await screen.findByRole("alert");
+      expect(
+        within(footer).queryByRole("button", { name: "Withdraw report" }),
+      ).toBeNull();
+      expect(footer).toHaveTextContent(
+        `You have reported and blocked Scenario ${index + 1}.`,
+      );
+      await user.click(
+        await within(footer).findByRole("button", { name: "View report" }),
+      );
+      const report = await screen.findByRole("dialog", {
+        name: `Report about Scenario ${index + 1}`,
+      });
+      expect(
+        within(report).getAllByText(
+          index === 5 ? "Original request" : "A chat reply",
+        ),
+      ).toHaveLength(index === 5 ? 1 : 2);
+      await user.click(
+        within(report).getByRole("button", { name: "Withdraw report" }),
+      );
+      await user.click(
+        within(report).getByRole("button", { name: "Withdraw and unblock" }),
+      );
+      await waitFor(() => expect(report).not.toBeInTheDocument());
+      if (index === 7)
+        expect(
+          await screen.findByRole("textbox", { name: "Message" }),
+        ).toBeVisible();
+      else {
+        await screen.findByText(
+          `You cannot message Scenario ${index + 1} unless they allow it.`,
+        );
+        expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+      }
     },
   );
 

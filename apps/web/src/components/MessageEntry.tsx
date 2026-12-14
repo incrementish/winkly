@@ -189,7 +189,7 @@ export function MessageEntry({
           role="img"
           title={names(reaction)}
           aria-label={chipLabel(reaction)}
-          className={`flex h-6 items-center justify-center gap-1 rounded-full border border-neutral-700 bg-neutral-800 text-xs text-neutral-300 ${reaction.users.length > 1 ? "min-w-7 px-2" : "w-7"}`}
+          className={`flex h-7 items-center justify-center gap-1 rounded-full border border-neutral-700 bg-neutral-800 text-xs text-neutral-300 ${reaction.users.length > 1 ? "min-w-7 px-2" : "w-7"}`}
         >
           {chipContent(reaction)}
         </span>
@@ -453,7 +453,7 @@ export function MessageEntry({
               aria-pressed={isMine(reaction)}
               tabIndex={-1}
               onClick={() => pick(reaction.emoji)}
-              className={`flex h-6 items-center justify-center gap-1 rounded-full border text-xs focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400 ${reaction.users.length > 1 ? "min-w-7 px-2" : "w-7"} ${
+              className={`flex h-7 items-center justify-center gap-1 rounded-full border text-xs focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400 ${reaction.users.length > 1 ? "min-w-7 px-2" : "w-7"} ${
                 isMine(reaction)
                   ? "border-indigo-400 bg-indigo-500/20 text-indigo-100"
                   : "border-neutral-700 bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
@@ -464,7 +464,7 @@ export function MessageEntry({
           ))}
           <AddReaction
             onPick={pick}
-            className="grid h-6 w-7 place-items-center rounded-full border border-neutral-700 bg-neutral-800 text-neutral-400 hover:bg-neutral-700"
+            className="grid size-7 place-items-center rounded-full border border-neutral-700 bg-neutral-800 text-neutral-400 hover:bg-neutral-700"
           />
         </div>
       )}

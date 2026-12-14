@@ -268,7 +268,7 @@ describe("member overlays", () => {
     ).toBeVisible();
   });
 
-  it("opens an already reported inline chat, withdraws from its footer, and retains notifications when reopened", async () => {
+  it("opens report details from the footer before withdrawal and retains notifications when reopened", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
       "Demo",
@@ -331,18 +331,36 @@ describe("member overlays", () => {
     ).toHaveLength(1);
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
     const footer = await screen.findByRole("alert");
+    expect(
+      within(footer).queryByRole("button", { name: "Withdraw report" }),
+    ).toBeNull();
     await user.click(
-      await within(footer).findByRole("button", { name: "Withdraw report" }),
+      await within(footer).findByRole("button", { name: "View report" }),
+    );
+    const details = await screen.findByRole("dialog", {
+      name: "Report about Reported person",
+    });
+    expect(details).toHaveTextContent("Reported for: Spam");
+    expect(
+      vi
+        .mocked(simulation.request)
+        .mock.calls.some(
+          ([command]) => command.action === "withdraw-person-report",
+        ),
+    ).toBe(false);
+    await user.click(
+      within(details).getByRole("button", { name: "Withdraw report" }),
     );
     await user.click(
-      within(footer).getByRole("button", { name: "Withdraw and unblock" }),
+      within(details).getByRole("button", { name: "Withdraw and unblock" }),
     );
-    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    expect(await within(details).findByRole("alert")).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
     failWithdrawal = false;
     await user.click(
-      within(footer).getByRole("button", { name: "Withdraw and unblock" }),
+      within(details).getByRole("button", { name: "Withdraw and unblock" }),
     );
+    await waitFor(() => expect(details).not.toBeInTheDocument());
     expect(
       await screen.findByRole("textbox", { name: "Message" }),
     ).toBeVisible();
@@ -1163,7 +1181,7 @@ describe("member overlays", () => {
           within(inbox).queryByRole("textbox", { name: "Message" }),
         ).toBeNull();
         expect(
-          within(inbox).getByRole("button", { name: "Withdraw report" }),
+          within(inbox).getByRole("button", { name: "View report" }),
         ).toBeVisible();
         await waitFor(() => expect(report).not.toBeInTheDocument());
         const messageMenu = within(log).getByRole("button", {

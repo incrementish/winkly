@@ -153,7 +153,6 @@ export function MemberOverlayContent({
   const restricted =
     reply?.kind === "conversation" &&
     (reply.profile.blocked || reply.blockedBy || denied);
-  const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editorVersion, setEditorVersion] = useState(0);
@@ -1037,36 +1036,20 @@ export function MemberOverlayContent({
                   { name: reply.profile.nickname },
                 )}
               </span>
-              {confirmWithdrawal && (
-                <p className="text-sm">
-                  {t("peopleFilter.withdrawConfirmation")}
-                </p>
-              )}
               {reply.profile.blocked && (
                 <Button
                   disabled={busy || !personReports.ready}
-                  onClick={async () => {
-                    if (personReports.reported && !confirmWithdrawal) {
-                      setConfirmWithdrawal(true);
-                      return;
-                    }
-                    if (
-                      await act({
-                        action: personReports.reported
-                          ? "withdraw-person-report"
-                          : "unblock",
+                  onClick={() => {
+                    if (personReports.reported) personReports.openDetails();
+                    else
+                      void act({
+                        action: "unblock",
                         target: reply.profile.id,
-                      })
-                    )
-                      setConfirmWithdrawal(false);
+                      });
                   }}
                 >
                   {t(
-                    personReports.reported
-                      ? confirmWithdrawal
-                        ? "peopleFilter.confirmWithdrawal"
-                        : "peopleFilter.withdrawReport"
-                      : "members.unblock",
+                    personReports.reported ? "report.view" : "members.unblock",
                   )}
                 </Button>
               )}

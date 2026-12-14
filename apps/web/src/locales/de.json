@@ -195,13 +195,13 @@
       "disclosure": "Nur eine Profil- und Postfachsimulation. Private Daten werden beim Verlassen des Testlabors oder Neuladen zurückgesetzt.",
       "controls": "Teststeuerung",
       "presets": "Schnelle Szenarien",
-      "presetsHint": "Fügt neue simulierte Mitglieder hinzu, ohne vorhandene Personen oder Chats zu ändern. Einzelne Szenarien benötigen zwei oder drei freie Plätze; Alle Szenarien benötigt zwanzig und enthält Favoriten, Blockierungen und deren Aufhebung von beiden Seiten, gegenseitige Blockierungen, Chats mit nur einseitig aufgehobener Blockierung und Nachrichten von dir. Raumnachrichten werden im Verlauf des Testlabors gespeichert und sind für andere Admins sichtbar.",
+      "presetsHint": "Fügt neue simulierte Mitglieder hinzu, ohne vorhandene Personen oder Chats zu ändern. Blockierte und gemeldete Personen benötigt acht freie Plätze und zeigt Blockierungen vor dem Kontakt, während Anfragen und nach Gesprächen sowie Meldungen von Personen, Anfragen und Nachrichten. Andere einzelne Szenarien benötigen zwei oder drei Plätze. Alle Szenarien benötigt zwanzig und enthält Favoriten, Blockierungen und deren Aufhebung von beiden Seiten, gegenseitige Blockierungen, Chats mit nur einseitig aufgehobener Blockierung und Nachrichten von dir. Raumnachrichten werden im Verlauf des Testlabors gespeichert und sind für andere Admins sichtbar.",
       "preset": {
         "all": "Alle Szenarien",
         "incoming": "Eingehende Anfragen",
         "outgoing": "Ausgehende Anfragen",
         "accepted": "Angenommene Chats",
-        "blocked": "Blockierte Personen",
+        "blocked": "Blockierte und gemeldete Personen",
         "room": "Raumnachrichten"
       },
       "roomMessage1": "Hallo zusammen! Was habt ihr heute so gemacht?",

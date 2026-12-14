@@ -195,13 +195,13 @@
       "disclosure": "Kun simulering af profil og indbakke. Private data nulstilles, når du forlader testlaboratoriet eller genindlæser siden.",
       "controls": "Testkontroller",
       "presets": "Hurtige scenarier",
-      "presetsHint": "Tilføjer nye fiktive medlemmer uden at ændre eksisterende personer eller chats. Enkelte scenarier kræver to eller tre ledige pladser; Alle scenarier kræver tyve og indeholder favoritter, blokeringer og ophævelser fra begge sider, gensidige blokeringer, chats hvor kun den ene har ophævet blokeringen, og beskeder fra dig. Rumbeskeder gemmes i testlaboratoriets historik og er synlige for andre administratorer.",
+      "presetsHint": "Tilføjer nye fiktive medlemmer uden at ændre eksisterende personer eller chats. Blokerede og anmeldte personer kræver otte ledige pladser og viser blokeringer før kontakt, under anmodninger og efter samtaler samt anmeldelser af personer, anmodninger og beskeder. Andre enkelte scenarier kræver to eller tre pladser. Alle scenarier kræver tyve og indeholder favoritter, blokeringer og ophævelser fra begge sider, gensidige blokeringer, chats hvor kun den ene har ophævet blokeringen, og beskeder fra dig. Rumbeskeder gemmes i testlaboratoriets historik og er synlige for andre administratorer.",
       "preset": {
         "all": "Alle scenarier",
         "incoming": "Indgående anmodninger",
         "outgoing": "Udgående anmodninger",
         "accepted": "Accepterede chats",
-        "blocked": "Blokerede personer",
+        "blocked": "Blokerede og anmeldte personer",
         "room": "Rumbeskeder"
       },
       "roomMessage1": "Hej alle sammen! Hvad har I lavet i dag?",

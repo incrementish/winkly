@@ -35,7 +35,7 @@ export const MEMBER_PRESETS = {
   incoming: 2,
   outgoing: 2,
   accepted: 3,
-  blocked: 2,
+  blocked: 8,
   room: 3,
 } as const;
 export type MemberPreset = keyof typeof MEMBER_PRESETS;
@@ -177,10 +177,10 @@ export function createMemberSimulation(self: Member, bio: string) {
     incoming: boolean,
     on: boolean,
     event: MemberConversationEvent["event"] = on ? "blocked" : "unblocked",
+    now = Date.now(),
   ) => {
     const actor = incoming ? "self" : peer.id;
     const previous = incoming ? peer.blocked : peer.blockedBy;
-    const now = Date.now();
     if (
       previous !== on ||
       (event === "reported" &&
@@ -231,8 +231,7 @@ export function createMemberSimulation(self: Member, bio: string) {
     resetVersion += 1;
     changed();
   };
-  const perform = (command: MemberCommand): MemberReply => {
-    const now = Date.now();
+  const perform = (command: MemberCommand, now = Date.now()): MemberReply => {
     const ok: MemberReply = { kind: "ok", now };
     const all = [...peers.values()];
     const ownMessageReports = (target: string) =>
@@ -467,20 +466,6 @@ export function createMemberSimulation(self: Member, bio: string) {
           blockedBy: peer.blockedBy,
           reports: ownMessageReports(peer.id),
         };
-        if (peer.contact?.state !== "accepted")
-          return {
-            kind: "conversation",
-            ...status,
-            profile: profile(peer),
-            messages:
-              command.page === 1 &&
-              peer.contact?.state === "pending" &&
-              peer.contact.introduction
-                ? [peer.contact.introduction]
-                : [],
-            nextPage: false,
-            now,
-          };
         const page = paginate(
           peer.messages
             .filter((value) => live(value, now))
@@ -542,7 +527,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         for (const [key, report] of reports) {
           if (report.target === peer.id) reports.delete(key);
         }
-        block(peer, true, false, "report-withdrawn");
+        block(peer, true, false, "report-withdrawn", now);
         break;
       }
       case "favorite":
@@ -634,7 +619,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         const peer = peerFor(command.target);
         if (reports.has(command.key)) {
           if (reports.get(command.key)?.target !== peer.id) throw unavailable();
-          block(peer, true, true, "reported");
+          block(peer, true, true, "reported", now);
           break;
         }
         if (!visible(peer)) throw unavailable();
@@ -653,7 +638,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           expiresAt: now + 30 * MEMBER_DAY_MS,
           message: { ...selected },
         });
-        block(peer, true, true, "reported");
+        block(peer, true, true, "reported", now);
         break;
       }
       case "report-person": {
@@ -707,7 +692,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             expiresAt: now + 30 * MEMBER_DAY_MS,
             ...(selected.length ? { messages: selected } : {}),
           });
-        block(peer, true, true, "reported");
+        block(peer, true, true, "reported", now);
         break;
       }
       case "prune":
@@ -846,6 +831,21 @@ export function createMemberSimulation(self: Member, bio: string) {
       const accepted = preset === "all" || preset === "accepted" ? 3 : 0;
       const blocked = preset === "all" || preset === "blocked";
       const now = new Date().toISOString();
+      const historyStart = Date.now() - 10 * 60000;
+      const historyTime = (step: number) => historyStart + step * 60000;
+      const seedPending = (peer: Peer, incoming: boolean) => {
+        peer.contact = {
+          state: "pending",
+          incoming,
+          introduction: message(
+            introductionText,
+            !incoming,
+            false,
+            `intro-${crypto.randomUUID()}`,
+          ),
+        };
+        peer.activityAt = now;
+      };
       const seedAccepted = (peer: Peer, unread = false) => {
         peer.contact = {
           state: "accepted",
@@ -894,18 +894,81 @@ export function createMemberSimulation(self: Member, bio: string) {
         ],
       ];
       people.forEach((peer, index) => {
-        if (index < incoming + outgoing) {
-          peer.contact = {
-            state: "pending",
-            incoming: index < incoming,
-            introduction: message(
-              introductionText,
-              index >= incoming,
-              false,
-              `intro-${crypto.randomUUID()}`,
-            ),
+        if (preset === "blocked") {
+          if (index === 0 || index >= 6) seedAccepted(peer);
+          if (index === 2 || index === 5) seedPending(peer, true);
+          if (index === 3) seedPending(peer, false);
+          const introduction = peer.contact?.introduction;
+          [introduction, ...peer.messages].forEach((value, step) => {
+            if (value) value.sentAt = new Date(historyTime(step)).toISOString();
+          });
+          if (peer.contact?.state === "pending" && introduction)
+            peer.messages.push({ ...introduction, read: true });
+          const continueChat = () => {
+            peer.messages.push(
+              {
+                ...message(replyText, true, true),
+                sentAt: new Date(historyTime(5)).toISOString(),
+                read: true,
+              },
+              {
+                ...message(replyText, false, true),
+                sentAt: new Date(historyTime(6)).toISOString(),
+                read: true,
+              },
+            );
+            peer.activityAt = new Date(historyTime(6)).toISOString();
           };
-          peer.activityAt = now;
+          if (index < 4) {
+            block(
+              peer,
+              index === 1 || index === 2,
+              true,
+              "blocked",
+              historyTime(3),
+            );
+            if (index === 0) {
+              block(peer, false, false, "unblocked", historyTime(4));
+              continueChat();
+            }
+          } else {
+            if (index === 7) {
+              block(peer, true, true, "blocked", historyTime(3));
+              block(peer, true, false, "unblocked", historyTime(4));
+              continueChat();
+            }
+            const evidence =
+              index === 5
+                ? [peer.contact!.introduction!]
+                : index >= 6
+                  ? peer.messages.filter((value) => !value.own)
+                  : [];
+            perform(
+              {
+                action: "report-person",
+                target: peer.id,
+                key: crypto.randomUUID(),
+                reason: index === 4 || index === 5 ? "spam" : "harassment",
+                messages: evidence.map((value) => ({
+                  kind: "private",
+                  key: value.key,
+                  page: 1,
+                })),
+              },
+              historyTime(index === 7 ? 7 : 3),
+            );
+            if (index === 6) {
+              perform(
+                { action: "withdraw-person-report", target: peer.id },
+                historyTime(4),
+              );
+              continueChat();
+            }
+          }
+          return;
+        }
+        if (index < incoming + outgoing) {
+          seedPending(peer, index < incoming);
         } else if (index < incoming + outgoing + accepted) {
           seedAccepted(peer, index === incoming + outgoing);
         } else if (blocked && index === incoming + outgoing + accepted) {
