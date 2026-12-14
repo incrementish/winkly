@@ -126,6 +126,95 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("timestamps received requests and lists only unread conversations with their counts", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-request", nickname: "Request person" },
+      { guestId: "fake-unread", nickname: "Unread person" },
+      { guestId: "fake-read", nickname: "Read person" },
+    ]);
+    const [requestPerson, unreadPerson, readPerson] = simulation.people;
+    for (const person of simulation.people)
+      simulation.trigger("receive-introduction", person.id, "Hello there.");
+    for (const person of [unreadPerson, readPerson])
+      await simulation.request({ action: "accept", target: person.id });
+    simulation.trigger("receive-message", unreadPerson.id, "First unread.");
+    simulation.trigger("receive-message", unreadPerson.id, "Second unread.");
+    simulation.trigger("receive-message", readPerson.id, "Already read.");
+    const readChat = await simulation.request({
+      action: "conversation",
+      target: readPerson.id,
+      page: 1,
+    });
+    if (readChat.kind !== "conversation")
+      throw new Error("Expected conversation");
+    await simulation.request({
+      action: "read",
+      target: readPerson.id,
+      keys: readChat.messages.map(({ key }) => key),
+    });
+    const inboxReply = await simulation.request({ action: "inbox", page: 1 });
+    if (inboxReply.kind !== "inbox") throw new Error("Expected inbox");
+    const received = inboxReply.requests.find(
+      ({ profile }) => profile.id === requestPerson.id,
+    )!;
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <Chat />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Inbox" }));
+    const inbox = await screen.findByRole("dialog", {
+      name: "Simulation: Inbox",
+    });
+    const request = (
+      await within(inbox).findByRole("button", { name: "Request person" })
+    ).closest("section")!;
+    const timestamp = request.querySelector("time")!;
+    expect(timestamp).toHaveAttribute("datetime", received.message.sentAt);
+    expect(timestamp).toHaveAttribute(
+      "title",
+      new Date(received.message.sentAt).toLocaleString(),
+    );
+    const unread = within(inbox).getByRole("button", {
+      name: /Unread person.*2 unread/,
+    });
+    expect(within(unread).getByText("2")).toBeVisible();
+    expect(
+      within(inbox).queryByRole("button", { name: "Read person" }),
+    ).toBeNull();
+    const sidebarChats = await simulation.request({
+      action: "private-chats",
+      page: 1,
+    });
+    expect(sidebarChats).toMatchObject({
+      chats: expect.arrayContaining([
+        expect.objectContaining({
+          profile: expect.objectContaining({ id: readPerson.id }),
+        }),
+        expect.objectContaining({
+          profile: expect.objectContaining({ id: unreadPerson.id }),
+        }),
+      ]),
+    });
+    await user.click(unread);
+    await screen.findByRole("textbox", { name: "Message" });
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Inbox" }));
+    const reopened = await screen.findByRole("dialog", {
+      name: "Simulation: Inbox",
+    });
+    await within(reopened).findByText("No unread conversations.");
+    expect(
+      within(reopened).queryByRole("button", { name: /Unread person/ }),
+    ).toBeNull();
+  });
+
   it("restores the inbox after identity loading and tracks later changes", async () => {
     const onInboxChange = vi.fn();
     const page = (ready: boolean, token: string | null) => (
@@ -181,7 +270,7 @@ describe("member overlays", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Inbox" }));
     await user.click(
-      await screen.findByRole("button", { name: "Reacting person" }),
+      await screen.findByRole("button", { name: /^Reacting person/ }),
     );
     const received = (
       await screen.findByText("A message to react to.")
@@ -491,6 +580,7 @@ describe("member overlays", () => {
     const target = simulation.people[0].id;
     simulation.trigger("receive-introduction", target, "Hello there.");
     await simulation.request({ action: "accept", target });
+    simulation.trigger("receive-message", target, "A new message.");
     await simulation.request({
       action: "send",
       target,
@@ -505,7 +595,7 @@ describe("member overlays", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Inbox" }));
     await user.click(
-      await screen.findByRole("button", { name: "Kind person" }),
+      await screen.findByRole("button", { name: /^Kind person/ }),
     );
     const own = (await screen.findByText("Please react to this.")).closest(
       "li",
@@ -1076,8 +1166,10 @@ describe("member overlays", () => {
         target,
         "The original received message.",
       );
-      if (kind === "conversation")
+      if (kind === "conversation") {
         await simulation.request({ action: "accept", target });
+        simulation.trigger("receive-message", target, "Unread reply.");
+      }
       const dispatch = simulation.request;
       let failReport = true;
       const request = vi
@@ -1096,7 +1188,7 @@ describe("member overlays", () => {
       await user.click(screen.getByRole("button", { name: "Inbox" }));
       if (kind === "conversation")
         await user.click(
-          await screen.findByRole("button", { name: "Reported person" }),
+          await screen.findByRole("button", { name: /^Reported person/ }),
         );
       const openReport = async () => {
         if (kind === "conversation") {
@@ -1184,7 +1276,10 @@ describe("member overlays", () => {
           within(inbox).getByRole("button", { name: "View report" }),
         ).toBeVisible();
         await waitFor(() => expect(report).not.toBeInTheDocument());
-        const messageMenu = within(log).getByRole("button", {
+        const reportedRow = within(log)
+          .getByText("The original received message.")
+          .closest("li")!;
+        const messageMenu = within(reportedRow).getByRole("button", {
           name: "Reported",
         });
         expect(messageMenu.closest("[data-message]")).toBeNull();
@@ -1468,6 +1563,7 @@ describe("member overlays", () => {
       text: "A personalized introduction.",
     });
     simulation.trigger("accept", target, "");
+    simulation.trigger("receive-message", target, "A new message.");
     render(
       <MemberFeaturesProvider
         token={null}
@@ -1481,13 +1577,15 @@ describe("member overlays", () => {
       target: { value: "Keep the chat draft." },
     });
     fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Demo member" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Demo member/ }),
+    );
     fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), {
       target: { value: "Clear the simulated draft." },
     });
     act(() => simulation.reset());
     await screen.findByRole("dialog", { name: "Simulation: Inbox" });
-    await screen.findByText("No accepted conversations yet.");
+    await screen.findByText("No unread conversations.");
     await act(async () => {
       await simulation.request({
         action: "introduction",
@@ -1495,8 +1593,11 @@ describe("member overlays", () => {
         text: "A fresh introduction.",
       });
       simulation.trigger("accept", target, "");
+      simulation.trigger("receive-message", target, "A fresh reply.");
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Demo member" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Demo member/ }),
+    );
     expect(await screen.findByRole("textbox", { name: "Message" })).toHaveValue(
       "",
     );

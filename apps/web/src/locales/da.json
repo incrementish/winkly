@@ -115,7 +115,7 @@
     "loading": "Indlæser…",
     "retry": "Prøv igen",
     "noRequests": "Ingen beskedanmodninger lige nu.",
-    "noConversations": "Ingen accepterede samtaler endnu.",
+    "noConversations": "Ingen ulæste samtaler.",
     "next": "Næste side",
     "previous": "Forrige side",
     "reportDisclosure": "Når du indsender anmeldelsen, gemmes en separat kopi af denne valgte besked i 30 dage til autoriseret moderation, også efter at beskeden udløber.",

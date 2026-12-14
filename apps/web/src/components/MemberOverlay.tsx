@@ -315,7 +315,7 @@ export function MemberOverlayContent({
           picture={profile.picture ?? undefined}
           small
         />
-        {profile.nickname}
+        <span className="min-w-0 truncate">{profile.nickname}</span>
       </>
     );
     return inline ? (
@@ -327,13 +327,13 @@ export function MemberOverlayContent({
         {content}
       </button>
     ) : (
-      <Button
-        variant="ghost"
-        className="justify-start"
+      <button
+        type="button"
+        className="button-outline flex h-9 min-w-0 items-center gap-2 rounded px-2 py-1 text-left hover:bg-white/10"
         onClick={() => showProfile(profile)}
       >
         {content}
-      </Button>
+      </button>
     );
   };
   const reportButton = (profile: MemberProfile, message: MemberMessage) => (
@@ -885,7 +885,14 @@ export function MemberOverlayContent({
               key={profile.id}
               className="space-y-2 rounded border border-neutral-700 p-3"
             >
-              {person(profile)}
+              <div className="flex items-center justify-between gap-3">
+                {person(profile)}
+                <Timestamp
+                  sentAt={message.sentAt}
+                  className="shrink-0 text-xs text-neutral-500"
+                  title={new Date(message.sentAt).toLocaleString()}
+                />
+              </div>
               <p className="whitespace-pre-wrap wrap-anywhere text-sm">
                 {message.text}
               </p>
@@ -904,21 +911,29 @@ export function MemberOverlayContent({
             </section>
           ))}
           <h2 className="font-semibold">{t("members.conversations")}</h2>
-          {!reply.conversations.length && (
+          {!reply.conversations.some((profile) => profile.unread > 0) && (
             <MutedText>{t("members.noConversations")}</MutedText>
           )}
-          {reply.conversations.map((profile) => (
-            <div key={profile.id}>
-              <Button
-                variant="ghost"
-                onClick={() =>
-                  setView({ kind: "conversation", target: profile.id })
-                }
-              >
-                {profile.nickname}
-              </Button>
-            </div>
-          ))}
+          {reply.conversations
+            .filter((profile) => profile.unread > 0)
+            .map((profile) => (
+              <div key={profile.id}>
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    setView({ kind: "conversation", target: profile.id })
+                  }
+                >
+                  {profile.nickname}
+                  <span className="rounded-full bg-indigo-500 px-2 text-xs text-white">
+                    <span aria-hidden="true">{profile.unread}</span>
+                    <span className="sr-only">
+                      {t("dm.unread", { count: profile.unread })}
+                    </span>
+                  </span>
+                </Button>
+              </div>
+            ))}
         </>
       )}
       {reply?.kind === "conversation" && (

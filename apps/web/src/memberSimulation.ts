@@ -332,7 +332,12 @@ export function createMemberSimulation(self: Member, bio: string) {
           ),
           conversations: page.values
             .filter((peer) => peer.contact?.state === "accepted")
-            .map((peer) => profile(peer)),
+            .map((peer) => ({
+              ...profile(peer),
+              unread: peer.messages.filter(
+                (value) => !value.own && !value.read && live(value, now),
+              ).length,
+            })),
           nextPage: page.nextPage,
           now,
         };

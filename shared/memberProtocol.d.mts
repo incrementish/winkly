@@ -161,7 +161,7 @@ export type MemberReply =
   | {
       kind: "inbox";
       requests: { profile: MemberProfile; message: MemberMessage }[];
-      conversations: MemberProfile[];
+      conversations: (MemberProfile & { unread: number })[];
       nextPage: boolean;
       now: number;
     }

@@ -417,6 +417,19 @@ describe("private conversations with guests", () => {
       kind: "conversation",
       messages: [{ text: "hi" }, { text: "more", own: false }],
     });
+    expect(await run(BOB, { action: "inbox", page: 1 })).toMatchObject({
+      conversations: [{ id: ALICE, unread: 1 }],
+    });
+    if (conversation.kind !== "conversation")
+      throw new Error("Expected conversation");
+    await run(BOB, {
+      action: "read",
+      target: ALICE,
+      keys: conversation.messages.map(({ key }) => key),
+    });
+    expect(await run(BOB, { action: "inbox", page: 1 })).toMatchObject({
+      conversations: [{ id: ALICE, unread: 0 }],
+    });
   });
 
   it("works between a guest and a member", async () => {

@@ -44,6 +44,8 @@ Message hover bars have a neutral three-dot menu for viewing the sender's profil
 
 Message expiry appears only in the timestamp's hover tooltip, not in the message action bar.
 
+Inbox request cards show when the request arrived in their top-right corner, centered beside a person button with the same height and avatar/name spacing as sidebar rows. The inbox's Conversations section shows only chats with unread messages, with each unread count; reading a chat removes it from this section without removing it from the sidebar.
+
 Added reaction chips and their add-reaction button are 28px tall and wide; chips with a count widen to fit it.
 
 Sidebar names do not show title tooltips. Sidebar and member-profile menus share favorite and block controls. Blocked contacts cannot be added to favorites, but an existing favorite can still be removed. Profiles show the same red blocked and yellow reported badges as messages; the reported badge opens report details. Reported profiles explain that you must withdraw your own report to remove your block, rather than asking the other person to allow messages. Profiles also support person reports, report details, and confirmed withdrawal/unblocking. Mute and remove-chat actions remain specific to existing chats.

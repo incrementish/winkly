@@ -91,7 +91,10 @@ function publicReply(reply: MemberReply): MemberReply {
           ...request,
           profile: profile(request.profile),
         })),
-        conversations: reply.conversations.map(profile),
+        conversations: reply.conversations.map((value) => ({
+          ...profile(value),
+          unread: value.unread,
+        })),
       };
     case "private-chats":
       return {

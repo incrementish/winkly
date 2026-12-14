@@ -128,6 +128,21 @@ async function perform(
       }
     }
     const contact = actor === target ? undefined : await findContact()
+    const unreadMessages = async (value: MemberContact) =>
+      (
+        await payload.count({
+          collection: 'member-messages',
+          where: {
+            and: [
+              { contact: { equals: value.id } },
+              { recipient: { equals: actor } },
+              { readAt: { exists: false } },
+              { expiresAt: { greater_than: expires(now) } },
+            ],
+          },
+          req,
+        })
+      ).totalDocs
     const ownMessageReports = async (keys?: string[]) => {
       const reports = await payload.find({
         collection: 'member-message-reports',
@@ -504,7 +519,10 @@ async function perform(
             })),
           ),
           conversations: await Promise.all(
-            conversations.map((value) => profile(other(value, actor))),
+            conversations.map(async (value) => ({
+              ...(await profile(other(value, actor))),
+              unread: await unreadMessages(value),
+            })),
           ),
           nextPage: contacts.hasNextPage,
           now,
@@ -539,20 +557,7 @@ async function perform(
               const unread =
                 value.state === 'pending'
                   ? Number(idOf(value.initiator) !== actor && !value.introductionReadAt)
-                  : (
-                      await payload.count({
-                        collection: 'member-messages',
-                        where: {
-                          and: [
-                            { contact: { equals: value.id } },
-                            { recipient: { equals: actor } },
-                            { readAt: { exists: false } },
-                            { expiresAt: { greater_than: expires(now) } },
-                          ],
-                        },
-                        req,
-                      })
-                    ).totalDocs
+                  : await unreadMessages(value)
               return {
                 profile: await profile(other(value, actor)),
                 activityAt: value.messageActivityAt ?? value.introducedAt ?? value.updatedAt,

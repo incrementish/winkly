@@ -115,7 +115,7 @@
     "loading": "Wird geladen…",
     "retry": "Erneut versuchen",
     "noRequests": "Zurzeit keine Nachrichtenanfragen.",
-    "noConversations": "Noch keine angenommenen Gespräche.",
+    "noConversations": "Keine ungelesenen Gespräche.",
     "next": "Nächste Seite",
     "previous": "Vorherige Seite",
     "reportDisclosure": "Diese Meldung speichert eine separate Kopie der ausgewählten Nachricht für 30 Tage zur berechtigten Moderation, auch nach ihrem Ablauf.",

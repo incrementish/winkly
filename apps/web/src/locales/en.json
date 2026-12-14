@@ -115,7 +115,7 @@
     "loading": "Loading…",
     "retry": "Try again",
     "noRequests": "No message requests right now.",
-    "noConversations": "No accepted conversations yet.",
+    "noConversations": "No unread conversations.",
     "next": "Next page",
     "previous": "Previous page",
     "reportDisclosure": "Submitting this report saves a separate copy of this selected message for 30 days for authorized moderation, even after it expires.",

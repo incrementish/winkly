@@ -261,7 +261,9 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("inbox"),
     requests: z.array(z.object({ profile: memberProfileSchema, message })),
-    conversations: z.array(memberProfileSchema),
+    conversations: z.array(
+      memberProfileSchema.extend({ unread: z.number().int().nonnegative() }),
+    ),
     nextPage: z.boolean(),
     now: z.number(),
   }),

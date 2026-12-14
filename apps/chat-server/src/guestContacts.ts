@@ -497,7 +497,14 @@ async function perform(
               profile: person,
               message: introductionOf(value, actor),
             });
-          else conversations.push(person);
+          else
+            conversations.push({
+              ...person,
+              unread: liveMessages(value, now).filter(
+                (message) =>
+                  message.sender !== actor && message.readAt === undefined,
+              ).length,
+            });
         } catch (error) {
           if (!(error instanceof ContactError)) throw error;
         }
