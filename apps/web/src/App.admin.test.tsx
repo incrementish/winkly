@@ -1313,7 +1313,8 @@ describe("the admin's tools", () => {
     await user.click(screen.getByRole("button", { name: "Admin tools" }));
     expect(sidebar).toBeVisible();
     await user.click(screen.getByRole("textbox", { name: /^Message$/ }));
-    await waitFor(() => expect(sidebar).not.toBeVisible());
+    await waitFor(() => expect(sidebar).toHaveAttribute("aria-hidden", "true"));
+    expect(sidebar).toHaveAttribute("inert");
   });
 
   it("uses an independent account type beside each simulated-person action", async () => {

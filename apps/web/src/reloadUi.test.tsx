@@ -59,6 +59,7 @@ function Page() {
         Open chat
       </button>
       <button onClick={() => ui.setDialog("profile")}>Profile</button>
+      <button onClick={() => ui.setDialog(null)}>Finish closing dialog</button>
       <button onClick={() => navigate("/about")}>About</button>
       <button onClick={() => navigate(-1)}>Back</button>
       <button onClick={() => navigate(1)}>Forward</button>
@@ -171,6 +172,22 @@ describe("reload UI state", () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByText("Switch menus"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Address")).toHaveTextContent(
+        "/?menu=rooms",
+      ),
+    );
+  });
+
+  it("opens a menu over a closing dialog without the late dismissal clearing the menu", async () => {
+    render(
+      <MemoryRouter initialEntries={["/?dialog=profile"]}>
+        <Page />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByText("Switch menus"));
+    expect(screen.getByLabelText("Dialog")).toHaveTextContent("closed");
+    fireEvent.click(screen.getByText("Finish closing dialog"));
     await waitFor(() =>
       expect(screen.getByLabelText("Address")).toHaveTextContent(
         "/?menu=rooms",

@@ -62,9 +62,26 @@ beforeEach(async () => {
   mocks.list.mockReset().mockResolvedValue({ reports: [], nextPage: false });
   mocks.has.mockReset().mockResolvedValue(false);
   mocks.remove.mockReset().mockResolvedValue(undefined);
-  mocks.block.mockReset().mockResolvedValue({ kind: "ok", now: Date.now() });
-  vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
-    Response.json({
+  mocks.block.mockReset().mockImplementation(async (_actor, command) =>
+    command.action === "person-reports"
+      ? {
+          kind: "person-reports",
+          reports: [],
+          nextPage: false,
+          now: Date.now(),
+        }
+      : { kind: "ok", now: Date.now() },
+  );
+  vi.spyOn(globalThis, "fetch").mockImplementation(async (_input, init) => {
+    const { command } = JSON.parse(String(init?.body));
+    if (command.action === "person-reports")
+      return Response.json({
+        kind: "person-reports",
+        reports: [],
+        nextPage: false,
+        now: Date.now(),
+      });
+    return Response.json({
       kind: "profile",
       profile: {
         id: "8",
@@ -85,8 +102,8 @@ beforeEach(async () => {
         contact: "none",
       },
       now: Date.now(),
-    }),
-  );
+    });
+  });
   server = http.createServer(
     express().use(createMemberFeaturesRouter("test-secret")),
   );
@@ -182,7 +199,7 @@ describe("guest and staff person reports", () => {
       );
       expect(mocks.block).toHaveBeenCalledWith(
         actor,
-        { action: "block", target },
+        { action: "report-person", target, key, reason: "spam" },
         expect.anything(),
       );
     },
@@ -281,7 +298,7 @@ describe("guest and staff person reports", () => {
       expect(mocks.remove).toHaveBeenCalledWith(actor, target);
       expect(mocks.block).toHaveBeenCalledWith(
         actor,
-        { action: "unblock", target },
+        { action: "withdraw-person-report", target },
         expect.anything(),
       );
     },

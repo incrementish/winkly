@@ -89,7 +89,9 @@ describe("person report lookup", () => {
     const request = respondWith({
       docs: [
         {
+          key: "m-reporter:report-key",
           target: "m-target",
+          targetMember: 8,
           nickname: "Ada",
           reason: "spam",
           note: "Details",
@@ -102,7 +104,9 @@ describe("person report lookup", () => {
     expect(await fetchPersonReports("m-reporter", 2)).toEqual({
       reports: [
         {
+          key: "m-reporter:report-key",
           target: "m-target",
+          targetMember: 8,
           nickname: "Ada",
           reason: "spam",
           note: "Details",

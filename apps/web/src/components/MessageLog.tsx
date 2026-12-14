@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-virtual";
 
 import { createMessageEffects, MessageEffectsContext } from "./messageEffects";
+import { isTouchScreen } from "../touch";
 import {
   MESSAGE_REVEAL_EVENT,
   REACTION_MEASURE_EVENT,
@@ -327,6 +328,7 @@ export function MessageLog({
           props.onPointerOver?.(event);
           if (
             !active ||
+            isTouchScreen() ||
             event.pointerType !== "mouse" ||
             !isMessageTarget(event.target)
           )

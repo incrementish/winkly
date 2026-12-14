@@ -124,14 +124,15 @@ export function useReloadUi(ready = true) {
       setState((value) => ({
         ...value,
         dialog,
-        menu: null,
-        picker: null,
+        menu: dialog ? null : value.menu,
+        picker: dialog ? null : value.picker,
         room: dialog === "join" ? (room ?? null) : null,
       })),
     setMenu: (menu: ReloadMenu | null) =>
       setState((value) => ({
         ...value,
         menu,
+        ...(menu ? { dialog: null, room: null } : {}),
         picker: menu === "attachments" ? value.picker : null,
       })),
     closeMenu: (menu: ReloadMenu) =>

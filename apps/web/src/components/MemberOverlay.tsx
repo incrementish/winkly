@@ -107,6 +107,7 @@ export function MemberOverlay({
         )
       }
       closable
+      autoFocus={false}
       size="wide"
     >
       <MemberOverlayContent

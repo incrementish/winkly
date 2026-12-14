@@ -359,16 +359,19 @@ describe("on a touch screen", () => {
     expect(screen.queryByText("Private: Bob")).not.toBeInTheDocument();
   });
 
-  it("shows nothing on a short tap, and does not choose the person either", async () => {
+  it("opens the conversation on a short tap without showing quick reactions", async () => {
     await enter([message("m1", BOB, "from bob")]);
+    const bar = barOf("from bob");
 
     fireEvent.pointerDown(stopOf("from bob"), touch);
     fireEvent.pointerUp(stopOf("from bob"), touch);
     fireEvent.click(stopOf("from bob"));
     await new Promise((resolve) => setTimeout(resolve, 600));
 
-    expect(barOf("from bob")).not.toHaveAttribute("data-held");
-    expect(screen.queryByText("Private: Bob")).not.toBeInTheDocument();
+    expect(bar).not.toHaveAttribute("data-held");
+    expect(
+      screen.getByRole("textbox", { name: "Message to Bob" }),
+    ).toBeVisible();
   });
 
   it("does nothing when the finger moves away, as when scrolling", async () => {

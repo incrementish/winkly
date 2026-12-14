@@ -795,10 +795,10 @@ export function ChatRoom({
   }, [members, messages, roomSlug, session.guestId]);
 
   const staffReportRequest = useMemo<MemberRequest | undefined>(() => {
-    if (!session.resumeSecret) return undefined;
+    if (!present || !connected || !session.resumeSecret) return undefined;
     const credential = `guest:${session.guestId}.${session.resumeSecret}`;
     return (command, signal) => memberAction(credential, command, signal);
-  }, [session.guestId, session.resumeSecret]);
+  }, [present, connected, session.guestId, session.resumeSecret]);
   const [personReportRevision, setPersonReportRevision] = useState(0);
   const hasRealReportTarget = hasStaffReportTarget(
     [...members, ...messages, ...direct.threads, ...direct.blockedPeople],

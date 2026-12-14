@@ -63,6 +63,30 @@ const rows = () =>
     .filter((row) => !row.textContent?.startsWith("You joined the room."));
 
 describe("messages by the same person", () => {
+  it.each([false, true])(
+    "pauses for mouse hover only when the screen supports hover (touch: %s)",
+    (touch) => {
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn((query: string) => ({
+          media: query,
+          matches: touch && query === "(hover: none)",
+        })),
+      );
+      const onHoverChange = vi.fn();
+      render(
+        <MessageLog label="General" onHoverChange={onHoverChange}>
+          <li data-message-variant="room">A message</li>
+        </MessageLog>,
+      );
+      fireEvent.pointerOver(screen.getByText("A message"), {
+        pointerType: "mouse",
+      });
+      if (touch) expect(onHoverChange).not.toHaveBeenCalled();
+      else expect(onHoverChange).toHaveBeenCalledWith(true);
+    },
+  );
+
   it("keeps consecutive messages in separate bubbles with an actionable avatar", async () => {
     const { server } = await enter();
     const last = said(BOB, "last", 3);

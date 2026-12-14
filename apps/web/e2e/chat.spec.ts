@@ -188,6 +188,8 @@ async function enterRoom(page: Page, roomName: string, nickname: string) {
   await expect(
     page.getByRole("heading", { name: roomName, level: 2 }),
   ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/rooms\/[^/?]+/);
 }
 
 async function fillMessage(box: Locator, text: string) {

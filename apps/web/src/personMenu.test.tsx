@@ -54,12 +54,7 @@ describe("message person actions", () => {
     expect(row.queryByRole("button", { name: "Report message" })).toBeNull();
     expect(row.queryByRole("button", { name: "Message Bob" })).toBeNull();
     const menu = await openMessageMenu(user, "from bob");
-    for (const name of [
-      "View profile",
-      "Private chat",
-      "Block",
-      "Report message",
-    ])
+    for (const name of ["View profile", "Private chat", "Block", "Report"])
       expect(menu.getByRole("menuitem", { name })).toBeInTheDocument();
     expect(
       menu.queryByRole("menuitem", { name: "Add to favorites" }),
@@ -172,11 +167,11 @@ describe("message person actions", () => {
     say(server, BOB, "from bob");
     await user.click(
       (await openMessageMenu(user, "from bob")).getByRole("menuitem", {
-        name: "Report message",
+        name: "Report",
       }),
     );
     const report = await screen.findByRole("dialog", {
-      name: "Report this message",
+      name: "Report about Bob",
     });
     await waitFor(() =>
       expect(report.contains(document.activeElement)).toBe(true),
@@ -189,7 +184,7 @@ describe("message person actions", () => {
       .focus();
     await user.keyboard("{ContextMenu}");
     expect(
-      await screen.findByRole("dialog", { name: "Report this message" }),
+      await screen.findByRole("dialog", { name: "Report about Bob" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("menu")).toBeNull();
   });

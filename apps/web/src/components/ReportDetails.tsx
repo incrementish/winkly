@@ -118,7 +118,14 @@ export function ReportDetails({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Modal open closable onClose={onClose} title={title} size="wide">
+    <Modal
+      open
+      closable
+      autoFocus={false}
+      onClose={onClose}
+      title={title}
+      size="wide"
+    >
       <div className="space-y-4">
         {preview}
         <ReportContent reports={reports} />

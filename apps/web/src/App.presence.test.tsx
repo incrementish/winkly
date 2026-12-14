@@ -44,7 +44,9 @@ describe("who comes and goes", () => {
   };
   const toggleMovements = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await toggleItem(user));
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
     await user.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   };
   const present = (
     server: ReturnType<typeof makeFakeServer>,

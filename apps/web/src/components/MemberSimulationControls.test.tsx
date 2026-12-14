@@ -453,17 +453,21 @@ describe("test controls", () => {
         name: `Private chat with Scenario ${index + 1}`,
       });
       if (index === 0 || index === 6) {
-        expect(log.children[3]).toHaveTextContent(
-          index === 0
-            ? `You have been blocked by Scenario ${index + 1}.`
-            : `You have reported and blocked Scenario ${index + 1}.`,
-        );
-        expect(log.children[4]).toHaveTextContent(
+        const blocked = within(log)
+          .getByText(
+            index === 0
+              ? `You have been blocked by Scenario ${index + 1}.`
+              : `You have reported and blocked Scenario ${index + 1}.`,
+          )
+          .closest("li")!;
+        expect(blocked.nextElementSibling).toHaveTextContent(
           index === 0
             ? `Scenario ${index + 1} has unblocked you.`
             : `You have withdrawn your report and unblocked Scenario ${index + 1}.`,
         );
-        expect(log.children[5]).toHaveTextContent("A chat reply");
+        expect(
+          blocked.nextElementSibling?.nextElementSibling,
+        ).toHaveTextContent("A chat reply");
         expect(log.lastElementChild).toHaveTextContent("A chat reply");
         expect(
           await screen.findByRole("textbox", { name: "Message" }),

@@ -310,15 +310,13 @@ test("member profile and consent inbox overlays preserve the connected chat", as
   await inbox.getByRole("button", { name: "Close", exact: true }).click();
 
   await alice.setViewportSize({ width: 375, height: 700 });
-  await alice.getByRole("button", { name: "Inbox", exact: true }).click();
-  await alice
-    .getByRole("dialog")
-    .getByRole("button", { name: bobName, exact: true })
-    .click();
+  await alice.getByRole("button", { name: /^Show sidebar/ }).click();
+  await privateChatButton(alice, bobName).click();
   const messages = alice.getByRole("log", {
     name: `Private chat with ${bobName}`,
     exact: true,
   });
+  await expect(messages).toBeVisible();
   const memberComposer = alice.getByRole("textbox", {
     name: "Message",
     exact: true,
@@ -1032,6 +1030,7 @@ test(
     ).toBe(true);
     await profile.getByRole("button", { name: "Close", exact: true }).click();
 
+    await profile.waitFor({ state: "detached" });
     await page
       .getByRole("button", { name: `Account menu: ${chatName}` })
       .click();

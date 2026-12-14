@@ -81,7 +81,6 @@ export function PanelHeader({
         {actions}
         <Button
           variant="icon"
-          data-autofocus
           onClick={onClose}
           aria-label={t("room.closePanel")}
         >
@@ -99,6 +98,7 @@ export function Modal({
   onClose,
   title,
   closable = false,
+  autoFocus = true,
   actions,
   children,
   size = "default",
@@ -107,6 +107,7 @@ export function Modal({
   onClose: () => void;
   title: string;
   closable?: boolean;
+  autoFocus?: boolean;
   actions?: ReactNode;
   children:
     | ReactNode
@@ -119,6 +120,11 @@ export function Modal({
   // Headless UI only fades in what goes from closed to open, so one that is mounted open is opened a moment later.
   const [entered, setEntered] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [previousOpen, setPreviousOpen] = useState(open);
+  if (open !== previousOpen) {
+    setPreviousOpen(open);
+    if (open) setClosing(false);
+  }
   const content = useRef<HTMLDivElement>(null);
   const animation = useRef<Animation | null>(null);
 
@@ -171,6 +177,7 @@ export function Modal({
   return (
     <Dialog
       transition
+      autoFocus={autoFocus}
       open={open && entered && !closing}
       onClose={() => setClosing(true)}
       inert={!open || closing}

@@ -166,7 +166,9 @@ export async function joinRoom(
 }
 
 export async function leaveRoom(user: ReturnType<typeof userEvent.setup>) {
-  const toggle = screen.getByRole("button", { name: /^(Show|Hide) rooms$/ });
+  const toggle = await screen.findByRole("button", {
+    name: /^(Show|Hide) rooms$/,
+  });
   if (toggle.getAttribute("aria-expanded") !== "true") await user.click(toggle);
   await user.click(await screen.findByRole("button", { name: "Leave room" }));
 }

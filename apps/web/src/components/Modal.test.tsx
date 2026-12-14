@@ -25,8 +25,9 @@ describe("modal closing", () => {
       );
       const dialog = await screen.findByRole("dialog", { name: "Example" });
       const close = screen.getByRole("button", { name: "Close" });
-      await waitFor(() => expect(close).toHaveFocus());
+      await waitFor(() => expect(dialog).toHaveFocus());
       const background = screen.getByText("Background action");
+      expect(background.closest('[aria-hidden="true"]')).not.toBeNull();
 
       if (method === "close button") fireEvent.click(close);
       else if (method === "Escape")
@@ -66,5 +67,26 @@ describe("modal closing", () => {
     expect(dialog).toHaveStyle({ pointerEvents: "none" });
     await waitForElementToBeRemoved(dialog);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("can reopen before its previous dismissal finishes", async () => {
+    const onClose = vi.fn();
+    const content = (open: boolean) => (
+      <Modal title="Example" open={open} closable onClose={onClose}>
+        Modal content
+      </Modal>
+    );
+    const { rerender } = render(content(true));
+    const dialog = await screen.findByRole("dialog", { name: "Example" });
+    await waitFor(() => expect(dialog).toHaveFocus());
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(dialog).toHaveAttribute("inert");
+    rerender(content(false));
+    rerender(content(true));
+    await waitFor(() => expect(dialog).not.toHaveAttribute("inert"));
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitForElementToBeRemoved(dialog);
+    expect(onClose).toHaveBeenCalledOnce();
   });
 });
