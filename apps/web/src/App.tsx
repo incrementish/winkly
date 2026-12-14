@@ -1560,6 +1560,7 @@ export function App({
       ready={settled}
       initialInboxOpen={reloadUi.inboxOpen}
       onInboxChange={reloadUi.setInboxOpen}
+      onConversationMissing={() => reloadUi.setPrivateChat(null, true)}
       inRoom={inRoom}
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}

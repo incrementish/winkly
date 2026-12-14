@@ -42,6 +42,7 @@ export function MemberFeaturesProvider({
   ready = true,
   initialInboxOpen = false,
   onInboxChange,
+  onConversationMissing,
   onOpenOwnProfile,
   onOpenOverlay,
   ownId,
@@ -57,6 +58,7 @@ export function MemberFeaturesProvider({
   ready?: boolean;
   initialInboxOpen?: boolean;
   onInboxChange?: (open: boolean) => void;
+  onConversationMissing?: () => void;
   onOpenOwnProfile?: () => void;
   onOpenOverlay?: () => void;
   ownId?: string;
@@ -143,7 +145,11 @@ export function MemberFeaturesProvider({
     setConversationLoad(null);
     drafts.current.clear();
     if (simulation && view)
-      setView(simulationFavoritesOnly ? null : { kind: "inbox" });
+      setView(
+        view.kind === "inbox" && !simulationFavoritesOnly
+          ? { kind: "inbox" }
+          : null,
+      );
   }
   if (identity !== previousIdentity) {
     setPreviousIdentity(identity);
@@ -206,6 +212,11 @@ export function MemberFeaturesProvider({
             : undefined;
       if (inRoom && currentTarget !== nextTarget) {
         if (nextTarget) {
+          if (simulation && !simulation.isMember(nextTarget)) {
+            onConversationMissing?.();
+            navigate(null);
+            return;
+          }
           const controller = new AbortController();
           conversationRequest.current = controller;
           const load = async () => {
@@ -217,6 +228,14 @@ export function MemberFeaturesProvider({
               );
             } catch (failure) {
               if (controller.signal.aborted) return;
+              if (
+                failure instanceof Error &&
+                failure.message === "member_not_found"
+              ) {
+                onConversationMissing?.();
+                navigate(null);
+                return;
+              }
               reply =
                 failure instanceof Error ? failure : new Error("unavailable");
             }

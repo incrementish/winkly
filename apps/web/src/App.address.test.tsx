@@ -25,6 +25,46 @@ describe("keeping your place", () => {
   const goTo = (to: string) => window.history.replaceState(null, "", to);
 
   describe("the address", () => {
+    it("returns a missing member's chat address to the room without opening an error or inbox", async () => {
+      const target = `m-${"b".repeat(32)}`;
+      const fetchOther = globalThis.fetch;
+      vi.stubGlobal(
+        "fetch",
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          if (
+            request.method === "POST" &&
+            new URL(request.url).pathname === "/members" &&
+            (await request.clone().json()).action === "conversation"
+          )
+            return Response.json(
+              { error: "member_not_found" },
+              { status: 404 },
+            );
+          return fetchOther(input, init);
+        },
+      );
+      const first = setup();
+      await joinRoom(first.user);
+      first.unmount();
+      goTo(`/rooms/general?sidebar=closed&chat=member%3A${target}`);
+      setup(first.server);
+      await waitFor(() =>
+        expect(new URLSearchParams(window.location.search).has("chat")).toBe(
+          false,
+        ),
+      );
+      expect(screen.getByRole("log", { name: "General" })).toBeVisible();
+      expect(new URLSearchParams(window.location.search).get("sidebar")).toBe(
+        "closed",
+      );
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByRole("dialog", { name: /Inbox/ })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: "Back to the room" }),
+      ).toBeNull();
+    });
+
     it("reopens a consent conversation from its address after reload", async () => {
       const target = `m-${"b".repeat(32)}`;
       const fetchOther = globalThis.fetch;

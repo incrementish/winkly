@@ -830,6 +830,14 @@ html:has([data-room-search] input:focus) {
   mix-blend-mode: normal;
 }
 
+:root[data-chat-header-hiding]::view-transition-group(.chat-header) {
+  animation-name: chat-chrome-out;
+}
+
+:root[data-chat-header-hiding]::view-transition-old(.chat-header) {
+  animation: none;
+}
+
 /* Leave clearance so antialiased snapshot clips cannot paint over the borders. */
 ::view-transition-old(.chat-header),
 ::view-transition-new(.chat-header) {

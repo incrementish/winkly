@@ -1,5 +1,12 @@
 import { MapPin, Pencil, UserRound } from "lucide-react";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   type MemberCommand,
@@ -156,6 +163,12 @@ export function MemberOverlayContent({
   const [loadError, setLoadError] = useState<string | null>(
     initialReply instanceof Error ? initialReply.message : null,
   );
+  const missingConversation =
+    inline && view.kind === "conversation" && loadError === "member_not_found";
+  const closeMissingConversation = useEffectEvent(() => setView(null));
+  useEffect(() => {
+    if (missingConversation) closeMissingConversation();
+  }, [missingConversation]);
   // The person has stopped the conversation, which is still shown as last seen.
   const denied =
     view.kind === "conversation" &&
@@ -645,7 +658,7 @@ export function MemberOverlayContent({
         </div>
       )}
       {personReports.dialogs}
-      {(error || (loadError && !denied)) && (
+      {(error || (loadError && !denied && !missingConversation)) && (
         <div className="space-y-2 pb-3">
           <ErrorAlert
             code={error ?? loadError}

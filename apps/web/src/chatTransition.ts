@@ -68,6 +68,10 @@ function incomingChat(column: Element, opening: boolean) {
     );
     const oldHeight = root.style.getPropertyValue(`--chat-old-${kind}-height`);
     const newHeight = root.style.getPropertyValue(`--chat-new-${kind}-height`);
+    const headerAppearing =
+      kind === "header" && oldHeight === "0px" && newHeight !== "0px";
+    if (kind === "header" && oldHeight !== "0px" && newHeight === "0px")
+      root.dataset.chatHeaderHiding = "";
     animate(
       root,
       [
@@ -77,6 +81,8 @@ function incomingChat(column: Element, opening: boolean) {
       chromeDuration,
     );
     if (!surface) continue;
+    if (headerAppearing)
+      animate(surface, [{ opacity: 0 }, { opacity: 1 }], chromeDuration);
     for (const child of Array.from(surface.children)) {
       if (!(child instanceof HTMLElement)) continue;
       if (getComputedStyle(child).position !== "absolute") {
@@ -90,7 +96,8 @@ function incomingChat(column: Element, opening: boolean) {
           child.style.removeProperty("--chat-content-bottom");
         });
       }
-      animate(child, [{ opacity: 0 }, { opacity: 1 }], chromeDuration);
+      if (!headerAppearing)
+        animate(child, [{ opacity: 0 }, { opacity: 1 }], chromeDuration);
     }
   }
   root.dataset.chatTransition = "";
@@ -107,6 +114,7 @@ function incomingChat(column: Element, opening: boolean) {
       if (released) return;
       released = true;
       delete root.dataset.chatTransition;
+      delete root.dataset.chatHeaderHiding;
       for (const animation of animations) animation.cancel();
       for (const reset of restore) reset();
     },

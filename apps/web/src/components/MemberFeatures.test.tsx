@@ -1022,6 +1022,105 @@ describe("member overlays", () => {
     },
   );
 
+  it.each([false, true])(
+    "keeps missing conversations in the public room (simulation: %s)",
+    async (simulated) => {
+      const simulation = simulated
+        ? createMemberSimulation(
+            { guestId: "admin", nickname: "Admin" },
+            "Demo",
+          )
+        : null;
+      const simulatedRequest = simulation
+        ? vi.spyOn(simulation, "request")
+        : null;
+      const requestOther = api.getMockImplementation()!;
+      api.mockImplementation(async (token: string, command: MemberCommand) => {
+        if (command.action === "conversation")
+          throw new Error("member_not_found");
+        return requestOther(token, command);
+      });
+      function InlineChat() {
+        const features = useMemberFeatures();
+        return (
+          <>
+            <button onClick={() => features?.openConversation(tag)}>
+              Open conversation
+            </button>
+            {features?.conversation ?? <p>Public room</p>}
+          </>
+        );
+      }
+      const missing = vi.fn();
+      render(
+        <MemberFeaturesProvider
+          token={simulated ? null : "member-token"}
+          simulation={simulation}
+          inRoom
+          onConversationMissing={missing}
+        >
+          <InlineChat />
+        </MemberFeaturesProvider>,
+      );
+      fireEvent.click(
+        screen.getByRole("button", { name: "Open conversation" }),
+      );
+      await waitFor(() => expect(missing).toHaveBeenCalledOnce());
+      expect(screen.getByText("Public room")).toBeVisible();
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
+      if (simulatedRequest)
+        expect(
+          simulatedRequest.mock.calls.some(
+            ([command]) => command.action === "conversation",
+          ),
+        ).toBe(false);
+    },
+  );
+
+  it("returns an open conversation to the public room if its member disappears", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([{ guestId: "fake-demo", nickname: "Demo member" }]);
+    const target = simulation.people[0].id;
+    simulation.trigger("receive-introduction", target, "Hello there.");
+    await simulation.request({ action: "accept", target });
+    const request = simulation.request;
+    let missing = false;
+    vi.spyOn(simulation, "request").mockImplementation((command, signal) => {
+      if (missing && command.action === "conversation")
+        return Promise.reject(new Error("member_not_found"));
+      return request(command, signal);
+    });
+    function InlineChat() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(target)}>
+            Open conversation
+          </button>
+          {features?.conversation ?? <p>Public room</p>}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <InlineChat />
+      </MemberFeaturesProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open conversation" }));
+    await screen.findByRole("log", { name: "Private chat with Demo member" });
+    missing = true;
+    act(() =>
+      simulation.trigger("receive-message", target, "A final message."),
+    );
+    expect(await screen.findByText("Public room")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("shows inline conversations with messages on each side and a counter-free composer", async () => {
     const typing: TypingApi = {
       writers: [
@@ -1657,62 +1756,81 @@ describe("member overlays", () => {
     expect(screen.getByLabelText("Room draft")).toHaveValue("Keep chatting.");
     vi.unstubAllGlobals();
   });
-  it("resets a simulated conversation to an empty inbox and clears its draft without touching real member APIs", async () => {
-    const simulation = createMemberSimulation(
-      { guestId: "admin", nickname: "Admin" },
-      "Demo bio",
-    );
-    simulation.setPeople([{ guestId: "fake-demo", nickname: "Demo member" }]);
-    const target = simulation.people[0].id;
-    await simulation.request({
-      action: "introduction",
-      target,
-      text: "A personalized introduction.",
-    });
-    simulation.trigger("accept", target, "");
-    simulation.trigger("receive-message", target, "A new message.");
-    render(
-      <MemberFeaturesProvider
-        token={null}
-        simulation={simulation}
-        identity="demo-admin"
-      >
-        <Chat />
-      </MemberFeaturesProvider>,
-    );
-    fireEvent.change(screen.getByLabelText("Room draft"), {
-      target: { value: "Keep the chat draft." },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
-    fireEvent.click(
-      await screen.findByRole("button", { name: /^Demo member/ }),
-    );
-    fireEvent.change(await screen.findByRole("textbox", { name: "Message" }), {
-      target: { value: "Clear the simulated draft." },
-    });
-    act(() => simulation.reset());
-    await screen.findByRole("dialog", { name: "Simulation: Inbox" });
-    await screen.findByText("No unread conversations.");
-    await act(async () => {
+  it.each([false, true])(
+    "closes a reset simulated conversation without opening the inbox (inline: %s)",
+    async (inRoom) => {
+      const simulation = createMemberSimulation(
+        { guestId: "admin", nickname: "Admin" },
+        "Demo bio",
+      );
+      simulation.setPeople([{ guestId: "fake-demo", nickname: "Demo member" }]);
+      const target = simulation.people[0].id;
       await simulation.request({
         action: "introduction",
         target,
-        text: "A fresh introduction.",
+        text: "A personalized introduction.",
       });
       simulation.trigger("accept", target, "");
-      simulation.trigger("receive-message", target, "A fresh reply.");
-    });
-    fireEvent.click(
-      await screen.findByRole("button", { name: /^Demo member/ }),
-    );
-    expect(await screen.findByRole("textbox", { name: "Message" })).toHaveValue(
-      "",
-    );
-    expect(screen.getByLabelText("Room draft")).toHaveValue(
-      "Keep the chat draft.",
-    );
-    expect(api).not.toHaveBeenCalled();
-  });
+      simulation.trigger("receive-message", target, "A new message.");
+      function InlineChat() {
+        const features = useMemberFeatures();
+        return (
+          <>
+            <Chat />
+            {features?.conversation ?? <p>Public room</p>}
+          </>
+        );
+      }
+      render(
+        <MemberFeaturesProvider
+          token={null}
+          simulation={simulation}
+          identity="demo-admin"
+          inRoom={inRoom}
+        >
+          <InlineChat />
+        </MemberFeaturesProvider>,
+      );
+      fireEvent.change(screen.getByLabelText("Room draft"), {
+        target: { value: "Keep the chat draft." },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^Demo member/ }),
+      );
+      const composer = await screen.findByRole("textbox", { name: "Message" });
+      if (inRoom) fillBox(composer, "Clear the simulated draft.");
+      else
+        fireEvent.change(composer, {
+          target: { value: "Clear the simulated draft." },
+        });
+      act(() => simulation.reset());
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByText("Public room")).toBeVisible();
+      await act(async () => {
+        await simulation.request({
+          action: "introduction",
+          target,
+          text: "A fresh introduction.",
+        });
+        simulation.trigger("accept", target, "");
+        simulation.trigger("receive-message", target, "A fresh reply.");
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
+      fireEvent.click(
+        await screen.findByRole("button", { name: /^Demo member/ }),
+      );
+      const freshComposer = await screen.findByRole("textbox", {
+        name: "Message",
+      });
+      if (inRoom) expect(freshComposer.textContent).toBe("");
+      else expect(freshComposer).toHaveValue("");
+      expect(screen.getByLabelText("Room draft")).toHaveValue(
+        "Keep the chat draft.",
+      );
+      expect(api).not.toHaveBeenCalled();
+    },
+  );
 
   it("keeps drafts on network errors and keeps a refused conversation on screen, without a way to write, until consent is restored", async () => {
     let failure: string | null = null;
