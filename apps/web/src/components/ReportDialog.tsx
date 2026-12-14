@@ -1,5 +1,5 @@
 import { Label, Radio, RadioGroup } from "@headlessui/react";
-import { TriangleAlert, X } from "lucide-react";
+import { Info, TriangleAlert, X } from "lucide-react";
 import { useId, useState, type ReactNode, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -13,6 +13,7 @@ import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { TextareaField } from "./Field";
 import { Modal } from "./Modal";
+import { SectionHeading } from "./Typography";
 import { REPORT_NOTE_LIMIT } from "../../../../shared/reportDetails.mjs";
 
 // Asks why a message is being reported. The caller closes it once the report went through.
@@ -61,16 +62,23 @@ export function ReportDialog({
   }
 
   return (
-    <Modal open={open} onClose={onCancel} title={title ?? t("report.title")}>
+    <Modal
+      open={open}
+      onClose={onCancel}
+      title={title ?? t("report.title")}
+      size="wide"
+    >
       {(_changeView, close) => (
         <form noValidate onSubmit={handleSubmit} className="space-y-4">
-          {preview}
           {intro && <p className="text-sm text-neutral-300">{intro}</p>}
-          {disclosure && (
-            <p className="text-sm text-neutral-300">{disclosure}</p>
-          )}
-          <RadioGroup value={reason} onChange={setReason} disabled={busy}>
-            <Label className="mb-1 block text-sm font-medium">
+          {preview}
+          <RadioGroup
+            value={reason}
+            onChange={setReason}
+            disabled={busy}
+            className="space-y-2"
+          >
+            <Label className="mb-3 block text-sm font-semibold">
               {t("report.reasonLabel")}
             </Label>
             {REPORT_REASONS.map((option) => (
@@ -78,7 +86,7 @@ export function ReportDialog({
                 key={option}
                 value={option}
                 data-autofocus={reason === option || undefined}
-                className="group flex cursor-pointer items-center gap-2 rounded-md px-2 py-2 text-sm outline-none transition-colors hover:bg-neutral-700 data-focus:outline-2 data-focus:outline-indigo-400 data-disabled:cursor-not-allowed data-disabled:opacity-50"
+                className="group flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm outline-none transition-colors hover:bg-white/5 data-checked:bg-indigo-500/10 data-focus:outline-2 data-focus:outline-indigo-400 data-disabled:cursor-not-allowed data-disabled:opacity-50"
               >
                 <span
                   aria-hidden="true"
@@ -93,7 +101,7 @@ export function ReportDialog({
           <TextareaField
             id={noteId}
             label={t("report.noteLabel")}
-            labelClassName="block text-sm"
+            labelClassName="block text-sm font-semibold"
             value={note}
             onChange={(event) => setNote(event.target.value)}
             maxLength={REPORT_NOTE_LIMIT}
@@ -117,7 +125,21 @@ export function ReportDialog({
               values={{ seconds: failure.retryAfterSeconds }}
             />
           )}
-          <div className="modal-actions flex justify-end gap-2">
+          {disclosure && (
+            <aside className="flex items-start gap-3">
+              <Info
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-neutral-400"
+              />
+              <div className="space-y-1">
+                <SectionHeading>{t("report.privacyTitle")}</SectionHeading>
+                <p className="text-xs leading-relaxed text-neutral-400">
+                  {disclosure}
+                </p>
+              </div>
+            </aside>
+          )}
+          <div className="modal-actions flex justify-end gap-2 border-t border-neutral-700/60 pt-4">
             <Button variant="ghost" icon={X} onClick={close}>
               {t("report.cancel")}
             </Button>

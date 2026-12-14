@@ -446,6 +446,10 @@
   },
   "report": {
     "personTitle": "Meldung über {name}",
+    "privacyTitle": "Meldung und Datenschutz",
+    "reportedAt": "Gemeldet am {date}",
+    "detailsLabel": "Weitere Angaben",
+    "selectionCount": "{count} / {limit} Nachrichten ausgewählt",
     "view": "Meldung anzeigen",
     "scope": "Was möchtest du melden?",
     "wholePerson": "Die Person als Ganzes",

@@ -211,7 +211,7 @@ describe("private conversations with guests", () => {
       page: 1,
     });
     expect(own).toMatchObject({
-      events: [{ event: "blocked" }, { event: "reported", own: true }],
+      events: [{ event: "reported", own: true }],
     });
     const other = await run(BOB, {
       action: "conversation",
@@ -222,10 +222,7 @@ describe("private conversations with guests", () => {
       profile: { blocked: false },
       blockedBy: true,
       messages: [{ text: "Hello" }, { text: "Reply" }],
-      events: [
-        { event: "blocked", own: false },
-        { event: "blocked", own: false },
-      ],
+      events: [{ event: "blocked", own: false }],
     });
     if (other.kind !== "conversation") throw new Error("Expected conversation");
     expect(JSON.stringify(other.events)).not.toMatch(
@@ -249,27 +246,52 @@ describe("private conversations with guests", () => {
       await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
     ).toMatchObject({
       profile: { blocked: false, contact: "accepted" },
-      events: [
-        { event: "blocked" },
-        { event: "reported" },
-        { event: "report-withdrawn", own: true },
-      ],
+      events: [{ event: "reported" }, { event: "report-withdrawn", own: true }],
     });
     expect(
       await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
     ).toMatchObject({
       blockedBy: false,
-      events: [
-        { event: "blocked" },
-        { event: "blocked" },
-        { event: "unblocked", own: false },
-      ],
+      events: [{ event: "blocked" }, { event: "unblocked", own: false }],
     });
     await run(ALICE, {
       action: "send",
       target: BOB,
       text: "Unlocked",
       key: crypto.randomUUID(),
+    });
+  });
+
+  it("combines reporting with the current block without losing earlier episodes or reciprocal actions", async () => {
+    await run(ALICE, { action: "block", target: BOB });
+    await run(ALICE, { action: "unblock", target: BOB });
+    await run(ALICE, { action: "block", target: BOB });
+    await run(BOB, { action: "block", target: ALICE });
+    await run(ALICE, {
+      action: "report-person",
+      target: BOB,
+      key: crypto.randomUUID(),
+      reason: "spam",
+    });
+    expect(
+      await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+    ).toMatchObject({
+      events: [
+        { event: "blocked", own: true },
+        { event: "unblocked", own: true },
+        { event: "blocked", own: false },
+        { event: "reported", own: true },
+      ],
+    });
+    expect(
+      await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+    ).toMatchObject({
+      events: [
+        { event: "blocked", own: false },
+        { event: "unblocked", own: false },
+        { event: "blocked", own: true },
+        { event: "blocked", own: false },
+      ],
     });
   });
 

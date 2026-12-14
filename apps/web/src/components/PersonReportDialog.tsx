@@ -126,72 +126,105 @@ export function PersonReportDialog({
       includeEvidence={false}
       onCancel={onClose}
       preview={
-        <div className="space-y-3">
+        <div className="space-y-4">
           {records.length > 0 && <ReportContent reports={records} />}
-          <RadioGroup value={scope} onChange={setScope} disabled={submitting}>
-            <Label className="block text-sm font-medium">
+          <RadioGroup
+            value={scope}
+            onChange={setScope}
+            disabled={submitting}
+            className="space-y-2"
+          >
+            <Label className="block text-sm font-semibold">
               {t("report.scope")}
             </Label>
-            {!records.length && (
-              <Radio
-                value="person"
-                className="cursor-pointer rounded-md p-2 text-sm data-checked:bg-indigo-600"
-              >
-                {t("report.wholePerson")}
-              </Radio>
-            )}
-            {available.length > 0 && (
-              <Radio
-                value="messages"
-                className="cursor-pointer rounded-md p-2 text-sm data-checked:bg-indigo-600"
-              >
-                {t("report.selectedMessages")}
-              </Radio>
-            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(["person", "messages"] as const)
+                .filter((option) =>
+                  option === "person" ? !records.length : available.length > 0,
+                )
+                .map((option) => (
+                  <Radio
+                    key={option}
+                    value={option}
+                    className="group flex cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-sm outline-none transition-colors hover:bg-white/5 data-checked:bg-indigo-500/10 data-focus:outline-2 data-focus:outline-indigo-400 data-disabled:cursor-not-allowed data-disabled:opacity-50"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="grid size-4 shrink-0 place-items-center rounded-full border border-neutral-400 group-data-checked:border-indigo-400"
+                    >
+                      <span className="size-2 rounded-full bg-indigo-400 opacity-0 group-data-checked:opacity-100" />
+                    </span>
+                    {t(
+                      option === "person"
+                        ? "report.wholePerson"
+                        : "report.selectedMessages",
+                    )}
+                  </Radio>
+                ))}
+            </div>
           </RadioGroup>
           {scope === "messages" && (
-            <fieldset className="space-y-2">
-              <legend className="text-sm text-neutral-300">
+            <fieldset className="min-w-0 space-y-3">
+              <legend className="text-sm font-semibold">
                 {t("report.chooseMessages", { count: REPORT_MESSAGE_LIMIT })}
               </legend>
-              {available.map((message) => {
-                const key = reportReferenceKey(message);
-                const checked = chosen.includes(key);
-                const alreadyReported = reported.has(key);
-                return (
-                  <label
-                    key={key}
-                    className="flex gap-2 rounded-lg bg-neutral-800 p-3 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={checked}
-                      disabled={
-                        submitting ||
-                        (!checked &&
-                          (alreadyReported ||
-                            chosen.length >= REPORT_MESSAGE_LIMIT))
-                      }
-                      onChange={(event) =>
-                        setChosen((current) =>
-                          event.target.checked
-                            ? [...current, key]
-                            : current.filter((value) => value !== key),
-                        )
-                      }
-                      aria-label={message.text ?? undefined}
-                    />
-                    <span className="min-w-0 whitespace-pre-wrap wrap-anywhere">
-                      {message.text}
-                      {alreadyReported && (
-                        <span className="ml-2 text-amber-400">
-                          {t("peopleFilter.reported")}
+              <p className="text-xs text-neutral-400">
+                {t("report.selectionCount", {
+                  count: chosen.length,
+                  limit: REPORT_MESSAGE_LIMIT,
+                })}
+              </p>
+              <div className="max-h-72 space-y-2 overflow-y-auto">
+                {available.map((message) => {
+                  const key = reportReferenceKey(message);
+                  const checked = chosen.includes(key);
+                  const alreadyReported = reported.has(key);
+                  return (
+                    <label
+                      key={key}
+                      className={`flex cursor-pointer items-start gap-3 rounded-md px-2 py-3 text-sm transition-colors has-disabled:cursor-not-allowed ${checked ? "bg-indigo-500/10" : "hover:bg-white/5"}`}
+                    >
+                      <input
+                        type="checkbox"
+                        className="mt-0.5 size-4 shrink-0 accent-indigo-400"
+                        checked={checked}
+                        disabled={
+                          submitting ||
+                          (!checked &&
+                            (alreadyReported ||
+                              chosen.length >= REPORT_MESSAGE_LIMIT))
+                        }
+                        onChange={(event) =>
+                          setChosen((current) =>
+                            event.target.checked
+                              ? [...current, key]
+                              : current.filter((value) => value !== key),
+                          )
+                        }
+                        aria-label={message.text ?? undefined}
+                      />
+                      <span className="min-w-0">
+                        <span className="block whitespace-pre-wrap wrap-anywhere text-neutral-200">
+                          {message.text}
                         </span>
-                      )}
-                    </span>
-                  </label>
-                );
-              })}
+                        {message.sentAt && (
+                          <time
+                            dateTime={message.sentAt}
+                            className="mt-2 block text-xs text-neutral-400"
+                          >
+                            {new Date(message.sentAt).toLocaleString()}
+                          </time>
+                        )}
+                        {alreadyReported && (
+                          <span className="mt-2 inline-block rounded bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300">
+                            {t("peopleFilter.reported")}
+                          </span>
+                        )}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
             </fieldset>
           )}
         </div>

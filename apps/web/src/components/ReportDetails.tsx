@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Flag, Plus, Undo2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type {
   MessageReport,
@@ -7,6 +8,7 @@ import type {
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Modal } from "./Modal";
+import { SectionHeading } from "./Typography";
 
 export type DetailedReport = MessageReport & {
   text?: string | null;
@@ -17,54 +19,82 @@ export type DetailedReport = MessageReport & {
 export function ReportContent({ reports }: { reports: DetailedReport[] }) {
   const { t } = useTranslation();
   return (
-    <>
+    <div className="space-y-5 divide-y divide-neutral-700/60">
       {!reports.length && <p>{t("peopleFilter.reportsExpired")}</p>}
-      {reports.map((report, index) => (
-        <section
-          key={`${report.reportedAt}:${index}`}
-          className="space-y-1 text-sm"
-        >
-          {report.messages?.length ? (
-            report.messages.map((message, index) => (
-              <div key={index}>
-                {message.text === null ? (
-                  <p>{t("report.evidenceUnavailable")}</p>
-                ) : (
-                  <blockquote className="whitespace-pre-wrap wrap-anywhere rounded-lg bg-neutral-800 p-3">
-                    {message.text}
-                  </blockquote>
-                )}
-                {message.sentAt && (
-                  <p>{new Date(message.sentAt).toLocaleString()}</p>
-                )}
+      {reports.map((report, index) => {
+        const evidence = report.messages?.length
+          ? report.messages
+          : report.text !== undefined
+            ? [{ text: report.text, sentAt: report.sentAt }]
+            : [];
+        return (
+          <article
+            key={`${report.reportedAt}:${index}`}
+            className="space-y-4 text-sm not-first:pt-5"
+          >
+            <header className="flex items-start gap-3">
+              <Flag
+                aria-hidden="true"
+                className="mt-0.5 size-4 shrink-0 text-amber-300"
+              />
+              <div className="space-y-1">
+                <p className="font-semibold">
+                  {t("members.reportReason", {
+                    reason: t(`report.reasons.${report.reason}`),
+                  })}
+                </p>
+                <p className="text-xs text-neutral-400">
+                  {t("report.reportedAt", {
+                    date: new Date(report.reportedAt).toLocaleString(),
+                  })}
+                </p>
               </div>
-            ))
-          ) : (
-            <>
-              {report.text === undefined && <p>{t("report.wholePerson")}</p>}
-              {report.text === null && <p>{t("report.evidenceUnavailable")}</p>}
-              {typeof report.text === "string" && (
-                <blockquote className="whitespace-pre-wrap wrap-anywhere rounded-lg bg-neutral-800 p-3">
-                  {report.text}
-                </blockquote>
+            </header>
+            <div className="space-y-4">
+              {evidence.length ? (
+                <section className="space-y-2">
+                  <SectionHeading>
+                    {t("report.selectedMessages")}
+                  </SectionHeading>
+                  <div className="max-h-72 space-y-3 overflow-y-auto">
+                    {evidence.map((message, index) => (
+                      <figure key={index} className="space-y-2">
+                        {message.text === null ? (
+                          <p className="text-amber-200">
+                            {t("report.evidenceUnavailable")}
+                          </p>
+                        ) : (
+                          <blockquote className="whitespace-pre-wrap wrap-anywhere border-l-2 border-neutral-700 py-1 pl-3 text-neutral-300">
+                            {message.text}
+                          </blockquote>
+                        )}
+                        {message.sentAt && (
+                          <figcaption className="pl-3 text-xs text-neutral-400">
+                            <time dateTime={message.sentAt}>
+                              {new Date(message.sentAt).toLocaleString()}
+                            </time>
+                          </figcaption>
+                        )}
+                      </figure>
+                    ))}
+                  </div>
+                </section>
+              ) : (
+                <p className="text-neutral-300">{t("report.wholePerson")}</p>
               )}
-              {report.sentAt && (
-                <p>{new Date(report.sentAt).toLocaleString()}</p>
+              {report.note && (
+                <section className="space-y-2">
+                  <SectionHeading>{t("report.detailsLabel")}</SectionHeading>
+                  <p className="whitespace-pre-wrap wrap-anywhere leading-relaxed text-neutral-200">
+                    {report.note}
+                  </p>
+                </section>
               )}
-            </>
-          )}
-          <p>
-            {t("members.reportReason", {
-              reason: t(`report.reasons.${report.reason}`),
-            })}
-          </p>
-          {report.note && (
-            <p className="whitespace-pre-wrap wrap-anywhere">{report.note}</p>
-          )}
-          <p>{new Date(report.reportedAt).toLocaleString()}</p>
-        </section>
-      ))}
-    </>
+            </div>
+          </article>
+        );
+      })}
+    </div>
   );
 }
 
@@ -88,44 +118,54 @@ export function ReportDetails({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <Modal open closable onClose={onClose} title={title}>
+    <Modal open closable onClose={onClose} title={title} size="wide">
       <div className="space-y-4">
         {preview}
         <ReportContent reports={reports} />
         <ErrorAlert code={error} />
-        {onAddMessages && (
-          <Button onClick={onAddMessages}>{t("report.addMessages")}</Button>
+        {confirm && (
+          <p className="text-sm leading-relaxed text-amber-200">
+            {t("peopleFilter.withdrawConfirmation")}
+          </p>
         )}
-        {confirm && <p>{t("peopleFilter.withdrawConfirmation")}</p>}
-        {onWithdraw && (
-          <Button
-            loading={busy}
-            onClick={async () => {
-              if (!confirm) {
-                setConfirm(true);
-                return;
-              }
-              setBusy(true);
-              setError(null);
-              try {
-                await onWithdraw();
-                onClose();
-              } catch (failure) {
-                setError(
-                  failure instanceof Error ? failure.message : "unavailable",
-                );
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            {t(
-              confirm
-                ? "peopleFilter.confirmWithdrawal"
-                : "peopleFilter.withdrawReport",
-            )}
-          </Button>
-        )}
+        <div className="modal-actions flex flex-wrap justify-end gap-2 border-t border-neutral-700/60 pt-4">
+          {onAddMessages && (
+            <Button icon={Plus} disabled={busy} onClick={onAddMessages}>
+              {t("report.addMessages")}
+            </Button>
+          )}
+          {onWithdraw && (
+            <Button
+              icon={Undo2}
+              variant={confirm ? "danger" : "secondary"}
+              loading={busy}
+              onClick={async () => {
+                if (!confirm) {
+                  setConfirm(true);
+                  return;
+                }
+                setBusy(true);
+                setError(null);
+                try {
+                  await onWithdraw();
+                  onClose();
+                } catch (failure) {
+                  setError(
+                    failure instanceof Error ? failure.message : "unavailable",
+                  );
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              {t(
+                confirm
+                  ? "peopleFilter.confirmWithdrawal"
+                  : "peopleFilter.withdrawReport",
+              )}
+            </Button>
+          )}
+        </div>
       </div>
     </Modal>
   );

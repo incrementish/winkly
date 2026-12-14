@@ -280,6 +280,7 @@ describe("member overlays", () => {
     simulation.trigger("receive-introduction", target, "Original request");
     await simulation.request({ action: "accept", target });
     simulation.trigger("receive-message", target, "A received message");
+    await simulation.request({ action: "block", target });
     await simulation.request({
       action: "report-person",
       target,
@@ -320,6 +321,14 @@ describe("member overlays", () => {
     expect(log.lastElementChild).toHaveTextContent(
       "You have reported and blocked Reported person.",
     );
+    expect(
+      within(log).queryByText("You have blocked Reported person."),
+    ).toBeNull();
+    expect(
+      within(log).getAllByText(
+        "You have reported and blocked Reported person.",
+      ),
+    ).toHaveLength(1);
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
     const footer = await screen.findByRole("alert");
     await user.click(

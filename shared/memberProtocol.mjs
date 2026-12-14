@@ -163,9 +163,23 @@ export function appendMemberEvent(events, actor, event, now) {
   ];
 }
 export function memberEventsFor(events, actor, now) {
-  return storedConversationEvents
+  const retained = storedConversationEvents
     .parse(events ?? [])
-    .filter((value) => Date.parse(value.sentAt) > now - MEMBER_DAY_MS)
+    .filter((value) => Date.parse(value.sentAt) > now - MEMBER_DAY_MS);
+  const nextByActor = new Map();
+  const superseded = new Set();
+  // A report upgrades the preceding block; retain the raw events but show one notification.
+  for (let index = retained.length - 1; index >= 0; index--) {
+    const value = retained[index];
+    if (
+      value.event === "blocked" &&
+      nextByActor.get(value.actor) === "reported"
+    )
+      superseded.add(index);
+    nextByActor.set(value.actor, value.event);
+  }
+  return retained
+    .filter((_value, index) => !superseded.has(index))
     .map(({ actor: sender, event, ...value }) => ({
       ...value,
       own: sender === actor,

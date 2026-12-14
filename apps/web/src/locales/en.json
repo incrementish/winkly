@@ -446,6 +446,10 @@
   },
   "report": {
     "personTitle": "Report about {name}",
+    "privacyTitle": "Reporting and privacy",
+    "reportedAt": "Reported {date}",
+    "detailsLabel": "Additional details",
+    "selectionCount": "{count} / {limit} messages selected",
     "view": "View report",
     "scope": "What are you reporting?",
     "wholePerson": "The person as a whole",

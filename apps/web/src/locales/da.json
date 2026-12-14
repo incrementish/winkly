@@ -446,6 +446,10 @@
   },
   "report": {
     "personTitle": "Anmeldelse af {name}",
+    "privacyTitle": "Anmeldelse og privatliv",
+    "reportedAt": "Anmeldt {date}",
+    "detailsLabel": "Yderligere oplysninger",
+    "selectionCount": "{count} / {limit} beskeder valgt",
     "view": "Vis anmeldelse",
     "scope": "Hvad anmelder du?",
     "wholePerson": "Personen som helhed",
