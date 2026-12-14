@@ -253,6 +253,24 @@ describe("reporting a message", () => {
     expect(badgeDetails).toHaveTextContent("Repeated message.");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(badgeDetails).not.toBeInTheDocument());
+    await user.click(
+      within(screen.getByRole("log")).getAllByRole("button", {
+        name: "Profile: Bob",
+      })[0]!,
+    );
+    const profile = await screen.findByRole("dialog", {
+      name: "Profile: Bob",
+    });
+    expect(within(profile).getByText("Blocked")).toBeVisible();
+    await user.click(within(profile).getByRole("button", { name: "Reported" }));
+    const profileDetails = await screen.findByRole("dialog", {
+      name: "Report about Bob",
+    });
+    expect(profileDetails).toHaveTextContent("Repeated message.");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(profileDetails).not.toBeInTheDocument());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(profile).not.toBeInTheDocument());
     expect(
       within(screen.getByRole("log")).getByText("rude words"),
     ).toBeInTheDocument();

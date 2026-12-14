@@ -210,6 +210,19 @@ describe("unified people sidebar", () => {
         screen.queryByRole("dialog", { name: "Report about Ada" }),
       ).toBeNull(),
     );
+    expect(within(profile).getByText("Blocked").parentElement).toHaveClass(
+      "text-red-300",
+    );
+    const reportedBadge = await within(profile).findByRole("button", {
+      name: "Reported",
+    });
+    expect(reportedBadge).toHaveClass("text-amber-300");
+    expect(profile).toHaveTextContent(
+      "You have reported and blocked Ada. Withdraw your report to remove your block.",
+    );
+    expect(profile).not.toHaveTextContent(
+      "You cannot message Ada unless they allow it.",
+    );
     await user.click(
       within(profile).getByRole("button", { name: "Actions for Ada" }),
     );
@@ -217,9 +230,11 @@ describe("unified people sidebar", () => {
       screen.queryByRole("menuitem", { name: "Add to favorites" }),
     ).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
-    await user.click(
+    expect(
       await screen.findByRole("menuitem", { name: "View report" }),
-    );
+    ).toBeVisible();
+    await user.keyboard("{Escape}");
+    await user.click(reportedBadge);
     const details = await screen.findByRole("dialog", {
       name: "Report about Ada",
     });
@@ -230,6 +245,11 @@ describe("unified people sidebar", () => {
       within(details).getByRole("button", { name: "Withdraw and unblock" }),
     );
     await waitFor(() => expect(simulation.people[0].blocked).toBe(false));
+    await waitFor(() =>
+      expect(within(profile).queryByText("Blocked")).toBeNull(),
+    );
+    expect(within(profile).queryByText("Reported")).toBeNull();
+    expect(profile).not.toHaveTextContent("Withdraw your report");
   });
 
   it("shows staff their own reports even after their former expiry", async () => {

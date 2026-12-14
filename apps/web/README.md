@@ -44,7 +44,7 @@ Message hover bars have a neutral three-dot menu for viewing the sender's profil
 
 Message expiry appears only in the timestamp's hover tooltip, not in the message action bar.
 
-Sidebar names do not show title tooltips. Sidebar and member-profile menus share favorite and block controls. Blocked contacts cannot be added to favorites, but an existing favorite can still be removed. Profiles also support person reports, report details, and confirmed withdrawal/unblocking. Mute and remove-chat actions remain specific to existing chats.
+Sidebar names do not show title tooltips. Sidebar and member-profile menus share favorite and block controls. Blocked contacts cannot be added to favorites, but an existing favorite can still be removed. Profiles show the same red blocked and yellow reported badges as messages; the reported badge opens report details. Reported profiles explain that you must withdraw your own report to remove your block, rather than asking the other person to allow messages. Profiles also support person reports, report details, and confirmed withdrawal/unblocking. Mute and remove-chat actions remain specific to existing chats.
 
 People rows show favorites with a filled yellow star in every sidebar filter, alongside red block and yellow report indicators. Public-room sender names show the same states, including retained messages from offline people. Message-based reports also flag the person in the sidebar. The room and sidebar share the loaded person lists, so changing favorites, blocks or reports updates both.
 

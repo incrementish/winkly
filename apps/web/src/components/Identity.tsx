@@ -19,6 +19,7 @@ import { ErrorAlert } from "./ErrorAlert";
 import { ThreadActions } from "./ThreadActions";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import { BlockPersonAction, FavoritePersonAction } from "./PersonActions";
+import { PersonStatusTags } from "./DirectLists";
 
 const IdentityContext = createContext(createIdentityDirectory([]));
 export const IdentityProvider = IdentityContext.Provider;
@@ -30,6 +31,7 @@ type IdentityActionHandlers = {
   onSetMuted: (guestId: string, muted: boolean) => void;
   onActionError: (error: string | null, name: string) => void;
   blockedIds: string[];
+  reportedIds?: string[];
   blockedByIds?: string[];
   threads: DirectThread[];
   onViewPersonReport?: (person: Partner) => void;
@@ -225,10 +227,15 @@ export function IdentityName({
 export function IdentityDetails({
   person,
 }: {
-  person: PublicPerson & { role?: Partner["role"]; present?: boolean };
+  person: Partner & { present?: boolean };
 }) {
   const { t } = useTranslation();
   const names = useIdentityNames();
+  const actions = useIdentityActions();
+  const reported = actions?.reportedIds?.includes(person.guestId) ?? false;
+  const blocked =
+    reported || (actions?.blockedIds.includes(person.guestId) ?? false);
+  const viewReport = actions?.onViewPersonReport;
   const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "error">(
     "idle",
   );
@@ -249,6 +256,15 @@ export function IdentityDetails({
       <span className="block wrap-anywhere font-semibold">
         {profile.nickname}
       </span>
+      {(blocked || reported) && (
+        <span className="mt-1 flex flex-wrap gap-1">
+          <PersonStatusTags
+            blocked={blocked}
+            reported={reported}
+            onViewReport={viewReport ? () => viewReport(person) : undefined}
+          />
+        </span>
+      )}
       <span
         className={`mt-0.5 block text-xs ${role === "moderator" ? "font-semibold text-green-400" : "text-neutral-400"}`}
       >

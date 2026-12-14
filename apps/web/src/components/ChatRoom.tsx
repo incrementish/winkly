@@ -723,6 +723,7 @@ export function ChatRoom({
         onActionError: (error, name) =>
           setMessageActionFailure(error ? { error, name } : null),
         blockedIds: direct.blockedIds,
+        reportedIds: [...reportedIds],
         blockedByIds: direct.blockedByIds,
         threads: direct.threads,
       }}

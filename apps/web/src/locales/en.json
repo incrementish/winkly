@@ -54,6 +54,7 @@
     "introductionPlaceholder": "Say hello or mention a shared interest…",
     "introductionExplanation": "One request per person, up to 20 an hour. Chat after they accept.",
     "contactUnavailable": "You cannot message {name} unless they allow it.",
+    "reportedContactUnavailable": "You have reported and blocked {name}. Withdraw your report to remove your block.",
     "blockedBy": "You have been blocked by {name}.",
     "youBlocked": "You have blocked {name}.",
     "youReported": "You have reported and blocked {name}.",

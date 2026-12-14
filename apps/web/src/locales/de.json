@@ -56,6 +56,7 @@
     "introductionPlaceholder": "Sag Hallo oder erwähne ein gemeinsames Interesse…",
     "introductionExplanation": "Eine Anfrage pro Person, höchstens 20 pro Stunde. Chat nach Annahme.",
     "contactUnavailable": "Du kannst {name} nicht schreiben, solange die Person es nicht erlaubt.",
+    "reportedContactUnavailable": "Du hast {name} gemeldet und blockiert. Ziehe deine Meldung zurück, um deine Blockierung aufzuheben.",
     "blockedBy": "Du wurdest von {name} blockiert.",
     "youBlocked": "Du hast {name} blockiert.",
     "youReported": "Du hast {name} gemeldet und blockiert.",

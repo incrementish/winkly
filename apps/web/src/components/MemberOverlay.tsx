@@ -733,9 +733,18 @@ export function MemberOverlayContent({
                 large
               />
               <div className="min-w-0 flex-1">
-                <h2 className="text-2xl font-semibold wrap-anywhere">
-                  {reply.profile.nickname}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-2xl font-semibold wrap-anywhere">
+                    {reply.profile.nickname}
+                  </h2>
+                  {!reply.profile.owner && (
+                    <PersonStatusTags
+                      blocked={reply.profile.blocked || personReports.reported}
+                      reported={personReports.reported}
+                      onViewReport={personReports.openDetails}
+                    />
+                  )}
+                </div>
                 <MutedText className="mt-1">{t("identity.member")}</MutedText>
               </div>
               {!reply.profile.owner && profileActions(reply.profile)}
@@ -844,12 +853,19 @@ export function MemberOverlayContent({
                 </Button>
               )}
               {!reply.profile.owner &&
-                reply.profile.contact === "unavailable" &&
-                reply.profile.pendingIntroduction === null && (
+                (personReports.reported ||
+                  reply.profile.blocked ||
+                  (reply.profile.contact === "unavailable" &&
+                    reply.profile.pendingIntroduction === null)) && (
                   <MutedText>
-                    {t("members.contactUnavailable", {
-                      name: reply.profile.nickname,
-                    })}
+                    {t(
+                      personReports.reported
+                        ? "members.reportedContactUnavailable"
+                        : reply.profile.blocked
+                          ? "members.youBlocked"
+                          : "members.contactUnavailable",
+                      { name: reply.profile.nickname },
+                    )}
                   </MutedText>
                 )}
             </>

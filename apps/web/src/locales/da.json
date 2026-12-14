@@ -56,6 +56,7 @@
     "introductionPlaceholder": "Sig hej eller nævn en fælles interesse…",
     "introductionExplanation": "Én anmodning pr. person, højst 20 i timen. Chat efter accept.",
     "contactUnavailable": "Du kan ikke skrive til {name}, medmindre personen tillader det.",
+    "reportedContactUnavailable": "Du har anmeldt og blokeret {name}. Træk din anmeldelse tilbage for at fjerne din blokering.",
     "blockedBy": "Du er blevet blokeret af {name}.",
     "youBlocked": "Du har blokeret {name}.",
     "youReported": "Du har anmeldt og blokeret {name}.",

@@ -7,6 +7,7 @@ import {
   IdentityName,
   IdentityProfile,
   IdentityProvider,
+  IdentityActionsProvider,
 } from "./components/Identity";
 
 describe("public chat identities", () => {
@@ -160,6 +161,49 @@ describe("public chat identities", () => {
         await user.keyboard("{Escape}");
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
       }
+    },
+  );
+
+  it.each([false, true])(
+    "shows public-profile block and report badges with report details (reported: %s)",
+    async (reported) => {
+      const user = userEvent.setup();
+      const viewReport = vi.fn();
+      render(
+        <IdentityActionsProvider
+          value={{
+            selfGuestId: "me",
+            blockedIds: reported ? [] : [first.guestId],
+            reportedIds: reported ? [first.guestId] : [],
+            threads: [],
+            onMessage: vi.fn(),
+            onSetBlocked: async () => ({ ok: true }),
+            onSetMuted: vi.fn(),
+            onActionError: vi.fn(),
+            onViewPersonReport: viewReport,
+          }}
+        >
+          <IdentityProvider value={createIdentityDirectory([first])}>
+            <IdentityProfile person={first} />
+          </IdentityProvider>
+        </IdentityActionsProvider>,
+      );
+      await user.click(screen.getByRole("button", { name: "Profile: Simon" }));
+      const profile = await screen.findByRole("dialog", {
+        name: "Profile: Simon",
+      });
+      expect(within(profile).getByText("Blocked").parentElement).toHaveClass(
+        "text-red-300",
+      );
+      if (reported) {
+        const badge = within(profile).getByRole("button", { name: "Reported" });
+        expect(badge).toHaveClass("text-amber-300");
+        await user.click(badge);
+        expect(viewReport).toHaveBeenCalledWith(first);
+      } else
+        expect(
+          within(profile).queryByRole("button", { name: "Reported" }),
+        ).toBeNull();
     },
   );
 
