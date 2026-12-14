@@ -154,6 +154,8 @@ async function joinAsGuest(page: Page, name: string) {
     await page.setViewportSize({ width: 1280, height: 900 });
   }
   await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`/rooms/${ROOM.slug}$`));
 }
 
 // The accounts of this run with this username; the tests leave their accounts until the end.

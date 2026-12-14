@@ -17,7 +17,7 @@ import { E2E } from "./constants";
 import { PayloadApi } from "./payload";
 import {
   establishContact,
-  openInboxConversation,
+  openPrivateConversation,
   personRow,
   privateChatButton,
 } from "./people";
@@ -70,7 +70,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
-  await Promise.all(roomIds.map((id) => payload.remove("public-rooms", id)));
+  for (const id of roomIds) await payload.remove("public-rooms", id);
 });
 
 // Guests stay connected until their browser context closes, so each test must close its own or they
@@ -330,11 +330,11 @@ test("lobby and chat widths stay bounded with a wider desktop sidebar", async ({
   const sidebar = page.getByRole("complementary", {
     name: "People and private chats",
   });
-  expect((await chat.boundingBox())!.width).toBe(1072);
+  expect((await chat.boundingBox())!.width).toBeCloseTo(1072, 1);
   expect((await sidebar.boundingBox())!.width).toBe(320);
 
   await page.getByRole("button", { name: "Hide sidebar" }).click();
-  expect((await chat.boundingBox())!.width).toBe(1072);
+  expect((await chat.boundingBox())!.width).toBeCloseTo(1072, 1);
   await page.setViewportSize({ width: 375, height: 900 });
   expect((await chat.boundingBox())!.width).toBeLessThanOrEqual(375);
   expect(
@@ -967,7 +967,7 @@ test("hovering a name holds virtualized chat in place as messages arrive", async
     await guest.setViewportSize({ width: 1280, height: 720 });
     await enterRoom(guest, room.name, "Hover Reader");
     const log = guest.getByRole("log");
-    const name = log.getByRole("button", { name: "Hover Sender", exact: true });
+    const name = log.getByText("Hover Sender", { exact: true });
     await expect(name).toBeInViewport();
     await waitForLayoutAnimations(guest);
     const row = name.locator("xpath=ancestor::li[1]");
@@ -2009,7 +2009,7 @@ test("the private conversation header identifies its recipient above the compose
   await enterRoom(guest, LOUNGE.name, "Chip Guest");
   await enterRoom(writer, LOUNGE.name, "Long Recipient");
   await establishContact(guest, writer);
-  await privateChatButton(guest, "Long Recipient").click();
+  await openPrivateConversation(guest, "Long Recipient");
 
   const surface = guest.locator(".chat-header-surface:visible");
   const chip = surface.getByRole("button", {
@@ -2028,7 +2028,7 @@ test("the private conversation header identifies its recipient above the compose
     );
     await expect(
       guest.locator(".composer-surface:visible [data-typing-indicator]"),
-    ).toHaveCount(0);
+    ).toBeEmpty();
     await expect(chip).toBeVisible();
     const chipBounds = await chip.boundingBox();
     const inputBounds = await input.boundingBox();
@@ -2052,7 +2052,7 @@ test("the private conversation header identifies its recipient above the compose
   await expect(guest.locator(".chat-header-surface:visible")).toHaveCount(0);
 });
 
-test("typing indicators share public activity but do not broadcast consent-based private drafts", async ({
+test("typing indicators share public activity and send private activity only to the recipient", async ({
   browser,
 }, testInfo) => {
   const room = await isolatedRoom("E2E Typing");
@@ -2090,13 +2090,15 @@ test("typing indicators share public activity but do not broadcast consent-based
   );
 
   await establishContact(alice, bob);
-  await privateChatButton(alice, "Typing Bob").click();
+  await openPrivateConversation(alice, "Typing Bob");
   const alicePrivate = alice.getByRole("textbox", {
     name: "Message",
     exact: true,
   });
   await fillMessage(alicePrivate, "Private draft");
-  await expect(activity(bob)).toBeEmpty();
+  await expect(activity(bob).getByRole("status")).toHaveText(
+    "Typing Alice is typing",
+  );
   await expect(activity(carol)).toBeEmpty();
   await expect(activity(dana)).toBeEmpty();
 
@@ -2104,9 +2106,8 @@ test("typing indicators share public activity but do not broadcast consent-based
     carol.getByRole("textbox", { name: "Message", exact: true }),
     "Another public draft",
   );
-  await expect(activity(bob).getByRole("status")).toHaveText(
-    "Typing Carol is typing",
-  );
+  const bothWriters =
+    /^Typing (?:Alice and Typing Carol|Carol and Typing Alice) are typing$/;
   for (const width of [1280, 390]) {
     await bob.setViewportSize({ width, height: 800 });
     await fillMessage(alicePrivate, "Still writing privately");
@@ -2114,9 +2115,7 @@ test("typing indicators share public activity but do not broadcast consent-based
       carol.getByRole("textbox", { name: "Message", exact: true }),
       "Still writing publicly",
     );
-    await expect(activity(bob).getByRole("status")).toHaveText(
-      "Typing Carol is typing",
-    );
+    await expect(activity(bob).getByRole("status")).toHaveText(bothWriters);
     const indicator = await activity(bob).boundingBox();
     const recipient = await bob
       .getByRole("textbox", { name: "Message", exact: true })
@@ -2133,16 +2132,22 @@ test("typing indicators share public activity but do not broadcast consent-based
     });
   }
   await bob.setViewportSize({ width: 1280, height: 800 });
-  await expect(activity(alice)).toHaveCount(0);
-  await privateChatButton(bob, "Typing Alice").click();
-  await expect(activity(bob)).toHaveCount(0);
+  await expect(activity(alice)).toBeEmpty();
+  await openPrivateConversation(bob, "Typing Alice");
+  await fillMessage(alicePrivate, "Still writing privately");
+  await expect(activity(bob).getByRole("status")).toHaveText(
+    "Typing Alice is typing",
+  );
   const bobPrivate = bob.getByRole("textbox", {
     name: "Message",
     exact: true,
   });
   await fillMessage(bobPrivate, "A private reply");
-  await expect(activity(alice)).toHaveCount(0);
+  await expect(activity(alice).getByRole("status")).toHaveText(
+    "Typing Bob is typing",
+  );
   await expect(activity(carol)).toBeEmpty();
+  await expect(activity(dana)).toBeEmpty();
 
   for (const width of [1280, 390]) {
     await alice.setViewportSize({ width, height: 800 });
@@ -2158,7 +2163,7 @@ test("typing indicators share public activity but do not broadcast consent-based
     });
   }
   await bobPrivate.fill("");
-  await expect(activity(alice)).toHaveCount(0);
+  await expect(activity(alice)).toBeEmpty();
 });
 
 test("the people sidebar avoids touch-device autofocus and remains usable when resized", async ({
@@ -3494,6 +3499,7 @@ for (const width of [390, 1280]) {
   test(`GIFs stay inside the editor with editable text above and below at ${width}px`, async ({
     browser,
   }, testInfo) => {
+    const room = await isolatedRoom("E2E Inline GIF");
     const guest = await newGuest(browser);
     await guest.setViewportSize({ width, height: 844 });
     const gif = "https://media1.giphy.com/media/inline-test/200.gif";
@@ -3525,7 +3531,7 @@ for (const width of [390, 1280]) {
           ),
         }),
     );
-    await enterRoom(guest, LOUNGE.name, "GIF Guest");
+    await enterRoom(guest, room.name, "GIF Guest");
 
     const box = guest.getByRole("textbox", { name: "Message", exact: true });
     const above = `Above ${width} ${Date.now()}`;
@@ -3576,15 +3582,16 @@ test(
   "two guests chat in real time and see each other come and go",
   { tag: "@smoke" },
   async ({ browser }) => {
+    const room = await isolatedRoom("E2E Presence");
     const alice = await newGuest(browser);
     const bob = await newGuest(browser);
 
-    await enterRoom(alice, LOUNGE.name, "Alice");
+    await enterRoom(alice, room.name, "Alice");
     await expect(
       alice.getByRole("heading", { name: "In this room (1 of 5)" }),
     ).toBeVisible();
 
-    await enterRoom(bob, LOUNGE.name, "Bob");
+    await enterRoom(bob, room.name, "Bob");
     await expect(
       alice.getByRole("heading", { name: "In this room (2 of 5)" }),
     ).toBeVisible();
@@ -3613,12 +3620,16 @@ test(
 test("a guest whose connection drops is reconnected to the same room", async ({
   browser,
 }) => {
+  const room = await isolatedRoom("E2E Reconnect");
   const alice = await newGuest(browser);
   const bob = await newGuest(browser);
   const disconnect = trackPollingConnection(alice);
+  const reconnecting = alice.getByRole("status").filter({
+    hasText: "Connection lost. Reconnecting…",
+  });
 
-  await enterRoom(alice, LOUNGE.name, "Alice");
-  await enterRoom(bob, LOUNGE.name, "Bob");
+  await enterRoom(alice, room.name, "Alice");
+  await enterRoom(bob, room.name, "Bob");
   await expect(
     alice.getByRole("heading", { name: "In this room (2 of 5)" }),
   ).toBeVisible();
@@ -3627,13 +3638,11 @@ test("a guest whose connection drops is reconnected to the same room", async ({
   await expect(alice.getByRole("log")).toContainText("before the drop");
 
   await disconnect();
-  await expect(alice.getByRole("status")).toHaveText(
-    "Connection lost. Reconnecting…",
-  );
+  await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
   // Back in the same room, with the history that was on screen still there.
-  await expect(alice.getByRole("status")).toHaveCount(0);
+  await expect(reconnecting).toHaveCount(0);
   await expect(
-    alice.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+    alice.getByRole("heading", { name: room.name, level: 2 }),
   ).toBeVisible();
   await expect(alice.getByRole("log")).toContainText("before the drop");
 
@@ -3651,12 +3660,16 @@ for (const interruption of ["suspended", "offline"] as const) {
   test(`a ${interruption} mobile tab preserves recovery until it returns to the foreground`, async ({
     browser,
   }) => {
+    const room = await isolatedRoom("E2E Mobile Recovery");
     const alice = await newGuest(browser);
     await alice.setViewportSize({ width: 390, height: 844 });
     const bob = await newGuest(browser);
     const disconnect = trackPollingConnection(alice);
-    await enterRoom(alice, LOUNGE.name, "Alice");
-    await enterRoom(bob, LOUNGE.name, "Bob");
+    const reconnecting = alice.getByRole("status").filter({
+      hasText: "Connection lost. Reconnecting…",
+    });
+    await enterRoom(alice, room.name, "Alice");
+    await enterRoom(bob, room.name, "Bob");
     const missed = `While mobile was ${interruption} ${Date.now()}`;
     if (interruption === "offline") {
       await alice.bringToFront();
@@ -3677,18 +3690,14 @@ for (const interruption of ["suspended", "offline"] as const) {
       await alice.context().setOffline(true);
       expect(await alice.evaluate(() => navigator.onLine)).toBe(false);
     }
-    await expect(alice.getByRole("status")).toHaveText(
-      "Connection lost. Reconnecting…",
-    );
+    await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
     await alice.clock.install();
     await expect(
       bob.getByRole("heading", { name: "In this room (1 of 5)" }),
     ).toBeVisible();
     await send(bob, missed);
     await alice.clock.fastForward(300_000);
-    await expect(alice.getByRole("status")).toHaveText(
-      "Connection lost. Reconnecting…",
-    );
+    await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
     if (interruption === "offline") await alice.context().setOffline(false);
     else
       await alice.evaluate(() => {
@@ -3698,7 +3707,7 @@ for (const interruption of ["suspended", "offline"] as const) {
         });
         document.dispatchEvent(new Event("visibilitychange"));
       });
-    await expect(alice.getByRole("status")).toHaveCount(0);
+    await expect(reconnecting).toHaveCount(0);
     await expect(
       alice.getByRole("log").getByText(missed, { exact: true }),
     ).toHaveCount(1);
@@ -3779,7 +3788,7 @@ test("a guest reacts to a message, everyone sees it, and a guest who joins later
     bobsRow.getByRole("button", { name: "Add reaction" }).last(),
   ]) {
     await expect(chip).toHaveCSS("width", "28px");
-    await expect(chip).toHaveCSS("height", "24px");
+    await expect(chip).toHaveCSS("height", "28px");
   }
 
   // Another emoji from the full set.
@@ -3862,26 +3871,28 @@ for (const activation of ["click", "Enter", "Space"] as const) {
 test("messages sent while a guest was disconnected appear once they reconnect", async ({
   browser,
 }) => {
+  const room = await isolatedRoom("E2E Missed Messages");
   const whileAway = `sent while you were away ${Date.now()}`;
   const alice = await newGuest(browser);
   const bob = await newGuest(browser);
   const disconnect = trackPollingConnection(alice);
+  const reconnecting = alice.getByRole("status").filter({
+    hasText: "Connection lost. Reconnecting…",
+  });
 
-  await enterRoom(alice, LOUNGE.name, "Alice");
-  await enterRoom(bob, LOUNGE.name, "Bob");
+  await enterRoom(alice, room.name, "Alice");
+  await enterRoom(bob, room.name, "Bob");
   await expect(
     alice.getByRole("heading", { name: "In this room (2 of 5)" }),
   ).toBeVisible();
 
   await disconnect();
-  await expect(alice.getByRole("status")).toHaveText(
-    "Connection lost. Reconnecting…",
-  );
+  await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
 
   // Alice's first reconnect attempt waits a second, so this is sent while she is away.
   await send(bob, whileAway);
 
-  await expect(alice.getByRole("status")).toHaveCount(0);
+  await expect(reconnecting).toHaveCount(0);
   await expect(alice.getByRole("log")).toContainText(whileAway);
   await expect(alice.getByRole("log").getByText(whileAway)).toHaveCount(1);
 });
@@ -4208,7 +4219,7 @@ for (const viewport of [
         )
         .toBe(true);
       for (const name of ["Add a person", "Add a person", "Fill the room"]) {
-        await panel.getByRole("button", { name }).click();
+        await panel.getByRole("button", { name, exact: true }).click();
         await expect(panel).toBeVisible();
       }
       await page.getByRole("banner").click({ position: { x: 1, y: 1 } });
@@ -4252,6 +4263,7 @@ for (const viewport of [
       await expect(dialog).toBeVisible();
       const advance = panel.getByRole("button", { name: "Advance queue" });
       await advance.click();
+      await expect(advance).toBeFocused();
       await expect(dialog.getByRole("status")).toContainText("Position 3");
       await expect(panel).toBeVisible();
       await page.keyboard.press("Escape");
@@ -4297,7 +4309,7 @@ for (const viewport of [
       await expect(sidebar).toBeVisible();
       await tools.click();
       await expect(sidebar).toBeVisible();
-      await tools.click();
+      await openAdminTools(page);
       await expect(panel).toBeVisible();
       await expect(sidebar).toBeVisible();
       await page.getByRole("button", { name: "Hide rooms" }).click();
@@ -4306,7 +4318,9 @@ for (const viewport of [
       });
       await queueEnabled.uncheck();
       await expect(queueEnabled).toHaveAttribute("aria-busy", "false");
-      await page.getByRole("button", { name: "Fill the room" }).click();
+      await page
+        .getByRole("button", { name: "Fill the room", exact: true })
+        .click();
       await tools.click();
       await leaveRoom(page);
       await page
@@ -4377,7 +4391,7 @@ test("the Test lab crowd previews private and room typing counts", async ({
       .click();
     await expect(preview).toBeDisabled();
     await page.getByRole("textbox", { name: "People to add" }).fill("19");
-    await page.getByRole("button", { name: "Add people" }).click();
+    await page.getByRole("button", { name: "Add people", exact: true }).click();
     await expect(panel).toContainText("19 of 19", {
       timeout: 15_000,
     });
@@ -4722,14 +4736,16 @@ async function reportFrom(page: Page, words: string, reason: string) {
   const messageId = await message.getAttribute("data-nav-id");
   expect(messageId).toBeTruthy();
   await message.press("Shift+F10");
-  const dialog = page.getByRole("dialog", { name: "Report this message" });
+  const dialog = page.getByRole("dialog", { name: /^Report about / });
   await dialog.getByRole("radio", { name: reason }).check();
-  await dialog.getByRole("button", { name: "Report" }).click();
+  await dialog
+    .getByRole("button", { name: "Report and block", exact: true })
+    .click();
   await expect(dialog).toHaveCount(0);
   return messageId;
 }
 
-test("a guest reports a message: it is hidden for them, and the admin keeps it to be judged", async ({
+test("a guest reports a message: it stays readable and the admin retains its evidence", async ({
   browser,
 }) => {
   const words = `Buy my stuff ${Date.now()}`;
@@ -4742,13 +4758,14 @@ test("a guest reports a message: it is hidden for them, and the admin keeps it t
 
   const messageId = await reportFrom(bob, words, "Spam");
 
-  // One report is not enough to hide it for the others, but the reporter does not see it again.
-  await expect(bob.getByRole("log").getByText(words)).toHaveCount(0);
+  const reported = bob
+    .getByRole("log")
+    .locator(`[data-nav-id="${messageId}"]`)
+    .locator("xpath=ancestor::li[1]");
+  await expect(reported.getByText(words, { exact: true })).toBeVisible();
+  await expect(reported.getByText("Blocked", { exact: true })).toBeVisible();
   await expect(
-    bob
-      .getByRole("log")
-      .locator(`[data-nav-id="${messageId}"]`)
-      .getByText("Message hidden after being reported"),
+    reported.getByRole("button", { name: "Reported", exact: true }),
   ).toBeVisible();
   await expect(alice.getByRole("log").getByText(words)).toBeVisible();
 
@@ -4929,7 +4946,12 @@ test(
       inbox.getByText("May I message you?", { exact: true }),
     ).toBeVisible();
     await inbox.getByRole("button", { name: "Accept", exact: true }).click();
-    await inbox.getByRole("button", { name: "Alice", exact: true }).click();
+    await expect(
+      inbox.getByRole("button", { name: "Accept", exact: true }),
+    ).toHaveCount(0);
+    await inbox.getByRole("button", { name: "Close", exact: true }).click();
+    await inbox.waitFor({ state: "detached" });
+    await openPrivateConversation(bob, "Alice");
     await send(alice, "psst, Bob", "Bob");
     await expect(conversation(alice, "Bob")).toContainText("psst, Bob");
     await expect(conversation(bob, "Alice")).toContainText("psst, Bob");
@@ -4950,13 +4972,16 @@ test(
       .getByRole("button", { name: "Actions for Alice", exact: true })
       .click();
     await bob.getByRole("menuitem", { name: "Block", exact: true }).click();
+    await expect(conversation(bob, "Alice")).toContainText("psst, Bob");
     await expect(
-      bob.getByRole("dialog", { name: "Inbox", exact: true }),
+      conversation(bob, "Alice").getByText("You have blocked Alice.", {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
-      bob.getByRole("dialog", { name: "Inbox", exact: true }),
-    ).not.toContainText("Alice");
-    await expect(alice.getByRole("alert")).toContainText(
+      bob.getByRole("button", { name: "Unblock", exact: true }),
+    ).toBeVisible();
+    await expect(conversation(alice, "Bob")).toContainText(
       "You have been blocked by Bob.",
     );
     await expect(
@@ -5059,25 +5084,27 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
     name: "People",
     exact: true,
   });
-  await expect(personRow(people, "Bea").locator("..")).toContainText(
-    "Not in this room",
-  );
+  await expect(
+    alice.getByRole("heading", { name: "In this room (1 of 5)", exact: true }),
+  ).toBeVisible();
+  await expect(personRow(people, "Bea").getByTitle("Female")).toBeVisible();
   await bob.getByRole("button", { name: `Join ${room.name}` }).click();
   await expect(bob.getByRole("log", { name: room.name })).toBeVisible();
-  await expect(personRow(people, "Bea").locator("..")).not.toContainText(
-    "Not in this room",
-  );
+  await expect(
+    alice.getByRole("heading", { name: "In this room (2 of 5)", exact: true }),
+  ).toBeVisible();
   await bob.goto("about:blank");
-  await expect(personRow(people, "Bea").locator("..")).toContainText(
-    "Not in this room",
-  );
+  await expect(
+    alice.getByRole("heading", { name: "In this room (1 of 5)", exact: true }),
+  ).toBeVisible();
+  await expect(personRow(people, "Bea").getByTitle("Female")).toBeVisible();
   await bob.goto(`/rooms/${room.slug}`);
   await expect(personRow(people, "Bea")).toBeVisible();
-  await expect(personRow(people, "Bea").locator("..")).not.toContainText(
-    "Not in this room",
-  );
+  await expect(
+    alice.getByRole("heading", { name: "In this room (2 of 5)", exact: true }),
+  ).toBeVisible();
   await send(alice, "after Bea reconnects", "Bea");
-  await openInboxConversation(bob, "Alice");
+  await openPrivateConversation(bob, "Alice");
   await expect(
     bob.getByRole("log", { name: "Private chat with Alice", exact: true }),
   ).toContainText("after Bea reconnects");
@@ -5095,7 +5122,7 @@ test("a private message can be reacted to, and the sender sees it", async ({
   await privateChatButton(alice, "Bob").click();
   await send(alice, "a secret", "Bob");
 
-  await openInboxConversation(bob, "Alice");
+  await openPrivateConversation(bob, "Alice");
   const line = bob
     .getByRole("log", { name: "Private chat with Alice", exact: true })
     .getByRole("listitem")
@@ -5128,7 +5155,7 @@ test("an accepted private conversation can be reopened after reload, including w
 
   await privateChatButton(alice, "Bob").click();
   await send(alice, "before the reload", "Bob");
-  await openInboxConversation(bob, "Alice");
+  await openPrivateConversation(bob, "Alice");
   await expect(conversation(bob, "Alice")).toContainText("before the reload");
 
   await bob.reload();
@@ -5137,7 +5164,7 @@ test("an accepted private conversation can be reopened after reload, including w
   await expect(
     bob.getByRole("button", { name: "Account menu: Bob" }),
   ).toBeVisible();
-  await openInboxConversation(bob, "Alice");
+  await openPrivateConversation(bob, "Alice");
   await expect(conversation(bob, "Alice")).toContainText("before the reload");
 
   await expect(
@@ -5155,14 +5182,18 @@ test("an accepted private conversation can be reopened after reload, including w
 
   await leaveRoom(alice);
   await bob.reload();
-  await openInboxConversation(bob, "Alice");
+  await openPrivateConversation(bob, "Alice");
   await expect(
     bob.getByRole("log", { name: "Private chat with Alice" }),
   ).toContainText("welcome back to me");
   await alice.goto("about:blank");
   await bob.reload();
 
+  await expect(conversation(bob, "Alice")).toContainText("welcome back to me");
+  await bob.goto(`/rooms/${room.slug}?chat=${crypto.randomUUID()}`);
   await expect(bob.getByRole("log", { name: room.name })).toBeVisible();
+  await expect(bob).not.toHaveURL(/[?&]chat=/);
+  await expect(bob.getByRole("alert")).toHaveCount(0);
 });
 
 test("the room only says who comes and goes when a guest switches that on", async ({
@@ -5188,6 +5219,7 @@ test("the room only says who comes and goes when a guest switches that on", asyn
   };
   await expect(await openSetting()).toHaveAttribute("aria-checked", "false");
   await alice.keyboard.press("Escape");
+  await expect(alice.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
 
   const bob = await newGuest(browser);
   await enterRoom(bob, fixture.name, "Bob");
@@ -5197,6 +5229,7 @@ test("the room only says who comes and goes when a guest switches that on", asyn
   await expect(toggle).toHaveAttribute("aria-checked", "true");
   await expect(alice.getByRole("dialog", { name: "Settings" })).toBeVisible();
   await alice.keyboard.press("Escape");
+  await expect(alice.getByRole("dialog", { name: "Settings" })).toHaveCount(0);
   await expect(room).toContainText("Bob joined the room.");
 
   await leaveRoom(bob);

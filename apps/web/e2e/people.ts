@@ -63,10 +63,12 @@ export async function establishContact(sender: Page, recipient: Page) {
   });
 }
 
-export async function openInboxConversation(page: Page, nickname: string) {
-  await page.getByRole("button", { name: "Inbox", exact: true }).click();
-  const inbox = page.getByRole("dialog", { name: "Inbox", exact: true });
-  await inbox.getByRole("button", { name: nickname, exact: true }).click();
+export async function openPrivateConversation(page: Page, nickname: string) {
+  const sidebar = page.getByRole("button", { name: /^(Show|Hide) sidebar/ });
+  await expect(sidebar).toBeVisible();
+  if ((await sidebar.getAttribute("aria-expanded")) !== "true")
+    await sidebar.click();
+  await privateChatButton(page, nickname).click();
   await expect(
     page.getByRole("log", {
       name: `Private chat with ${nickname}`,

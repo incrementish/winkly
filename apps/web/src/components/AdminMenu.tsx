@@ -856,8 +856,9 @@ export function AdminMenu({
           {onAdvance && (
             <button
               type="button"
-              disabled={advancing}
-              className={item}
+              aria-disabled={advancing}
+              aria-busy={advancing}
+              className={`${item} aria-disabled:opacity-50`}
               onClick={async (event) => {
                 event.preventDefault();
                 if (advancing) return;

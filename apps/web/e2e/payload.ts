@@ -139,16 +139,11 @@ export class PayloadApi {
     }
     const suffix = run.toLowerCase();
     const users = await this.findUsers(suffix);
-    await Promise.all(
-      users
-        .filter((user) => {
-          const nickname = user.nickname.toLowerCase();
-          return (
-            nickname.startsWith(E2E.nicknamePrefix) && nickname.endsWith(suffix)
-          );
-        })
-        .map((user) => this.remove("users", user.id)),
-    );
+    for (const user of users) {
+      const nickname = user.nickname.toLowerCase();
+      if (nickname.startsWith(E2E.nicknamePrefix) && nickname.endsWith(suffix))
+        await this.remove("users", user.id);
+    }
   }
 
   async createPasswordUser(
@@ -237,16 +232,14 @@ export class PayloadApi {
     );
     const users = await this.findUsers(E2E.nicknamePrefix);
 
-    await Promise.all([
-      ...users.map((user) => this.remove("users", user.id)),
-      ...(rooms.docs ?? []).map((room) => this.remove("public-rooms", room.id)),
-      ...(bans.docs ?? []).map((ban) => this.remove("bans", ban.id)),
-      ...(reports.docs ?? []).map((report) =>
-        this.remove("reports", report.id),
-      ),
-      ...(moderators.docs ?? []).map((admin) =>
-        this.remove("admins", admin.id),
-      ),
-    ]);
+    // Concurrent Payload deletions can exhaust the database pool with waiting transactions.
+    for (const [collection, docs] of [
+      ["users", users],
+      ["public-rooms", rooms.docs ?? []],
+      ["bans", bans.docs ?? []],
+      ["reports", reports.docs ?? []],
+      ["admins", moderators.docs ?? []],
+    ] as const)
+      for (const doc of docs) await this.remove(collection, doc.id);
   }
 }
