@@ -41,9 +41,13 @@ describe("blocking in private messages", () => {
         { guestId: "guest-bob" },
       ]),
     );
-    expect(threads().getByText("Blocked")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
+    const blocked = within(screen.getByRole("list", { name: "People" }));
+    expect(blocked.getByText("Blocked")).toBeInTheDocument();
 
-    await user.click(threads().getByRole("button", { name: "Message Bob" }));
+    await user.click(blocked.getByRole("button", { name: "Message Bob" }));
     expect(
       screen.getByRole("textbox", { name: "Message to Bob" }),
     ).toBeLocked();
@@ -63,7 +67,14 @@ describe("blocking in private messages", () => {
     const { user, server } = await enter();
     receive(server, dm());
     await threadAction(user, "Bob", "Block Bob");
-    await user.click(threads().getByRole("button", { name: "Message Bob" }));
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
+    await user.click(
+      within(screen.getByRole("list", { name: "People" })).getByRole("button", {
+        name: "Message Bob",
+      }),
+    );
 
     present(server, [carol, ada]);
     present(server, [bob, carol, ada]);

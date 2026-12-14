@@ -302,6 +302,7 @@ async function perform(
       value.introduction = null;
     }
     await save(value, now);
+    if (on) await redis.zrem(favoritesKey(actor), target);
   };
   const newContact = (initiator: string): Contact => ({
     a: pairOf(actor, target)[0]!,
@@ -449,7 +450,12 @@ async function perform(
         throw new ContactError("invalid_member_target", 400);
       await profile(target);
       if (command.action === "favorite") {
-        if (!favoritable(target)) throw unavailable();
+        if (
+          !favoritable(target) ||
+          (contact && blocked(contact)) ||
+          ownMessageReports().length
+        )
+          throw unavailable();
         await redis
           .multi()
           .zadd(favoritesKey(actor), "NX", now, target)

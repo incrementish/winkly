@@ -114,9 +114,13 @@ describe("direct messages", () => {
         }),
       );
       await threadAction(user, "Bob", "Block Bob");
-      await waitFor(() => expect(threads().getByText("Blocked")).toBeVisible());
       await user.click(
-        threads().getByRole("button", { name: "Actions for Bob" }),
+        screen.getByRole("button", { name: "Blocked & reported" }),
+      );
+      const blocked = within(screen.getByRole("list", { name: "People" }));
+      await waitFor(() => expect(blocked.getByText("Blocked")).toBeVisible());
+      await user.click(
+        blocked.getByRole("button", { name: "Actions for Bob" }),
       );
       await user.click(
         await screen.findByRole("menuitem", { name: "Unblock" }),

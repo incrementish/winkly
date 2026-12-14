@@ -38,7 +38,7 @@ describe("sidebarPeople", () => {
       person: { guestId: ada.id },
       inRoom: true,
       chat: { profile: ada },
-      favorite: true,
+      favorite: false,
       blocked: true,
     });
     expect(rows[1]).toMatchObject({
@@ -46,6 +46,23 @@ describe("sidebarPeople", () => {
       inRoom: false,
       favorite: true,
     });
+  });
+
+  it("uses blocked chat profiles and reports even before the blocked list refreshes", () => {
+    const blocked = { ...profile("m-blocked", "Blocked"), blocked: true };
+    const reported = profile("m-reported", "Reported");
+    const rows = sidebarPeople({
+      members: [],
+      threads: [],
+      chats: [{ profile: blocked, activityAt: "2026-01-01T00:00:00Z" }],
+      favorites: [blocked, reported],
+      blocked: [],
+      reports: [{ target: reported.id, nickname: reported.nickname }],
+    });
+    expect(rows).toMatchObject([
+      { person: { guestId: blocked.id }, blocked: true, favorite: false },
+      { person: { guestId: reported.id }, blocked: true, favorite: false },
+    ]);
   });
 
   it("maps simulated account IDs to their room IDs", () => {

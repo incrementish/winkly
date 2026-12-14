@@ -87,10 +87,15 @@ describe("isolated member simulation", () => {
       { ...person, role: "member" },
       { guestId: "fake-other", nickname: "Other", role: "member" },
     ]);
+    const other = simulation.people.find((peer) => peer.nickname === "Other")!;
     await simulation.request({ action: "favorite", target });
-    await simulation.request({ action: "introduction", target, text: "Hello" });
-    simulation.trigger("accept", target, "");
-    await simulation.request({ action: "block", target });
+    await simulation.request({
+      action: "introduction",
+      target: other.id,
+      text: "Hello",
+    });
+    simulation.trigger("accept", other.id, "");
+    await simulation.request({ action: "block", target: other.id });
     simulation.leaveTestLab();
     expect(
       await simulation.request({ action: "favorites", page: 1 }),
@@ -108,6 +113,40 @@ describe("isolated member simulation", () => {
       await simulation.request({ action: "favorites", page: 1 }),
     ).toMatchObject({ people: [] });
   });
+  it.each(["block", "report-person"] as const)(
+    "removes favorites on %s and allows favoriting again only after unlocking",
+    async (action) => {
+      await simulation.request({ action: "favorite", target });
+      await simulation.request(
+        action === "block"
+          ? { action, target }
+          : { action, target, key: crypto.randomUUID(), reason: "spam" },
+      );
+      expect(
+        await simulation.request({ action: "favorites", page: 1 }),
+      ).toMatchObject({
+        people: [],
+      });
+      await expect(
+        simulation.request({ action: "favorite", target }),
+      ).rejects.toThrow("member_contact_unavailable");
+      await simulation.request({
+        action: action === "block" ? "unblock" : "withdraw-person-report",
+        target,
+      });
+      expect(
+        await simulation.request({ action: "favorites", page: 1 }),
+      ).toMatchObject({
+        people: [],
+      });
+      await simulation.request({ action: "favorite", target });
+      expect(
+        await simulation.request({ action: "favorites", page: 1 }),
+      ).toMatchObject({
+        people: [{ id: target, favorite: true }],
+      });
+    },
+  );
   it("does not create consent by blocking and unblocking someone without a request", async () => {
     const request = simulation.request;
     await request({ action: "block", target });

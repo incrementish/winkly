@@ -75,6 +75,7 @@ export function MemberFeaturesProvider({
   );
   const enabled = Boolean(token || simulation);
   const [chatsRevision, setChatsRevision] = useState(0);
+  const [favoritesRevision, setFavoritesRevision] = useState(0);
   const request = useCallback<MemberRequest>(
     async (command, signal) => {
       let result;
@@ -110,6 +111,8 @@ export function MemberFeaturesProvider({
         ].includes(command.action)
       )
         setChatsRevision((value) => value + 1);
+      if (["block", "report-person", "report"].includes(command.action))
+        setFavoritesRevision((value) => value + 1);
       return result;
     },
     [simulation, token],
@@ -125,7 +128,6 @@ export function MemberFeaturesProvider({
   const [simulationActive, setSimulationActive] = useState(true);
   const [unread, setUnread] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [favoritesRevision, setFavoritesRevision] = useState(0);
   const drafts = useRef(new Map<string, Draft>());
   const [previousIdentity, setPreviousIdentity] = useState(identity);
   const [previousInRoom, setPreviousInRoom] = useState(inRoom);

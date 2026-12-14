@@ -191,6 +191,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       peer.events = appendMemberEvent(peer.events, actor, event, now);
     if (incoming) peer.blocked = on;
     else peer.blockedBy = on;
+    if (incoming && on) peer.favorite = false;
     if (on && peer.contact?.state === "pending") {
       peer.contact.state = "declined";
       peer.contact.introduction = null;
@@ -538,6 +539,8 @@ export function createMemberSimulation(self: Member, bio: string) {
       case "favorite":
       case "unfavorite": {
         const peer = peerFor(command.target);
+        if (command.action === "favorite" && !visible(peer))
+          throw unavailable();
         peer.favorite = command.action === "favorite";
         break;
       }

@@ -319,14 +319,22 @@ describe("the admin's rooms", () => {
     await user.click(screen.getByRole("button", { name: "Favorites" }));
     const favorites = screen.getByRole("list", { name: "People" });
     for (const index of [9, 10, 11, 12]) {
-      const sidebarRow = within(
-        within(favorites)
-          .getByRole("button", { name: `Message Scenario ${index + 1}` })
-          .closest("li")!,
-      );
-      expect(await sidebarRow.findByTitle("Favorite")).toBeInTheDocument();
-      expect(await roomRow(index).findByTitle("Favorite")).toBeInTheDocument();
-      expect(sidebarRow.queryByTitle("Blocked") !== null).toBe(index >= 11);
+      const person = within(favorites).queryByRole("button", {
+        name: `Message Scenario ${index + 1}`,
+      });
+      if (index >= 11) {
+        expect(person).toBeNull();
+      } else {
+        const sidebarRow = within(person!.closest("li")!);
+        expect(await sidebarRow.findByTitle("Favorite")).toBeInTheDocument();
+        expect(sidebarRow.queryByTitle("Blocked")).toBeNull();
+      }
+      if (index >= 11)
+        expect(roomRow(index).queryByTitle("Favorite")).toBeNull();
+      else
+        expect(
+          await roomRow(index).findByTitle("Favorite"),
+        ).toBeInTheDocument();
       expect(roomRow(index).queryByText("Blocked") !== null).toBe(index >= 11);
     }
     await user.click(
@@ -575,14 +583,17 @@ describe("the admin's tools", () => {
     ).toHaveClass("text-yellow-400");
     await chooseMessageAction("Block");
     expect(await messageRow().findByText("Blocked")).toBeVisible();
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     expect(await sidebarRow().findByTitle("Blocked")).toBeVisible();
     let menu = await openMessageMenu(user, "Hello from Ida");
     expect(
       menu.queryByRole("menuitem", { name: "Add to favorites" }),
     ).toBeNull();
     expect(
-      menu.getByRole("menuitem", { name: "Remove from favorites" }),
-    ).toBeEnabled();
+      menu.queryByRole("menuitem", { name: "Remove from favorites" }),
+    ).toBeNull();
     await user.keyboard("{Escape}");
     await user.click(
       sidebarRow().getByRole("button", { name: "Actions for Ida" }),
@@ -601,11 +612,11 @@ describe("the admin's tools", () => {
     expect(
       await sidebarRow().findByTitle("You reported this person"),
     ).toBeVisible();
-    expect(messageRow().getByTitle("Favorite")).toBeVisible();
+    expect(messageRow().queryByTitle("Favorite")).toBeNull();
     menu = await openMessageMenu(user, "Hello from Ida");
     expect(
-      menu.getByRole("menuitem", { name: "Remove from favorites" }),
-    ).toBeEnabled();
+      menu.queryByRole("menuitem", { name: "Remove from favorites" }),
+    ).toBeNull();
     expect(menu.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
     await user.click(menu.getByRole("menuitem", { name: "View report" }));
     const messageDetails = await screen.findByRole("dialog", {
@@ -631,17 +642,13 @@ describe("the admin's tools", () => {
       within(details).getByRole("button", { name: "Withdraw and unblock" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "All" }));
     await waitFor(() => {
       expect(messageRow().queryByTitle("You reported this person")).toBeNull();
       expect(messageRow().queryByText("Blocked")).toBeNull();
-      expect(sidebarRow().queryByTitle("You reported this person")).toBeNull();
-      expect(sidebarRow().queryByTitle("Blocked")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Message Ida" })).toBeNull();
     });
-    expect(messageRow().getByTitle("Favorite")).toBeVisible();
-    await chooseMessageAction("Remove from favorites");
-    await waitFor(() =>
-      expect(messageRow().queryByTitle("Favorite")).toBeNull(),
-    );
+    expect(messageRow().queryByTitle("Favorite")).toBeNull();
     await chooseMessageAction("Block");
     menu = await openMessageMenu(user, "Hello from Ida");
     expect(
@@ -661,6 +668,9 @@ describe("the admin's tools", () => {
       within(messageReport).getByRole("button", { name: "Report and block" }),
     );
     await waitFor(() => expect(messageReport).not.toBeInTheDocument());
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     expect(await sidebarRow().findByTitle("Blocked")).toBeVisible();
     const reportBadge = await messageRow().findByRole("button", {
       name: "Reported",

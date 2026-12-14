@@ -149,7 +149,13 @@ export function RoomPanel({
     blockedPeople,
     simulationPerson: features?.simulation?.personFor,
   });
+  const isBlocked = (row: SidebarPerson) =>
+    row.blocked ||
+    blockedIds.includes(row.person.guestId) ||
+    reportsFor(row.person).length > 0;
   const matching = rows.filter((row) => {
+    if (selection === "blocked") return isBlocked(row);
+    if (isBlocked(row)) return false;
     switch (selection) {
       case "room":
         return row.inRoom;
@@ -157,12 +163,6 @@ export function RoomPanel({
         return !!row.chat || !!row.thread;
       case "favorites":
         return row.favorite;
-      case "blocked":
-        return (
-          row.blocked ||
-          blockedIds.includes(row.person.guestId) ||
-          reportsFor(row.person).length > 0
-        );
       default:
         return true;
     }
@@ -174,9 +174,7 @@ export function RoomPanel({
   const shown = new Set(filter.shown.map((person) => person.guestId));
   const visible = matching.filter((row) => shown.has(row.person.guestId));
   const sectionFor = (row: SidebarPerson): Section =>
-    row.blocked ||
-    blockedIds.includes(row.person.guestId) ||
-    reportsFor(row.person).length > 0
+    isBlocked(row)
       ? "blocked"
       : row.chat?.profile.contact === "incoming"
         ? "requests"

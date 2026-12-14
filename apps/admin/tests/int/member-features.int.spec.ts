@@ -166,6 +166,40 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     members = members.filter((id) => id !== b)
   })
 
+  it.each([false, true])(
+    'removes favorites on block/report and rejects re-favoriting until unlocked (chat: %s)',
+    async (existingChat) => {
+      const a = member(0),
+        b = member(1)
+      if (existingChat) await accept(a, b)
+      for (const action of ['block', 'report-person'] as const) {
+        expect((await call(a, { action: 'favorite', target: b })).status).toBe(200)
+        expect(
+          (
+            await call(
+              a,
+              action === 'block'
+                ? { action, target: b }
+                : { action, target: b, key: randomUUID(), reason: 'spam' },
+            )
+          ).status,
+        ).toBe(200)
+        expect((await call(a, { action: 'favorites', page: 1 })).body.people).toEqual([])
+        expect((await call(a, { action: 'favorite', target: b })).status).toBe(409)
+        expect(
+          (
+            await call(a, {
+              action: action === 'block' ? 'unblock' : 'withdraw-person-report',
+              target: b,
+            })
+          ).status,
+        ).toBe(200)
+        expect((await call(a, { action: 'favorites', page: 1 })).body.people).toEqual([])
+      }
+      expect((await call(a, { action: 'favorite', target: b })).status).toBe(200)
+    },
+  )
+
   it("paginates favorites without exposing another member's list", async () => {
     const owner = member(0)
     for (let i = 0; i < 19; i++) {

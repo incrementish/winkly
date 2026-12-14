@@ -77,6 +77,7 @@ export function sidebarPeople({
         };
     const row = get(person);
     row.profile = profile;
+    row.blocked ||= profile.blocked;
     return row;
   };
   for (const chat of chats) fromProfile(chat.profile).chat = chat;
@@ -93,7 +94,10 @@ export function sidebarPeople({
             role: report.target.startsWith("m-") ? "member" : "guest",
             avatar: PLAIN_AVATAR,
           },
-    );
+    ).blocked = true;
   }
-  return [...rows.values()];
+  return [...rows.values()].map((row) => ({
+    ...row,
+    favorite: row.favorite && !row.blocked,
+  }));
 }

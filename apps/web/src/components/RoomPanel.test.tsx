@@ -6,6 +6,12 @@ import { createMemberSimulation } from "../memberSimulation";
 import { MemberFeaturesProvider } from "./MemberFeatures";
 import { RoomPanel } from "./RoomPanel";
 
+const blockedFilter = () =>
+  within(screen.getByRole("group", { name: "People categories" })).getByRole(
+    "button",
+    { name: "Blocked & reported" },
+  );
+
 describe("unified people sidebar", () => {
   it("marks favorites with a yellow star in every people filter", async () => {
     const simulation = createMemberSimulation(
@@ -85,6 +91,7 @@ describe("unified people sidebar", () => {
         </MemberFeaturesProvider>,
       );
       const user = userEvent.setup();
+      await user.click(blockedFilter());
       const message = await screen.findByRole("button", {
         name: "Message Ada",
       });
@@ -97,10 +104,9 @@ describe("unified people sidebar", () => {
       expect(
         screen.queryByRole("menuitem", { name: "Add to favorites" }),
       ).toBeNull();
-      if (favorite)
-        expect(
-          screen.getByRole("menuitem", { name: "Remove from favorites" }),
-        ).toBeVisible();
+      expect(
+        screen.queryByRole("menuitem", { name: "Remove from favorites" }),
+      ).toBeNull();
       expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
       await user.click(screen.getByRole("menuitem", { name: "View profile" }));
       const profile = await screen.findByRole("dialog", {
@@ -115,26 +121,14 @@ describe("unified people sidebar", () => {
       expect(
         screen.queryByRole("menuitem", { name: "Add to favorites" }),
       ).toBeNull();
-      if (favorite)
-        expect(
-          screen.getByRole("menuitem", { name: "Remove from favorites" }),
-        ).toBeVisible();
+      expect(
+        screen.queryByRole("menuitem", { name: "Remove from favorites" }),
+      ).toBeNull();
       expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
       expect(
         await screen.findByRole("menuitem", { name: "Report" }),
       ).toBeVisible();
-      if (favorite) {
-        await user.click(
-          screen.getByRole("menuitem", { name: "Remove from favorites" }),
-        );
-        await waitFor(() => expect(simulation.people[0].favorite).toBe(false));
-        await user.click(
-          within(profile).getByRole("button", { name: "Actions for Ada" }),
-        );
-        expect(
-          screen.queryByRole("menuitem", { name: "Add to favorites" }),
-        ).toBeNull();
-      }
+      expect(simulation.people[0].favorite).toBe(false);
       await user.keyboard("{Escape}");
       await user.click(
         within(profile).getByRole("button", { name: "Private chat" }),
@@ -308,6 +302,7 @@ describe("unified people sidebar", () => {
       />,
     );
     const user = userEvent.setup();
+    await user.click(blockedFilter());
     await user.click(screen.getByRole("button", { name: "Actions for Ada" }));
     await user.click(
       await screen.findByRole("menuitem", { name: "View report" }),
@@ -350,9 +345,9 @@ describe("unified people sidebar", () => {
         onOpenFavorite={() => {}}
       />,
     );
-    await userEvent
-      .setup()
-      .click(screen.getByRole("button", { name: "Message Ada" }));
+    const user = userEvent.setup();
+    await user.click(blockedFilter());
+    await user.click(screen.getByRole("button", { name: "Message Ada" }));
     expect(open).toHaveBeenCalledWith(expect.objectContaining(person));
   });
 
@@ -388,9 +383,13 @@ describe("unified people sidebar", () => {
       />,
     );
     const user = userEvent.setup();
-    await user.click(
-      screen.getByRole("button", { name: "Blocked & reported" }),
-    );
+    await user.click(blockedFilter());
+    expect(
+      await screen.findByRole("button", { name: "Actions for Ada" }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.queryByRole("button", { name: "Message Ada" })).toBeNull();
+    await user.click(blockedFilter());
     await user.click(
       await screen.findByRole("button", { name: "Actions for Ada" }),
     );
@@ -400,7 +399,7 @@ describe("unified people sidebar", () => {
     expect(screen.getByTitle("You reported this person")).toBeVisible();
   });
 
-  it("groups people once, with blocked people taking priority over favorites", async () => {
+  it("shows blocked people only in their filter and removes their favorite", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
       "Demo",
@@ -440,19 +439,15 @@ describe("unified people sidebar", () => {
     expect(
       within(list).getByRole("heading", { name: "Favorites" }).closest("li"),
     ).toHaveClass("pt-4");
+    const user = userEvent.setup();
     expect(
-      within(list)
-        .getByRole("heading", { name: "Blocked & reported" })
-        .closest("li"),
-    ).toHaveClass("pt-4");
+      within(list).queryByRole("button", { name: "Message Blocked" }),
+    ).toBeNull();
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(2);
     const favoriteRow = within(list)
       .getByRole("button", { name: "Message Favorite" })
       .closest("li");
     expect(favoriteRow?.querySelector("p")).toBeNull();
-    const blockedRow = within(list)
-      .getByRole("button", { name: "Message Blocked" })
-      .closest("li");
-    expect(blockedRow?.querySelector("p")).toBeNull();
     expect(
       within(list)
         .getAllByTestId("person-row")
@@ -461,28 +456,41 @@ describe("unified people sidebar", () => {
             .getByRole("button", { name: /^Message / })
             .getAttribute("aria-label"),
         ),
-    ).toEqual(["Message Regular", "Message Favorite", "Message Blocked"]);
-    const user = userEvent.setup();
+    ).toEqual(["Message Regular", "Message Favorite"]);
+    for (const name of ["In room", "Chats", "Favorites"]) {
+      await user.click(screen.getByRole("button", { name }));
+      expect(
+        within(list).queryByRole("button", { name: "Message Blocked" }),
+      ).toBeNull();
+      expect(
+        within(list).queryByRole("heading", { name: "Blocked & reported" }),
+      ).toBeNull();
+    }
+    await user.click(blockedFilter());
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(1);
+    expect(
+      within(list).getByRole("button", { name: "Message Blocked" }),
+    ).toBeVisible();
     await user.click(
       within(list).getByRole("button", { name: "Actions for Blocked" }),
     );
     expect(
-      screen.getByRole("menuitem", { name: "Remove from favorites" }),
-    ).toBeVisible();
+      screen.queryByRole("menuitem", { name: "Remove from favorites" }),
+    ).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Unblock" }));
     await waitFor(() =>
       expect(
         within(list).queryByRole("heading", { name: "Blocked & reported" }),
       ).toBeNull(),
     );
+    expect(within(list).queryByTestId("person-row")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "All" }));
     expect(within(list).getAllByTestId("person-row")).toHaveLength(3);
+    await user.click(screen.getByRole("button", { name: "Favorites" }));
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(1);
     expect(
-      within(list)
-        .getByRole("button", { name: "Message Blocked" })
-        .closest("li")?.previousElementSibling,
-    ).toBe(
-      within(list).getByRole("heading", { name: "Favorites" }).closest("li"),
-    );
+      within(list).queryByRole("button", { name: "Message Blocked" }),
+    ).toBeNull();
   });
 
   it("groups requests, waiting introductions and chats ahead of favorites", async () => {
@@ -564,13 +572,13 @@ describe("unified people sidebar", () => {
         within(list).getByRole("heading", { name: "Requests from others" }),
       ).toBeVisible(),
     );
+    const user = userEvent.setup();
     for (const [heading, person] of [
       ["Requests from others", "Incoming"],
       ["Requests you sent", "Waiting"],
       ["Accepted chats", "Chatting"],
       ["Other conversations", "Offline"],
       ["Favorites", "Favorite"],
-      ["Blocked & reported", "Blocked"],
     ]) {
       expect(
         within(headingRow(heading)).getByRole("button", {
@@ -578,7 +586,7 @@ describe("unified people sidebar", () => {
         }),
       ).toBeVisible();
     }
-    expect(within(list).getAllByTestId("person-row")).toHaveLength(7);
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(6);
     const offline = within(list)
       .getByRole("button", { name: "Message Offline" })
       .closest("li")!;
@@ -611,16 +619,24 @@ describe("unified people sidebar", () => {
       .getByRole("button", { name: "Message Waiting" })
       .closest("li")!;
     expect(waiting.previousElementSibling).toBe(headingRow("Accepted chats"));
-    expect(within(list).getAllByTestId("person-row")).toHaveLength(7);
-    await userEvent
-      .setup()
-      .click(screen.getByRole("button", { name: "Favorites" }));
-    expect(within(list).getAllByTestId("person-row")).toHaveLength(3);
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(6);
+    await user.click(screen.getByRole("button", { name: "Chats" }));
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(4);
+    expect(
+      within(list).queryByRole("button", { name: "Message Blocked" }),
+    ).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Favorites" }));
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(2);
     expect(
       within(headingRow("Accepted chats")).getByRole("button", {
         name: "Message Incoming",
       }),
     ).toBeVisible();
+    expect(
+      within(list).queryByRole("button", { name: "Message Blocked" }),
+    ).toBeNull();
+    await user.click(blockedFilter());
+    expect(within(list).getAllByTestId("person-row")).toHaveLength(1);
     expect(
       within(headingRow("Blocked & reported")).getByRole("button", {
         name: "Message Blocked",
@@ -651,9 +667,7 @@ describe("unified people sidebar", () => {
       />,
     );
     const user = userEvent.setup();
-    await user.click(
-      screen.getByRole("button", { name: "Blocked & reported" }),
-    );
+    await user.click(blockedFilter());
     const list = screen.getByRole("list", { name: "People" });
     await user.click(
       within(list).getByRole("button", { name: "Actions for Ada" }),
@@ -706,9 +720,7 @@ describe("unified people sidebar", () => {
       within(list).getByRole("button", { name: /^Actions for Ada/ }),
     );
     await user.click(screen.getByRole("menuitem", { name: "Block" }));
-    await user.click(
-      screen.getByRole("button", { name: "Blocked & reported" }),
-    );
+    await user.click(blockedFilter());
     await waitFor(() =>
       expect(within(list).getAllByTestId("person-row")).toHaveLength(1),
     );
@@ -801,9 +813,7 @@ describe("unified people sidebar", () => {
       .mock.calls.filter(([command]) => command.action === "report-person");
     expect(calls).toHaveLength(2);
     expect(calls[0][0]).toEqual(calls[1][0]);
-    await user.click(
-      screen.getByRole("button", { name: "Blocked & reported" }),
-    );
+    await user.click(blockedFilter());
     await waitFor(() =>
       expect(
         within(list).getByRole("button", { name: "Message Ada" }),

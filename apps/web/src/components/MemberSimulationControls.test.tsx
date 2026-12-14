@@ -142,7 +142,7 @@ describe("test controls", () => {
       if (label === "All scenarios") {
         for (const [index, guestId] of add.mock.calls[0][0].entries()) {
           const seededTarget = simulation.targetFor(guestId)!;
-          const favorite = index >= 9 && index <= 12;
+          const favorite = index === 9 || index === 10;
           const blocked =
             index === 8 || (index >= 11 && index <= 14) || index === 18;
           expect(
@@ -158,10 +158,10 @@ describe("test controls", () => {
         });
         if (favorites.kind !== "favorites")
           throw new Error("Expected favorites");
-        expect(favorites.people).toHaveLength(4);
+        expect(favorites.people).toHaveLength(2);
         expect(
           favorites.people.filter((profile) => profile.blocked),
-        ).toHaveLength(2);
+        ).toHaveLength(0);
         for (const [index, ownBlocked, blockedBy, events] of [
           [
             15,

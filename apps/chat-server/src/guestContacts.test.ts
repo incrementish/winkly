@@ -91,6 +91,35 @@ beforeEach(() => {
 });
 
 describe("private conversations with guests", () => {
+  it.each(["block", "report-person"])(
+    "removes a favorite on %s and rejects adding it until unlocked",
+    async (action) => {
+      await run(ALICE, { action: "favorite", target: MEMBER });
+      await run(ALICE, {
+        action,
+        target: MEMBER,
+        key: crypto.randomUUID(),
+        reason: "spam",
+      });
+      expect(await run(ALICE, { action: "favorites", page: 1 })).toMatchObject({
+        people: [],
+      });
+      await expect(
+        run(ALICE, { action: "favorite", target: MEMBER }),
+      ).rejects.toThrow("member_contact_unavailable");
+      await run(ALICE, {
+        action: action === "block" ? "unblock" : "withdraw-person-report",
+        target: MEMBER,
+      });
+      expect(await run(ALICE, { action: "favorites", page: 1 })).toMatchObject({
+        people: [],
+      });
+      await run(ALICE, { action: "favorite", target: MEMBER });
+      expect(await run(ALICE, { action: "favorites", page: 1 })).toMatchObject({
+        people: [{ id: MEMBER, favorite: true }],
+      });
+    },
+  );
   it.each([false, true])(
     "preserves reported-message evidence privately after blocking (accepted: %s)",
     async (accepted) => {

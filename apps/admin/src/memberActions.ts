@@ -172,6 +172,14 @@ async function perform(
       if (!contact || blockOnly(contact) || !participant(contact, actor)) throw unavailable()
       return contact
     }
+    const removeFavorite = async () =>
+      checkBulk(
+        await payload.delete({
+          collection: 'member-favorites',
+          where: { key: { equals: `${actor}:${target}` } },
+          req,
+        }),
+      )
     const setBlocked = async (
       value: MemberContact,
       on: boolean,
@@ -205,6 +213,7 @@ async function perform(
             : {}),
         },
       })
+      if (on) await removeFavorite()
     }
     const introduction = (value: MemberContact) => ({
       key: `intro-${value.id}`,
@@ -379,7 +388,7 @@ async function perform(
                 ? 'blocked'
                 : 'unblocked'
         if (!contact) {
-          if (on)
+          if (on) {
             await payload.create({
               collection: 'member-contacts',
               data: {
@@ -393,6 +402,8 @@ async function perform(
               },
               req,
             })
+            await removeFavorite()
+          }
         } else await setBlocked(contact, on, event)
         break
       }
@@ -400,6 +411,11 @@ async function perform(
       case 'unfavorite': {
         if (actor === target) throw new APIError('invalid_member_target', 400)
         await profile(target)
+        if (
+          command.action === 'favorite' &&
+          ((contact && blocked(contact)) || (await ownMessageReports()).length)
+        )
+          throw unavailable()
         const key = `${actor}:${target}`
         const existing = (
           await payload.find({

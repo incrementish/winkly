@@ -14,7 +14,7 @@ export function FavoritePersonAction({
   onClick: () => void;
 }) {
   const { t } = useTranslation();
-  if (unavailable && !favorite) return null;
+  if (unavailable) return null;
   return (
     <ActionMenuItem disabled={disabled} onClick={onClick}>
       <Star aria-hidden="true" className="size-4" />

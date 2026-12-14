@@ -26,6 +26,8 @@ The service-only `/api/member-actions` endpoint uses Postgres transaction-scoped
 
 Blocking without an introduction creates only a block record, not messaging consent. After both sides have unblocked, either can send a new request; reopening is available only for a real declined request.
 
+Blocking or reporting removes the actor's favorite for that person in the same transaction. Favoriting a blocked contact or a person with an active own report is rejected. Unblocking or withdrawing a report does not restore the favorite; the actor may add it again after the restriction is removed.
+
 Private `profile`, `conversation` and `message-reports` replies include only the authenticated reporter's own unexpired message-report evidence, reason, note and date. Reads filter by reporter and target; the other participant never receives report details. Evidence remains available for the existing 30-day report window even after the original message expires or a reported introduction is cleared. `person-reports` exposes reporter-owned legacy private reports to the unified chat-server flow. Withdrawal deletes that actor's message reports and removes only their block; ordinary unblocking is refused while their reports remain active.
 
 Apply the `unified_person_reports` migration before deploying unified reporting. It adds a nullable JSON message-reference field to canonical person reports; validation permits up to twenty room/private references and never stores another copy of private message text. Authorized moderation can correlate these references with the existing public/private report collections. The chat-server resolves reporter-owned evidence within its existing retention window.
