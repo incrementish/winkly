@@ -9,11 +9,10 @@ import { createIdentityDirectory } from "../identity";
 import type { MemberRequest } from "../memberApi";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import { BlockPersonAction, FavoritePersonAction } from "./PersonActions";
-import { Button } from "./Button";
 import { PersonListRow } from "./DirectLists";
 import { ErrorAlert } from "./ErrorAlert";
 import { IdentityProvider } from "./Identity";
-import { Modal } from "./Modal";
+import { ReportDetails } from "./ReportDetails";
 import { useMemberFeatures } from "./MemberFeatures";
 import { PeopleFilterChips, usePeopleFilter } from "./PeopleFilter";
 import { SearchBox } from "./SearchBox";
@@ -68,6 +67,7 @@ export function RoomPanel({
   staffReportRequest,
   peopleLists,
   onReportsChanged,
+  onOpenReport,
 }: {
   roomSlug?: string;
   members: Member[];
@@ -91,6 +91,7 @@ export function RoomPanel({
   staffReportRequest?: MemberRequest;
   peopleLists?: ReturnType<typeof useSidebarPeople>;
   onReportsChanged?: () => void;
+  onOpenReport?: (person: Partner) => void;
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
@@ -126,9 +127,6 @@ export function RoomPanel({
     socketBlocked: boolean;
   } | null>(null);
   const [reportDetails, setReportDetails] = useState<Partner | null>(null);
-  const [confirmWithdrawal, setConfirmWithdrawal] = useState(false);
-  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
-  const [withdrawalError, setWithdrawalError] = useState<string | null>(null);
   const reports = [...lists.reports.values, ...lists.staffReports.values];
   const reportLookupReady =
     !lists.reports.loading &&
@@ -331,12 +329,6 @@ export function RoomPanel({
                       chat?.profile.pendingIntroduction != null
                     ? t("dm.waiting")
                     : null;
-              const details = [
-                !row.inRoom ? t("peopleFilter.outsideRoom") : null,
-                status,
-              ]
-                .filter(Boolean)
-                .join(" · ");
               const canReport =
                 person.role !== "moderator" &&
                 (memberAction || !!onReportPerson);
@@ -431,7 +423,6 @@ export function RoomPanel({
                                 </ActionMenuItem>
                               )}
                               {person.role !== "moderator" &&
-                                reportLookupReady &&
                                 personReports.length === 0 && (
                                   <BlockPersonAction
                                     blocked={blocked}
@@ -462,6 +453,10 @@ export function RoomPanel({
                                 personReports.length === 0 && (
                                   <ActionMenuItem
                                     onClick={() => {
+                                      if (onOpenReport) {
+                                        onOpenReport(person);
+                                        return;
+                                      }
                                       setReport({
                                         person,
                                         target,
@@ -475,19 +470,18 @@ export function RoomPanel({
                                       aria-hidden="true"
                                       className="size-4"
                                     />
-                                    {t("peopleFilter.reportPerson")}
+                                    {t("person.report")}
                                   </ActionMenuItem>
                                 )}
                               {personReports.length > 0 && (
                                 <ActionMenuItem
                                   onClick={() => {
-                                    setConfirmWithdrawal(false);
-                                    setWithdrawalError(null);
-                                    setReportDetails(person);
+                                    if (onOpenReport) onOpenReport(person);
+                                    else setReportDetails(person);
                                   }}
                                 >
                                   <Flag aria-hidden="true" className="size-4" />
-                                  {t("peopleFilter.reported")}
+                                  {t("report.view")}
                                 </ActionMenuItem>
                               )}
                               {(chat || (thread && onRemoveChat)) && (
@@ -510,8 +504,8 @@ export function RoomPanel({
                         : undefined
                     }
                   />
-                  {details && (
-                    <p className="pl-2 text-xs text-neutral-400">{details}</p>
+                  {status && (
+                    <p className="pl-2 text-xs text-neutral-400">{status}</p>
                   )}
                 </li>
               );
@@ -522,7 +516,7 @@ export function RoomPanel({
       {report && (
         <ReportDialog
           open
-          title={t("peopleFilter.reportPerson")}
+          title={t("report.personTitle", { name: report.person.nickname })}
           intro={t("peopleFilter.reportIntro", {
             name: report.person.nickname,
           })}
@@ -571,99 +565,39 @@ export function RoomPanel({
         />
       )}
       {reportDetails && (
-        <Modal
-          open
-          closable
+        <ReportDetails
           onClose={() => setReportDetails(null)}
-          title={t("peopleFilter.reportDetails", {
+          title={t("report.personTitle", {
             name: reportDetails.nickname,
           })}
-        >
-          <div className="space-y-4">
-            {reportsFor(reportDetails).length === 0 && (
-              <p className="text-sm text-neutral-400">
-                {t("peopleFilter.reportsExpired")}
-              </p>
-            )}
-            {reportsFor(reportDetails).map((item, index) => (
-              <section
-                key={`${item.target}:${item.reportedAt}:${index}`}
-                className="space-y-1 text-sm text-neutral-300"
-              >
-                <p>
-                  {t("members.reportReason", {
-                    reason: t(`report.reasons.${item.reason}`),
-                  })}
-                </p>
-                {item.note && (
-                  <p className="whitespace-pre-wrap wrap-anywhere">
-                    {item.note}
-                  </p>
-                )}
-                <p className="text-xs text-neutral-400">
-                  {new Date(item.reportedAt).toLocaleString()}
-                </p>
-              </section>
-            ))}
-            <ErrorAlert code={withdrawalError} />
-            {confirmWithdrawal && (
-              <p className="text-sm text-neutral-300">
-                {t("peopleFilter.withdrawConfirmation")}
-              </p>
-            )}
-            <Button
-              loading={withdrawalBusy}
-              onClick={async () => {
-                if (!confirmWithdrawal) {
-                  setConfirmWithdrawal(true);
-                  return;
-                }
-                setWithdrawalBusy(true);
-                setWithdrawalError(null);
-                try {
-                  const target =
-                    reportsFor(reportDetails)[0]?.target ??
-                    features?.simulation?.targetFor(reportDetails.guestId) ??
-                    reportDetails.guestId;
-                  const request =
-                    features &&
-                    (!features.simulation ||
-                      features.simulation.isMember(reportDetails.guestId))
-                      ? features.request
-                      : staffReportRequest;
-                  if (!request) throw new Error("unavailable");
-                  const result = await request({
-                    action: "withdraw-person-report",
-                    target,
-                  });
-                  if (result.kind !== "ok") throw new Error("unavailable");
-                  if (blockedIds.includes(reportDetails.guestId)) {
-                    const unblocked = await onSetBlocked(
-                      reportDetails.guestId,
-                      false,
-                    );
-                    if (unblocked && !unblocked.ok)
-                      throw new Error(unblocked.error);
-                  }
-                  refreshReports();
-                  setReportDetails(null);
-                } catch (failure) {
-                  setWithdrawalError(
-                    failure instanceof Error ? failure.message : "unavailable",
-                  );
-                } finally {
-                  setWithdrawalBusy(false);
-                }
-              }}
-            >
-              {t(
-                confirmWithdrawal
-                  ? "peopleFilter.confirmWithdrawal"
-                  : "peopleFilter.withdrawReport",
-              )}
-            </Button>
-          </div>
-        </Modal>
+          reports={reportsFor(reportDetails)}
+          onWithdraw={async () => {
+            const target =
+              reportsFor(reportDetails)[0]?.target ??
+              features?.simulation?.targetFor(reportDetails.guestId) ??
+              reportDetails.guestId;
+            const request =
+              features &&
+              (!features.simulation ||
+                features.simulation.isMember(reportDetails.guestId))
+                ? features.request
+                : staffReportRequest;
+            if (!request) throw new Error("unavailable");
+            const result = await request({
+              action: "withdraw-person-report",
+              target,
+            });
+            if (result.kind !== "ok") throw new Error("unavailable");
+            if (blockedIds.includes(reportDetails.guestId)) {
+              const unblocked = await onSetBlocked(
+                reportDetails.guestId,
+                false,
+              );
+              if (unblocked && !unblocked.ok) throw new Error(unblocked.error);
+            }
+            refreshReports();
+          }}
+        />
       )}
     </div>
   );

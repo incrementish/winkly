@@ -7,7 +7,12 @@ import { ActionMenuItem } from "./ActionMenu";
 import { Button } from "./Button";
 import { ErrorAlert } from "./ErrorAlert";
 import { Modal } from "./Modal";
-import { ReportDialog } from "./ReportDialog";
+import {
+  PersonReportDialog,
+  normalizePersonReports,
+  type PersonReport,
+  type ReportCandidate,
+} from "./PersonReportDialog";
 import { usePagedList } from "./useSidebarPeople";
 
 export function usePersonReportActions(
@@ -15,159 +20,128 @@ export function usePersonReportActions(
   profile: MemberProfile | null,
   revision: number,
   simulated: boolean,
-  onChanged: () => Promise<unknown>,
+  onChanged: (
+    profile?: MemberProfile,
+    messageReport?: boolean,
+  ) => Promise<unknown>,
+  options?: {
+    candidates?: ReportCandidate[];
+    legacyReports?: PersonReport[];
+    enabled?: boolean;
+  },
 ) {
   const { t } = useTranslation();
   const [version, setVersion] = useState(0);
+  const [selection, setSelection] = useState<{
+    profile: MemberProfile;
+    message?: ReportCandidate;
+  } | null>(null);
   const list = usePagedList(
-    profile ? request : undefined,
+    profile || selection || options?.enabled ? request : undefined,
     "person-reports",
     `${revision}:${version}`,
   );
-  const reports = list.values.filter((report) => report.target === profile?.id);
-  const [reportKey, setReportKey] = useState<string | null>(null);
-  const [details, setDetails] = useState(false);
-  const [confirm, setConfirm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const changed = async () => {
-    setVersion((value) => value + 1);
-    await onChanged();
-  };
+  const allReports = normalizePersonReports([
+    ...list.values,
+    ...(options?.legacyReports ?? []),
+  ]);
+  const reportsFor = (target: string) =>
+    allReports.filter((report) => report.target === target);
+  const reports = profile ? reportsFor(profile.id) : [];
+  const openReport = (person: MemberProfile, message?: ReportCandidate) =>
+    setSelection({ profile: person, message });
+  const ready = !list.loading && !list.error;
+  const itemFor = (person: MemberProfile, message?: ReportCandidate) =>
+    ready && (
+      <ActionMenuItem onClick={() => openReport(person, message)}>
+        <Flag aria-hidden="true" className="size-4" />
+        {t(reportsFor(person.id).length ? "report.view" : "person.report")}
+      </ActionMenuItem>
+    );
   return {
     reported: reports.length > 0,
-    ready: !list.loading && !list.error,
-    item: profile && !list.loading && !list.error && (
-      <ActionMenuItem
-        onClick={() => {
-          if (reports.length) {
-            setDetails(true);
-            setConfirm(false);
-            setError(null);
-          } else setReportKey(crypto.randomUUID());
+    reportedFor: (target: string) => reportsFor(target).length > 0,
+    messageReported: (key: string) =>
+      reports.some((report) =>
+        report.messages?.some(
+          (message) => message.kind === "private" && message.key === key,
+        ),
+      ),
+    openDetails: () => {
+      if (profile) openReport(profile);
+    },
+    openReport,
+    ready,
+    item: profile ? itemFor(profile) : null,
+    itemFor,
+    dialogs: !selection ? (
+      list.error && (
+        <div>
+          <ErrorAlert code={list.error} />
+          <Button variant="link" onClick={list.retry}>
+            {t("peopleFilter.retry.reports")}
+          </Button>
+        </div>
+      )
+    ) : ready ? (
+      <PersonReportDialog
+        name={selection.profile.nickname}
+        reports={reportsFor(selection.profile.id)}
+        candidates={[
+          ...(profile?.id === selection.profile.id
+            ? (options?.candidates ?? [])
+            : []),
+          ...(selection.message ? [selection.message] : []),
+        ]}
+        selected={selection.message}
+        simulated={simulated}
+        onClose={() => setSelection(null)}
+        onSubmit={async (reason, note, messages, key) => {
+          try {
+            const result = await request({
+              action: "report-person",
+              target: selection.profile.id,
+              key,
+              reason,
+              ...(note ? { note } : {}),
+              ...(messages.length ? { messages } : {}),
+            });
+            if (result.kind !== "ok") throw new Error("unavailable");
+            setVersion((value) => value + 1);
+            await onChanged(selection.profile, messages.length > 0);
+            setSelection(null);
+            return { ok: true };
+          } catch (failure) {
+            return {
+              ok: false,
+              error: failure instanceof Error ? failure.message : "unavailable",
+            };
+          }
         }}
+        onWithdraw={async () => {
+          const result = await request({
+            action: "withdraw-person-report",
+            target: selection.profile.id,
+          });
+          if (result.kind !== "ok") throw new Error("unavailable");
+          setVersion((value) => value + 1);
+          await onChanged();
+        }}
+      />
+    ) : (
+      <Modal
+        open
+        closable
+        title={t("report.personTitle", { name: selection.profile.nickname })}
+        onClose={() => setSelection(null)}
       >
-        <Flag aria-hidden="true" className="size-4" />
-        {t(
-          reports.length
-            ? "peopleFilter.reported"
-            : "peopleFilter.reportPerson",
-        )}
-      </ActionMenuItem>
-    ),
-    dialogs: profile && (
-      <>
+        <ErrorAlert code={list.error} />
         {list.error && (
-          <div>
-            <ErrorAlert code={list.error} />
-            <Button variant="link" onClick={list.retry}>
-              {t("peopleFilter.retry.reports")}
-            </Button>
-          </div>
+          <Button variant="link" onClick={list.retry}>
+            {t("peopleFilter.retry.reports")}
+          </Button>
         )}
-        {reportKey && (
-          <ReportDialog
-            open
-            title={t("peopleFilter.reportPerson")}
-            intro={t("peopleFilter.reportIntro", { name: profile.nickname })}
-            disclosure={t(
-              simulated
-                ? "admin.members.disclosure"
-                : "peopleFilter.reportDisclosure",
-            )}
-            includeEvidence={false}
-            submitLabel={t("members.reportAndBlock")}
-            onCancel={() => setReportKey(null)}
-            onSubmit={async (reason, note) => {
-              try {
-                const result = await request({
-                  action: "report-person",
-                  target: profile.id,
-                  key: reportKey,
-                  reason,
-                  ...(note ? { note } : {}),
-                });
-                if (result.kind !== "ok") throw new Error("unavailable");
-                await changed();
-                setReportKey(null);
-                return { ok: true };
-              } catch (failure) {
-                return {
-                  ok: false,
-                  error:
-                    failure instanceof Error ? failure.message : "unavailable",
-                };
-              }
-            }}
-          />
-        )}
-        {details && (
-          <Modal
-            open
-            closable
-            onClose={() => setDetails(false)}
-            title={t("peopleFilter.reportDetails", { name: profile.nickname })}
-          >
-            <div className="space-y-4">
-              {!reports.length && <p>{t("peopleFilter.reportsExpired")}</p>}
-              {reports.map((report, index) => (
-                <section
-                  key={`${report.reportedAt}:${index}`}
-                  className="space-y-1 text-sm"
-                >
-                  <p>
-                    {t("members.reportReason", {
-                      reason: t(`report.reasons.${report.reason}`),
-                    })}
-                  </p>
-                  {report.note && (
-                    <p className="whitespace-pre-wrap wrap-anywhere">
-                      {report.note}
-                    </p>
-                  )}
-                  <p>{new Date(report.reportedAt).toLocaleString()}</p>
-                </section>
-              ))}
-              <ErrorAlert code={error} />
-              {confirm && <p>{t("peopleFilter.withdrawConfirmation")}</p>}
-              <Button
-                loading={busy}
-                onClick={async () => {
-                  if (!confirm) {
-                    setConfirm(true);
-                    return;
-                  }
-                  setBusy(true);
-                  setError(null);
-                  try {
-                    const result = await request({
-                      action: "withdraw-person-report",
-                      target: profile.id,
-                    });
-                    if (result.kind !== "ok") throw new Error("unavailable");
-                    await changed();
-                    setDetails(false);
-                  } catch (failure) {
-                    setError(
-                      failure instanceof Error
-                        ? failure.message
-                        : "unavailable",
-                    );
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                {t(
-                  confirm
-                    ? "peopleFilter.confirmWithdrawal"
-                    : "peopleFilter.withdrawReport",
-                )}
-              </Button>
-            </div>
-          </Modal>
-        )}
-      </>
+      </Modal>
     ),
   };
 }

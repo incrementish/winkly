@@ -128,6 +128,25 @@ describe("recordMessage", () => {
 });
 
 describe("getHistory", () => {
+  it("returns only the authenticated reader's report details, never the private report map", async () => {
+    const report = {
+      reason: "spam",
+      note: "My note",
+      reportedAt: "2026-10-03T12:05:00.000Z",
+    };
+    redis.lrange.mockResolvedValue([
+      JSON.stringify({
+        ...stored(1),
+        reporters: ["hash-reader"],
+        reports: { reader: report },
+      }),
+    ]);
+    expect(await getHistory("general", "reader")).toEqual([
+      { ...message(1), report },
+    ]);
+    expect(await getHistory("general", "other")).toEqual([message(1)]);
+    expect(await getHistory("general")).toEqual([message(1)]);
+  });
   it("preserves a test-room admin message's non-moderator styling", async () => {
     const entry = {
       ...stored(1, "admin-lab"),
@@ -579,6 +598,7 @@ describe("reportMessage", () => {
       "hash-r",
       "3",
       "0",
+      "",
     ]);
   });
 
@@ -591,7 +611,7 @@ describe("reportMessage", () => {
     });
 
     expect(result).toMatchObject({ ok: true, report: { hidden: true } });
-    expect(redis.eval.mock.calls[0].at(-1)).toBe("1");
+    expect(redis.eval.mock.calls[0].at(-2)).toBe("1");
   });
 
   it("says when the message is not in the history, or cannot be reported", async () => {

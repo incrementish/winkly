@@ -587,10 +587,10 @@ describe("the admin's tools", () => {
     await user.click(
       sidebarRow().getByRole("button", { name: "Actions for Ida" }),
     );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Report person" }),
-    );
-    const report = await screen.findByRole("dialog", { name: "Report person" });
+    await user.click(await screen.findByRole("menuitem", { name: "Report" }));
+    const report = await screen.findByRole("dialog", {
+      name: "Report about Ida",
+    });
     await user.click(
       within(report).getByRole("button", { name: "Report and block" }),
     );
@@ -607,15 +607,22 @@ describe("the admin's tools", () => {
       menu.getByRole("menuitem", { name: "Remove from favorites" }),
     ).toBeEnabled();
     expect(menu.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
+    await user.click(menu.getByRole("menuitem", { name: "View report" }));
+    const messageDetails = await screen.findByRole("dialog", {
+      name: "Report about Ida",
+    });
+    expect(messageDetails).toHaveTextContent("Something else");
+    expect(
+      within(messageDetails).getByRole("button", { name: "Withdraw report" }),
+    ).toBeVisible();
     await user.keyboard("{Escape}");
+    await waitFor(() => expect(messageDetails).not.toBeInTheDocument());
     await user.click(
       sidebarRow().getByRole("button", { name: "Actions for Ida" }),
     );
-    await user.click(
-      screen.getByRole("menuitem", { name: "You reported this person" }),
-    );
+    await user.click(screen.getByRole("menuitem", { name: "View report" }));
     const details = await screen.findByRole("dialog", {
-      name: "Your reports about Ida",
+      name: "Report about Ida",
     });
     await user.click(
       within(details).getByRole("button", { name: "Withdraw report" }),
@@ -646,6 +653,27 @@ describe("the admin's tools", () => {
         name: "Add to favorites",
       }),
     ).toBeEnabled();
+    await user.click(screen.getByRole("menuitem", { name: "Report" }));
+    const messageReport = await screen.findByRole("dialog", {
+      name: "Report about Ida",
+    });
+    await user.click(
+      within(messageReport).getByRole("button", { name: "Report and block" }),
+    );
+    await waitFor(() => expect(messageReport).not.toBeInTheDocument());
+    expect(await sidebarRow().findByTitle("Blocked")).toBeVisible();
+    const reportBadge = await messageRow().findByRole("button", {
+      name: "Reported",
+    });
+    await user.click(reportBadge);
+    const reportedMessageDetails = await screen.findByRole("dialog", {
+      name: "Report about Ida",
+    });
+    expect(reportedMessageDetails).toHaveTextContent("Hello from Ida");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(reportedMessageDetails).not.toBeInTheDocument());
+    expect(messageRow().getByText("Blocked")).toBeVisible();
+    expect(sidebarRow().getByTitle("You reported this person")).toBeVisible();
   });
 
   it.each([true, false])(

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { reportNoteSchema, reportReasonSchema } from "./reportDetails.mjs";
+import {
+  reportNoteSchema,
+  reportReasonSchema,
+  reportMessageReferenceSchema,
+  reportEvidenceSchema,
+  REPORT_MESSAGE_LIMIT,
+} from "./reportDetails.mjs";
 
 export const MEMBER_INTRODUCTION_LIMIT = 500;
 export const MEMBER_MESSAGE_LIMIT = 2000;
@@ -42,6 +48,11 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("conversation"), target, page }),
   z.object({
+    action: z.literal("message-reports"),
+    target,
+    keys: z.array(z.string().min(1).max(100)).max(REPORT_MESSAGE_LIMIT),
+  }),
+  z.object({
     action: z.literal("react"),
     target,
     key: z.string().min(1).max(100),
@@ -71,8 +82,19 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     key: z.string().uuid(),
     reason: reportReasonSchema,
     note: reportNoteSchema.optional(),
+    messages: z
+      .array(reportMessageReferenceSchema)
+      .max(REPORT_MESSAGE_LIMIT)
+      .optional(),
   }),
-  z.object({ action: z.literal("withdraw-person-report"), target }),
+  z.object({
+    action: z.literal("withdraw-person-report"),
+    target,
+    roomSlugs: z
+      .array(z.string().min(1).max(100))
+      .max(REPORT_MESSAGE_LIMIT)
+      .optional(),
+  }),
   z.object({ action: z.literal("inbox"), page }),
   z.object({ action: z.literal("private-chats"), page }),
   z.object({ action: z.literal("blocked"), page }),
@@ -157,7 +179,20 @@ export function memberEventsFor(events, actor, now) {
               : event,
     }));
 }
+const reportedMessage = z.object({
+  key: z.string(),
+  text: z.string().nullable(),
+  sentAt: z.string().datetime().nullable(),
+  reason: reportReasonSchema,
+  note: z.string().nullable(),
+  reportedAt: z.string().datetime(),
+});
 export const memberReplySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("message-reports"),
+    reports: z.array(reportedMessage),
+    now: z.number(),
+  }),
   z.object({
     kind: z.literal("person-reports"),
     reports: z.array(
@@ -167,6 +202,8 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
         reason: reportReasonSchema,
         note: z.string().nullable(),
         reportedAt: z.string().datetime(),
+        messages: z.array(reportEvidenceSchema).optional(),
+        legacy: z.boolean().optional(),
       }),
     ),
     nextPage: z.boolean(),
@@ -204,6 +241,7 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("profile"),
     profile: memberProfileSchema,
+    reports: z.array(reportedMessage).default([]),
     now: z.number(),
   }),
   z.object({
@@ -230,6 +268,7 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
     profile: memberProfileSchema,
     messages: z.array(message),
     events: z.array(conversationEvent).default([]),
+    reports: z.array(reportedMessage).default([]),
     blockedBy: z.boolean().default(false),
     nextPage: z.boolean(),
     now: z.number(),

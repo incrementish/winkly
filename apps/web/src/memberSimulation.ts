@@ -14,7 +14,8 @@ import {
   type StoredMemberConversationEvent,
   type MemberConversationEvent,
 } from "../../../shared/memberProtocol.mjs";
-import type { Member } from "./chat/types";
+import type { Member, ChatMessage } from "./chat/types";
+import type { ReportEvidence } from "../../../shared/reportDetails.mjs";
 import type { MemberRequest } from "./memberApi";
 
 export const MEMBER_SCENARIOS = [
@@ -78,8 +79,11 @@ export function createMemberSimulation(self: Member, bio: string) {
       note: string | null;
       reportedAt: string;
       expiresAt: number;
+      message?: MemberMessage;
+      messages?: ReportEvidence[];
     }
   >();
+  let roomMessages = new Map<string, ChatMessage>();
   const listeners = new Set<() => void>();
   // Who is in the room now: the people kept for their old messages are not.
   let hereIds = new Set<string>();
@@ -101,7 +105,9 @@ export function createMemberSimulation(self: Member, bio: string) {
   };
   const reported = (peer: Peer) =>
     [...reports.values()].some(
-      (report) => report.kind === "person" && report.target === peer.id,
+      (report) =>
+        report.target === peer.id &&
+        (report.kind === "person" || report.expiresAt > Date.now()),
     );
   const visible = (peer: Peer) =>
     !peer.blocked && !peer.blockedBy && !reported(peer);
@@ -229,12 +235,53 @@ export function createMemberSimulation(self: Member, bio: string) {
     const now = Date.now();
     const ok: MemberReply = { kind: "ok", now };
     const all = [...peers.values()];
+    const ownMessageReports = (target: string) =>
+      [...reports.entries()].flatMap(([key, report]) =>
+        report.target === target && report.expiresAt > now && report.message
+          ? [
+              {
+                key,
+                text: report.message.text,
+                sentAt: report.message.sentAt,
+                reason: report.reason,
+                note: report.note,
+                reportedAt: report.reportedAt,
+              },
+            ]
+          : report.target === target && report.expiresAt > now
+            ? (report.messages ?? []).flatMap((message) =>
+                message.kind === "private"
+                  ? [
+                      {
+                        key: message.key,
+                        text: message.text,
+                        sentAt: message.sentAt,
+                        reason: report.reason,
+                        note: report.note,
+                        reportedAt: report.reportedAt,
+                      },
+                    ]
+                  : [],
+              )
+            : [],
+      );
     switch (command.action) {
+      case "message-reports":
+        return {
+          kind: "message-reports",
+          reports: ownMessageReports(peerFor(command.target).id).filter(
+            (report) => command.keys.includes(report.key),
+          ),
+          now,
+        };
       case "profile":
         return {
           kind: "profile",
           profile: profile(
             command.target === "self" ? undefined : peerFor(command.target),
+          ),
+          reports: ownMessageReports(
+            command.target === "self" ? "self" : peerFor(command.target).id,
           ),
           now,
         };
@@ -361,7 +408,9 @@ export function createMemberSimulation(self: Member, bio: string) {
       case "person-reports": {
         const page = paginate(
           [...reports.values()]
-            .filter((report) => report.kind === "person")
+            .filter(
+              (report) => report.kind === "person" || report.expiresAt > now,
+            )
             .reverse(),
           command.page,
         );
@@ -373,6 +422,27 @@ export function createMemberSimulation(self: Member, bio: string) {
             reason: report.reason,
             note: report.note,
             reportedAt: report.reportedAt,
+            ...(report.kind === "message" && report.message
+              ? {
+                  legacy: true,
+                  messages: [
+                    {
+                      kind: "private" as const,
+                      key: report.message.key,
+                      text: report.message.text,
+                      sentAt: report.message.sentAt,
+                    },
+                  ],
+                }
+              : report.messages
+                ? {
+                    messages: report.messages.map((message) =>
+                      report.expiresAt > now
+                        ? message
+                        : { ...message, text: null, sentAt: null },
+                    ),
+                  }
+                : {}),
           })),
           nextPage: page.nextPage,
           now,
@@ -395,6 +465,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         const status = {
           events: memberEventsFor(peer.events, "self", now),
           blockedBy: peer.blockedBy,
+          reports: ownMessageReports(peer.id),
         };
         if (peer.contact?.state !== "accepted")
           return {
@@ -469,8 +540,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       case "withdraw-person-report": {
         const peer = peerFor(command.target);
         for (const [key, report] of reports) {
-          if (report.kind === "person" && report.target === peer.id)
-            reports.delete(key);
+          if (report.target === peer.id) reports.delete(key);
         }
         block(peer, true, false, "report-withdrawn");
         break;
@@ -581,6 +651,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           note: command.note || null,
           reportedAt: new Date(now).toISOString(),
           expiresAt: now + 30 * MEMBER_DAY_MS,
+          message: { ...selected },
         });
         block(peer, true, true, "reported");
         break;
@@ -589,7 +660,42 @@ export function createMemberSimulation(self: Member, bio: string) {
         const peer = peerFor(command.target);
         if (peer.person.role === "moderator") throw unavailable();
         const existing = reports.get(command.key);
-        if (existing && existing.target !== peer.id) throw unavailable();
+        if (
+          existing &&
+          (existing.target !== peer.id ||
+            existing.reason !== command.reason ||
+            existing.note !== (command.note || null) ||
+            JSON.stringify(
+              (existing.messages ?? []).map(
+                ({ text: _text, sentAt: _sentAt, ...reference }) => reference,
+              ),
+            ) !== JSON.stringify(command.messages ?? []))
+        )
+          throw unavailable();
+        const selected: ReportEvidence[] = (command.messages ?? []).map(
+          (reference) => {
+            if (reference.kind === "room") {
+              const message = roomMessages.get(reference.key);
+              if (
+                !message ||
+                message.guestId !== peer.person.guestId ||
+                message.roomSlug !== reference.roomSlug
+              )
+                throw unavailable();
+              return {
+                ...reference,
+                text: message.text,
+                sentAt: message.sentAt,
+              };
+            }
+            const message = [peer.contact?.introduction, ...peer.messages].find(
+              (value) =>
+                value?.key === reference.key && !value.own && live(value, now),
+            );
+            if (!message) throw unavailable();
+            return { ...reference, text: message.text, sentAt: message.sentAt };
+          },
+        );
         if (!existing)
           reports.set(command.key, {
             kind: "person",
@@ -599,6 +705,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             note: command.note || null,
             reportedAt: new Date(now).toISOString(),
             expiresAt: now + 30 * MEMBER_DAY_MS,
+            ...(selected.length ? { messages: selected } : {}),
           });
         block(peer, true, true, "reported");
         break;
@@ -617,6 +724,18 @@ export function createMemberSimulation(self: Member, bio: string) {
   };
   return {
     request,
+    setRoomMessages: (messages: ChatMessage[]) => {
+      roomMessages = new Map(
+        messages.flatMap((message) => {
+          const previous = roomMessages.get(message.id);
+          return !message.banned
+            ? [[message.id, { ...message }] as const]
+            : previous
+              ? [[message.id, previous] as const]
+              : [];
+        }),
+      );
+    },
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => {

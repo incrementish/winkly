@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   banned: vi.fn(),
   resolve: vi.fn(),
   resume: vi.fn(),
+  redisGet: vi.fn(),
 }));
 vi.mock("./env.js", () => ({
   env: {
@@ -25,7 +26,7 @@ vi.mock("./resume.js", () => ({ verifyResume: state.resume }));
 vi.mock("./log.js", () => ({ log: { error: vi.fn() } }));
 vi.mock("./redis.js", () => ({
   redis: {
-    get: vi.fn().mockResolvedValue(null),
+    get: state.redisGet,
     zrevrange: vi.fn().mockResolvedValue([]),
   },
 }));
@@ -69,6 +70,7 @@ beforeEach(async () => {
   state.resolve.mockReset().mockResolvedValue(8);
   state.banned.mockReset().mockResolvedValue(false);
   state.resume.mockReset().mockResolvedValue(true);
+  state.redisGet.mockReset().mockResolvedValue(null);
   vi.mocked(log.error).mockClear();
   server = http.createServer(app());
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -85,6 +87,239 @@ afterEach(async () => {
 });
 
 describe("member HTTP identity and privacy", () => {
+  it("uses reporter-owned public receipts for selected evidence, never client text or another actor's receipt", async () => {
+    const reporter = memberGuestId(7);
+    const target = memberGuestId(8);
+    const key = crypto.randomUUID();
+    const saved: Record<string, unknown>[] = [];
+    state.redisGet.mockImplementation(async (value: string) =>
+      value === `chatter:report-batch:general:${reporter}:${key}`
+        ? JSON.stringify({
+            signature: "trusted",
+            reports: [
+              {
+                id: "message-one",
+                guestId: target,
+                nickname: "Other",
+                text: "Server-stored evidence",
+                sentAt: new Date().toISOString(),
+                ipHash: "private-sender-hash",
+                count: 3,
+                hidden: true,
+                added: true,
+                report: {
+                  reason: "spam",
+                  note: null,
+                  reportedAt: new Date().toISOString(),
+                },
+              },
+            ],
+          })
+        : null,
+    );
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (String(url).includes("/api/person-reports?"))
+        return Response.json({ docs: saved, hasNextPage: false });
+      if (String(url).endsWith("/api/person-reports")) {
+        saved.push({
+          ...JSON.parse(String(init?.body)),
+          createdAt: new Date().toISOString(),
+        });
+        return Response.json({ doc: { id: 1 } });
+      }
+      const body = JSON.parse(String(init?.body));
+      if (body.command.action === "profile")
+        return Response.json({ kind: "profile", profile, now: Date.now() });
+      if (body.command.action === "person-reports")
+        return Response.json({
+          kind: "person-reports",
+          reports: [],
+          nextPage: false,
+          now: Date.now(),
+        });
+      return Response.json({ kind: "ok", now: Date.now() });
+    });
+    const body = {
+      action: "report-person",
+      target,
+      key,
+      reason: "spam",
+      messages: [
+        {
+          kind: "room",
+          roomSlug: "general",
+          key: "message-one",
+          text: "Forged client text",
+        },
+      ],
+    };
+    const otherToken = signToken(
+      { sub: 9, name: "Another", role: "member" },
+      { secret, ttlMs: 60000 },
+    );
+    expect((await request(body, otherToken)).status).toBe(400);
+    expect(saved).toHaveLength(0);
+    expect((await request(body, token())).status).toBe(200);
+    expect(saved[0]?.messages).toEqual([
+      { kind: "room", roomSlug: "general", key: "message-one" },
+    ]);
+    expect(saved[0]).not.toHaveProperty("text");
+    const result = await request(
+      { action: "person-reports", page: 1 },
+      token(),
+    );
+    expect(result.status).toBe(200);
+    expect(memberReplySchema.parse(result.body)).toMatchObject({
+      kind: "person-reports",
+      reports: [
+        {
+          messages: [
+            {
+              kind: "room",
+              roomSlug: "general",
+              key: "message-one",
+              text: "Server-stored evidence",
+              sentAt: expect.any(String),
+            },
+          ],
+        },
+      ],
+    });
+    expect(JSON.stringify(result.body)).not.toContain("private-sender-hash");
+  });
+
+  it("validates all private references before reporting, and exposes only the reporter's retained selected messages", async () => {
+    const target = memberGuestId(8);
+    const saved: Record<string, unknown>[] = [];
+    const reportedKeys: string[] = [];
+    const messages = [
+      { key: "received-one", text: "First original", own: false },
+      { key: "received-two", text: "Second original", own: false },
+      { key: "own-message", text: "My own message", own: true },
+    ].map((message) => ({
+      ...message,
+      sentAt: new Date().toISOString(),
+      expiresAt: null,
+      reactions: [],
+    }));
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
+      if (String(url).includes("/api/person-reports?")) {
+        const reporter = new URL(String(url)).searchParams.get(
+          "where[reporter][equals]",
+        );
+        return Response.json({
+          docs: reporter
+            ? saved.filter((report) => report.reporter === reporter)
+            : saved,
+          hasNextPage: false,
+        });
+      }
+      if (String(url).endsWith("/api/person-reports")) {
+        saved.push({
+          ...JSON.parse(String(init?.body)),
+          createdAt: new Date().toISOString(),
+        });
+        return Response.json({ doc: { id: 1 } });
+      }
+      const body = JSON.parse(String(init?.body));
+      const command = body.command;
+      if (command.action === "profile")
+        return Response.json({ kind: "profile", profile, now: Date.now() });
+      if (command.action === "conversation")
+        return Response.json({
+          kind: "conversation",
+          profile,
+          messages,
+          nextPage: false,
+          now: Date.now(),
+        });
+      if (command.action === "message-reports")
+        return Response.json({
+          kind: "message-reports",
+          now: Date.now(),
+          reports:
+            body.actor === 7
+              ? messages
+                  .filter(
+                    (message) =>
+                      reportedKeys.includes(message.key) &&
+                      command.keys.includes(message.key),
+                  )
+                  .map(
+                    ({
+                      own: _own,
+                      expiresAt: _expiresAt,
+                      reactions: _reactions,
+                      ...message
+                    }) => ({
+                      ...message,
+                      reason: "harassment",
+                      note: null,
+                      reportedAt: new Date().toISOString(),
+                    }),
+                  )
+              : [],
+        });
+      if (command.action === "report") reportedKeys.push(command.key);
+      if (command.action === "person-reports")
+        return Response.json({
+          kind: "person-reports",
+          reports: [],
+          nextPage: false,
+          now: Date.now(),
+        });
+      return Response.json({ kind: "ok", now: Date.now() });
+    });
+    const body = {
+      action: "report-person",
+      target,
+      key: crypto.randomUUID(),
+      reason: "harassment",
+      messages: [
+        {
+          kind: "private",
+          key: "received-one",
+          page: 1,
+          text: "Forged evidence",
+        },
+        { kind: "private", key: "own-message", page: 1 },
+      ],
+    };
+    expect((await request(body, token())).status).toBe(409);
+    expect(reportedKeys).toEqual([]);
+    expect(saved).toEqual([]);
+    body.messages[1].key = "received-two";
+    expect((await request(body, token())).status).toBe(200);
+    expect(reportedKeys).toEqual(["received-one", "received-two"]);
+    expect(saved[0]?.messages).toEqual([
+      { kind: "private", key: "received-one", page: 1 },
+      { kind: "private", key: "received-two", page: 1 },
+    ]);
+    const result = await request(
+      { action: "person-reports", page: 1 },
+      token(),
+    );
+    expect(result.status).toBe(200);
+    expect(memberReplySchema.parse(result.body)).toMatchObject({
+      kind: "person-reports",
+      reports: [
+        { messages: [{ text: "First original" }, { text: "Second original" }] },
+      ],
+    });
+    const otherToken = signToken(
+      { sub: 9, name: "Another", role: "member" },
+      { secret, ttlMs: 60000 },
+    );
+    const other = await request(
+      { action: "person-reports", page: 1 },
+      otherToken,
+    );
+    expect(other.status).toBe(200);
+    expect(memberReplySchema.parse(other.body)).toMatchObject({
+      kind: "person-reports",
+      reports: [],
+    });
+  });
   it("allows a staff resume identity only for general reports", async () => {
     const response = await httpFetch(`http://127.0.0.1:${port}/members`, {
       method: "POST",

@@ -121,7 +121,7 @@ describe("unified people sidebar", () => {
         ).toBeVisible();
       expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
       expect(
-        await screen.findByRole("menuitem", { name: "Report person" }),
+        await screen.findByRole("menuitem", { name: "Report" }),
       ).toBeVisible();
       if (favorite) {
         await user.click(
@@ -185,10 +185,10 @@ describe("unified people sidebar", () => {
     await user.click(
       await within(profile).findByRole("button", { name: "Actions for Ada" }),
     );
-    await user.click(
-      await screen.findByRole("menuitem", { name: "Report person" }),
-    );
-    const report = await screen.findByRole("dialog", { name: "Report person" });
+    await user.click(await screen.findByRole("menuitem", { name: "Report" }));
+    const report = await screen.findByRole("dialog", {
+      name: "Report about Ada",
+    });
     const request = simulation.request;
     const fail = vi
       .spyOn(simulation, "request")
@@ -207,7 +207,7 @@ describe("unified people sidebar", () => {
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole("dialog", { name: "Report person" }),
+        screen.queryByRole("dialog", { name: "Report about Ada" }),
       ).toBeNull(),
     );
     await user.click(
@@ -218,10 +218,10 @@ describe("unified people sidebar", () => {
     ).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
     await user.click(
-      await screen.findByRole("menuitem", { name: "You reported this person" }),
+      await screen.findByRole("menuitem", { name: "View report" }),
     );
     const details = await screen.findByRole("dialog", {
-      name: "Your reports about Ada",
+      name: "Report about Ada",
     });
     await user.click(
       within(details).getByRole("button", { name: "Withdraw report" }),
@@ -290,10 +290,10 @@ describe("unified people sidebar", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Actions for Ada" }));
     await user.click(
-      await screen.findByRole("menuitem", { name: "You reported this person" }),
+      await screen.findByRole("menuitem", { name: "View report" }),
     );
     const details = screen.getByRole("dialog", {
-      name: "Your reports about Ada",
+      name: "Report about Ada",
     });
     expect(within(details).getByText("A private explanation")).toBeVisible();
     expect(within(details).getByText("Another report")).toBeVisible();
@@ -374,9 +374,7 @@ describe("unified people sidebar", () => {
     await user.click(
       await screen.findByRole("button", { name: "Actions for Ada" }),
     );
-    await user.click(
-      screen.getByRole("menuitem", { name: "You reported this person" }),
-    );
+    await user.click(screen.getByRole("menuitem", { name: "View report" }));
     expect(screen.getByText("Details")).toBeVisible();
     expect(screen.getByTitle("Blocked")).toBeVisible();
     expect(screen.getByTitle("You reported this person")).toBeVisible();
@@ -564,7 +562,8 @@ describe("unified people sidebar", () => {
     const offline = within(list)
       .getByRole("button", { name: "Message Offline" })
       .closest("li")!;
-    expect(within(offline).getByText("Not in this room")).toBeVisible();
+    expect(within(offline).queryByText("Not in this room")).toBeNull();
+    expect(within(list).queryByText(/Not in this room/)).toBeNull();
 
     await act(async () => {
       await simulation.request({
@@ -752,8 +751,8 @@ describe("unified people sidebar", () => {
     await user.click(
       within(list).getByRole("button", { name: "Actions for Ada" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Report person" }));
-    const dialog = screen.getByRole("dialog", { name: "Report person" });
+    await user.click(screen.getByRole("menuitem", { name: "Report" }));
+    const dialog = screen.getByRole("dialog", { name: "Report about Ada" });
     expect(
       within(dialog).queryByText(/reported message is included/i),
     ).toBeNull();
@@ -774,7 +773,7 @@ describe("unified people sidebar", () => {
     );
     await waitFor(() =>
       expect(
-        screen.queryByRole("dialog", { name: "Report person" }),
+        screen.queryByRole("dialog", { name: "Report about Ada" }),
       ).toBeNull(),
     );
     const calls = vi
@@ -796,13 +795,11 @@ describe("unified people sidebar", () => {
       within(list).getByRole("button", { name: "Actions for Ada" }),
     );
     const reportAction = await screen.findByRole("menuitem", {
-      name: "You reported this person",
+      name: "View report",
     });
     expect(screen.queryByRole("menuitem", { name: "Block" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
-    expect(
-      screen.queryByRole("menuitem", { name: "Report person" }),
-    ).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Report" })).toBeNull();
     await expect(
       simulation.request({
         action: "unblock",
@@ -811,7 +808,7 @@ describe("unified people sidebar", () => {
     ).rejects.toThrow("person_report_active");
     await user.click(reportAction);
     const details = screen.getByRole("dialog", {
-      name: "Your reports about Ada",
+      name: "Report about Ada",
     });
     expect(within(details).getByText("Reported for: Spam")).toBeVisible();
     expect(within(details).getByText("Repeated advertisements")).toBeVisible();

@@ -91,6 +91,89 @@ beforeEach(() => {
 });
 
 describe("private conversations with guests", () => {
+  it.each([false, true])(
+    "preserves reported-message evidence privately after blocking (accepted: %s)",
+    async (accepted) => {
+      await run(ALICE, {
+        action: "introduction",
+        target: BOB,
+        text: "Reported evidence",
+      });
+      if (accepted) await run(BOB, { action: "accept", target: ALICE });
+      const conversation = await run(BOB, {
+        action: "conversation",
+        target: ALICE,
+        page: 1,
+      });
+      if (conversation.kind !== "conversation")
+        throw new Error("Expected conversation");
+      const key = conversation.messages[0].key;
+      await run(BOB, {
+        action: "report",
+        target: ALICE,
+        key,
+        reason: "spam",
+        note: "Private note",
+      });
+      await run(BOB, {
+        action: "report",
+        target: ALICE,
+        key,
+        reason: "spam",
+        note: "Retry",
+      });
+      const evidence = {
+        key,
+        text: "Reported evidence",
+        reason: "spam",
+        note: "Private note",
+      };
+      expect(
+        await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+      ).toMatchObject({ reports: [evidence] });
+      expect(
+        await run(BOB, { action: "profile", target: ALICE }),
+      ).toMatchObject({ reports: [evidence] });
+      expect(
+        await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+      ).toMatchObject({ reports: [] });
+      expect(
+        await run(ALICE, { action: "profile", target: BOB }),
+      ).toMatchObject({ reports: [] });
+      await expect(
+        run(BOB, { action: "unblock", target: ALICE }),
+      ).rejects.toThrow("person_report_active");
+      if (!accepted) {
+        const strings = store.strings as Map<string, string>;
+        const contactKey = `chatter:gc:c:${ALICE}|${BOB}`;
+        const raw = strings.get(contactKey);
+        if (!raw) throw new Error("Expected stored contact");
+        const stored = JSON.parse(raw) as {
+          reports: { text?: string; sentAt?: number }[];
+        };
+        delete stored.reports[0].text;
+        delete stored.reports[0].sentAt;
+        strings.set(contactKey, JSON.stringify(stored));
+        expect(
+          await run(BOB, { action: "profile", target: ALICE }),
+        ).toMatchObject({
+          reports: [
+            {
+              key,
+              text: null,
+              sentAt: null,
+              reason: "spam",
+              note: "Private note",
+            },
+          ],
+        });
+      }
+      await run(BOB, { action: "withdraw-person-report", target: ALICE });
+      expect(
+        await run(BOB, { action: "profile", target: ALICE }),
+      ).toMatchObject({ profile: { blocked: false }, reports: [] });
+    },
+  );
   it("preserves locked chat history and keeps report notifications private after withdrawal", async () => {
     await run(ALICE, { action: "introduction", target: BOB, text: "Hello" });
     await run(BOB, { action: "accept", target: ALICE });

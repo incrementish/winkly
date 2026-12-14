@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reportMessageReferenceSchema } from "../../../shared/reportDetails.mjs";
 import type { NotificationSoundPreferences } from "../../../shared/notificationPreferences.mjs";
 import { reportReasonSchema } from "../../../shared/reportDetails.mjs";
 
@@ -638,6 +639,7 @@ export interface PersonReportRecord {
   nickname: string;
   reason: ReportReason;
   note?: string;
+  messages?: import("../../../shared/reportDetails.mjs").ReportMessageReference[];
 }
 
 export async function savePersonReport(
@@ -647,13 +649,32 @@ export async function savePersonReport(
     const result = await payloadFetch(
       `/api/person-reports?where[key][equals]=${encodeURIComponent(record.key)}&limit=1&depth=0`,
       z.object({
-        docs: z.array(z.object({ reporter: z.string(), target: z.string() })),
+        docs: z.array(
+          z.object({
+            reporter: z.string(),
+            target: z.string(),
+            reason: reportReasonSchema.optional(),
+            note: z.string().nullish(),
+            messages: z.array(z.unknown()).nullish(),
+          }),
+        ),
       }),
     );
     return result.docs[0];
   };
-  const matches = (existing: { reporter: string; target: string }) =>
-    existing.reporter === record.reporter && existing.target === record.target;
+  const matches = (existing: {
+    reporter: string;
+    target: string;
+    reason?: ReportReason;
+    note?: string | null;
+    messages?: unknown[] | null;
+  }) =>
+    existing.reporter === record.reporter &&
+    existing.target === record.target &&
+    (existing.reason === undefined || existing.reason === record.reason) &&
+    (existing.note ?? null) === (record.note ?? null) &&
+    JSON.stringify(existing.messages ?? []) ===
+      JSON.stringify(record.messages ?? []);
   const existing = await find();
   if (existing) {
     if (!matches(existing)) throw new Error("Person report identity mismatch");
@@ -680,11 +701,14 @@ export async function fetchPersonReports(reporter: string, page: number) {
     z.object({
       docs: z.array(
         z.object({
+          key: z.string(),
           target: z.string().min(1),
+          targetMember: z.number().nullish(),
           nickname: z.string().min(1),
           reason: reportReasonSchema,
           note: z.string().nullish(),
           createdAt: z.iso.datetime(),
+          messages: z.array(reportMessageReferenceSchema).nullish(),
         }),
       ),
       hasNextPage: z.boolean(),
@@ -692,12 +716,24 @@ export async function fetchPersonReports(reporter: string, page: number) {
   );
   return {
     reports: result.docs.map(
-      ({ target, nickname, reason, note, createdAt }) => ({
+      ({
+        key,
         target,
+        targetMember,
+        nickname,
+        reason,
+        note,
+        createdAt,
+        messages,
+      }) => ({
+        key,
+        target,
+        targetMember,
         nickname,
         reason,
         note: note ?? null,
         reportedAt: createdAt,
+        ...(messages?.length ? { messages } : {}),
       }),
     ),
     nextPage: result.hasNextPage,

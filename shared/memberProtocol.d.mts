@@ -1,4 +1,8 @@
 import type { z } from "zod";
+import type {
+  ReportMessageReference,
+  ReportEvidence,
+} from "./reportDetails.mjs";
 export const MEMBER_INTRODUCTION_LIMIT: number;
 export const MEMBER_MESSAGE_LIMIT: number;
 export const MEMBER_DAY_MS: number;
@@ -21,6 +25,7 @@ export type MemberCommand =
     } & Target)
   | ({ action: "read"; keys: string[] } & Target)
   | ({ action: "conversation"; page: number } & Target)
+  | ({ action: "message-reports"; keys: string[] } & Target)
   | ({ action: "react"; key: string; emoji: string } & Target)
   | ({ action: "introduction"; text: string } & Target)
   | ({ action: "send"; text: string; key: string } & Target)
@@ -35,12 +40,13 @@ export type MemberCommand =
       key: string;
       reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
       note?: string;
+      messages?: ReportMessageReference[];
     } & Target)
   | { action: "inbox"; page: number }
   | { action: "private-chats"; page: number }
   | { action: "blocked"; page: number }
   | { action: "person-reports"; page: number }
-  | ({ action: "withdraw-person-report" } & Target)
+  | ({ action: "withdraw-person-report"; roomSlugs?: string[] } & Target)
   | { action: "favorites"; page: number }
   | { action: "prune" }
   | { action: "unread" }
@@ -84,6 +90,14 @@ export interface MemberConversationEvent {
   own: boolean;
   sentAt: string;
 }
+export interface MemberMessageReport {
+  key: string;
+  text: string | null;
+  sentAt: string | null;
+  reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
+  note: string | null;
+  reportedAt: string;
+}
 export type StoredMemberConversationEvent = Omit<
   MemberConversationEvent,
   "own"
@@ -102,6 +116,7 @@ export function memberEventsFor(
   now: number,
 ): MemberConversationEvent[];
 export type MemberReply =
+  | { kind: "message-reports"; reports: MemberMessageReport[]; now: number }
   | {
       kind: "person-reports";
       reports: {
@@ -110,6 +125,8 @@ export type MemberReply =
         reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
         note: string | null;
         reportedAt: string;
+        messages?: ReportEvidence[];
+        legacy?: boolean;
       }[];
       nextPage: boolean;
       now: number;
@@ -135,7 +152,12 @@ export type MemberReply =
     }
   | { kind: "ok"; now: number }
   | { kind: "unread"; count: number; now: number }
-  | { kind: "profile"; profile: MemberProfile; now: number }
+  | {
+      kind: "profile";
+      profile: MemberProfile;
+      reports?: MemberMessageReport[];
+      now: number;
+    }
   | {
       kind: "inbox";
       requests: { profile: MemberProfile; message: MemberMessage }[];
@@ -154,6 +176,7 @@ export type MemberReply =
       profile: MemberProfile;
       messages: MemberMessage[];
       events?: MemberConversationEvent[];
+      reports?: MemberMessageReport[];
       blockedBy?: boolean;
       nextPage: boolean;
       now: number;

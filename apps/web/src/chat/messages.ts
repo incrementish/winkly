@@ -4,6 +4,7 @@ import { parsePicture } from "./picture";
 import { parseReactions, sameReactions } from "./reactions";
 import { parseAge } from "../profile";
 import type { Announcement, ChatMessage } from "./types";
+import { messageReportSchema } from "../../../../shared/reportDetails.mjs";
 
 export const MAX_MESSAGES = 200;
 
@@ -57,6 +58,7 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
   }
 
   const reactions = parseReactions(value.reactions);
+  const report = messageReportSchema.safeParse(value.report);
   const mentions = Array.isArray(value.mentions)
     ? value.mentions.flatMap((person) => {
         if (
@@ -105,6 +107,7 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
       : { picture: parsePicture(value.picture) }),
     ...(reactions.length > 0 ? { reactions } : {}),
     ...(mentions ? { mentions } : {}),
+    ...(report.success ? { report: report.data } : {}),
   };
 }
 
@@ -152,10 +155,16 @@ export function mergeHistory(
     } else if (
       !current.banned &&
       !message.banned &&
-      !sameReactions(current.reactions, message.reactions)
+      (!sameReactions(current.reactions, message.reactions) ||
+        (message.report &&
+          JSON.stringify(current.report) !== JSON.stringify(message.report)))
     ) {
       // The history is the newer news about who reacted.
-      byId.set(message.id, { ...current, reactions: message.reactions });
+      byId.set(message.id, {
+        ...current,
+        reactions: message.reactions,
+        report: message.report ?? current.report,
+      });
       changed = true;
     }
   }
@@ -196,7 +205,7 @@ export function applyRedaction(
   );
 }
 
-// A message was reported (by the guest, or enough people for the server to hide it): it turns into a placeholder.
+// The server hid a message after enough reports: it turns into a placeholder.
 export function hideMessage(
   existing: ChatMessage[],
   id: string,

@@ -1,4 +1,4 @@
-import { MapPin, Pencil } from "lucide-react";
+import { MapPin, Pencil, UserRound } from "lucide-react";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,7 +13,7 @@ import type { Reaction } from "../chat/reactions";
 import { type MemberRequest } from "../memberApi";
 import type { MemberSimulation } from "../memberSimulation";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
-import { ActionMenu } from "./ActionMenu";
+import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import { BlockPersonAction, FavoritePersonAction } from "./PersonActions";
 import { usePersonReportActions } from "./usePersonReportActions";
 import { AvatarIcon } from "./Avatar";
@@ -33,8 +33,9 @@ import { StatusRow } from "./MessageRow";
 import { Modal } from "./Modal";
 import { Notice } from "./Notice";
 import { ProfileListField } from "./ProfileListField";
-import { ReportDialog } from "./ReportDialog";
+import type { ReportCandidate } from "./PersonReportDialog";
 import { Timestamp } from "./Timestamp";
+import { PersonStatusTags } from "./DirectLists";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import {
   useMemberFeatures,
@@ -158,10 +159,6 @@ export function MemberOverlayContent({
   const [editorVersion, setEditorVersion] = useState(0);
   const [saved, setSaved] = useState(false);
   const [page, setPage] = useState(1);
-  const [report, setReport] = useState<{
-    profile: MemberProfile;
-    message: MemberMessage;
-  } | null>(null);
   const [clock, setClock] = useState(Date.now());
   const historyList = useRef<HTMLUListElement | null>(null);
   const restoreHistory = useCallback(
@@ -341,10 +338,30 @@ export function MemberOverlayContent({
     );
   };
   const reportButton = (profile: MemberProfile, message: MemberMessage) => (
-    <Button variant="inline" onClick={() => setReport({ profile, message })}>
-      {t("report.title")}
+    <Button
+      variant="inline"
+      onClick={() =>
+        personReports.openReport(profile, reportCandidate(message))
+      }
+    >
+      {t("person.report")}
     </Button>
   );
+  const messageReports =
+    reply?.kind === "conversation" || reply?.kind === "profile"
+      ? (reply.reports ?? [])
+      : [];
+  const reportProfile =
+    reply?.kind === "profile" || reply?.kind === "conversation"
+      ? reply.profile
+      : null;
+  const reportCandidate = (message: MemberMessage): ReportCandidate => ({
+    kind: "private",
+    key: message.key,
+    page,
+    text: message.text,
+    sentAt: message.sentAt,
+  });
   const personReports = usePersonReportActions(
     request,
     reply?.kind === "profile" || reply?.kind === "conversation"
@@ -354,10 +371,53 @@ export function MemberOverlayContent({
       : null,
     revision,
     simulated,
-    () => refresh(),
+    async (profile, messageReport) => {
+      await refresh();
+      if (profile && messageReport && view.kind === "inbox")
+        setView({ kind: "inbox", reported: profile.nickname });
+    },
+    {
+      enabled: view.kind === "blocked",
+      candidates:
+        reply?.kind === "conversation"
+          ? reply.messages
+              .filter((message) => !message.own)
+              .map(reportCandidate)
+          : [],
+      legacyReports: reportProfile
+        ? messageReports.map((report) => ({
+            ...report,
+            target: reportProfile.id,
+            nickname: reportProfile.nickname,
+            legacy: true,
+            messages: [
+              {
+                kind: "private",
+                key: report.key,
+                text: report.text,
+                sentAt: report.sentAt,
+              },
+            ],
+          }))
+        : [],
+    },
   );
-  const profileActions = (profile: MemberProfile) => (
+  const reportFor = (message: MemberMessage) =>
+    personReports.messageReported(message.key);
+  const openMessageReport = (
+    profile: MemberProfile,
+    message: MemberMessage,
+  ) => {
+    personReports.openReport(profile, reportCandidate(message));
+  };
+  const profileActions = (profile: MemberProfile, message?: MemberMessage) => (
     <ActionMenu label={t("person.actions", { name: profile.nickname })}>
+      {message && (
+        <ActionMenuItem onClick={() => showProfile(profile)}>
+          <UserRound aria-hidden="true" className="size-4" />
+          {t("person.viewProfile")}
+        </ActionMenuItem>
+      )}
       {profile.favoritable && (
         <FavoritePersonAction
           favorite={profile.favorite}
@@ -383,7 +443,10 @@ export function MemberOverlayContent({
           }
         />
       )}
-      {personReports.item}
+      {personReports.itemFor(
+        profile,
+        message ? reportCandidate(message) : undefined,
+      )}
     </ActionMenu>
   );
   const messageContent = (message: MemberMessage) => {
@@ -465,6 +528,23 @@ export function MemberOverlayContent({
                 {profile.nickname}
               </span>
             )}
+            {!message.own && (
+              <PersonStatusTags
+                favorite={profile.favorite}
+                blocked={profile.blocked}
+                reported={!!reportFor(message) || personReports.reported}
+                onViewReport={
+                  reportFor(message)
+                    ? () => openMessageReport(profile, message)
+                    : personReports.reported
+                      ? personReports.openDetails
+                      : undefined
+                }
+                reportTitle={
+                  reportFor(message) ? t("report.reported") : undefined
+                }
+              />
+            )}
             <Timestamp sentAt={message.sentAt} className="text-neutral-500" />
           </div>
           <MessageEntry
@@ -495,9 +575,13 @@ export function MemberOverlayContent({
                 : undefined
             }
             reacted={reacted}
+            actions={message.own ? undefined : profileActions(profile, message)}
             onReport={
-              message.own ? undefined : () => setReport({ profile, message })
+              message.own
+                ? undefined
+                : () => openMessageReport(profile, message)
             }
+            reported={!!reportFor(message)}
           >
             <div
               {...navStop(message.key, true)}
@@ -576,12 +660,18 @@ export function MemberOverlayContent({
               <div className="flex items-center justify-between gap-3">
                 {person(profile)}
                 <Button
-                  disabled={busy}
+                  disabled={busy || !personReports.ready}
                   onClick={() =>
-                    void act({ action: "unblock", target: profile.id })
+                    personReports.reportedFor(profile.id)
+                      ? personReports.openReport(profile)
+                      : void act({ action: "unblock", target: profile.id })
                   }
                 >
-                  {t("members.unblock")}
+                  {t(
+                    personReports.reportedFor(profile.id)
+                      ? "report.view"
+                      : "members.unblock",
+                  )}
                 </Button>
               </div>
               {report && (
@@ -1017,33 +1107,6 @@ export function MemberOverlayContent({
             </Button>
           )}
         </div>
-      )}
-      {report && (
-        <ReportDialog
-          open
-          intro={t("members.reportIntro", { name: report.profile.nickname })}
-          submitLabel={t("members.reportAndBlock")}
-          disclosure={t(
-            simulated ? "admin.members.disclosure" : "members.reportDisclosure",
-          )}
-          onCancel={() => setReport(null)}
-          onSubmit={async (reason, note) => {
-            const success = await act({
-              action: "report",
-              target: report.profile.id,
-              key: report.message.key,
-              reason,
-              ...(note ? { note } : {}),
-            });
-            if (success) {
-              setReport(null);
-              if (view.kind !== "conversation")
-                setView({ kind: "inbox", reported: report.profile.nickname });
-              return { ok: true };
-            }
-            return { ok: false, error: "unavailable" };
-          }}
-        />
       )}
     </div>
   );

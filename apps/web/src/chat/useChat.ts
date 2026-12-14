@@ -25,7 +25,6 @@ import type { Avatar } from "./avatar";
 import {
   applyHidden,
   applyRedaction,
-  hideMessage,
   MAX_MESSAGES,
   mergeHistory,
   parseAnnouncement,
@@ -948,17 +947,19 @@ export function useChat(
     [emitWithAck],
   );
 
-  // Reports a message in the room. It is hidden for the guest at once; the server hides it for everybody once enough
-  // different people have reported it.
+  // Keep personally reported messages readable; only a server moderation notice hides them.
   const reportMessage = useCallback(
     async (
       messageId: string,
       reason: ReportReason,
       note?: string,
+      messageIds?: string[],
+      key?: string,
     ): Promise<ActionResult> => {
+      const roomSlug = roomRef.current;
       const result = toResult(
         await emitWithAck("message:report", {
-          messageId,
+          ...(messageIds ? { messageIds, key } : { messageId }),
           reason,
           ...(note ? { note } : {}),
         }),
@@ -966,7 +967,20 @@ export function useChat(
 
       if (result.ok) {
         setMessages((previous) =>
-          hideMessage(previous, messageId, roomRef.current),
+          previous.map((message) =>
+            (messageIds ?? [messageId]).includes(message.id) &&
+            message.roomSlug === roomSlug &&
+            !message.banned
+              ? {
+                  ...message,
+                  report: {
+                    reason,
+                    note: note?.trim() || null,
+                    reportedAt: new Date().toISOString(),
+                  },
+                }
+              : message,
+          ),
         );
       }
 
@@ -1039,6 +1053,14 @@ export function useChat(
     sendMessage,
     react,
     reportMessage,
+    clearMessageReports: (guestId: string) =>
+      setMessages((previous) =>
+        previous.map((message) =>
+          message.guestId === guestId && message.report
+            ? { ...message, report: undefined }
+            : message,
+        ),
+      ),
     sendAnnouncement,
     updateProfile,
     claimAccount: async (input: PasswordClaim) => {

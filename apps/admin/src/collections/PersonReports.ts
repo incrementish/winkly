@@ -1,12 +1,17 @@
 import type { CollectionConfig } from 'payload'
-import { REPORT_NOTE_LIMIT } from '../../../../shared/reportDetails.mjs'
+import {
+  REPORT_NOTE_LIMIT,
+  REPORT_MESSAGE_LIMIT,
+  reportMessageReferenceSchema,
+} from '../../../../shared/reportDetails.mjs'
 
 export const PersonReports: CollectionConfig = {
   slug: 'person-reports',
   admin: {
     useAsTitle: 'nickname',
     defaultColumns: ['status', 'nickname', 'reason', 'createdAt'],
-    description: 'Reports about people without message evidence. Retained until withdrawn.',
+    description:
+      'Reports about people, optionally referencing selected message evidence. Retained until withdrawn.',
   },
   access: {
     read: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
@@ -28,6 +33,20 @@ export const PersonReports: CollectionConfig = {
       admin: { readOnly: true },
     },
     { name: 'note', type: 'textarea', maxLength: REPORT_NOTE_LIMIT, admin: { readOnly: true } },
+    {
+      name: 'messages',
+      type: 'json',
+      admin: {
+        readOnly: true,
+        description: 'Message references only; evidence uses its existing retention window.',
+      },
+      validate: (value) =>
+        value == null ||
+        (Array.isArray(value) &&
+          value.length <= REPORT_MESSAGE_LIMIT &&
+          value.every((item) => reportMessageReferenceSchema.safeParse(item).success)) ||
+        'Invalid reported messages.',
+    },
     {
       name: 'status',
       type: 'select',

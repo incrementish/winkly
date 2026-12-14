@@ -59,9 +59,11 @@ interface StoredReport {
   key: string;
   reporter: string;
   sender: string;
-  reason: string;
+  reason: Extract<MemberCommand, { action: "report" }>["reason"];
   note: string | null;
   reportedAt: number;
+  text?: string;
+  sentAt?: number;
 }
 
 interface Contact {
@@ -206,6 +208,25 @@ async function perform(
   const now = Date.now();
   const ok: MemberReply = { kind: "ok", now };
   const contact = target === actor ? undefined : await load(actor, target);
+  const ownMessageReports = () =>
+    (contact?.reports ?? []).flatMap((report) => {
+      if (report.reporter !== actor) return [];
+      const message = contact?.messages.find(
+        (value) => value.key === report.key,
+      );
+      const text = report.text ?? message?.text;
+      const sentAt = report.sentAt ?? message?.sentAt;
+      return [
+        {
+          key: report.key,
+          text: text ?? null,
+          sentAt: sentAt === undefined ? null : iso(sentAt),
+          reason: report.reason,
+          note: report.note,
+          reportedAt: iso(report.reportedAt),
+        },
+      ];
+    });
   const favoritable = (other: string) =>
     other !== actor && other.startsWith("m-");
 
@@ -297,8 +318,21 @@ async function perform(
   });
 
   switch (command.action) {
+    case "message-reports":
+      return {
+        kind: "message-reports",
+        reports: ownMessageReports().filter((report) =>
+          command.keys.includes(report.key),
+        ),
+        now,
+      };
     case "profile":
-      return { kind: "profile", profile: await profile(target), now };
+      return {
+        kind: "profile",
+        profile: await profile(target),
+        reports: ownMessageReports(),
+        now,
+      };
     case "unread": {
       let count = 0;
       for (const value of await contactsOf(actor)) {
@@ -380,6 +414,8 @@ async function perform(
     case "withdraw-person-report": {
       if (actor === target)
         throw new ContactError("invalid_member_target", 400);
+      if (command.action === "unblock" && ownMessageReports().length)
+        throw new ContactError("person_report_active", 409);
       const on =
         command.action === "block" || command.action === "report-person";
       const event =
@@ -396,7 +432,15 @@ async function perform(
           const value = newContact(target);
           await setBlocked(value, true, event);
         }
-      } else await setBlocked(contact, on, event);
+      } else {
+        if (command.action === "withdraw-person-report") {
+          contact.reports = contact.reports.filter(
+            (report) => report.reporter !== actor,
+          );
+          await save(contact, now);
+        }
+        await setBlocked(contact, on, event);
+      }
       return ok;
     }
     case "favorite":
@@ -539,6 +583,7 @@ async function perform(
       const status = {
         events: memberEventsFor(contact?.events, actor, now),
         blockedBy: Boolean(contact?.blockedBy.some((id) => id !== actor)),
+        reports: ownMessageReports(),
       };
       if (!contact || blockOnly(contact) || contact.state !== "accepted") {
         return {
@@ -685,31 +730,86 @@ async function perform(
         return ok;
       }
       const intro = introductionOf(value, actor);
-      const reported =
+      const message = liveMessages(value, now).find(
+        (message) => message.key === command.key && message.sender !== actor,
+      );
+      const evidence =
         command.key === intro.key
           ? !intro.own &&
             intro.text &&
             (!value.introductionExpiresAt || value.introductionExpiresAt > now)
-            ? value.initiator
+            ? {
+                sender: value.initiator,
+                text: intro.text,
+                sentAt: Date.parse(intro.sentAt),
+              }
             : undefined
-          : liveMessages(value, now).find(
-              (message) =>
-                message.key === command.key && message.sender !== actor,
-            )?.sender;
-      if (!reported) throw unavailable();
+          : message;
+      if (!evidence) throw unavailable();
       value.reports.push({
         key: command.key,
         reporter: actor,
-        sender: reported,
+        sender: evidence.sender,
         reason: command.reason,
         note: command.note || null,
         reportedAt: now,
+        text: evidence.text,
+        sentAt: evidence.sentAt,
       });
       await setBlocked(value, true, "reported");
       return ok;
     }
-    case "person-reports":
-      throw new ContactError("invalid_member_request", 400);
+    case "person-reports": {
+      const reports: Extract<
+        MemberReply,
+        { kind: "person-reports" }
+      >["reports"] = [];
+      for (const value of await contactsOf(actor)) {
+        const target = otherOf(value, actor);
+        const own = value.reports.filter(
+          (report) => report.reporter === actor && report.sender === target,
+        );
+        if (!own.length) continue;
+        const person = await profile(target, value);
+        for (const report of own) {
+          const message = value.messages.find(
+            (message) =>
+              message.key === report.key && message.sender === target,
+          );
+          reports.push({
+            target,
+            nickname: person.nickname,
+            reason: report.reason,
+            note: report.note,
+            reportedAt: iso(report.reportedAt),
+            legacy: true,
+            messages: [
+              {
+                kind: "private",
+                key: report.key,
+                text: report.text ?? message?.text ?? null,
+                sentAt:
+                  report.sentAt !== undefined
+                    ? iso(report.sentAt)
+                    : message
+                      ? iso(message.sentAt)
+                      : null,
+              },
+            ],
+          });
+        }
+      }
+      reports.sort(
+        (a, b) => Date.parse(b.reportedAt) - Date.parse(a.reportedAt),
+      );
+      const start = (command.page - 1) * PAGE;
+      return {
+        kind: "person-reports",
+        reports: reports.slice(start, start + PAGE),
+        nextPage: reports.length > start + PAGE,
+        now,
+      };
+    }
   }
 }
 

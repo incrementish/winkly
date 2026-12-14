@@ -35,6 +35,7 @@ import {
   recordMovement,
   redactMessagesFrom,
   reportMessage,
+  reportMessages,
   takeAway,
   toggleReaction,
 } from "./history.js";
@@ -69,7 +70,10 @@ import {
   type ReportReason,
 } from "./payloadClient.js";
 import { recordReport } from "./reports.js";
-import { reportNoteSchema } from "../../../shared/reportDetails.mjs";
+import {
+  reportNoteSchema,
+  REPORT_MESSAGE_LIMIT,
+} from "../../../shared/reportDetails.mjs";
 import { pubClient, subClient } from "./redis.js";
 import { ROLE_RULES, type ChatRole } from "./roles.js";
 import { getCachedPublicRooms } from "./rooms.js";
@@ -1854,7 +1858,7 @@ export function createSocketServer(
         socket.emit("crowd:state", { roomSlug: slug, ...crowd.state(slug) });
       }
 
-      const history = await getHistory(slug).catch((error) => {
+      const history = await getHistory(slug, data.guestId).catch((error) => {
         log.error("Failed to read room history", error);
         return [];
       });
@@ -2542,6 +2546,11 @@ export function createSocketServer(
       }
 
       const messageId = stringField(payload, "messageId");
+      const messageIds =
+        payload && typeof payload === "object" && "messageIds" in payload
+          ? payload.messageIds
+          : undefined;
+      const batchKey = stringField(payload, "key");
       const reason = stringField(payload, "reason") || "other";
       const note = reportNoteSchema
         .optional()
@@ -2552,8 +2561,19 @@ export function createSocketServer(
         );
 
       if (
-        !messageId ||
-        messageId.length > 64 ||
+        (messageIds === undefined
+          ? !messageId || messageId.length > 64
+          : !Array.isArray(messageIds) ||
+            messageIds.length < 1 ||
+            messageIds.length > REPORT_MESSAGE_LIMIT ||
+            !messageIds.every(
+              (id): id is string =>
+                typeof id === "string" && id.length > 0 && id.length <= 64,
+            ) ||
+            new Set(messageIds).size !== messageIds.length ||
+            !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(
+              batchKey,
+            )) ||
         !REPORT_REASONS.includes(reason as ReportReason) ||
         !note.success
       ) {
@@ -2579,6 +2599,59 @@ export function createSocketServer(
 
       data.reportTimes.push(now);
 
+      if (Array.isArray(messageIds)) {
+        try {
+          const result = await reportMessages(
+            slug,
+            messageIds,
+            { guestId: data.guestId, ipHash: data.identityHash },
+            batchKey,
+            {
+              hideAt: env.REPORT_HIDE_THRESHOLD,
+              hideNow: moderating(),
+              report: {
+                reason: reason as ReportReason,
+                note: note.data || null,
+                reportedAt: new Date(now).toISOString(),
+              },
+            },
+          );
+          if (!result.ok)
+            return reply({
+              ok: false,
+              error:
+                result.reason === "own"
+                  ? "own_message"
+                  : result.reason === "not_found"
+                    ? "message_not_found"
+                    : "invalid_report",
+            });
+          for (const report of result.reports) {
+            if (report.hidden)
+              io.to(roomKey(slug)).emit("message:hidden", {
+                roomSlug: slug,
+                id: report.id,
+              });
+            if (report.added)
+              recordReport({
+                messageId: report.id,
+                roomSlug: slug,
+                text: report.text,
+                nickname: report.nickname,
+                guestId: report.guestId,
+                senderHash: report.ipHash,
+                reporterCount: report.count,
+                hidden: report.hidden,
+                reason: reason as ReportReason,
+                ...(note.data ? { note: note.data } : {}),
+              });
+          }
+          return reply({ ok: true });
+        } catch (error) {
+          log.error("Failed to record message report batch", error);
+          return reply({ ok: false, error: "unavailable" });
+        }
+      }
       let result;
 
       try {
@@ -2588,7 +2661,12 @@ export function createSocketServer(
           { guestId: data.guestId, ipHash: data.identityHash },
           {
             hideAt: env.REPORT_HIDE_THRESHOLD,
-            hideNow: data.role === "moderator",
+            hideNow: moderating(),
+            report: {
+              reason: reason as ReportReason,
+              note: note.data || null,
+              reportedAt: new Date(now).toISOString(),
+            },
           },
         );
       } catch (error) {

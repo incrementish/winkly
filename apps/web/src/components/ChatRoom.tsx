@@ -51,9 +51,8 @@ import {
 import { dropHeldScroll } from "../scrollHold";
 import { useReloadUiContext } from "../reloadUi";
 import { NAV_STOP_CLASS, navStop, useRowNavigation } from "../rowNavigation";
-import { useKept } from "../useKept";
 import { DirectChat } from "./DirectChat";
-import { BlockedTag } from "./DirectLists";
+import { PersonStatusTags } from "./DirectLists";
 import { AvatarIcon } from "./Avatar";
 import {
   CHAT_PERSON_BUTTON_CLASS,
@@ -68,8 +67,11 @@ import { MessageGroup, StatusRow } from "./MessageRow";
 import { MessageLog } from "./MessageLog";
 import { Notice } from "./Notice";
 import { MentionsProvider, type MentionsValue } from "./Mentions";
-import { ReportDialog } from "./ReportDialog";
-import { MessageEffectsContext } from "./messageEffects";
+import {
+  PersonReportDialog,
+  normalizePersonReports,
+} from "./PersonReportDialog";
+import type { MessageReport } from "../../../../shared/reportDetails.mjs";
 import { RoomPanel } from "./RoomPanel";
 import { sidebarPeople } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
@@ -191,7 +193,10 @@ interface ChatRoomProps {
     messageId: string,
     reason: ReportReason,
     note?: string,
+    messageIds?: string[],
+    key?: string,
   ) => Promise<ActionResult>;
+  onReportWithdrawn?: (guestId: string) => void;
   onAnnounce: (text: string) => Promise<AnnounceResult>;
   direct: DirectApi;
   typing: TypingApi;
@@ -224,6 +229,7 @@ export function ChatRoom({
   onSend,
   onReact,
   onReport,
+  onReportWithdrawn,
   onAnnounce,
   direct,
   typing,
@@ -252,9 +258,13 @@ export function ChatRoom({
   // The message the guest is reporting, and who wrote it, while the dialog asks why.
   const [reporting, setReporting] = useState<{
     author: Partner;
-    message: { id: string; text: string; sentAt: string };
+    message?: {
+      id: string;
+      text: string;
+      sentAt: string;
+      report?: MessageReport;
+    };
   } | null>(null);
-  const shownReport = useKept(reporting);
   const items = withDirect(
     timeline(messages, showMovements ? events : [], announcements),
     direct.threads,
@@ -576,10 +586,10 @@ export function ChatRoom({
   }, [members, messages, roomSlug, session.guestId]);
 
   const staffReportRequest = useMemo<MemberRequest | undefined>(() => {
-    if (session.role !== "moderator" || !session.resumeSecret) return undefined;
+    if (!session.resumeSecret) return undefined;
     const credential = `guest:${session.guestId}.${session.resumeSecret}`;
     return (command, signal) => memberAction(credential, command, signal);
-  }, [session.guestId, session.resumeSecret, session.role]);
+  }, [session.guestId, session.resumeSecret]);
   const [personReportRevision, setPersonReportRevision] = useState(0);
   const hasRealReportTarget = hasStaffReportTarget(
     [...members, ...messages, ...direct.threads, ...direct.blockedPeople],
@@ -592,15 +602,39 @@ export function ChatRoom({
     memberFeatures?.revision ?? 0,
     memberFeatures?.chatsRevision ?? 0,
     memberFeatures?.favoritesRevision ?? 0,
-    !memberFeatures?.simulation || hasRealReportTarget
+    !memberFeatures || (memberFeatures.simulation && hasRealReportTarget)
       ? staffReportRequest
       : undefined,
     personReportRevision,
   );
-  const personReports = [
+  const publicReports = messages.flatMap((message) =>
+    message.report && !message.banned
+      ? [
+          {
+            ...message.report,
+            target:
+              memberFeatures?.simulation?.targetFor(message.guestId) ??
+              message.guestId,
+            nickname: message.nickname,
+            legacy: true,
+            messages: [
+              {
+                kind: "room" as const,
+                roomSlug: message.roomSlug,
+                key: message.id,
+                text: message.text,
+                sentAt: message.sentAt,
+              },
+            ],
+          },
+        ]
+      : [],
+  );
+  const personReports = normalizePersonReports([
     ...peopleLists.reports.values,
     ...peopleLists.staffReports.values,
-  ];
+    ...publicReports,
+  ]);
   const peopleState = new Map(
     sidebarPeople({
       members,
@@ -647,7 +681,17 @@ export function ChatRoom({
         onSetMuted={direct.setMuted}
         onRemoveChat={direct.hideChat}
         staffReportRequest={staffReportRequest}
-        peopleLists={peopleLists}
+        peopleLists={{
+          ...peopleLists,
+          reports: {
+            ...peopleLists.reports,
+            values: [...peopleLists.reports.values, ...publicReports],
+          },
+        }}
+        onOpenReport={(author) => {
+          close?.();
+          setReporting({ author });
+        }}
         onReportsChanged={() => setPersonReportRevision((value) => value + 1)}
         onReportPerson={
           session.resumeSecret
@@ -675,6 +719,7 @@ export function ChatRoom({
         onMessage: openConversationStable,
         onSetBlocked: direct.setBlocked,
         onSetMuted: direct.setMuted,
+        onViewPersonReport: (author) => setReporting({ author }),
         onActionError: (error, name) =>
           setMessageActionFailure(error ? { error, name } : null),
         blockedIds: direct.blockedIds,
@@ -737,9 +782,17 @@ export function ChatRoom({
                           />
                           <IdentityName person={direct.active} />
                         </IdentityProfile>
-                        {direct.blockedIds.includes(direct.active.guestId) && (
-                          <BlockedTag />
-                        )}
+                        <PersonStatusTags
+                          {...statusFor(direct.active.guestId)}
+                          onViewReport={
+                            statusFor(direct.active.guestId).reported
+                              ? () => {
+                                  if (direct.active)
+                                    setReporting({ author: direct.active });
+                                }
+                              : undefined
+                          }
+                        />
                       </>
                     }
                     actions={
@@ -750,6 +803,18 @@ export function ChatRoom({
                           direct.active.guestId,
                         )}
                         onSetMuted={direct.setMuted}
+                        onReport={() => {
+                          if (direct.active)
+                            setReporting({ author: direct.active });
+                        }}
+                        onViewReport={
+                          statusFor(direct.active.guestId).reported
+                            ? () => {
+                                if (direct.active)
+                                  setReporting({ author: direct.active });
+                              }
+                            : undefined
+                        }
                         onSetBlocked={(guestId, blocked) =>
                           void setBlocked(guestId, blocked)
                         }
@@ -787,6 +852,14 @@ export function ChatRoom({
                     }
                     onSetBlocked={(blocked) =>
                       direct.setBlocked(direct.active!.guestId, blocked)
+                    }
+                    onViewReport={
+                      statusFor(direct.active.guestId).reported
+                        ? () => {
+                            if (direct.active)
+                              setReporting({ author: direct.active });
+                          }
+                        : undefined
                     }
                     idleDeadline={idleDeadline}
                   />
@@ -984,6 +1057,7 @@ export function ChatRoom({
                         sentAt: message.sentAt,
                         reactions: message.reactions,
                         mentions: message.mentions,
+                        report: message.report,
                       }))}
                       onSeen={
                         !mine &&
@@ -1191,33 +1265,143 @@ export function ChatRoom({
             </ReloadPopover>
           )}
         </section>
-        {shownReport && (
-          <ReportDialog
-            key={shownReport.message.id}
-            open={reporting !== null}
-            preview={
-              <MessageEffectsContext.Provider value={null}>
-                <ul>
-                  <MessageGroup
-                    mine={false}
-                    nickname={shownReport.author.nickname}
-                    role={shownReport.author.role}
-                    avatar={shownReport.author.avatar}
-                    picture={shownReport.author.picture}
-                    messages={[shownReport.message]}
-                  />
-                </ul>
-              </MessageEffectsContext.Provider>
+        {reporting && (
+          <PersonReportDialog
+            key={reporting.author.guestId}
+            name={reporting.author.nickname}
+            simulated={Boolean(
+              memberFeatures?.simulation?.isMember(reporting.author.guestId),
+            )}
+            reports={personReports.filter(
+              (report) =>
+                (memberFeatures?.simulation?.personFor(report.target)
+                  ?.guestId ?? report.target) === reporting.author.guestId,
+            )}
+            candidates={[
+              ...messages
+                .filter(
+                  (message) =>
+                    !message.banned &&
+                    message.guestId === reporting.author.guestId,
+                )
+                .map((message) => ({
+                  kind: "room" as const,
+                  roomSlug: message.roomSlug,
+                  key: message.id,
+                  text: message.text,
+                  sentAt: message.sentAt,
+                })),
+              ...(reporting.message
+                ? [
+                    {
+                      kind: "room" as const,
+                      roomSlug,
+                      key: reporting.message.id,
+                      text: reporting.message.text,
+                      sentAt: reporting.message.sentAt,
+                    },
+                  ]
+                : []),
+            ]}
+            selected={
+              reporting.message
+                ? { kind: "room", roomSlug, key: reporting.message.id }
+                : undefined
             }
-            onCancel={() => setReporting(null)}
-            onSubmit={async (reason, note) => {
-              const result = await onReport(
-                shownReport.message.id,
-                reason,
-                note,
-              );
-              if (result.ok) setReporting(null);
-              return result;
+            onClose={() => setReporting(null)}
+            onWithdraw={async () => {
+              const target =
+                personReports.find(
+                  (report) =>
+                    (memberFeatures?.simulation?.personFor(report.target)
+                      ?.guestId ?? report.target) === reporting.author.guestId,
+                )?.target ??
+                memberFeatures?.simulation?.targetFor(
+                  reporting.author.guestId,
+                ) ??
+                reporting.author.guestId;
+              const request =
+                memberFeatures &&
+                (!memberFeatures.simulation ||
+                  memberFeatures.simulation.isMember(reporting.author.guestId))
+                  ? memberFeatures.request
+                  : staffReportRequest;
+              if (!request) throw new Error("unavailable");
+              const result = await request({
+                action: "withdraw-person-report",
+                target,
+                roomSlugs: [roomSlug],
+              });
+              if (result.kind !== "ok") throw new Error("unavailable");
+              if (direct.blockedIds.includes(reporting.author.guestId)) {
+                const unblocked = await direct.setBlocked(
+                  reporting.author.guestId,
+                  false,
+                );
+                if (!unblocked.ok) throw new Error(unblocked.error);
+              }
+              onReportWithdrawn?.(reporting.author.guestId);
+              setPersonReportRevision((value) => value + 1);
+            }}
+            onSubmit={async (reason, note, references, key) => {
+              try {
+                const author = reporting.author;
+                const simulatedTarget = memberFeatures?.simulation?.targetFor(
+                  author.guestId,
+                );
+                const request =
+                  memberFeatures &&
+                  (!memberFeatures.simulation || simulatedTarget)
+                    ? memberFeatures.request
+                    : staffReportRequest;
+                if (!request) throw new Error("unavailable");
+                if (
+                  memberFeatures &&
+                  (simulatedTarget ||
+                    memberFeatures.canOpenProfile(author.guestId))
+                ) {
+                  const blocked = await memberFeatures.request({
+                    action: "block",
+                    target: simulatedTarget ?? author.guestId,
+                  });
+                  if (blocked.kind !== "ok") throw new Error("unavailable");
+                } else {
+                  const blocked = await direct.setBlocked(
+                    author.guestId,
+                    true,
+                    author,
+                  );
+                  if (!blocked.ok) return blocked;
+                }
+                const first = references[0];
+                if (first) {
+                  const result = await onReport(
+                    first.key,
+                    reason,
+                    note,
+                    references.map((message) => message.key),
+                    key,
+                  );
+                  if (!result.ok) return result;
+                }
+                const result = await request({
+                  action: "report-person",
+                  target: simulatedTarget ?? author.guestId,
+                  key,
+                  reason,
+                  ...(note ? { note } : {}),
+                  ...(references.length ? { messages: references } : {}),
+                });
+                if (result.kind !== "ok") throw new Error("unavailable");
+                setPersonReportRevision((value) => value + 1);
+                setReporting(null);
+                return { ok: true };
+              } catch (error) {
+                return {
+                  ok: false,
+                  error: error instanceof Error ? error.message : "unavailable",
+                };
+              }
             }}
           />
         )}

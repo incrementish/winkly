@@ -475,32 +475,38 @@ export function useDirectChat({
   );
 
   const setBlocked = useCallback(
-    async (guestId: string, blocked: boolean): Promise<ActionResult> => {
+    async (
+      guestId: string,
+      blocked: boolean,
+      knownPerson?: Partner,
+    ): Promise<ActionResult> => {
       const member = membersRef.current.find(
         (person) => person.guestId === guestId,
       );
       const thread = threadsRef.current.find(
         (person) => person.guestId === guestId,
       );
-      const person: Partner | undefined = member
-        ? {
-            guestId,
-            nickname: member.nickname,
-            role: member.role ?? "guest",
-            avatar: member.avatar ?? PLAIN_AVATAR,
-            ...(member.picture ? { picture: member.picture } : {}),
-            ...(member.age === undefined ? {} : { age: member.age }),
-          }
-        : thread
+      const person: Partner | undefined =
+        knownPerson ??
+        (member
           ? {
               guestId,
-              nickname: thread.nickname,
-              role: thread.role,
-              avatar: thread.avatar,
-              ...(thread.picture ? { picture: thread.picture } : {}),
-              ...(thread.age === undefined ? {} : { age: thread.age }),
+              nickname: member.nickname,
+              role: member.role ?? "guest",
+              avatar: member.avatar ?? PLAIN_AVATAR,
+              ...(member.picture ? { picture: member.picture } : {}),
+              ...(member.age === undefined ? {} : { age: member.age }),
             }
-          : undefined;
+          : thread
+            ? {
+                guestId,
+                nickname: thread.nickname,
+                role: thread.role,
+                avatar: thread.avatar,
+                ...(thread.picture ? { picture: thread.picture } : {}),
+                ...(thread.age === undefined ? {} : { age: thread.age }),
+              }
+            : undefined);
       const result = toResult(
         await emitWithAck(blocked ? "dm:block" : "dm:unblock", { guestId }),
       );

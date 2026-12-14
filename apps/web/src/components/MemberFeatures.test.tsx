@@ -192,7 +192,9 @@ describe("member overlays", () => {
     ).toBeNull();
     const introduction = screen.getByText("Hello there.").closest("li")!;
     expect(
-      within(introduction).getByRole("button", { name: "Report message" }),
+      within(introduction).getByRole("button", {
+        name: "Actions for Reacting person",
+      }),
     ).toBeInTheDocument();
     expect(
       within(introduction).getByRole("button", { name: "React with 👍" }),
@@ -909,7 +911,7 @@ describe("member overlays", () => {
     expect(receivedRow).toHaveTextContent("Expires:");
     expect(receivedRow.querySelector("time")).toBeTruthy();
     expect(
-      within(receivedRow).getByRole("button", { name: "Report message" }),
+      within(receivedRow).getByRole("button", { name: "Actions for Ada" }),
     ).toBeInTheDocument();
     expect(
       within(receivedRow).getByRole("button", { name: "React with 👍" }),
@@ -1029,8 +1031,7 @@ describe("member overlays", () => {
     "reports and blocks a received %s, then shows its reason and explanation in blocked people",
     async (kind) => {
       // A request in the inbox has a link; a message in a conversation has the bar every message has.
-      const reportLabel =
-        kind === "request" ? "Report this message" : "Report message";
+      const reportLabel = "Report";
       const simulation = createMemberSimulation(
         { guestId: "admin", nickname: "Admin" },
         "Demo",
@@ -1051,7 +1052,7 @@ describe("member overlays", () => {
       const request = vi
         .spyOn(simulation, "request")
         .mockImplementation(async (command, signal) => {
-          if (command.action === "report" && failReport)
+          if (command.action === "report-person" && failReport)
             throw new Error("unavailable");
           return dispatch(command, signal);
         });
@@ -1066,24 +1067,38 @@ describe("member overlays", () => {
         await user.click(
           await screen.findByRole("button", { name: "Reported person" }),
         );
-      await user.click(
-        await screen.findByRole("button", { name: reportLabel }),
-      );
+      const openReport = async () => {
+        if (kind === "conversation") {
+          const row = screen
+            .getByText("The original received message.")
+            .closest("li")!;
+          await user.click(
+            within(row).getByRole("button", {
+              name: "Actions for Reported person",
+            }),
+          );
+          await user.click(
+            await screen.findByRole("menuitem", { name: reportLabel }),
+          );
+        } else
+          await user.click(
+            await screen.findByRole("button", { name: reportLabel }),
+          );
+      };
+      await openReport();
       let report = await screen.findByRole("dialog", {
-        name: "Report this message",
+        name: "Report about Reported person",
       });
-      expect(report).toHaveTextContent(
-        "They will also be blocked and removed from your inbox.",
-      );
+      expect(report).toHaveTextContent("They will also be blocked.");
       expect(report).not.toHaveTextContent("once enough people");
       await user.click(within(report).getByRole("button", { name: "Cancel" }));
       await waitFor(() => expect(report).not.toBeInTheDocument());
       expect(
         await simulation.request({ action: "profile", target }),
       ).toMatchObject({ profile: { blocked: false } });
-      await user.click(screen.getByRole("button", { name: reportLabel }));
+      await openReport();
       report = await screen.findByRole("dialog", {
-        name: "Report this message",
+        name: "Report about Reported person",
       });
       await user.click(
         within(report).getByRole("radio", { name: "Harassment or hate" }),
@@ -1135,15 +1150,44 @@ describe("member overlays", () => {
           within(inbox).queryByRole("textbox", { name: "Message" }),
         ).toBeNull();
         expect(
-          within(inbox).getByRole("button", { name: "Unblock" }),
+          within(inbox).getByRole("button", { name: "Withdraw report" }),
         ).toBeVisible();
+        await waitFor(() => expect(report).not.toBeInTheDocument());
+        const messageMenu = within(log).getByRole("button", {
+          name: "Reported",
+        });
+        expect(messageMenu.closest("[data-message]")).toBeNull();
+        expect(log.querySelector("[data-message-reported]")).toBeNull();
+        await user.click(messageMenu);
+        const details = await screen.findByRole("dialog", {
+          name: "Report about Reported person",
+        });
+        expect(details).toHaveTextContent("The original received message.");
+        expect(details).toHaveTextContent(explanation);
+        expect(details).toHaveTextContent("Harassment or hate");
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(details).not.toBeInTheDocument());
+        await user.click(
+          within(inbox).getAllByRole("button", {
+            name: "Actions for Reported person",
+          })[0]!,
+        );
+        await user.click(
+          await screen.findByRole("menuitem", { name: "View report" }),
+        );
+        expect(
+          await screen.findByRole("dialog", {
+            name: "Report about Reported person",
+          }),
+        ).toHaveTextContent(explanation);
+        await user.keyboard("{Escape}");
       }
       expect(
         request.mock.calls
-          .filter(([command]) => command.action === "report")
+          .filter(([command]) => command.action === "report-person")
           .at(-1)?.[0],
       ).toMatchObject({
-        action: "report",
+        action: "report-person",
         target,
         reason: "harassment",
         note: explanation,
@@ -1162,12 +1206,79 @@ describe("member overlays", () => {
       await within(blocked).findByText("Reported for: Harassment or hate");
       expect(within(blocked).getByText(explanation)).toBeVisible();
       await user.click(
-        within(blocked).getByRole("button", { name: "Unblock" }),
+        await within(blocked).findByRole("button", { name: "View report" }),
+      );
+      const withdrawal = await screen.findByRole("dialog", {
+        name: "Report about Reported person",
+      });
+      await user.click(
+        within(withdrawal).getByRole("button", { name: "Withdraw report" }),
+      );
+      await user.click(
+        within(withdrawal).getByRole("button", {
+          name: "Withdraw and unblock",
+        }),
       );
       await within(blocked).findByText("You haven't blocked anyone.");
       expect(api).not.toHaveBeenCalled();
     },
   );
+  it.each(["The original introduction.", null])(
+    "opens retained report details from a blocked person's profile without undoing the report (evidence: %s)",
+    async (text) => {
+      api.mockImplementation(async (_token: string, command: MemberCommand) => {
+        if (command.action === "profile")
+          return {
+            kind: "profile",
+            profile: { ...profile, blocked: true, contact: "unavailable" },
+            reports: [
+              {
+                key: "reported-introduction",
+                text,
+                sentAt: new Date().toISOString(),
+                reason: "spam",
+                note: "My report note.",
+                reportedAt: new Date().toISOString(),
+              },
+            ],
+            now: Date.now(),
+          };
+        if (command.action === "person-reports")
+          return {
+            kind: "person-reports",
+            reports: [],
+            nextPage: false,
+            now: Date.now(),
+          };
+        return { kind: "unread", count: 0, now: Date.now() };
+      });
+      setup();
+      const user = userEvent.setup();
+      await user.click(screen.getByText("Open member"));
+      await user.click(
+        await screen.findByRole("button", { name: "Actions for Ada" }),
+      );
+      await user.click(
+        await screen.findByRole("menuitem", { name: "View report" }),
+      );
+      const details = await screen.findByRole("dialog", {
+        name: "Report about Ada",
+      });
+      expect(details).toHaveTextContent(
+        text ?? "The original message is no longer available.",
+      );
+      expect(details).toHaveTextContent("My report note.");
+      expect(details).toHaveTextContent("Reported for: Spam");
+      expect(
+        api.mock.calls.some(
+          ([, command]) =>
+            command.action === "unblock" ||
+            command.action === "withdraw-person-report",
+        ),
+      ).toBe(false);
+    },
+  );
+
   it("keeps profile info and owner-only settings in one modal, with inbox access only outside it", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(

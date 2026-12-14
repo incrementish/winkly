@@ -1,4 +1,4 @@
-import { Ban, Bell, BellOff, UserCheck, X } from "lucide-react";
+import { Ban, Bell, BellOff, Flag, UserCheck, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { DirectThread } from "../chat/direct";
@@ -12,6 +12,8 @@ export function ThreadActions({
   onSetMuted,
   onSetBlocked,
   onRemove,
+  onViewReport,
+  onReport,
 }: {
   thread: Pick<DirectThread, "guestId" | "nickname" | "role" | "muted">;
   name: string;
@@ -20,6 +22,8 @@ export function ThreadActions({
   onSetMuted: (guestId: string, muted: boolean) => void;
   onSetBlocked: (guestId: string, blocked: boolean) => void;
   onRemove?: (guestId: string) => void;
+  onViewReport?: () => void;
+  onReport?: () => void;
 }) {
   const { t } = useTranslation();
   const label = t("person.actions", { name });
@@ -41,7 +45,13 @@ export function ThreadActions({
         )}
         {t(thread.muted ? "dm.unmuteAction" : "dm.muteAction")}
       </ActionMenuItem>
-      {thread.role !== "moderator" && (
+      {onViewReport && (
+        <ActionMenuItem onClick={onViewReport}>
+          <Flag aria-hidden="true" className="size-4" />
+          {t("report.view")}
+        </ActionMenuItem>
+      )}
+      {thread.role !== "moderator" && !onViewReport && (
         <ActionMenuItem
           aria-label={t(blocked ? "dm.unblock" : "dm.block", {
             name,
@@ -51,6 +61,12 @@ export function ThreadActions({
         >
           <BlockIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
           {t(blocked ? "dm.unblockAction" : "dm.blockAction")}
+        </ActionMenuItem>
+      )}
+      {thread.role !== "moderator" && !onViewReport && onReport && (
+        <ActionMenuItem onClick={onReport}>
+          <Flag aria-hidden="true" className="size-4" />
+          {t("person.report")}
         </ActionMenuItem>
       )}
       {onRemove && (

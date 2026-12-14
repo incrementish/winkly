@@ -33,6 +33,10 @@ const {
   markAway,
   recordMessage,
   recordMovement,
+  reportMessage,
+  reportMessages,
+  getReportBatch,
+  withdrawMessageReports,
   redactMessagesFrom,
   takeAway,
   toggleReaction,
@@ -50,6 +54,7 @@ describe.skipIf(!URL)("history against a real Redis", () => {
   let slug = "";
   const keyOf = () => `chatter:history:${slug}`;
   let n = 0;
+  let receiptKeys: string[] = [];
 
   const message = (id: string, extra: Record<string, unknown> = {}) => ({
     id,
@@ -71,13 +76,187 @@ describe.skipIf(!URL)("history against a real Redis", () => {
       .connect()
       .catch(() => undefined);
     slug = `it-${Math.random().toString(36).slice(2)}`;
+    receiptKeys = [];
   });
 
   afterEach(async () => {
-    await redis().del(keyOf());
+    await redis().del(keyOf(), ...receiptKeys);
   });
 
   afterAll(() => redis().disconnect());
+
+  it("atomically reports several messages, retains trusted evidence after moderation, and retries without counting again", async () => {
+    await recordMessage({ ...message("a"), guestId: "sender" });
+    await recordMessage({ ...message("b"), guestId: "sender" });
+    const actor = { guestId: "reader", ipHash: "hash-reader" };
+    const key = crypto.randomUUID();
+    receiptKeys.push(`chatter:report-batch:${slug}:${actor.guestId}:${key}`);
+    const options = {
+      hideAt: 3,
+      hideNow: true,
+      report: {
+        reason: "spam" as const,
+        note: "My note",
+        reportedAt: new Date().toISOString(),
+      },
+    };
+    const first = await reportMessages(slug, ["a", "b"], actor, key, options);
+    expect(first).toMatchObject({
+      ok: true,
+      reports: [
+        { id: "a", text: "hello a", count: 1, hidden: true },
+        { id: "b", text: "hello b", count: 1, hidden: true },
+      ],
+    });
+    expect(await getHistory(slug, actor.guestId)).toMatchObject([
+      { hidden: true },
+      { hidden: true },
+    ]);
+    expect(await reportMessages(slug, ["a", "b"], actor, key, options)).toEqual(
+      first,
+    );
+    expect(await reportMessages(slug, ["a"], actor, key, options)).toEqual({
+      ok: false,
+      reason: "reused",
+    });
+    expect(await getReportBatch(slug, "other", key)).toEqual([]);
+  });
+
+  it("rejects mixed senders and missing messages before mutating any selected message", async () => {
+    await recordMessage(message("a"));
+    await recordMessage(message("b"));
+    const actor = { guestId: "reader", ipHash: "hash-reader" };
+    const key = crypto.randomUUID();
+    receiptKeys.push(`chatter:report-batch:${slug}:${actor.guestId}:${key}`);
+    const options = {
+      hideAt: 3,
+      hideNow: false,
+      report: {
+        reason: "spam" as const,
+        note: null,
+        reportedAt: new Date().toISOString(),
+      },
+    };
+    expect(await reportMessages(slug, ["a", "b"], actor, key, options)).toEqual(
+      { ok: false, reason: "mixed" },
+    );
+    expect(
+      await reportMessages(slug, ["a", "missing"], actor, key, options),
+    ).toEqual({ ok: false, reason: "not_found" });
+    expect(JSON.stringify(await getHistory(slug, "reader"))).not.toContain(
+      '"report"',
+    );
+    expect(await getReportBatch(slug, "reader", key)).toEqual([]);
+  });
+
+  it("rejects another batch for an already reported message while retaining same-key retries", async () => {
+    await recordMessage(message("a"));
+    const actor = { guestId: "reader", ipHash: "hash-reader" };
+    const key = crypto.randomUUID();
+    const otherKey = crypto.randomUUID();
+    receiptKeys.push(
+      `chatter:report-batch:${slug}:${actor.guestId}:${key}`,
+      `chatter:report-batch:${slug}:${actor.guestId}:${otherKey}`,
+    );
+    const options = {
+      hideAt: 3,
+      hideNow: false,
+      report: {
+        reason: "spam" as const,
+        note: null,
+        reportedAt: new Date().toISOString(),
+      },
+    };
+    const result = await reportMessages(slug, ["a"], actor, key, options);
+    expect(result).toMatchObject({
+      ok: true,
+      reports: [{ count: 1, hidden: false }],
+    });
+    expect(await reportMessages(slug, ["a"], actor, key, options)).toEqual(
+      result,
+    );
+    expect(await reportMessages(slug, ["a"], actor, otherKey, options)).toEqual(
+      {
+        ok: false,
+        reason: "reported",
+      },
+    );
+    expect(await getReportBatch(slug, actor.guestId, otherKey)).toEqual([]);
+  });
+
+  it("withdraws only the actor's message metadata, preserving content and community counts", async () => {
+    await recordMessage(message("a"));
+    const report = {
+      reason: "spam" as const,
+      note: null,
+      reportedAt: new Date().toISOString(),
+    };
+    const options = { hideAt: 3, hideNow: false, report };
+    await reportMessage(
+      slug,
+      "a",
+      { guestId: "reader", ipHash: "reader-hash" },
+      options,
+    );
+    await reportMessage(
+      slug,
+      "a",
+      { guestId: "other", ipHash: "other-hash" },
+      options,
+    );
+    await withdrawMessageReports(slug, "reader", "guest-a");
+    expect(await getHistory(slug, "reader")).toMatchObject([
+      { text: "hello a" },
+    ]);
+    expect(JSON.stringify(await getHistory(slug, "reader"))).not.toContain(
+      '"report"',
+    );
+    expect(await getHistory(slug, "other")).toMatchObject([{ report }]);
+    expect(
+      await reportMessage(
+        slug,
+        "a",
+        { guestId: "third", ipHash: "third-hash" },
+        options,
+      ),
+    ).toMatchObject({ ok: true, report: { count: 3, hidden: true } });
+  });
+  it("persists your first report privately while retaining content below the moderation threshold", async () => {
+    await recordMessage(message("reported"));
+    const report = {
+      reason: "spam" as const,
+      note: "My explanation",
+      reportedAt: new Date().toISOString(),
+    };
+    const reporter = { guestId: "reader", ipHash: "hash-reader" };
+    expect(
+      await reportMessage(slug, "reported", reporter, {
+        hideAt: 3,
+        hideNow: false,
+        report,
+      }),
+    ).toMatchObject({ ok: true, report: { count: 1, hidden: false } });
+    await reportMessage(slug, "reported", reporter, {
+      hideAt: 3,
+      hideNow: false,
+      report: { ...report, note: "Retry" },
+    });
+    expect(await getHistory(slug, "reader")).toMatchObject([
+      { text: "hello reported", report },
+    ]);
+    const other = await getHistory(slug, "other");
+    expect(other).toMatchObject([{ text: "hello reported" }]);
+    expect(JSON.stringify(other)).not.toMatch(
+      /"reports?"|explanation|hash-reader/,
+    );
+    await reportMessage(
+      slug,
+      "reported",
+      { guestId: "mod", ipHash: "hash-mod" },
+      { hideAt: 3, hideNow: true },
+    );
+    expect(await getHistory(slug, "reader")).toMatchObject([{ hidden: true }]);
+  });
 
   describe("recording and reading", () => {
     it("keeps the messages in order, with an expiry, and no more than the history's size", async () => {

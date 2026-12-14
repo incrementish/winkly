@@ -26,6 +26,7 @@ export function ReportDialog({
   submitLabel,
   title,
   includeEvidence = true,
+  submitDisabled = false,
 }: {
   // Whether it is shown; it is left in the page while it fades out.
   open: boolean;
@@ -37,6 +38,7 @@ export function ReportDialog({
   submitLabel?: string;
   title?: string;
   includeEvidence?: boolean;
+  submitDisabled?: boolean;
 }) {
   const { t } = useTranslation();
   const noteId = useId();
@@ -124,6 +126,7 @@ export function ReportDialog({
               icon={TriangleAlert}
               type="submit"
               loading={busy}
+              disabled={submitDisabled}
             >
               {submitLabel ?? t("report.send")}
             </Button>

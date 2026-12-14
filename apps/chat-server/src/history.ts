@@ -5,6 +5,11 @@ import { env } from "./env.js";
 import { redis } from "./redis.js";
 import { MAX_REACTION_KINDS, MAX_REACTORS_PER_EMOJI } from "./reactions.js";
 import { chatRoleSchema } from "./roles.js";
+import {
+  messageReportSchema,
+  REPORT_MESSAGE_LIMIT,
+  type MessageReport,
+} from "../../../shared/reportDetails.mjs";
 
 // Who reacted with an emoji, in the order the emojis were first used.
 const reactionsSchema = z
@@ -52,6 +57,7 @@ const storedSchema = z.object({
   reactions: reactionsSchema.optional(),
   // Hashes of the addresses that reported the message, so that one person counts once. Absent until it is reported.
   reporters: z.array(z.string()).optional(),
+  reports: z.record(z.string(), messageReportSchema).optional(),
   ipHash: z.string(),
 });
 
@@ -75,7 +81,9 @@ export type StoredMessage = z.infer<typeof storedSchema>;
 export type StoredMovement = z.infer<typeof movementSchema>;
 export type PublicMovement = Omit<StoredMovement, "ipHash">;
 export type PublicMessage =
-  | Omit<StoredMessage, "ipHash" | "reporters">
+  | (Omit<StoredMessage, "ipHash" | "reporters" | "reports"> & {
+      report?: NonNullable<StoredMessage["reports"]>[string];
+    })
   | z.infer<typeof replacedSchema>
   | z.infer<typeof hiddenSchema>;
 
@@ -150,7 +158,10 @@ async function append(message: StoredMessage | StoredMovement): Promise<void> {
   if (!results) throw new Error("Redis discarded the history update");
 }
 
-function toPublic(entry: unknown): PublicMessage | PublicMovement | undefined {
+function toPublic(
+  entry: unknown,
+  reporterId?: string,
+): PublicMessage | PublicMovement | undefined {
   const replaced = replacedSchema.safeParse(entry);
   if (replaced.success) return replaced.data;
 
@@ -166,13 +177,20 @@ function toPublic(entry: unknown): PublicMessage | PublicMovement | undefined {
   const stored = storedSchema.safeParse(entry);
   if (!stored.success) return undefined;
 
-  const { ipHash: _ipHash, reporters: _reporters, ...message } = stored.data;
-  return message;
+  const {
+    ipHash: _ipHash,
+    reporters: _reporters,
+    reports,
+    ...message
+  } = stored.data;
+  const report = reporterId ? reports?.[reporterId] : undefined;
+  return { ...message, ...(report ? { report } : {}) };
 }
 
 // What the room remembers, oldest first: the messages, and who came and went between them.
 export async function getHistory(
   slug: string,
+  reporterId?: string,
 ): Promise<(PublicMessage | PublicMovement)[]> {
   const entries = await redis.lrange(historyKey(slug), 0, -1);
   const messages: (PublicMessage | PublicMovement)[] = [];
@@ -180,7 +198,7 @@ export async function getHistory(
   for (const entry of entries) {
     // A bad entry must not stop a guest from joining, so it is skipped rather than thrown.
     try {
-      const message = toPublic(JSON.parse(entry));
+      const message = toPublic(JSON.parse(entry), reporterId);
       if (message) messages.push(message);
     } catch {
       continue;
@@ -343,8 +361,14 @@ for index, raw in ipairs(entries) do
       redis.call('LSET', KEYS[1], index - 1, cjson.encode({
         id = message.id, roomSlug = message.roomSlug, sentAt = message.sentAt, hidden = true
       }))
-    elseif not known then
+    else
       message.reporters = reporters
+      if ARGV[6] ~= '' then
+        if type(message.reports) ~= 'table' then message.reports = {} end
+        if not message.reports[ARGV[2]] then
+          message.reports[ARGV[2]] = cjson.decode(ARGV[6])
+        end
+      end
       redis.call('LSET', KEYS[1], index - 1, cjson.encode(message))
     end
     return cjson.encode({
@@ -377,7 +401,11 @@ export async function reportMessage(
   slug: string,
   messageId: string,
   reporter: { guestId: string; ipHash: string },
-  options: { hideAt: number; hideNow: boolean },
+  options: {
+    hideAt: number;
+    hideNow: boolean;
+    report?: NonNullable<StoredMessage["reports"]>[string];
+  },
 ): Promise<ReportResult> {
   const result = await redis.eval(
     REPORT_SCRIPT,
@@ -388,6 +416,7 @@ export async function reportMessage(
     reporter.ipHash,
     String(options.hideAt),
     options.hideNow ? "1" : "0",
+    options.report ? JSON.stringify(options.report) : "",
   );
 
   if (result === null || result === undefined) {
@@ -399,4 +428,154 @@ export async function reportMessage(
   const report = reportedSchema.parse(JSON.parse(z.string().parse(result)));
 
   return { ok: true, report };
+}
+
+const batchReportSchema = z.object({
+  id: z.string(),
+  guestId: z.string(),
+  nickname: z.string(),
+  text: z.string(),
+  sentAt: z.iso.datetime(),
+  ipHash: z.string(),
+  count: z.number().int().positive(),
+  hidden: z.boolean(),
+  added: z.boolean(),
+  report: messageReportSchema,
+});
+const reportBatchSchema = z.object({
+  signature: z.string(),
+  reports: z.array(batchReportSchema).max(REPORT_MESSAGE_LIMIT),
+});
+const reportBatchKey = (slug: string, actor: string, key: string) =>
+  `chatter:report-batch:${slug}:${actor}:${key}`;
+
+const REPORT_BATCH_SCRIPT = `
+local receipt = redis.call('GET', KEYS[2])
+if receipt then
+  local saved = cjson.decode(receipt)
+  if saved.signature ~= ARGV[7] then return 'reused' end
+  return receipt
+end
+local ids = cjson.decode(ARGV[1])
+local selected = {}
+for _, id in ipairs(ids) do selected[id] = true end
+local found = {}
+local sender = nil
+for index, raw in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
+  local ok, message = pcall(cjson.decode, raw)
+  if ok and type(message) == 'table' and selected[message.id] then
+    if message.hidden or message.banned or message.removed or message.event then return nil end
+    if message.guestId == ARGV[2] then return 'own' end
+    if type(message.reports) == 'table' and message.reports[ARGV[2]] then return 'reported' end
+    if sender and sender ~= message.guestId then return 'mixed' end
+    sender = message.guestId
+    found[message.id] = { index = index - 1, message = message }
+  end
+end
+for _, id in ipairs(ids) do if not found[id] then return nil end end
+local details = cjson.decode(ARGV[6])
+local reports = {}
+for _, id in ipairs(ids) do
+  local entry = found[id]
+  local message = entry.message
+  local reporters = message.reporters
+  if type(reporters) ~= 'table' then reporters = {} end
+  local known = false
+  for _, hash in ipairs(reporters) do if hash == ARGV[3] then known = true end end
+  if not known then table.insert(reporters, ARGV[3]) end
+  local hidden = #reporters >= tonumber(ARGV[4]) or ARGV[5] == '1'
+  table.insert(reports, {
+    id = message.id, guestId = message.guestId, nickname = message.nickname,
+    text = message.text, sentAt = message.sentAt, ipHash = message.ipHash or '',
+    count = #reporters, hidden = hidden, added = not known, report = details
+  })
+  if hidden then
+    redis.call('LSET', KEYS[1], entry.index, cjson.encode({
+      id = message.id, roomSlug = message.roomSlug, sentAt = message.sentAt, hidden = true
+    }))
+  else
+    message.reporters = reporters
+    if type(message.reports) ~= 'table' then message.reports = {} end
+    if not message.reports[ARGV[2]] then message.reports[ARGV[2]] = details end
+    redis.call('LSET', KEYS[1], entry.index, cjson.encode(message))
+  end
+end
+local result = cjson.encode({ signature = ARGV[7], reports = reports })
+redis.call('SET', KEYS[2], result, 'EX', ARGV[8])
+return result
+`;
+
+export async function reportMessages(
+  slug: string,
+  ids: string[],
+  reporter: { guestId: string; ipHash: string },
+  key: string,
+  options: { hideAt: number; hideNow: boolean; report: MessageReport },
+) {
+  const signature = JSON.stringify({
+    ids,
+    reason: options.report.reason,
+    note: options.report.note,
+  });
+  const result = await redis.eval(
+    REPORT_BATCH_SCRIPT,
+    2,
+    historyKey(slug),
+    reportBatchKey(slug, reporter.guestId, key),
+    JSON.stringify(ids),
+    reporter.guestId,
+    reporter.ipHash,
+    String(options.hideAt),
+    options.hideNow ? "1" : "0",
+    JSON.stringify(options.report),
+    signature,
+    String(30 * 24 * 60 * 60),
+  );
+  if (result === null || result === undefined)
+    return { ok: false as const, reason: "not_found" as const };
+  if (
+    result === "own" ||
+    result === "mixed" ||
+    result === "reused" ||
+    result === "reported"
+  )
+    return { ok: false as const, reason: result };
+  return {
+    ok: true as const,
+    reports: reportBatchSchema.parse(JSON.parse(z.string().parse(result)))
+      .reports,
+  };
+}
+
+export async function getReportBatch(slug: string, actor: string, key: string) {
+  const raw = await redis.get(reportBatchKey(slug, actor, key));
+  return raw ? reportBatchSchema.parse(JSON.parse(raw)).reports : [];
+}
+
+const WITHDRAW_MESSAGE_REPORTS_SCRIPT = `
+local ids = {}
+for index, raw in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
+  local ok, message = pcall(cjson.decode, raw)
+  if ok and type(message) == 'table' and message.guestId == ARGV[2] and
+    type(message.reports) == 'table' and message.reports[ARGV[1]] then
+    message.reports[ARGV[1]] = nil
+    redis.call('LSET', KEYS[1], index - 1, cjson.encode(message))
+    table.insert(ids, message.id)
+  end
+end
+return cjson.encode(ids)
+`;
+
+export async function withdrawMessageReports(
+  slug: string,
+  actor: string,
+  target: string,
+) {
+  await redis.eval(
+    WITHDRAW_MESSAGE_REPORTS_SCRIPT,
+    1,
+    historyKey(slug),
+    actor,
+    target,
+  );
 }

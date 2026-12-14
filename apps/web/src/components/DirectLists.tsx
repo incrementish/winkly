@@ -64,11 +64,15 @@ export function PersonStatusTags({
   blocked = false,
   reported = false,
   compact = false,
+  onViewReport,
+  reportTitle,
 }: {
   favorite?: boolean;
   blocked?: boolean;
   reported?: boolean;
   compact?: boolean;
+  onViewReport?: () => void;
+  reportTitle?: string;
 }) {
   const { t } = useTranslation();
   const tag = (label: string, icon: ReactNode) => (
@@ -96,10 +100,28 @@ export function PersonStatusTags({
         )}
       {blocked && <BlockedTag compact={compact} />}
       {reported &&
-        tag(
-          t("peopleFilter.reported"),
-          <Flag aria-hidden="true" className="size-3.5" />,
-        )}
+        (onViewReport ? (
+          <button
+            type="button"
+            title={reportTitle ?? t("peopleFilter.reported")}
+            tabIndex={-1}
+            onClick={(event) => {
+              event.stopPropagation();
+              onViewReport();
+            }}
+            className={`inline-flex shrink-0 items-center gap-1 rounded text-xs font-semibold text-amber-300 outline-none focus-visible:outline-2 focus-visible:outline-indigo-400 ${compact ? "" : "bg-amber-500/15 px-1.5 py-0.5 hover:bg-amber-500/25"}`}
+          >
+            <Flag aria-hidden="true" className="size-3" />
+            <span className={compact ? "sr-only" : undefined}>
+              {t("report.tag")}
+            </span>
+          </button>
+        ) : (
+          tag(
+            t("peopleFilter.reported"),
+            <Flag aria-hidden="true" className="size-3.5" />,
+          )
+        ))}
     </>
   );
 }

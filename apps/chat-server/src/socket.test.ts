@@ -33,6 +33,7 @@ const {
   redactMessagesFrom,
   toggleReaction,
   reportMessage,
+  reportMessages,
   recordReport,
   getModeratorNames,
   getModerators,
@@ -62,6 +63,7 @@ const {
   redactMessagesFrom: vi.fn(),
   toggleReaction: vi.fn(),
   reportMessage: vi.fn(),
+  reportMessages: vi.fn(),
   recordReport: vi.fn(),
   getModeratorNames: vi.fn(),
   getModerators: vi.fn(),
@@ -149,6 +151,7 @@ vi.mock("./history.js", () => ({
   redactMessagesFrom,
   toggleReaction,
   reportMessage,
+  reportMessages,
 }));
 vi.mock("./reports.js", () => ({ recordReport }));
 // In-memory adapter standing in for Redis. fetchSockets is delayed because the real adapter does a
@@ -333,6 +336,10 @@ beforeEach(() => {
   redactMessagesFrom.mockReset().mockResolvedValue([]);
   toggleReaction.mockReset().mockResolvedValue({ ok: true, reactions: [] });
   reportMessage.mockReset().mockResolvedValue(reported());
+  reportMessages.mockReset().mockResolvedValue({
+    ok: true,
+    reports: [{ ...reported().report, id: "m1" }],
+  });
   recordReport.mockReset();
   getModeratorNames.mockReset().mockResolvedValue([]);
   // The accounts the tokens in these tests belong to (see tokenFor).
@@ -1569,6 +1576,58 @@ describe("reactions", () => {
 describe("reports", () => {
   const SECRET = "a-secret-that-is-long-enough-for-tests";
 
+  it("accepts twenty messages in one report and rejects oversized, duplicate, and keyless batches", async () => {
+    const alice = await connectGuest("Alice");
+    await emit(alice, "room:join", { slug: "general" });
+    const messageIds = Array.from({ length: 20 }, (_, index) => `m${index}`);
+    const key = crypto.randomUUID();
+    for (const payload of [
+      { messageIds: [...messageIds, "extra"], key },
+      { messageIds: ["m1", "m1"], key },
+      { messageIds: ["m1"] },
+      { messageIds: [], key },
+    ])
+      expect(await emit(alice, "message:report", payload)).toEqual({
+        ok: false,
+        error: "invalid_report",
+      });
+    expect(reportMessages).not.toHaveBeenCalled();
+    expect(
+      await emit(alice, "message:report", { messageIds, key, reason: "spam" }),
+    ).toEqual({ ok: true });
+    expect(reportMessages).toHaveBeenCalledWith(
+      "general",
+      messageIds,
+      {
+        guestId: expect.any(String),
+        ipHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+      },
+      key,
+      {
+        hideAt: 3,
+        hideNow: false,
+        report: { reason: "spam", note: null, reportedAt: expect.any(String) },
+      },
+    );
+    expect(recordReport).toHaveBeenCalledOnce();
+  });
+
+  it("surfaces atomic batch validation and storage failures without recording a partial moderation report", async () => {
+    const alice = await connectGuest("Alice");
+    await emit(alice, "room:join", { slug: "general" });
+    const payload = { messageIds: ["m1", "m2"], key: crypto.randomUUID() };
+    reportMessages.mockResolvedValueOnce({ ok: false, reason: "mixed" });
+    expect(await emit(alice, "message:report", payload)).toEqual({
+      ok: false,
+      error: "invalid_report",
+    });
+    reportMessages.mockRejectedValueOnce(new Error("storage unavailable"));
+    expect(await emit(alice, "message:report", payload)).toEqual({
+      ok: false,
+      error: "unavailable",
+    });
+    expect(recordReport).not.toHaveBeenCalled();
+  });
   it("rejects reporting outside a room", async () => {
     const alice = await connectGuest("Alice");
 
@@ -1598,7 +1657,15 @@ describe("reports", () => {
         guestId: expect.any(String),
         ipHash: expect.stringMatching(/^[0-9a-f]{64}$/),
       },
-      { hideAt: 3, hideNow: false },
+      {
+        hideAt: 3,
+        hideNow: false,
+        report: {
+          reason: "harassment",
+          note: "Additional context from the reporter.",
+          reportedAt: expect.any(String),
+        },
+      },
     );
     expect(recordReport).toHaveBeenCalledWith({
       messageId: "m1",
@@ -1760,7 +1827,15 @@ describe("reports", () => {
       "general",
       "m1",
       expect.anything(),
-      { hideAt: 3, hideNow: true },
+      {
+        hideAt: 3,
+        hideNow: true,
+        report: {
+          reason: "other",
+          note: null,
+          reportedAt: expect.any(String),
+        },
+      },
     );
   });
 
@@ -1941,7 +2016,7 @@ describe("history", () => {
       roomSlug: "general",
       history: stored,
     });
-    expect(getHistory).toHaveBeenCalledWith("general");
+    expect(getHistory).toHaveBeenCalledWith("general", expect.any(String));
   });
 
   // A message sent while the history is being read is then either in the history or delivered live (or both),
@@ -6214,6 +6289,41 @@ describe("admin tools", () => {
     });
     expect(await publicMessage).toMatchObject({ role: "moderator" });
     expect((await publicMessage).moderatorStyle).toBeUndefined();
+  });
+
+  it("uses the chosen moderator mode for reports in test rooms and preserves public-room moderation", async () => {
+    const { socket } = await signIn(7, "Ada Admin");
+    await emit(socket, "room:join", { slug: "admin-lab" });
+    reportMessage.mockImplementation(
+      async (_slug, _id, _reporter, options: { hideNow: boolean }) =>
+        reported({ hidden: options.hideNow }),
+    );
+    const hidden = vi.fn();
+    socket.on("message:hidden", hidden);
+    for (const [index, enabled] of [false, true, false].entries()) {
+      if (index > 0) await emit(socket, "admin:moderator:act", { enabled });
+      expect(
+        await emit(socket, "message:report", { messageId: `test-${index}` }),
+      ).toEqual({ ok: true, hidden: enabled });
+      expect(reportMessage).toHaveBeenLastCalledWith(
+        "admin-lab",
+        `test-${index}`,
+        expect.anything(),
+        expect.objectContaining({ hideAt: 3, hideNow: enabled }),
+      );
+    }
+    expect(hidden).toHaveBeenCalledTimes(1);
+    await emit(socket, "room:join", { slug: "general" });
+    expect(
+      await emit(socket, "message:report", { messageId: "public" }),
+    ).toEqual({ ok: true, hidden: true });
+    expect(reportMessage).toHaveBeenLastCalledWith(
+      "general",
+      "public",
+      expect.anything(),
+      expect.objectContaining({ hideNow: true }),
+    );
+    expect(hidden).toHaveBeenCalledTimes(2);
   });
 
   it("resets the test room and its history, but only for admins", async () => {

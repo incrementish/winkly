@@ -15,6 +15,11 @@ import { memberIdOfTag } from "./members.js";
 import { isReactionEmoji } from "./reactions.js";
 import { verifyToken } from "./tokens.js";
 import { redis } from "./redis.js";
+import { getReportBatch, withdrawMessageReports } from "./history.js";
+import type {
+  ReportEvidence,
+  ReportMessageReference,
+} from "../../../shared/reportDetails.mjs";
 import { verifyResume } from "./resume.js";
 import {
   deletePersonReports,
@@ -111,7 +116,17 @@ function publicReply(reply: MemberReply): MemberReply {
     case "unread":
       return reply;
     case "person-reports":
-      throw new Error("Unexpected person reports from member service");
+      return {
+        ...reply,
+        reports: reply.reports.map((report) => {
+          const target = Number(report.target);
+          if (!Number.isSafeInteger(target) || target <= 0)
+            throw new Error("Invalid reported member identity");
+          return { ...report, target: memberGuestId(target) };
+        }),
+      };
+    case "message-reports":
+      return reply;
   }
 }
 
@@ -294,6 +309,86 @@ export function createMemberFeaturesRouter(
         const inGuestStore = (value: string) =>
           GUEST_ID.test(value) ||
           (typeof guest === "string" && value.startsWith("m-"));
+        const reporter =
+          typeof guest === "string"
+            ? guest
+            : typeof actor === "number"
+              ? memberGuestId(actor)
+              : undefined;
+        if (!reporter) throw new Error("Missing authenticated identity");
+        const contactAction = async (
+          action: MemberCommand,
+          knownTarget?: number,
+        ): Promise<MemberReply> => {
+          if (!("target" in action) || typeof action.target !== "string")
+            throw new Error("Missing contact target");
+          if (typeof guest === "string" || inGuestStore(action.target))
+            return guestContactAction(reporter, action, directory);
+          const target = knownTarget ?? (await memberIdOfTag(action.target));
+          if (typeof actor !== "number" || !target)
+            throw new MemberFeatureError("member_not_found", 404);
+          return publicReply(
+            await requestMemberAction({ ...action, target }, actor),
+          );
+        };
+        const evidence = async (
+          target: string,
+          messages: ReportMessageReference[],
+          key: string,
+          targetMember?: number | null,
+        ): Promise<ReportEvidence[]> => {
+          const roomMessages = messages.filter(
+            (message) => message.kind === "room",
+          );
+          const privateMessages = messages.filter(
+            (message) => message.kind === "private",
+          );
+          const privateReply = privateMessages.length
+            ? await contactAction(
+                {
+                  action: "message-reports",
+                  target,
+                  keys: privateMessages.map((message) => message.key),
+                },
+                targetMember ?? undefined,
+              )
+            : undefined;
+          if (privateReply && privateReply.kind !== "message-reports")
+            throw new Error("Unexpected report evidence reply");
+          const batches = new Map<
+            string,
+            Awaited<ReturnType<typeof getReportBatch>>
+          >();
+          for (const message of roomMessages)
+            if (!batches.has(message.roomSlug))
+              batches.set(
+                message.roomSlug,
+                await getReportBatch(message.roomSlug, reporter, key),
+              );
+          return messages.map((message) => {
+            if (message.kind === "room") {
+              const saved = batches
+                .get(message.roomSlug)
+                ?.find(
+                  (entry) =>
+                    entry.id === message.key && entry.guestId === target,
+                );
+              return {
+                ...message,
+                text: saved?.text ?? null,
+                sentAt: saved?.sentAt ?? null,
+              };
+            }
+            const saved = privateReply?.reports.find(
+              (entry) => entry.key === message.key,
+            );
+            return {
+              ...message,
+              text: saved?.text ?? null,
+              sentAt: saved?.sentAt ?? null,
+            };
+          });
+        };
         if (command.action === "person-reports") {
           const reporter =
             typeof guest === "string"
@@ -304,13 +399,53 @@ export function createMemberFeaturesRouter(
           if (!reporter) throw new Error("Missing authenticated identity");
           const now = new Date();
           const result = await fetchPersonReports(reporter, command.page);
+          const reports = await Promise.all(
+            result.reports.map(
+              async ({ key, targetMember, messages, ...record }) => ({
+                ...record,
+                ...(messages?.length
+                  ? {
+                      messages: await evidence(
+                        record.target,
+                        messages,
+                        key.slice(`${reporter}:`.length),
+                        targetMember,
+                      ),
+                    }
+                  : {}),
+              }),
+            ),
+          );
+          const guestReports = await guestContactAction(
+            reporter,
+            command,
+            directory,
+          );
+          if (guestReports.kind !== "person-reports")
+            throw new Error("Unexpected person reports");
+          const memberReports =
+            typeof actor === "number"
+              ? publicReply(await requestMemberAction(command, actor))
+              : undefined;
+          if (memberReports && memberReports.kind !== "person-reports")
+            throw new Error("Unexpected member reports");
           return void res.json({
             kind: "person-reports",
-            ...result,
+            reports: [
+              ...reports,
+              ...guestReports.reports,
+              ...(memberReports?.reports ?? []),
+            ],
+            nextPage:
+              result.nextPage ||
+              guestReports.nextPage ||
+              memberReports?.nextPage ||
+              false,
             now: now.getTime(),
           });
         }
         if (command.action === "report-person") {
+          const reportCommand = command;
           if (typeof command.target !== "string" || command.target === "self")
             return void res
               .status(400)
@@ -331,6 +466,104 @@ export function createMemberFeaturesRouter(
           const person = await directory.party(command.target);
           if (!person)
             return void res.status(404).json({ error: "member_not_found" });
+          const messages = command.messages ?? [];
+          const referenceKeys = messages.map((message) =>
+            message.kind === "room"
+              ? `${message.roomSlug}:${message.key}`
+              : `private:${message.key}`,
+          );
+          if (
+            new Set(referenceKeys).size !== referenceKeys.length ||
+            (messages.some((message) => message.kind === "room") &&
+              messages.some((message) => message.kind === "private")) ||
+            new Set(
+              messages
+                .filter((message) => message.kind === "room")
+                .map((message) => message.roomSlug),
+            ).size > 1
+          )
+            return void res
+              .status(400)
+              .json({ error: "invalid_member_request" });
+          const roomMessages = messages.filter(
+            (message) => message.kind === "room",
+          );
+          const firstRoomMessage = roomMessages[0];
+          if (firstRoomMessage) {
+            const receipt = await getReportBatch(
+              firstRoomMessage.roomSlug,
+              reporter,
+              command.key,
+            );
+            if (
+              receipt.length !== roomMessages.length ||
+              roomMessages.some(
+                (message) =>
+                  !receipt.some(
+                    (entry) =>
+                      entry.id === message.key &&
+                      entry.guestId === reportCommand.target &&
+                      entry.report.reason === reportCommand.reason &&
+                      (entry.report.note ?? null) ===
+                        (reportCommand.note ?? null),
+                  ),
+              )
+            )
+              return void res
+                .status(400)
+                .json({ error: "invalid_member_request" });
+          }
+          const privateMessages = messages.filter(
+            (message) => message.kind === "private",
+          );
+          if (privateMessages.length) {
+            const retained = await evidence(
+              command.target,
+              privateMessages,
+              command.key,
+              targetMember,
+            );
+            const pages = new Map<
+              number,
+              Extract<MemberReply, { kind: "conversation" }>
+            >();
+            for (const message of privateMessages) {
+              const page = message.page ?? 1;
+              if (!pages.has(page)) {
+                const conversation = await contactAction(
+                  { action: "conversation", target: command.target, page },
+                  targetMember,
+                );
+                if (conversation.kind !== "conversation")
+                  throw new Error("Unexpected conversation reply");
+                pages.set(page, conversation);
+              }
+              if (
+                !pages
+                  .get(page)
+                  ?.messages.some(
+                    (entry) => entry.key === message.key && !entry.own,
+                  ) &&
+                !retained.some(
+                  (entry) => entry.key === message.key && entry.text !== null,
+                )
+              )
+                return void res
+                  .status(409)
+                  .json({ error: "member_contact_unavailable" });
+            }
+            for (const message of privateMessages)
+              await contactAction(
+                {
+                  action: "report",
+                  target: command.target,
+                  key: message.key,
+                  reason: command.reason,
+                  ...(command.note ? { note: command.note } : {}),
+                },
+                targetMember,
+              );
+          }
           await savePersonReport({
             key: `${reporter}:${command.key}`,
             reporter,
@@ -339,6 +572,7 @@ export function createMemberFeaturesRouter(
             nickname: person.nickname,
             reason: command.reason,
             ...(command.note ? { note: command.note } : {}),
+            ...(messages.length ? { messages } : {}),
           });
           if (typeof guest === "string" || inGuestStore(command.target)) {
             await guestContactAction(reporter, command, directory);
@@ -375,6 +609,21 @@ export function createMemberFeaturesRouter(
               .status(400)
               .json({ error: "invalid_member_target" });
           if (command.action === "withdraw-person-report") {
+            const target = command.target;
+            const roomSlugs = new Set(command.roomSlugs ?? []);
+            let page = 1;
+            let more = true;
+            while (more) {
+              const records = await fetchPersonReports(reporter, page++);
+              for (const report of records.reports.filter(
+                (report) => report.target === target,
+              ))
+                for (const message of report.messages ?? [])
+                  if (message.kind === "room") roomSlugs.add(message.roomSlug);
+              more = records.nextPage;
+            }
+            for (const slug of roomSlugs)
+              await withdrawMessageReports(slug, reporter, command.target);
             await deletePersonReports(reporter, command.target);
             if (await hasPersonReport(reporter, command.target))
               return void res

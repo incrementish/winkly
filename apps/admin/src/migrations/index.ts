@@ -31,6 +31,7 @@ import * as migration_20261207_073013_person_reports from './20261207_073013_per
 import * as migration_20261207_210000_person_reports_retention from './20261207_210000_person_reports_retention'
 import * as migration_20261210_190000_introduction_read from './20261210_190000_introduction_read'
 import * as migration_20261213_215703_member_conversation_events from './20261213_215703_member_conversation_events'
+import * as migration_20261213_232305_unified_person_reports from './20261213_232305_unified_person_reports'
 
 export const migrations = [
   {
@@ -197,5 +198,10 @@ export const migrations = [
     up: migration_20261213_215703_member_conversation_events.up,
     down: migration_20261213_215703_member_conversation_events.down,
     name: '20261213_215703_member_conversation_events',
+  },
+  {
+    up: migration_20261213_232305_unified_person_reports.up,
+    down: migration_20261213_232305_unified_person_reports.down,
+    name: '20261213_232305_unified_person_reports',
   },
 ]

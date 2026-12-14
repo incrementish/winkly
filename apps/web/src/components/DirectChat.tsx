@@ -1,5 +1,5 @@
 import { useState, type SubmitEvent } from "react";
-import { Ban, UserCheck } from "lucide-react";
+import { Ban, Flag, UserCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { DirectEntry, DirectMessage, Partner } from "../chat/direct";
@@ -36,6 +36,7 @@ interface DirectChatProps {
   onSend: (text: string) => Promise<ActionResult>;
   onReact: (messageId: string, emoji: string) => void;
   onSetBlocked: (blocked: boolean) => Promise<ActionResult>;
+  onViewReport?: () => void;
   idleDeadline: number | null;
   typing?: TypingApi;
   typingBlockedIds?: readonly string[];
@@ -55,6 +56,7 @@ export function DirectChat({
   onSend,
   onReact,
   onSetBlocked,
+  onViewReport,
   idleDeadline,
   typing,
   typingBlockedIds,
@@ -135,6 +137,11 @@ export function DirectChat({
               role={first.fromRole}
               avatar={first.fromAvatar}
               picture={first.fromPicture}
+              blocked={!ownGuestIds.includes(first.fromGuestId) && blocked}
+              reported={
+                !ownGuestIds.includes(first.fromGuestId) &&
+                Boolean(onViewReport)
+              }
               messages={messages.map((message) => ({
                 id: message.id,
                 text: message.text,
@@ -207,12 +214,20 @@ export function DirectChat({
               key="unblock"
               type="button"
               id="unblock-direct"
-              onClick={() => void unblock()}
-              aria-label={t("dm.unblock", { name: partnerName })}
+              onClick={() => (onViewReport ? onViewReport() : void unblock())}
+              aria-label={
+                onViewReport
+                  ? t("report.view")
+                  : t("dm.unblock", { name: partnerName })
+              }
               className={`${composerButton} gap-2 px-3 text-neutral-200`}
             >
-              <UserCheck aria-hidden="true" className="h-5 w-5" />
-              {t("dm.unblockAction")}
+              {onViewReport ? (
+                <Flag aria-hidden="true" className="h-5 w-5" />
+              ) : (
+                <UserCheck aria-hidden="true" className="h-5 w-5" />
+              )}
+              {t(onViewReport ? "report.view" : "dm.unblockAction")}
             </button>
           ) : undefined
         }

@@ -116,6 +116,7 @@ export function MessageEntry({
   reactions,
   reacted,
   onReport,
+  reported = false,
   info,
   actions,
   children,
@@ -127,6 +128,7 @@ export function MessageEntry({
   reacted: Reaction[];
   // Absent where messages cannot be reported.
   onReport?: () => void;
+  reported?: boolean;
   // Shown at the start of the hover bar, like when the message goes away.
   info?: ReactNode;
   actions?: ReactNode;
@@ -427,8 +429,10 @@ export function MessageEntry({
                     <button
                       type="button"
                       tabIndex={-1}
-                      title={t("person.report")}
-                      aria-label={t("person.report")}
+                      title={t(reported ? "report.reported" : "person.report")}
+                      aria-label={t(
+                        reported ? "report.reported" : "person.report",
+                      )}
                       onClick={() => {
                         onReport();
                         if (

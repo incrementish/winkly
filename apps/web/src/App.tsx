@@ -1102,6 +1102,7 @@ export function App({
           memberSimulation.targetFor(person.guestId) === null,
       );
     memberSimulation.setPeople(chat.members, remembered);
+    memberSimulation.setRoomMessages(chat.messages);
   }, [memberSimulation, inTestLab, chat.members, chat.messages]);
 
   const adminTools = chat.session?.admin ? (
@@ -1384,6 +1385,7 @@ export function App({
                   onSend={chat.sendMessage}
                   onReact={chat.react}
                   onReport={chat.reportMessage}
+                  onReportWithdrawn={chat.clearMessageReports}
                   onAnnounce={chat.sendAnnouncement}
                   announcements={chat.announcements}
                   direct={chat.direct}

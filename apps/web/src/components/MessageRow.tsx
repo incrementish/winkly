@@ -6,6 +6,7 @@ import type { Avatar } from "../chat/avatar";
 import { messageParts } from "../chat/gifs";
 import type { Reaction } from "../chat/reactions";
 import type { Member, Role } from "../chat/useChat";
+import type { MessageReport } from "../../../../shared/reportDetails.mjs";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
 import { AvatarIcon, GenderMark } from "./Avatar";
 import { PersonStatusTags } from "./DirectLists";
@@ -31,6 +32,7 @@ export interface GroupMessage {
   banned?: boolean;
   reactions?: Reaction[];
   mentions?: Member[];
+  report?: MessageReport;
 }
 
 // What somebody wrote in a row, in a room or between two people: their name once, the time of the last message, and
@@ -96,6 +98,15 @@ function MessageGroupView({
     ? { guestId, nickname, role, avatar, picture }
     : undefined;
   const identityActions = useIdentityActions();
+  const reportedMessage = onReport
+    ? messages.find((message) => message.report)
+    : undefined;
+  const viewReport =
+    reportedMessage && onReport
+      ? () => onReport(reportedMessage)
+      : reported && person && identityActions?.onViewPersonReport
+        ? () => identityActions.onViewPersonReport?.(person)
+        : undefined;
   const effects = useContext(MessageEffectsContext);
   const groupRef = useRef<HTMLLIElement>(null);
   useEffect(() => {
@@ -267,7 +278,9 @@ function MessageGroupView({
           <PersonStatusTags
             favorite={favorite}
             blocked={blocked}
-            reported={reported}
+            reported={reported || !!reportedMessage}
+            onViewReport={viewReport}
+            reportTitle={reportedMessage ? t("report.reported") : undefined}
           />
           {!direct && moderator && (
             <span className="rounded bg-green-500/20 px-1.5 py-0.5 font-semibold uppercase text-green-300">
@@ -303,6 +316,7 @@ function MessageGroupView({
               reactions={reactable ? reactions : undefined}
               reacted={message.reactions ?? []}
               onReport={onReport && !mine ? () => onReport(message) : undefined}
+              reported={!!message.report}
               actions={
                 hasPersonActions && person ? (
                   <MessagePersonActions
@@ -311,6 +325,7 @@ function MessageGroupView({
                     favorite={favorite}
                     unavailable={blocked || reported}
                     reported={reported}
+                    messageReported={!!message.report}
                     onReport={onReport ? () => onReport(message) : undefined}
                   />
                 ) : undefined

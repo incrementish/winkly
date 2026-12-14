@@ -128,6 +128,31 @@ async function perform(
       }
     }
     const contact = actor === target ? undefined : await findContact()
+    const ownMessageReports = async (keys?: string[]) => {
+      const reports = await payload.find({
+        collection: 'member-message-reports',
+        where: {
+          and: [
+            { reporter: { equals: actor } },
+            { sender: { equals: target } },
+            { expiresAt: { greater_than: expires(now) } },
+            ...(keys ? [{ key: { in: keys.map((key) => `${actor}:${key}`) } }] : []),
+          ],
+        },
+        depth: 0,
+        pagination: false,
+        limit: 0,
+        req,
+      })
+      return reports.docs.map((report) => ({
+        key: report.key.slice(`${actor}:`.length),
+        text: report.text,
+        sentAt: report.sentAt,
+        reason: report.reason,
+        note: report.note ?? null,
+        reportedAt: report.createdAt,
+      }))
+    }
     const requireContact = () => {
       if (!contact || blockOnly(contact) || !participant(contact, actor)) throw unavailable()
       return contact
@@ -176,8 +201,16 @@ async function perform(
     })
     let reply: MemberReply = ok
     switch (command.action) {
+      case 'message-reports':
+        reply = { kind: 'message-reports', reports: await ownMessageReports(command.keys), now }
+        break
       case 'profile':
-        reply = { kind: 'profile', profile: await profile(target), now }
+        reply = {
+          kind: 'profile',
+          profile: await profile(target),
+          reports: await ownMessageReports(),
+          now,
+        }
         break
       case 'unread': {
         const [requests, messages] = await Promise.all([
@@ -310,7 +343,17 @@ async function perform(
       case 'report-person':
       case 'withdraw-person-report': {
         if (actor === target) throw new APIError('invalid_member_target', 400)
-        await profile(target)
+        if (command.action === 'unblock' && (await ownMessageReports()).length)
+          throw new APIError('person_report_active', 409)
+        if (command.action !== 'withdraw-person-report') await profile(target)
+        else
+          checkBulk(
+            await payload.delete({
+              collection: 'member-message-reports',
+              where: { and: [{ reporter: { equals: actor } }, { sender: { equals: target } }] },
+              req,
+            }),
+          )
         const on = command.action === 'block' || command.action === 'report-person'
         const event =
           command.action === 'report-person'
@@ -378,6 +421,52 @@ async function perform(
             favorites.docs.map((favorite) => profile(idOf(favorite.target))),
           ),
           nextPage: favorites.hasNextPage,
+          now,
+        }
+        break
+      }
+      case 'person-reports': {
+        const reports = await payload.find({
+          collection: 'member-message-reports',
+          where: {
+            and: [{ reporter: { equals: actor } }, { expiresAt: { greater_than: expires(now) } }],
+          },
+          depth: 0,
+          limit: 25,
+          page: command.page,
+          sort: '-createdAt',
+          req,
+        })
+        reply = {
+          kind: 'person-reports',
+          reports: await Promise.all(
+            reports.docs.map(async (report) => {
+              const sender = await payload.findByID({
+                collection: 'users',
+                id: report.sender,
+                depth: 0,
+                disableErrors: true,
+                req,
+              })
+              return {
+                target: String(report.sender),
+                nickname: sender?.displayName || sender?.nickname || 'Former member',
+                reason: report.reason,
+                note: report.note ?? null,
+                reportedAt: report.createdAt,
+                legacy: true,
+                messages: [
+                  {
+                    kind: 'private',
+                    key: report.key.slice(`${actor}:`.length),
+                    text: report.text,
+                    sentAt: report.sentAt,
+                  },
+                ],
+              }
+            }),
+          ),
+          nextPage: reports.hasNextPage,
           now,
         }
         break
@@ -542,6 +631,7 @@ async function perform(
         const status = {
           events: memberEventsFor(contact?.conversationEvents, String(actor), now),
           blockedBy: Boolean(contact?.blockedBy?.some((value) => idOf(value) !== actor)),
+          reports: await ownMessageReports(),
         }
         if (!contact || blockOnly(contact) || contact.state !== 'accepted') {
           reply = {

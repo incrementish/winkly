@@ -32,6 +32,7 @@ type IdentityActionHandlers = {
   blockedIds: string[];
   blockedByIds?: string[];
   threads: DirectThread[];
+  onViewPersonReport?: (person: Partner) => void;
 };
 const IdentityActions = createContext<IdentityActionHandlers | null>(null);
 export const IdentityActionsProvider = IdentityActions.Provider;
@@ -44,6 +45,7 @@ export function MessagePersonActions({
   unavailable = false,
   reported = false,
   onReport,
+  messageReported = false,
 }: {
   person: Partner;
   present: boolean;
@@ -51,6 +53,7 @@ export function MessagePersonActions({
   unavailable?: boolean;
   reported?: boolean;
   onReport?: () => void;
+  messageReported?: boolean;
 }) {
   const { t } = useTranslation();
   const names = useIdentityNames();
@@ -176,12 +179,19 @@ export function MessagePersonActions({
             disabled={busy}
           />
         )}
-        {onReport && (
-          <ActionMenuItem onClick={() => openDialog(onReport)}>
-            <Flag aria-hidden="true" className="size-4" />
-            {t("person.report")}
-          </ActionMenuItem>
-        )}
+        {(onReport || actions.onViewPersonReport) &&
+          person.role !== "moderator" && (
+            <ActionMenuItem
+              onClick={() =>
+                openDialog(
+                  onReport ?? (() => actions.onViewPersonReport?.(person)),
+                )
+              }
+            >
+              <Flag aria-hidden="true" className="size-4" />
+              {t(messageReported || reported ? "report.view" : "person.report")}
+            </ActionMenuItem>
+          )}
       </ActionMenu>
       {dialog}
     </>

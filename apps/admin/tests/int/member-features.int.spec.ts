@@ -748,6 +748,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       sender: a,
       reporter: b,
     })
+    for (const action of ['profile', 'conversation'] as const) {
+      const own = await call(
+        b,
+        action === 'profile' ? { action, target: a } : { action, target: a, page: 1 },
+      )
+      expect(own.body.reports).toMatchObject([
+        { key, text: 'Automatically included evidence.', reason: 'harassment', note },
+      ])
+      const other = await call(
+        a,
+        action === 'profile' ? { action, target: b } : { action, target: b, page: 1 },
+      )
+      expect(other.body.reports).toEqual([])
+    }
     expect((await call(b, { action: 'blocked', page: 1 })).body.people).toMatchObject([
       { profile: { id: String(a), blocked: true }, report: { reason: 'harassment', note } },
     ])
@@ -760,6 +774,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect((await call(b, { action: 'unread' })).body.count).toBe(0)
     expect((await call(a, { action: 'introduction', target: b, text: 'Again.' })).status).toBe(409)
     vi.setSystemTime(now + 30 * MEMBER_DAY_MS)
+    expect((await call(b, { action: 'profile', target: a })).body.reports).toEqual([])
     expect((await call(b, { action: 'blocked', page: 1 })).body.people).toMatchObject([
       { profile: { id: String(a), blocked: true }, report: null },
     ])

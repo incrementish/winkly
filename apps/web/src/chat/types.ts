@@ -3,6 +3,7 @@ import type { Avatar } from "./avatar";
 import type { DirectThread, Partner } from "./direct";
 import type { Reaction } from "./reactions";
 import type { Resume } from "./socket";
+import type { MessageReport } from "../../../../shared/reportDetails.mjs";
 
 export type Role = "guest" | "member" | "moderator";
 
@@ -63,6 +64,7 @@ export interface ChatMessage {
   banned?: boolean;
   // With `banned`: it is a placeholder because the message was reported, not because the author was banned.
   hidden?: boolean;
+  report?: MessageReport;
 }
 
 export type ChatStatus = "idle" | "connecting" | "connected" | "reconnecting";

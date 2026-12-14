@@ -268,7 +268,7 @@ export interface Report {
   createdAt: string;
 }
 /**
- * Reports about people without message evidence. Retained until withdrawn.
+ * Reports about people, optionally referencing selected message evidence. Retained until withdrawn.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "person-reports".
@@ -282,6 +282,18 @@ export interface PersonReport {
   nickname: string;
   reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
   note?: string | null;
+  /**
+   * Message references only; evidence uses its existing retention window.
+   */
+  messages?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   status: 'open' | 'dismissed' | 'actioned';
   expiresAt?: string | null;
   updatedAt: string;
@@ -729,6 +741,7 @@ export interface PersonReportsSelect<T extends boolean = true> {
   nickname?: T;
   reason?: T;
   note?: T;
+  messages?: T;
   status?: T;
   expiresAt?: T;
   updatedAt?: T;
