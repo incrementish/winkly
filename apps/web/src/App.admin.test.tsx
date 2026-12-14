@@ -333,7 +333,7 @@ describe("the admin's rooms", () => {
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
     const blocked = screen.getByRole("list", { name: "People" });
-    for (const index of [8, 11, 12, 13, 14]) {
+    for (const index of [8, 11, 12, 13, 14, 18]) {
       const sidebarRow = within(
         within(blocked)
           .getByRole("button", { name: `Message Scenario ${index + 1}` })

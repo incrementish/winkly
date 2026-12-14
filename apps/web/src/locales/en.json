@@ -194,7 +194,7 @@
       "disclosure": "Profile and inbox simulation only. Its private data resets when you leave the Test lab or reload.",
       "controls": "Test controls",
       "presets": "Quick scenarios",
-      "presetsHint": "Adds new simulated members without changing existing people or chats. Individual scenarios need two or three free places; All scenarios needs twenty and includes favorites, blocked people, both, and messages from you. Room messages are saved in Test lab history and visible to other admins.",
+      "presetsHint": "Adds new simulated members without changing existing people or chats. Individual scenarios need two or three free places; All scenarios needs twenty and includes favorites, blocks and unblocks from both sides, mutual blocks, chats where only one side has unblocked, and messages from you. Room messages are saved in Test lab history and visible to other admins.",
       "preset": {
         "all": "All scenarios",
         "incoming": "Incoming requests",

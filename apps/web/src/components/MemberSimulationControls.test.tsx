@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
+import { MemberFeaturesProvider, useMemberFeatures } from "./MemberFeatures";
 import {
   MemberSimulationControls,
   useMemberPresets,
@@ -26,7 +27,7 @@ describe("test controls", () => {
   });
 
   it.each([
-    ["All scenarios", 20, 2, 2, 3, 20],
+    ["All scenarios", 20, 2, 2, 6, 20],
     ["Incoming requests", 2, 2, 0, 0, 0],
     ["Outgoing requests", 2, 0, 2, 0, 0],
     ["Accepted chats", 3, 0, 0, 3, 0],
@@ -122,7 +123,7 @@ describe("test controls", () => {
         });
         if (blocked.kind !== "blocked")
           throw new Error("Expected blocked people");
-        expect(blocked.people).toHaveLength(label === "All scenarios" ? 5 : 1);
+        expect(blocked.people).toHaveLength(label === "All scenarios" ? 6 : 1);
         expect(blocked.people.every(({ profile }) => profile.blocked)).toBe(
           true,
         );
@@ -139,7 +140,8 @@ describe("test controls", () => {
         for (const [index, guestId] of add.mock.calls[0][0].entries()) {
           const seededTarget = simulation.targetFor(guestId)!;
           const favorite = index >= 9 && index <= 12;
-          const blocked = index === 8 || (index >= 11 && index <= 14);
+          const blocked =
+            index === 8 || (index >= 11 && index <= 14) || index === 18;
           expect(
             await simulation.request({
               action: "profile",
@@ -157,6 +159,91 @@ describe("test controls", () => {
         expect(
           favorites.people.filter((profile) => profile.blocked),
         ).toHaveLength(2);
+        for (const [index, ownBlocked, blockedBy, events] of [
+          [
+            15,
+            false,
+            false,
+            [
+              { event: "blocked", own: true },
+              { event: "unblocked", own: true },
+            ],
+          ],
+          [
+            16,
+            false,
+            false,
+            [
+              { event: "blocked", own: false },
+              { event: "unblocked", own: false },
+            ],
+          ],
+          [
+            17,
+            false,
+            false,
+            [
+              { event: "blocked", own: true },
+              { event: "blocked", own: false },
+              { event: "unblocked", own: true },
+              { event: "unblocked", own: false },
+            ],
+          ],
+          [
+            18,
+            true,
+            false,
+            [
+              { event: "blocked", own: true },
+              { event: "blocked", own: false },
+              { event: "unblocked", own: false },
+            ],
+          ],
+          [
+            19,
+            false,
+            true,
+            [
+              { event: "blocked", own: true },
+              { event: "blocked", own: false },
+              { event: "unblocked", own: true },
+            ],
+          ],
+        ] as const) {
+          const target = simulation.targetFor(add.mock.calls[0][0][index])!;
+          expect(
+            await simulation.request({
+              action: "conversation",
+              target,
+              page: 1,
+            }),
+          ).toMatchObject({
+            kind: "conversation",
+            profile: {
+              blocked: ownBlocked,
+              contact: ownBlocked || blockedBy ? "unavailable" : "accepted",
+            },
+            blockedBy,
+            messages: [{ own: true }, { own: true }, { own: false }],
+            events,
+          });
+        }
+        const mutualTarget = simulation.targetFor(add.mock.calls[0][0][14])!;
+        expect(
+          await simulation.request({
+            action: "conversation",
+            target: mutualTarget,
+            page: 1,
+          }),
+        ).toMatchObject({
+          profile: { blocked: true, contact: "unavailable" },
+          blockedBy: true,
+          messages: [{ own: true }, { own: true }, { own: false }],
+          events: [
+            { event: "blocked", own: false },
+            { event: "blocked", own: true },
+          ],
+        });
       }
       expect(
         await simulation.request({ action: "profile", target }),
@@ -165,6 +252,70 @@ describe("test controls", () => {
       });
     },
   );
+
+  it("shows seeded unblocking histories with the correct composer and unlock controls", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    const people = Array.from({ length: 20 }, (_, index) => ({
+      guestId: `fake-${index}`,
+      nickname: `Scenario ${index + 1}`,
+      role: "member" as const,
+    }));
+    simulation.setPeople(people);
+    simulation.applyPreset(
+      "all",
+      people.map((person) => person.guestId),
+      "Original request",
+      "A chat reply",
+    );
+    const reopened = simulation.targetFor(people[17].guestId)!;
+    const stillBlocked = simulation.targetFor(people[19].guestId)!;
+    function Chats() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation(reopened)}>
+            Open reopened chat
+          </button>
+          <button onClick={() => features?.openConversation(stillBlocked)}>
+            Open blocked chat
+          </button>
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <Chats />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole("button", { name: "Open reopened chat" }),
+    );
+    const reopenedLog = await screen.findByRole("log", {
+      name: "Private chat with Scenario 18",
+    });
+    expect(within(reopenedLog).getAllByText("A chat reply")).toHaveLength(2);
+    expect(reopenedLog).toHaveTextContent("You have blocked Scenario 18.");
+    expect(reopenedLog).toHaveTextContent(
+      "You have been blocked by Scenario 18.",
+    );
+    expect(reopenedLog).toHaveTextContent("You have unblocked Scenario 18.");
+    expect(reopenedLog).toHaveTextContent("Scenario 18 has unblocked you.");
+    expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await user.click(screen.getByRole("button", { name: "Open blocked chat" }));
+    const blockedLog = await screen.findByRole("log", {
+      name: "Private chat with Scenario 20",
+    });
+    expect(within(blockedLog).getAllByText("A chat reply")).toHaveLength(2);
+    expect(blockedLog).toHaveTextContent("You have unblocked Scenario 20.");
+    expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Unblock" })).toBeNull();
+  });
 
   it("finishes a preset after closing the tools", async () => {
     const simulation = createMemberSimulation(

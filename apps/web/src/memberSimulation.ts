@@ -846,6 +846,53 @@ export function createMemberSimulation(self: Member, bio: string) {
       const accepted = preset === "all" || preset === "accepted" ? 3 : 0;
       const blocked = preset === "all" || preset === "blocked";
       const now = new Date().toISOString();
+      const seedAccepted = (peer: Peer, unread = false) => {
+        peer.contact = {
+          state: "accepted",
+          incoming: false,
+          introduction: message(
+            introductionText,
+            true,
+            true,
+            `intro-${crypto.randomUUID()}`,
+          ),
+        };
+        peer.messages = [
+          { ...message(replyText, true, true), read: true },
+          { ...message(replyText, false, true), read: !unread },
+          ...(unread
+            ? [{ ...message(replyText, false, true), read: false }]
+            : []),
+        ];
+        peer.activityAt = now;
+      };
+      // The final five people cover unblocking and partially unlocked mutual blocks.
+      const blockHistories: ["self" | "other", boolean][][] = [
+        [
+          ["self", true],
+          ["self", false],
+        ],
+        [
+          ["other", true],
+          ["other", false],
+        ],
+        [
+          ["self", true],
+          ["other", true],
+          ["self", false],
+          ["other", false],
+        ],
+        [
+          ["self", true],
+          ["other", true],
+          ["other", false],
+        ],
+        [
+          ["self", true],
+          ["other", true],
+          ["self", false],
+        ],
+      ];
       people.forEach((peer, index) => {
         if (index < incoming + outgoing) {
           peer.contact = {
@@ -860,35 +907,27 @@ export function createMemberSimulation(self: Member, bio: string) {
           };
           peer.activityAt = now;
         } else if (index < incoming + outgoing + accepted) {
-          peer.contact = {
-            state: "accepted",
-            incoming: false,
-            introduction: message(
-              introductionText,
-              true,
-              true,
-              `intro-${crypto.randomUUID()}`,
-            ),
-          };
-          peer.messages = [
-            { ...message(replyText, true, true), read: true },
-            {
-              ...message(replyText, false, true),
-              read: index !== incoming + outgoing,
-            },
-            ...(index === incoming + outgoing
-              ? [{ ...message(replyText, false, true), read: false }]
-              : []),
-          ];
-          peer.activityAt = now;
+          seedAccepted(peer, index === incoming + outgoing);
         } else if (blocked && index === incoming + outgoing + accepted) {
+          seedAccepted(peer);
           block(peer, false, true);
         } else if (blocked && index === incoming + outgoing + accepted + 1) {
+          seedAccepted(peer);
           block(peer, true, true);
         }
         if (preset === "all") {
           if (index >= 9 && index <= 12) peer.favorite = true;
-          if (index >= 11 && index <= 14) block(peer, true, true);
+          if (index >= 11 && index <= 14) {
+            seedAccepted(peer);
+            if (index === 14) block(peer, false, true);
+            block(peer, true, true);
+          }
+          const history = blockHistories[index - 15];
+          if (history) {
+            seedAccepted(peer);
+            for (const [actor, on] of history)
+              block(peer, actor === "self", on);
+          }
         }
       });
       changed();

@@ -194,7 +194,7 @@
       "disclosure": "Kun simulering af profil og indbakke. Private data nulstilles, når du forlader testlaboratoriet eller genindlæser siden.",
       "controls": "Testkontroller",
       "presets": "Hurtige scenarier",
-      "presetsHint": "Tilføjer nye fiktive medlemmer uden at ændre eksisterende personer eller chats. Enkelte scenarier kræver to eller tre ledige pladser; Alle scenarier kræver tyve og indeholder favoritter, blokerede personer, begge dele og beskeder fra dig. Rumbeskeder gemmes i testlaboratoriets historik og er synlige for andre administratorer.",
+      "presetsHint": "Tilføjer nye fiktive medlemmer uden at ændre eksisterende personer eller chats. Enkelte scenarier kræver to eller tre ledige pladser; Alle scenarier kræver tyve og indeholder favoritter, blokeringer og ophævelser fra begge sider, gensidige blokeringer, chats hvor kun den ene har ophævet blokeringen, og beskeder fra dig. Rumbeskeder gemmes i testlaboratoriets historik og er synlige for andre administratorer.",
       "preset": {
         "all": "Alle scenarier",
         "incoming": "Indgående anmodninger",

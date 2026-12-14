@@ -917,8 +917,11 @@ describe("member overlays", () => {
     };
     fireEvent.pointerEnter(receivedRow.querySelector("[data-message]")!);
     await waitFor(() => expect(hoverPill.style.maxWidth).toBe("284px"));
-    expect(receivedRow).toHaveTextContent("Expires:");
-    expect(receivedRow.querySelector("time")).toBeTruthy();
+    expect(receivedRow).not.toHaveTextContent("Expires:");
+    expect(receivedRow.querySelector("time")).toHaveAttribute(
+      "title",
+      expect.stringContaining("Expires:"),
+    );
     expect(
       within(receivedRow).getByRole("button", { name: "Actions for Ada" }),
     ).toBeInTheDocument();
@@ -975,11 +978,12 @@ describe("member overlays", () => {
     const sent = await screen.findByText("Hello back");
     expect(sent.closest("li")).toHaveAttribute("data-side", "right");
     const sentRow = sent.closest("li")!;
-    expect(sentRow).toHaveTextContent("Expires:");
-    expect(sentRow.querySelector("time")).toBeTruthy();
-    expect(
-      sentRow.querySelector("[data-bar] > div > div")?.children,
-    ).toHaveLength(1);
+    expect(sentRow).not.toHaveTextContent("Expires:");
+    expect(sentRow.querySelector("time")).toHaveAttribute(
+      "title",
+      expect.stringContaining("Expires:"),
+    );
+    expect(sentRow.querySelector("[data-bar]")).toBeNull();
     // Nobody reacts to or reports their own message.
     expect(
       within(sentRow).queryByRole("button", { name: "Report message" }),
@@ -1754,6 +1758,72 @@ describe("member overlays", () => {
     expect(
       api.mock.calls.some(([, command]) => command.action === "introduction"),
     ).toBe(false);
+  });
+
+  it("shows message expiry only on the timestamp, not in the message hover bar", async () => {
+    const sentAt = new Date().toISOString();
+    const expiresAt = new Date(Date.now() + 60000).toISOString();
+    const defaultReply = api.getMockImplementation()!;
+    api.mockImplementation(async (token: string, command: MemberCommand) => {
+      if (command.action === "profile")
+        return {
+          kind: "profile",
+          profile: { ...profile, contact: "accepted" },
+          now: Date.now(),
+        };
+      if (command.action === "conversation")
+        return {
+          kind: "conversation",
+          profile: { ...profile, contact: "accepted" },
+          messages: [
+            {
+              key: "own-expiry",
+              own: true,
+              text: "My expiring message.",
+              sentAt,
+              expiresAt,
+            },
+            {
+              key: "received-expiry",
+              own: false,
+              text: "Their expiring message.",
+              sentAt,
+              expiresAt,
+            },
+            {
+              key: "no-expiry",
+              own: false,
+              text: "A message without expiry.",
+              sentAt,
+              expiresAt: null,
+            },
+          ],
+          nextPage: false,
+          now: Date.now(),
+        };
+      return defaultReply(token, command);
+    });
+    setup();
+    const user = userEvent.setup();
+    await user.click(screen.getByText("Open member"));
+    await user.click(await screen.findByRole("button", { name: "Message" }));
+    const expiry = i18n.t("members.expires", {
+      time: new Date(expiresAt).toLocaleString([], {
+        dateStyle: "short",
+        timeStyle: "short",
+      }),
+    });
+    for (const content of ["My expiring message.", "Their expiring message."]) {
+      const message = await screen.findByText(content);
+      const row = message.closest("li")!;
+      expect(within(row).getByTitle(expiry)).toBe(row.querySelector("time"));
+      await user.hover(message);
+      expect(within(row).queryByText(expiry)).toBeNull();
+    }
+    const unexpiredRow = screen
+      .getByText("A message without expiry.")
+      .closest("li")!;
+    expect(unexpiredRow.querySelector("time")).not.toHaveAttribute("title");
   });
 
   it("uses a 2000-character composer and hides messages at their deadline without waiting for a poll", async () => {

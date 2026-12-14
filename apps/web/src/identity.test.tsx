@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createIdentityDirectory, publicIdentityTag } from "./identity";
+import { PersonListRow } from "./components/DirectLists";
 import {
   IdentityName,
   IdentityProfile,
@@ -104,6 +105,33 @@ describe("public chat identities", () => {
     expect(within(profile).getByLabelText("Age")).toHaveTextContent("32");
     expect(profile).not.toHaveTextContent(names.tag(person.guestId));
   });
+
+  it.each([false, true])(
+    "keeps sidebar names free of title tooltips while retaining their action (message button: %s)",
+    async (messageButton) => {
+      const user = userEvent.setup();
+      const open = vi.fn();
+      render(
+        <IdentityProvider value={createIdentityDirectory([first])}>
+          <PersonListRow
+            person={first}
+            onMessage={messageButton ? open : undefined}
+          />
+        </IdentityProvider>,
+      );
+      const button = screen.getByRole("button", {
+        name: messageButton ? "Message Simon" : "Profile: Simon",
+      });
+      expect(button).not.toHaveAttribute("title");
+      expect(within(button).getByText("Simon").closest("[title]")).toBeNull();
+      await user.click(button);
+      if (messageButton) expect(open).toHaveBeenCalledOnce();
+      else
+        expect(
+          await screen.findByRole("dialog", { name: "Profile: Simon" }),
+        ).toBeVisible();
+    },
+  );
 
   it.each([true, false])(
     "uses the same live status for message and sidebar profiles (online: %s)",

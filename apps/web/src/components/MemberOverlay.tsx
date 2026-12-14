@@ -545,21 +545,24 @@ export function MemberOverlayContent({
                 }
               />
             )}
-            <Timestamp sentAt={message.sentAt} className="text-neutral-500" />
+            <Timestamp
+              sentAt={message.sentAt}
+              className="text-neutral-500"
+              title={
+                message.expiresAt
+                  ? t("members.expires", {
+                      time: new Date(message.expiresAt).toLocaleString([], {
+                        dateStyle: "short",
+                        timeStyle: "short",
+                      }),
+                    })
+                  : undefined
+              }
+            />
           </div>
           <MessageEntry
             id={message.key}
             mine={message.own}
-            info={
-              message.expiresAt
-                ? t("members.expires", {
-                    time: new Date(message.expiresAt).toLocaleString([], {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    }),
-                  })
-                : undefined
-            }
             reactions={
               reactable
                 ? {

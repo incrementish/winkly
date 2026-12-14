@@ -198,12 +198,18 @@ export function MessagePersonActions({
   );
 }
 
-export function IdentityName({ person }: { person: PublicPerson }) {
+export function IdentityName({
+  person,
+  titled = true,
+}: {
+  person: PublicPerson;
+  titled?: boolean;
+}) {
   const names = useIdentityNames();
   const tagged = names.label(person) !== person.nickname;
   return (
     <span
-      title={names.label(person)}
+      title={titled ? names.label(person) : undefined}
       className="inline-flex min-w-0 max-w-full items-baseline gap-1"
     >
       <span className="truncate">{person.nickname}</span>
@@ -382,7 +388,7 @@ export function IdentityProfile({
       type="button"
       tabIndex={tabIndex}
       aria-label={nameButton ? undefined : label}
-      title={label}
+      title={listButton ? undefined : label}
       aria-haspopup={isMemberProfile ? undefined : "dialog"}
       onClick={(event) => {
         event.stopPropagation();

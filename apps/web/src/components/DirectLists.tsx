@@ -173,7 +173,7 @@ export function PersonListRow({
       <span
         className={`min-w-0 ${self ? "" : "flex-1"} ${nameClass(person.role) ?? ""}`}
       >
-        <IdentityName person={person} />
+        <IdentityName person={person} titled={false} />
       </span>
       {!self && <GenderMark avatar={person.avatar} picture={person.picture} />}
       {self && (
@@ -230,7 +230,6 @@ export function PersonListRow({
           type="button"
           data-testid="person-message"
           aria-label={t("person.message", { name: names.label(person) })}
-          title={t("person.message", { name: names.label(person, true) })}
           disabled={messageDisabled}
           onClick={onMessage}
           className={`${contentClass} disabled:opacity-40 ${unread > 0 ? `${unreadClass} enabled:hover:bg-amber-400/25` : "enabled:hover:bg-neutral-800"}`}

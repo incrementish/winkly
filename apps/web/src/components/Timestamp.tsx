@@ -29,9 +29,11 @@ function subscribe(listener: () => void) {
 export function Timestamp({
   sentAt,
   className,
+  title,
 }: {
   sentAt: string;
   className?: string;
+  title?: string;
 }) {
   const { t, i18n } = useTranslation();
   const bucket = useSyncExternalStore(subscribe, () =>
@@ -39,7 +41,7 @@ export function Timestamp({
   );
 
   return (
-    <time dateTime={sentAt} className={className}>
+    <time dateTime={sentAt} className={className} title={title}>
       {bucket < 0
         ? formatClock(sentAt, i18n.resolvedLanguage)
         : bucket === 0
