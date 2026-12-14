@@ -392,6 +392,74 @@ export function ChatRoom({
   const memberConversation = memberFeatures?.conversation;
   const memberConversationOpen = !!memberConversation;
   const memberConversationTarget = memberFeatures?.conversationTarget ?? null;
+  const ui = useReloadUiContext();
+  const privateAddress = useRef<{
+    room: string;
+    address: string | null;
+    target: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!ui?.ready || !connected || !present) return;
+    const target = memberConversationTarget
+      ? `member:${memberConversationTarget}`
+      : openGuestId
+        ? `direct:${openGuestId}`
+        : null;
+    const previous = privateAddress.current;
+    const address = ui.privateChat;
+    privateAddress.current = { room: roomSlug, address, target };
+    if (
+      !previous ||
+      previous.room !== roomSlug ||
+      previous.address !== address
+    ) {
+      if (address === target) return;
+      if (!address) {
+        if (!previous && target) {
+          ui.setPrivateChat(target, true);
+          return;
+        }
+        direct.close();
+        memberFeatures?.closeConversation();
+      } else if (address.startsWith("member:") && address.slice(7)) {
+        if (!memberFeatures) {
+          privateAddress.current = previous;
+          return;
+        }
+        direct.close();
+        memberFeatures.openConversation(address.slice(7));
+      } else if (address.startsWith("direct:") && address.slice(7)) {
+        const id = address.slice(7);
+        const partner =
+          direct.threads.find((thread) => thread.guestId === id) ??
+          members.find((member) => member.guestId === id);
+        if (!partner) {
+          privateAddress.current = previous;
+          return;
+        }
+        memberFeatures?.closeConversation();
+        direct.open({
+          ...partner,
+          role: partner.role ?? "guest",
+          avatar: partner.avatar ?? PLAIN_AVATAR,
+        });
+      } else {
+        ui.setPrivateChat(null, true);
+      }
+    } else if (previous.target !== target && address !== target) {
+      ui.setPrivateChat(target);
+    }
+  }, [
+    ui,
+    connected,
+    present,
+    roomSlug,
+    memberConversationTarget,
+    openGuestId,
+    memberFeatures,
+    direct,
+    members,
+  ]);
   const privateOpen = !!openGuestId || memberConversationOpen;
   latestMessageIds.current =
     direct.active && !memberConversation

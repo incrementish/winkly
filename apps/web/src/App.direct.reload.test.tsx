@@ -24,6 +24,30 @@ beforeEach(() => {
 });
 
 describe("direct messages", () => {
+  it("uses browser history to return to the room and reopen a private chat", async () => {
+    const { user, server } = await enter();
+    receive(server, dm());
+    await user.click(threads().getByRole("button", { name: "Message Bob" }));
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).get("chat")).toBe(
+        "direct:guest-bob",
+      ),
+    );
+    act(() => window.history.back());
+    await waitFor(() => expect(pane("Bob")).not.toBeInTheDocument());
+    expect(screen.getByRole("log", { name: "General" })).toBeVisible();
+    expect(new URLSearchParams(window.location.search).has("chat")).toBe(false);
+    expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);
+    act(() => window.history.forward());
+    await waitFor(() => expect(pane("Bob")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await waitFor(() =>
+      expect(new URLSearchParams(window.location.search).has("chat")).toBe(
+        false,
+      ),
+    );
+  });
+
   it("returns from a private chat without leaving, with leaving available only in the room menu", async () => {
     const { user, server } = await enter();
     receive(server, dm());
@@ -271,6 +295,11 @@ describe("direct messages", () => {
         receive(first.server, dm({ text: "before the reload" }));
         await first.user.click(
           threads().getByRole("button", { name: "Message Bob" }),
+        );
+        await waitFor(() =>
+          expect(new URLSearchParams(window.location.search).get("chat")).toBe(
+            "direct:guest-bob",
+          ),
         );
         return first;
       }

@@ -82,7 +82,11 @@ export function useReloadUi(ready = true) {
     if (next.menu === "attachments" && !next.dialog && next.picker)
       params.set("picker", next.picker);
     const search = params.size ? `?${params}` : "";
-    if (search !== location.search) {
+    const currentParams = new URLSearchParams(location.search);
+    const nextParams = new URLSearchParams(params);
+    currentParams.sort();
+    nextParams.sort();
+    if (nextParams.toString() !== currentParams.toString()) {
       navigate(
         { pathname: location.pathname, search, hash: location.hash },
         { replace: true, preventScrollReset: true },
@@ -92,6 +96,18 @@ export function useReloadUi(ready = true) {
 
   return {
     ...state,
+    privateChat: new URLSearchParams(location.search).get("chat"),
+    setPrivateChat: (target: string | null, replace = false) => {
+      const params = new URLSearchParams(location.search);
+      if (target) params.set("chat", target);
+      else params.delete("chat");
+      const search = params.size ? `?${params}` : "";
+      if (search !== location.search)
+        navigate(
+          { pathname: location.pathname, search, hash: location.hash },
+          { replace, preventScrollReset: true },
+        );
+    },
     setAdminTools: (adminTools: boolean) =>
       setState((value) => ({ ...value, adminTools })),
     setSidebarClosed: (sidebarClosed: boolean) =>

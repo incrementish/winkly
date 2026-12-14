@@ -720,6 +720,20 @@ describe("the admin's tools", () => {
       expect(
         await screen.findByRole("textbox", { name: "Your first message" }),
       ).toBeInTheDocument();
+      await waitFor(() =>
+        expect(new URLSearchParams(window.location.search).get("chat")).toMatch(
+          /^member:/,
+        ),
+      );
+      act(() => window.history.back());
+      await waitFor(() =>
+        expect(
+          screen.queryByRole("textbox", { name: "Your first message" }),
+        ).toBeNull(),
+      );
+      expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);
+      act(() => window.history.forward());
+      await screen.findByRole("textbox", { name: "Your first message" });
       expect(server.latest.emittedEvents("dm:unblock")).toHaveLength(0);
     },
   );

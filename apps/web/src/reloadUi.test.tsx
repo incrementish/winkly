@@ -1,8 +1,13 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { PopoverButton, PopoverPanel } from "@headlessui/react";
 import { StrictMode } from "react";
-import { MemoryRouter, useLocation, useNavigate } from "react-router";
-import { describe, expect, it } from "vitest";
+import {
+  BrowserRouter,
+  MemoryRouter,
+  useLocation,
+  useNavigate,
+} from "react-router";
+import { describe, expect, it, vi } from "vitest";
 
 import { ReloadUiContext, useReloadUi } from "./reloadUi";
 import { ReloadPopover } from "./components/ReloadMenu";
@@ -50,6 +55,9 @@ function Page() {
       <button onClick={() => ui.setAdminTools(!ui.adminTools)}>
         Toggle tools
       </button>
+      <button onClick={() => ui.setPrivateChat("member:m-test")}>
+        Open chat
+      </button>
       <button onClick={() => ui.setDialog("profile")}>Profile</button>
       <button onClick={() => navigate("/about")}>About</button>
       <button onClick={() => navigate(-1)}>Back</button>
@@ -67,6 +75,30 @@ function Page() {
 }
 
 describe("reload UI state", () => {
+  it.each(["tools=admin", "tools=admin&sidebar=closed&inbox=open"])(
+    "updates the address only once when opening a chat with %s",
+    async (flags) => {
+      window.history.replaceState(null, "", `/rooms/general?${flags}`);
+      render(
+        <BrowserRouter>
+          <Page />
+        </BrowserRouter>,
+      );
+      const push = vi.spyOn(window.history, "pushState");
+      const replace = vi.spyOn(window.history, "replaceState");
+      fireEvent.click(screen.getByText("Open chat"));
+      await waitFor(() =>
+        expect(screen.getByLabelText("Address")).toHaveTextContent(
+          `/rooms/general?${flags}&chat=member%3Am-test`,
+        ),
+      );
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(replace).not.toHaveBeenCalled();
+      push.mockRestore();
+      replace.mockRestore();
+    },
+  );
+
   it("keeps sidebar and inbox flags independent of menus and navigation", async () => {
     render(
       <MemoryRouter initialEntries={["/?keep=yes&sidebar=closed&inbox=open"]}>

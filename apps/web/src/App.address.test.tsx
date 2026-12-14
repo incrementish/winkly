@@ -25,6 +25,73 @@ describe("keeping your place", () => {
   const goTo = (to: string) => window.history.replaceState(null, "", to);
 
   describe("the address", () => {
+    it("reopens a consent conversation from its address after reload", async () => {
+      const target = `m-${"b".repeat(32)}`;
+      const fetchOther = globalThis.fetch;
+      vi.stubGlobal(
+        "fetch",
+        async (input: RequestInfo | URL, init?: RequestInit) => {
+          const request = new Request(input, init);
+          if (
+            request.method === "POST" &&
+            new URL(request.url).pathname === "/members"
+          ) {
+            const command = await request.clone().json();
+            if (command.action === "conversation" && command.target === target)
+              return Response.json({
+                kind: "conversation",
+                profile: {
+                  id: target,
+                  nickname: "Saved Member",
+                  avatar: "other",
+                  picture: null,
+                  age: 25,
+                  bio: "",
+                  interests: [],
+                  languages: [],
+                  cityRegion: "",
+                  owner: false,
+                  blocked: false,
+                  favorite: false,
+                  favoritable: true,
+                  canReopen: false,
+                  pendingIntroduction: null,
+                  contact: "accepted",
+                },
+                messages: [],
+                nextPage: false,
+                now: Date.now(),
+              });
+          }
+          return fetchOther(input, init);
+        },
+      );
+      const first = setup();
+      await joinRoom(first.user);
+      await screen.findByRole("log", { name: "General" });
+      first.unmount();
+      goTo(`/rooms/general?sidebar=closed&chat=member%3A${target}`);
+      const reloaded = setup(first.server);
+      await screen.findByRole("log", {
+        name: "Private chat with Saved Member",
+      });
+      expect(new URLSearchParams(window.location.search).get("chat")).toBe(
+        `member:${target}`,
+      );
+      expect(new URLSearchParams(window.location.search).get("sidebar")).toBe(
+        "closed",
+      );
+      await reloaded.user.click(
+        screen.getByRole("button", { name: "Back to the room" }),
+      );
+      await waitFor(() =>
+        expect(new URLSearchParams(window.location.search).has("chat")).toBe(
+          false,
+        ),
+      );
+      expect(screen.getByRole("log", { name: "General" })).toBeVisible();
+    });
+
     it("restores the closed sidebar and open inbox from the address after reload", async () => {
       const { user, server, unmount } = setup();
       await joinRoom(user);
