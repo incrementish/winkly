@@ -18,6 +18,7 @@ import {
   savePersonReport,
   fetchPersonReports,
   hasPersonReport,
+  hasAcceptedMemberContact,
   deletePersonReports,
   updateUser,
   updateStaffProfile,
@@ -25,13 +26,62 @@ import {
 } from "./payloadClient.js";
 
 function respondWith(body: unknown, init: ResponseInit = { status: 200 }) {
-  const fetchMock = vi.fn(async () => Response.json(body, init));
+  const fetchMock = vi.fn<typeof fetch>(async () => Response.json(body, init));
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("member typing consent", () => {
+  it.each([
+    {
+      state: "accepted",
+      introducedAt: "2026-12-01",
+      blockedBy: [],
+      allowed: true,
+    },
+    {
+      state: "pending",
+      introducedAt: "2026-12-01",
+      blockedBy: [],
+      allowed: false,
+    },
+    {
+      state: "declined",
+      introducedAt: "2026-12-01",
+      blockedBy: [],
+      allowed: false,
+    },
+    { state: "accepted", introducedAt: null, blockedBy: [], allowed: false },
+    {
+      state: "accepted",
+      introducedAt: "2026-12-01",
+      blockedBy: [5],
+      allowed: false,
+    },
+    {
+      state: "accepted",
+      introducedAt: "2026-12-01",
+      blockedBy: [6],
+      allowed: false,
+    },
+  ])("checks consent and blocks: %j", async ({ allowed, ...contact }) => {
+    const request = respondWith({ docs: [contact] });
+    expect(await hasAcceptedMemberContact(6, 5)).toBe(allowed);
+    const params = new URL(String(request.mock.calls[0][0])).searchParams;
+    expect(params.get("where[key][equals]")).toBe("5:6");
+    expect(params.get("depth")).toBe("0");
+  });
+
+  it("denies missing contacts and rejects failed lookups", async () => {
+    respondWith({ docs: [] });
+    expect(await hasAcceptedMemberContact(5, 6)).toBe(false);
+    respondWith({}, { status: 503 });
+    await expect(hasAcceptedMemberContact(5, 6)).rejects.toThrow(PayloadError);
+  });
 });
 
 describe("person report lookup", () => {

@@ -730,6 +730,18 @@ html:has([data-room-search] input:focus) {
   initial-value: 0px;
 }
 
+@property --chat-live-header-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --chat-live-footer-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
 @supports not (view-transition-name: none) {
   @media (prefers-reduced-motion: no-preference) {
     .chat-slide-forward {
@@ -743,6 +755,11 @@ html:has([data-room-search] input:focus) {
 
 ::view-transition {
   pointer-events: none;
+}
+
+:root:active-view-transition-type(chat-forward),
+:root:active-view-transition-type(chat-back) {
+  view-transition-name: none;
 }
 
 :root:active-view-transition-type(chat-forward)::view-transition-group(root),
@@ -772,12 +789,12 @@ html:has([data-room-search] input:focus) {
   animation-fill-mode: both;
   box-sizing: border-box;
   overflow: hidden;
-  background-color: var(--color-neutral-950);
+  background-color: transparent;
 }
 
 ::view-transition-group(.chat-header) {
-  --chat-chrome-height: var(--chat-new-header-height);
-  animation-name: chat-header-resize;
+  --chat-chrome-height: var(--chat-live-header-height);
+  animation-name: none;
   height: var(--chat-chrome-height);
   border-bottom: min(1px, var(--chat-chrome-height)) solid
     var(--color-neutral-700);
@@ -785,10 +802,16 @@ html:has([data-room-search] input:focus) {
 }
 
 ::view-transition-group(.chat-footer) {
-  --chat-chrome-height: var(--chat-new-footer-height);
-  animation-name: chat-footer-resize;
+  --chat-chrome-height: var(--chat-live-footer-height);
+  animation-name: none;
   height: var(--chat-chrome-height);
-  transform: translate(var(--chat-new-footer-left), var(--chat-new-footer-top));
+  transform: translate(
+    var(--chat-new-footer-left),
+    calc(
+      var(--chat-new-footer-top) + var(--chat-new-footer-height) -
+        var(--chat-live-footer-height)
+    )
+  );
   border-top: min(1px, var(--chat-chrome-height)) solid
     var(--room-border, var(--color-neutral-800));
   z-index: 2;
@@ -807,35 +830,42 @@ html:has([data-room-search] input:focus) {
   mix-blend-mode: normal;
 }
 
-/* Keep fading snapshots clear of the borders at the animated surface edges. */
+/* Leave clearance so antialiased snapshot clips cannot paint over the borders. */
 ::view-transition-old(.chat-header),
 ::view-transition-new(.chat-header) {
-  clip-path: inset(0 0 max(1px, calc(100% - var(--chat-chrome-height) + 1px)));
+  clip-path: inset(0 0 max(2px, calc(100% - var(--chat-chrome-height) + 2px)));
 }
 
 ::view-transition-old(.chat-footer),
 ::view-transition-new(.chat-footer) {
   top: auto;
   bottom: 0;
-  clip-path: inset(max(1px, calc(100% - var(--chat-chrome-height) + 1px)) 0 0);
+  clip-path: inset(max(2px, calc(100% - var(--chat-chrome-height) + 2px)) 0 0);
 }
 
 ::view-transition-group(.chat-forward),
 ::view-transition-group(.chat-back) {
   animation: none;
-  transform: translate(var(--chat-new-left), var(--chat-new-top));
+  transform: translate(var(--chat-old-left), var(--chat-old-top));
   /* Clip to the viewport below the site header, not the incoming chat's box. */
   clip-path: inset(
-    calc(var(--header-height) - var(--chat-new-top))
-      calc(var(--chat-new-left) + 100% - 100vw)
-      calc(var(--chat-new-top) + 100% - 100dvh) calc(0px - var(--chat-new-left))
+    calc(
+        var(--header-height) + var(--chat-live-header-height) -
+          var(--chat-old-top)
+      )
+      calc(var(--chat-old-left) + 100% - 100vw)
+      calc(
+        var(--chat-old-top) + 100% - var(--chat-new-footer-top) -
+          var(--chat-new-footer-height) + var(--chat-live-footer-height)
+      )
+      calc(0px - var(--chat-old-left))
   );
 }
 
 ::view-transition-old(.chat-forward),
 ::view-transition-old(.chat-back) {
-  top: calc(var(--chat-old-top) - var(--chat-new-top));
-  left: calc(var(--chat-old-left) - var(--chat-new-left));
+  top: 0;
+  left: 0;
   width: var(--chat-old-width);
 }
 
@@ -855,20 +885,49 @@ html:has([data-room-search] input:focus) {
   animation: chat-slide-back var(--chat-transition-duration) ease-out both;
 }
 
-@keyframes chat-header-resize {
-  from {
-    --chat-chrome-height: var(--chat-old-header-height);
-  }
+.chat-transition-incoming-body {
+  clip-path: inset(
+    max(
+        0px,
+        calc(
+          var(--header-height) + var(--chat-live-header-height) -
+            var(--chat-live-body-top)
+        )
+      )
+      0
+      max(
+        0px,
+        calc(
+          var(--chat-live-body-top) + 100% - var(--chat-new-footer-top) -
+            var(--chat-new-footer-height) + var(--chat-live-footer-height)
+        )
+      )
+      0
+  );
 }
 
-@keyframes chat-footer-resize {
-  from {
-    --chat-chrome-height: var(--chat-old-footer-height);
-    transform: translate(
-      var(--chat-old-footer-left),
-      var(--chat-old-footer-top)
-    );
-  }
+.chat-transition-incoming-header {
+  mask-image: linear-gradient(
+    to bottom,
+    #000 max(0px, calc(var(--chat-live-header-height) - 2px)),
+    transparent max(0px, calc(var(--chat-live-header-height) - 2px))
+  );
+}
+
+.chat-transition-incoming-footer {
+  mask-image: linear-gradient(
+    to top,
+    #000
+      max(
+        0px,
+        calc(var(--chat-live-footer-height) - var(--chat-content-bottom) - 2px)
+      ),
+    transparent
+      max(
+        0px,
+        calc(var(--chat-live-footer-height) - var(--chat-content-bottom) - 2px)
+      )
+  );
 }
 
 @keyframes chat-chrome-in {
@@ -987,8 +1046,23 @@ html:has([data-room-search] input:focus) {
   border-bottom: 1px solid var(--color-neutral-700);
 }
 
+:root[data-chat-transition] .chat-header-surface,
+:root[data-chat-transition] .composer-surface {
+  background-color: transparent;
+}
+
+:root[data-chat-transition] .chat-header-surface::before {
+  inset-block: 0 auto;
+  height: var(--chat-live-header-height);
+}
+
+:root[data-chat-transition] .composer-surface::before {
+  inset-block: auto 0;
+  height: var(--chat-live-footer-height);
+}
+
 .chat-header-surface {
-  view-transition-name: private-chat-header;
+  view-transition-name: none;
   view-transition-class: chat-header;
   view-transition-group: none;
   width: var(--composer-column-width);
@@ -996,6 +1070,8 @@ html:has([data-room-search] input:focus) {
 }
 
 .composer-surface {
+  /* Match the activity row, one-line input, spacing and padding in every chat. */
+  min-height: calc(6.75rem + 2px);
   --composer-content-gutter: max(
     var(--page-gutter),
     calc(
@@ -1003,7 +1079,7 @@ html:has([data-room-search] input:focus) {
         var(--page-gutter)
     )
   );
-  view-transition-name: chat-footer;
+  view-transition-name: none;
   view-transition-class: chat-footer;
   view-transition-group: none;
   width: var(--composer-column-width);

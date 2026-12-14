@@ -65,6 +65,7 @@ import {
 import { isReactionEmoji } from "./reactions.js";
 import {
   fetchUser,
+  hasAcceptedMemberContact,
   hasPersonReport,
   REPORT_REASONS,
   type ReportReason,
@@ -80,6 +81,7 @@ import { getCachedPublicRooms } from "./rooms.js";
 import { newResumeSecret, rememberResume, verifyResume } from "./resume.js";
 import { verifyToken } from "./tokens.js";
 import { log } from "./log.js";
+import { memberIdOfTag } from "./members.js";
 
 // The largest packet a client may send; a longer one closes its connection. The default is 1 MB, while the biggest
 // thing a client sends is a 500-character message (3 KB even if every character had to be escaped in JSON).
@@ -1188,8 +1190,6 @@ export function createSocketServer(
         return reply({ ok: false, error: "invalid_recipient" });
       if (!toGuestId && !data.roomSlug)
         return reply({ ok: false, error: "not_in_room" });
-      if (data.role === "member" && toGuestId?.startsWith("m-"))
-        return reply({ ok: false, error: "member_inbox_required" });
       const now = Date.now();
       const limit = slidingWindow(typingTimes, now, 5000, 8);
       typingTimes = limit.recent;
@@ -1203,6 +1203,14 @@ export function createSocketServer(
         const reportError = await reportBlockError(toGuestId);
         if (reportError) return reply({ ok: false, error: reportError });
         try {
+          if (data.memberId !== undefined && toGuestId.startsWith("m-")) {
+            const target = await memberIdOfTag(toGuestId);
+            if (
+              !target ||
+              !(await hasAcceptedMemberContact(data.memberId, target))
+            )
+              return reply({ ok: false, error: "member_contact_unavailable" });
+          }
           const recipient = await findGuest(toGuestId);
           if (!recipient) return reply({ ok: false, error: "user_not_found" });
           if (

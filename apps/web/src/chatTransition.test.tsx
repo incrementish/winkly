@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { captureChatChrome } from "./chatTransition";
+import { captureChatChrome, transitionChat } from "./chatTransition";
 
 afterEach(() => {
   const style = document.documentElement.style;
@@ -44,4 +44,135 @@ it("collapses missing chrome to zero", () => {
   const style = document.documentElement.style;
   expect(style.getPropertyValue("--chat-new-header-height")).toBe("0px");
   expect(style.getPropertyValue("--chat-new-footer-height")).toBe("0px");
+});
+
+it("captures only the outgoing view and leaves the incoming controls live before the animation finishes", async () => {
+  const column = document.createElement("div");
+  column.dataset.chatView = "";
+  const header = document.createElement("div");
+  header.className = "chat-header-surface";
+  header.innerHTML = "<button>Old profile</button>";
+  const footer = document.createElement("div");
+  footer.className = "composer-surface";
+  footer.innerHTML = "<input disabled>";
+  column.append(header, footer);
+  document.body.append(column);
+  vi.spyOn(header, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ height: 64 }),
+  );
+  vi.spyOn(footer, "getBoundingClientRect").mockReturnValue(
+    DOMRect.fromRect({ y: 800, height: 110 }),
+  );
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty("--chat-transition-duration", "250ms");
+  rootStyle.setProperty("--chat-chrome-transition-duration", "500ms");
+  const original = Object.getOwnPropertyDescriptor(
+    document,
+    "startViewTransition",
+  );
+  const originalAnimate = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    "animate",
+  );
+  const animations: Animation[] = [];
+  Object.defineProperty(Element.prototype, "animate", {
+    configurable: true,
+    value: function (
+      this: Element,
+      keyframes: Keyframe[] | PropertyIndexedKeyframes | null,
+      options?: number | KeyframeAnimationOptions,
+    ) {
+      const animation = new Animation(
+        new KeyframeEffect(this, keyframes, options),
+      );
+      animations.push(animation);
+      return animation;
+    },
+  });
+  const media = vi.fn<typeof window.matchMedia>().mockReturnValue({
+    matches: false,
+    media: "(prefers-reduced-motion: reduce)",
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(() => true),
+  });
+  vi.stubGlobal("matchMedia", media);
+  let commit: (() => void) | undefined;
+  let ready: (() => void) | undefined;
+  let finish: (() => void) | undefined;
+  Object.defineProperty(document, "startViewTransition", {
+    configurable: true,
+    value: (options: StartViewTransitionOptions) => {
+      commit = options.update ?? undefined;
+      let skip: (() => void) | undefined;
+      return {
+        ready: new Promise<void>((resolve) => (ready = resolve)),
+        finished: new Promise<void>((resolve) => {
+          finish = resolve;
+          skip = resolve;
+        }),
+        skipTransition: () => skip?.(),
+      };
+    },
+  });
+  try {
+    const newProfile = document.createElement("button");
+    newProfile.textContent = "New profile";
+    const clicked = vi.fn();
+    newProfile.addEventListener("click", clicked);
+    const input = document.createElement("input");
+    transitionChat(true, () => {
+      header.replaceChildren(newProfile);
+      footer.replaceChildren(input);
+    });
+    expect(column.style.viewTransitionName).toBe("chat-body");
+    expect(header.style.viewTransitionName).toBe("private-chat-header");
+    commit?.();
+    expect(column.style.viewTransitionName).toBe("none");
+    expect(header.style.viewTransitionName).toBe("none");
+    expect(footer.style.viewTransitionName).toBe("none");
+    expect(document.documentElement).toHaveAttribute("data-chat-transition");
+    ready?.();
+    await Promise.resolve();
+    newProfile.click();
+    input.focus();
+    input.value = "Ready before the animation finishes";
+    expect(clicked).toHaveBeenCalledOnce();
+    expect(document.activeElement).toBe(input);
+    expect(input).not.toBeDisabled();
+    expect(document.documentElement).toHaveAttribute("data-chat-transition");
+    transitionChat(false, () => {
+      newProfile.textContent = "Next profile";
+    });
+    commit?.();
+    ready?.();
+    await Promise.resolve();
+    expect(document.documentElement).toHaveAttribute("data-chat-transition");
+    expect(newProfile).toHaveTextContent("Next profile");
+    finish?.();
+    await Promise.resolve();
+    expect(document.documentElement).toHaveAttribute("data-chat-transition");
+    for (const animation of animations) animation.finish();
+    await vi.waitFor(() =>
+      expect(document.documentElement).not.toHaveAttribute(
+        "data-chat-transition",
+      ),
+    );
+  } finally {
+    finish?.();
+    for (const animation of animations) animation.finish();
+    await Promise.resolve();
+    column.remove();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    if (original)
+      Object.defineProperty(document, "startViewTransition", original);
+    else Reflect.deleteProperty(document, "startViewTransition");
+    if (originalAnimate)
+      Object.defineProperty(Element.prototype, "animate", originalAnimate);
+    else Reflect.deleteProperty(Element.prototype, "animate");
+  }
 });

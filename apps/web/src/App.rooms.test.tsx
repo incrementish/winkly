@@ -258,6 +258,26 @@ describe("typing indicators", () => {
       payload: { active: false },
     });
   });
+
+  it("shows only the current private partner's typing activity", async () => {
+    const { user, server } = await enterWithPeople();
+    act(() => {
+      for (const writer of [
+        { guestId: bob.guestId, nickname: "Bob" },
+        { guestId: "carol", nickname: "Carol" },
+      ]) {
+        server.latest.serverEmit("chat:typing", {
+          ...writer,
+          active: true,
+          toGuestId: ME,
+        });
+      }
+    });
+    await user.click(screen.getByRole("button", { name: "Message Bob" }));
+    expect(
+      screen.getByRole("status", { name: "Typing activity" }),
+    ).toHaveTextContent(/^Bob is typing$/);
+  });
 });
 
 describe("lobby", () => {

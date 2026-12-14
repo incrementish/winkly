@@ -131,7 +131,9 @@ export function ComposerBar({
       <ScrollToEnd />
       {alert}
       {idleDeadline != null && <IdleWarning deadline={idleDeadline} />}
-      {above}
+      <div className="flex min-h-8 min-w-0 flex-col justify-center">
+        {above}
+      </div>
 
       <form
         ref={setAnchor}

@@ -754,6 +754,32 @@ export async function hasPersonReport(reporter: string, target: string) {
   return result.docs.length > 0;
 }
 
+export async function hasAcceptedMemberContact(actor: number, target: number) {
+  const query = new URLSearchParams({
+    "where[key][equals]": `${Math.min(actor, target)}:${Math.max(actor, target)}`,
+    limit: "1",
+    depth: "0",
+  });
+  const result = await payloadFetch(
+    `/api/member-contacts?${query}`,
+    z.object({
+      docs: z.array(
+        z.object({
+          state: z.enum(["pending", "accepted", "declined"]),
+          introducedAt: z.string().nullish(),
+          blockedBy: z.array(z.number()).nullish(),
+        }),
+      ),
+    }),
+  );
+  const contact = result.docs[0];
+  return Boolean(
+    contact?.state === "accepted" &&
+    contact.introducedAt &&
+    !contact.blockedBy?.length,
+  );
+}
+
 export async function deletePersonReports(reporter: string, target: string) {
   const query = new URLSearchParams({
     "where[reporter][equals]": reporter,

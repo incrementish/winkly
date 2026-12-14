@@ -43,10 +43,12 @@ const {
   rememberResume,
   verifyResume,
   isMemberName,
+  memberIdOfTag,
   claimMemberName,
   releaseMemberName,
   fetchUser,
   hasPersonReport,
+  hasAcceptedMemberContact,
   updateUser,
   fetchStaffAccount,
   updateStaffProfile,
@@ -73,10 +75,12 @@ const {
   rememberResume: vi.fn(),
   verifyResume: vi.fn(),
   isMemberName: vi.fn(),
+  memberIdOfTag: vi.fn(),
   claimMemberName: vi.fn(),
   releaseMemberName: vi.fn(),
   fetchUser: vi.fn(),
   hasPersonReport: vi.fn(),
+  hasAcceptedMemberContact: vi.fn(),
   updateUser: vi.fn(),
   fetchStaffAccount: vi.fn(),
   updateStaffProfile: vi.fn(),
@@ -96,6 +100,7 @@ vi.mock("./members.js", async () => {
     await vi.importActual<typeof import("./names.js")>("./names.js");
   return {
     isMemberName,
+    memberIdOfTag,
     claimMemberName,
     releaseMemberName,
     cacheMemberNames: async (
@@ -117,6 +122,7 @@ vi.mock("./payloadClient.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./payloadClient.js")>()),
   fetchUser,
   hasPersonReport,
+  hasAcceptedMemberContact,
   updateUser,
   fetchStaffAccount,
   updateStaffProfile,
@@ -357,6 +363,8 @@ beforeEach(() => {
   releaseMemberName.mockReset().mockResolvedValue(undefined);
   fetchUser.mockReset().mockResolvedValue(undefined);
   hasPersonReport.mockReset().mockResolvedValue(false);
+  memberIdOfTag.mockReset().mockResolvedValue(undefined);
+  hasAcceptedMemberContact.mockReset().mockResolvedValue(false);
   updateUser.mockReset().mockResolvedValue(undefined);
   fetchStaffAccount.mockReset().mockResolvedValue(undefined);
   updateStaffProfile.mockReset().mockResolvedValue(undefined);
@@ -5572,7 +5580,6 @@ describe("members", () => {
       event: "dm:react",
       payload: { messageId: "message", emoji: "👍", on: true },
     },
-    { event: "chat:typing", payload: { active: true } },
   ])(
     "routes member-to-member $event through the consent inbox, not live DM delivery",
     async ({ event, payload }) => {
@@ -5583,6 +5590,62 @@ describe("members", () => {
           ...payload,
         }),
       ).toEqual({ ok: false, error: "member_inbox_required" });
+    },
+  );
+
+  it.each([false, true])(
+    "sends member typing only to the recipient of an accepted, unblocked contact (%s)",
+    async (accepted) => {
+      const { socket, port } = await member();
+      fetchUser.mockResolvedValue({
+        ...account,
+        id: 6,
+        nickname: "bobb",
+        displayName: "Bob",
+      });
+      const bob = await connect({ token: memberToken(6) }, port);
+      if (!bob.socket) throw new Error(`sign-in failed: ${bob.error}`);
+      const observer = await connect({ nickname: "Carol" }, port);
+      if (!observer.socket)
+        throw new Error(`sign-in failed: ${observer.error}`);
+      const received = vi.fn();
+      const overheard = vi.fn();
+      bob.socket.on("chat:typing", received);
+      observer.socket.on("chat:typing", overheard);
+      socket.on("chat:typing", overheard);
+      memberIdOfTag.mockResolvedValue(6);
+      hasAcceptedMemberContact.mockResolvedValue(accepted);
+
+      expect(
+        await emit(socket, "chat:typing", {
+          active: true,
+          toGuestId: memberGuestId(6),
+        }),
+      ).toEqual(
+        accepted
+          ? { ok: true }
+          : { ok: false, error: "member_contact_unavailable" },
+      );
+      expect(hasAcceptedMemberContact).toHaveBeenCalledWith(5, 6);
+      if (accepted) {
+        await vi.waitFor(() =>
+          expect(received).toHaveBeenCalledWith({
+            active: true,
+            guestId: memberGuestId(5),
+            nickname: "Alice",
+            toGuestId: memberGuestId(6),
+          }),
+        );
+        await emit(socket, "chat:typing", { active: false });
+        await vi.waitFor(() =>
+          expect(received).toHaveBeenLastCalledWith(
+            expect.objectContaining({ active: false }),
+          ),
+        );
+      } else {
+        expect(received).not.toHaveBeenCalled();
+      }
+      expect(overheard).not.toHaveBeenCalled();
     },
   );
 

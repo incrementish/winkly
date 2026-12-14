@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { MemberReply } from "../../../../shared/memberProtocol.mjs";
+import type { TypingApi } from "../chat/useTyping";
 import { useTranslation } from "react-i18next";
 import { memberAction, type MemberRequest } from "../memberApi";
 import { transitionChat } from "../chatTransition";
@@ -46,6 +47,7 @@ export function MemberFeaturesProvider({
   ownId,
   inRoom = false,
   guest = false,
+  typing,
   children,
 }: {
   token: string | null;
@@ -61,6 +63,7 @@ export function MemberFeaturesProvider({
   inRoom?: boolean;
   // The token stands in for a guest, whose conversations last only as long as the session.
   guest?: boolean;
+  typing?: TypingApi;
   children: ReactNode;
 }) {
   const revision = useSyncExternalStore(
@@ -343,6 +346,7 @@ export function MemberFeaturesProvider({
                     setView={navigate}
                     drafts={drafts.current}
                     inline
+                    typing={simulation ? undefined : typing}
                   />
                 ) : null,
               openInbox,

@@ -1564,6 +1564,7 @@ export function App({
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}
       ownId={chat.session?.guestId}
+      typing={chat.typing}
     >
       {content}
     </MemberFeaturesProvider>

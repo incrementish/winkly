@@ -12,6 +12,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
 import { fillBox } from "../test/app";
+import type { TypingApi } from "../chat/useTyping";
 import { ProfileDialog } from "./ProfileDialog";
 import { MainMenu } from "./MainMenu";
 import { RoomPanel } from "./RoomPanel";
@@ -1022,6 +1023,28 @@ describe("member overlays", () => {
   );
 
   it("shows inline conversations with messages on each side and a counter-free composer", async () => {
+    const typing: TypingApi = {
+      writers: [
+        {
+          guestId: tag,
+          nickname: "Ada",
+          active: true,
+          toGuestId: "self",
+          expiresAt: Date.now() + 10000,
+        },
+        {
+          guestId: `m-${"b".repeat(32)}`,
+          nickname: "Bob",
+          active: true,
+          toGuestId: "self",
+          expiresAt: Date.now() + 10000,
+        },
+      ],
+      update: vi.fn(),
+      receive: vi.fn(),
+      reset: vi.fn(),
+      clearWriter: vi.fn(),
+    };
     const expiresAt = new Date(Date.now() + 60000).toISOString();
     const messages = [
       {
@@ -1071,13 +1094,21 @@ describe("member overlays", () => {
       );
     }
     render(
-      <MemberFeaturesProvider token="member-token" inRoom>
+      <MemberFeaturesProvider token="member-token" inRoom typing={typing}>
         <InlineChat />
       </MemberFeaturesProvider>,
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Open conversation" }));
     const received = await screen.findByText("Hello from Ada");
+    const expiry = within(screen.getByRole("log")).getByText(
+      i18n.t("members.expiryExplanation"),
+    );
+    expect(expiry.closest("li")).toHaveAttribute("data-kind", "status");
+    expect(expiry.closest(".chat-header-surface")).toBeNull();
+    expect(
+      screen.getByRole("status", { name: "Typing activity" }),
+    ).toHaveTextContent(/^Ada is typing$/);
     const back = screen.getByRole("button", { name: "Back to the room" });
     expect(back.parentElement).toContainElement(
       screen.getByRole("button", { name: "Ada" }),
@@ -1125,6 +1156,7 @@ describe("member overlays", () => {
     ).toBeNull();
     expect(screen.queryByText("0/2000")).not.toBeInTheDocument();
     await user.type(composer, "Keep this draft");
+    expect(typing.update).toHaveBeenCalledWith(true, tag);
     const history = screen.getByRole("log");
     history.scrollTop = 42;
     for (const dismiss of ["button", "escape", "back"] as const) {

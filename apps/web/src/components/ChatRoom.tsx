@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  ViewTransition,
   type SubmitEvent,
   type ReactNode,
 } from "react";
@@ -643,6 +642,13 @@ export function ChatRoom({
       const style = document.documentElement.style;
       style.setProperty("--chat-new-top", `${bounds.top}px`);
       style.setProperty("--chat-new-left", `${bounds.left}px`);
+      const incomingBody = column.querySelector<HTMLElement>(
+        ".chat-transition-incoming-body",
+      );
+      incomingBody?.style.setProperty(
+        "--chat-live-body-top",
+        `${incomingBody.getBoundingClientRect().top}px`,
+      );
     };
     measure();
     const observer =
@@ -942,13 +948,7 @@ export function ChatRoom({
               : "md:grid-cols-[0px_minmax(0,1fr)]"
           }`}
         >
-          <ViewTransition
-            update={{
-              default: "none",
-              "chat-forward": "chat-forward",
-              "chat-back": "chat-back",
-            }}
-          >
+          <>
             <div
               ref={chatColumn}
               data-chat-view=""
@@ -1391,7 +1391,7 @@ export function ChatRoom({
                 />
               </div>
             </div>
-          </ViewTransition>
+          </>
 
           <aside
             ref={desktopPanel}

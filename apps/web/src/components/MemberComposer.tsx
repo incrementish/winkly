@@ -3,10 +3,12 @@ import { useCallback, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useComposer } from "../chat/useComposer";
 import { useMemberDraft } from "../chat/useMemberDraft";
+import type { TypingApi } from "../chat/useTyping";
 import type { MemberComposerProps } from "../memberDrafts";
 import { Button } from "./Button";
 import { ComposerBar } from "./ComposerBar";
 import { Textarea } from "./Field";
+import { TypingIndicator } from "./TypingIndicator";
 
 export function MemberComposer(props: MemberComposerProps) {
   const { introduction = false, sentIntroduction, busy } = props;
@@ -68,8 +70,10 @@ export function MemberComposer(props: MemberComposerProps) {
   );
 }
 
-export function MemberInlineComposer(props: MemberComposerProps) {
-  const { introduction = false, sentIntroduction, busy } = props;
+export function MemberInlineComposer(
+  props: MemberComposerProps & { typing?: TypingApi },
+) {
+  const { introduction = false, sentIntroduction, busy, typing } = props;
   const { t } = useTranslation();
   const id = useId();
   const { initial, maximum, change, submit } = useMemberDraft(props, "inline");
@@ -124,6 +128,11 @@ export function MemberInlineComposer(props: MemberComposerProps) {
           : "room.messagePlaceholder",
       )}
       disabled={busy || Boolean(sentIntroduction)}
+      typing={
+        typing && !introduction
+          ? { update: typing.update, toGuestId: props.target }
+          : undefined
+      }
       actions={sentIntroduction ? <></> : undefined}
       above={
         sentIntroduction ? (
@@ -134,7 +143,15 @@ export function MemberInlineComposer(props: MemberComposerProps) {
           <p id={`${id}-hint`} className="text-xs text-neutral-400">
             {t("members.introductionExplanation")}
           </p>
-        ) : undefined
+        ) : (
+          <TypingIndicator
+            writers={
+              typing?.writers.filter(
+                (writer) => writer.guestId === props.target,
+              ) ?? []
+            }
+          />
+        )
       }
       onSubmit={async (event) => {
         event.preventDefault();

@@ -425,7 +425,7 @@ export function StatusRow({
   virtualStyle,
 }: {
   text: string;
-  sentAt: string;
+  sentAt?: string;
   virtualIndex?: number;
   virtualCount?: number;
   virtualMeasure?: (element: HTMLLIElement | null) => void;
@@ -444,7 +444,7 @@ export function StatusRow({
       <span className="rounded-full bg-neutral-500/15 px-3 py-1 text-neutral-300">
         {text}
       </span>
-      <Timestamp sentAt={sentAt} className="text-neutral-500" />
+      {sentAt && <Timestamp sentAt={sentAt} className="text-neutral-500" />}
     </li>
   );
 }

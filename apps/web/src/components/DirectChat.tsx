@@ -197,15 +197,23 @@ export function DirectChat({
                 {t("dm.away", { name: partnerName })}
               </Notice>
             )}
-            <TypingIndicator
-              writers={typing?.writers ?? []}
-              blockedIds={typingBlockedIds}
-            />
-            {newMessageCount > 0 && (
-              <p role="status" className="text-sm text-neutral-400">
-                {t("room.newMessages", { count: newMessageCount })}
-              </p>
-            )}
+            <div className="flex min-h-8 min-w-0 items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <TypingIndicator
+                  writers={
+                    typing?.writers.filter(
+                      (writer) => writer.guestId === partner.guestId,
+                    ) ?? []
+                  }
+                  blockedIds={typingBlockedIds}
+                />
+              </div>
+              {newMessageCount > 0 && (
+                <p role="status" className="shrink-0 text-sm text-neutral-400">
+                  {t("room.newMessages", { count: newMessageCount })}
+                </p>
+              )}
+            </div>
           </>
         }
         actions={

@@ -10,6 +10,7 @@ import {
 import { parseAvatar } from "../chat/avatar";
 import { messageParts } from "../chat/gifs";
 import type { Reaction } from "../chat/reactions";
+import type { TypingApi } from "../chat/useTyping";
 import { type MemberRequest } from "../memberApi";
 import type { MemberSimulation } from "../memberSimulation";
 import { NAV_STOP_CLASS, navStop } from "../rowNavigation";
@@ -126,6 +127,7 @@ export function MemberOverlayContent({
   inline = false,
   editableOwner = true,
   editorOnly = false,
+  typing,
 }: {
   request: MemberRequest;
   initialReply?: MemberReply | Error;
@@ -138,6 +140,7 @@ export function MemberOverlayContent({
   inline?: boolean;
   editableOwner?: boolean;
   editorOnly?: boolean;
+  typing?: TypingApi;
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
@@ -955,13 +958,7 @@ export function MemberOverlayContent({
               back={backToRoom}
               person={person(reply.profile)}
               actions={profileActions(reply.profile)}
-            >
-              {reply.profile.contact === "accepted" && (
-                <p className="text-xs text-neutral-400">
-                  {t("members.expiryExplanation")}
-                </p>
-              )}
-            </ChatHeader>
+            />
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3">
@@ -970,11 +967,6 @@ export function MemberOverlayContent({
                 </div>
                 {profileActions(reply.profile)}
               </div>
-              {reply.profile.contact === "accepted" && (
-                <p className="text-xs text-neutral-400">
-                  {t("members.expiryExplanation")}
-                </p>
-              )}
             </div>
           )}
           <ul
@@ -987,6 +979,9 @@ export function MemberOverlayContent({
                 : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto pb-3 pt-8"
             }
           >
+            {reply.profile.contact === "accepted" && (
+              <StatusRow text={t("members.expiryExplanation")} />
+            )}
             {[
               ...messages
                 .filter(
@@ -1024,7 +1019,7 @@ export function MemberOverlayContent({
             <div
               className={
                 inline
-                  ? "composer-surface sticky bottom-0 z-20 flex gap-2 bg-neutral-950 py-4"
+                  ? "composer-surface sticky bottom-0 z-20 flex items-center gap-2 bg-neutral-950 py-4"
                   : "flex gap-2"
               }
             >
@@ -1103,13 +1098,14 @@ export function MemberOverlayContent({
               drafts={drafts}
               busy={busy}
               onSend={act}
+              typing={typing}
             />
           ) : (
             reply.profile.contact !== "incoming" && (
               <div
                 className={
                   inline
-                    ? "sticky bottom-0 z-10 bg-neutral-950 pb-3 pt-2"
+                    ? "composer-surface sticky bottom-0 z-20 flex items-center bg-neutral-950 py-4"
                     : undefined
                 }
               >
