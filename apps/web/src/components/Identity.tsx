@@ -398,7 +398,7 @@ export function IdentityProfile({
       ? "inline-flex min-w-0 cursor-pointer text-left hover:underline outline-none focus-visible:outline-2 focus-visible:outline-indigo-400"
       : listButton
         ? "grid size-9 shrink-0 place-items-center rounded outline-none hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
-        : "inline-flex shrink-0 rounded-full outline-none focus-visible:outline-2 focus-visible:outline-indigo-400");
+        : "inline-flex shrink-0 cursor-pointer rounded-full outline-none hover:brightness-125 focus-visible:brightness-125 focus-visible:outline-2 focus-visible:outline-indigo-400 motion-safe:transition-[filter]");
   const button = (
     <button
       type="button"

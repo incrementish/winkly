@@ -907,7 +907,7 @@ describe("the admin's tools", () => {
     expect(server.latest.emittedEvents("dm:send")).toEqual([]);
   });
 
-  it("opens a private chat with the same introduction step when a name is selected in the room", async () => {
+  it("opens the introduction from a member's room message but not their name", async () => {
     stubLogin("admin-token", "Ada Admin");
     const fake = {
       guestId: "fake-inline-member",
@@ -920,10 +920,21 @@ describe("the admin's tools", () => {
     await enterTestLab(user);
     await openTools(user);
     await user.keyboard("{Escape}");
-    const people = within(await screen.findByRole("list", { name: "People" }));
-    await user.click(
-      people.getByRole("button", { name: /^Message Test Person/ }),
+    act(() =>
+      server.latest.serverEmit("message:new", {
+        ...fake,
+        id: "member-room-message",
+        roomSlug: "admin-lab",
+        text: "Hello from Test Person",
+        sentAt: new Date().toISOString(),
+      }),
     );
+    const log = within(screen.getByRole("log", { name: "Test lab" }));
+    await user.click(log.getByText("Test Person"));
+    expect(
+      screen.queryByRole("textbox", { name: "Your first message" }),
+    ).toBeNull();
+    await user.click(log.getByText("Hello from Test Person"));
     expect(
       await screen.findByRole("textbox", { name: "Your first message" }),
     ).toHaveAttribute("contenteditable", "true");

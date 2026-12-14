@@ -1051,6 +1051,7 @@ export function ChatRoom({
                         onSeen={() =>
                           act.current.markRead(first.partner.guestId)
                         }
+                        onOpen={() => openConversationStable(first.partner)}
                         nav={{ stopId: stopIn(entries) }}
                         reactions={{
                           ownIds: ownGuestIds,
@@ -1137,6 +1138,9 @@ export function ChatRoom({
                         )
                           ? () => act.current.markRead(author.guestId)
                           : undefined
+                      }
+                      onOpen={
+                        mine ? undefined : () => openConversationStable(author)
                       }
                       nav={{ stopId: stopIn(entries) }}
                       reactions={{

@@ -103,12 +103,16 @@ describe("message person actions", () => {
     ).toBeInTheDocument();
   });
 
-  it("opens the chat by clicking the sender's name", async () => {
+  it("opens the chat by clicking the message, not the sender's name", async () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
     await user.click(
       within(screen.getByRole("log")).getByText("Bob", { selector: "span" }),
     );
+    expect(
+      screen.queryByRole("textbox", { name: "Message to Bob" }),
+    ).toBeNull();
+    await user.click(within(screen.getByRole("log")).getByText("from bob"));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(
       screen.getByRole("textbox", { name: "Message to Bob" }),
@@ -243,7 +247,7 @@ describe("departed message authors", () => {
         ).toHaveAttribute("aria-disabled", "true");
       await user.keyboard("{Escape}");
       if (online) {
-        await user.click(log.getByText("Bob", { selector: "span" }));
+        await user.click(log.getByText("from bob"));
         expect(
           await screen.findByRole("log", { name: "Private chat with Bob" }),
         ).toBeInTheDocument();
@@ -276,11 +280,7 @@ describe("departed message authors", () => {
         members: [],
       });
     });
-    await user.click(
-      within(screen.getByText("from bob").closest("li")!).getByText("Bob", {
-        selector: "span",
-      }),
-    );
+    await user.click(screen.getByText("from bob"));
     expect(
       await screen.findByRole("log", { name: "Private chat with Bob" }),
     ).toBeInTheDocument();

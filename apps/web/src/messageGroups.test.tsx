@@ -119,7 +119,7 @@ describe("messages by the same person", () => {
       fireEvent.scroll(window);
       const row = rows()[0];
       const avatar = within(row).getByRole("button", { name: "Profile: Bob" });
-      const name = within(row).getByRole("button", { name: "Bob" });
+      const name = within(row).getByText("Bob");
       const text = within(row).getByText("first");
       const tool = within(row).getByRole("button", { name: "Actions for Bob" });
       fireEvent.pointerOver(name, { pointerType: "mouse" });
@@ -324,11 +324,11 @@ describe("messages by the same person", () => {
 });
 
 describe("choosing the person to write to", () => {
-  it("is done with their name, whichever of their messages is shown, and opens no menu", async () => {
+  it("is done with their message and opens no menu", async () => {
     const { user, server } = await enter();
     emit(server, said(BOB, "one", 1), said(BOB, "two", 2));
 
-    await user.click(within(rows()[0]).getByText("Bob"));
+    await user.click(within(rows()[0]).getByText("two"));
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(
@@ -342,14 +342,18 @@ describe("choosing the person to write to", () => {
   });
 
   it("has nothing to click on the guest's own messages", async () => {
-    const { server } = await enter();
+    const { user, server } = await enter();
 
     emit(server, said({ guestId: "guest-me", nickname: "Alice" }, "mine", 1));
 
     expect(within(rows()[0]).queryByText("Alice")).toBeNull();
+    await user.click(within(rows()[0]).getByText("mine"));
+    expect(
+      screen.queryByRole("button", { name: "Back to the room" }),
+    ).toBeNull();
   });
 
-  it("is not done by the keyboard from the message itself", async () => {
+  it.each(["{Enter}", " "])("opens from the message with %s", async (key) => {
     const { user, server } = await enter();
     emit(server, said(BOB, "one", 1));
 
@@ -357,14 +361,14 @@ describe("choosing the person to write to", () => {
       .getByText("one")
       .closest<HTMLElement>("[data-nav-id]")!
       .focus();
-    await user.keyboard("{Enter} ");
+    await user.keyboard(key);
 
     expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
-    ).toBeNull();
+      await screen.findByRole("textbox", { name: "Message to Bob" }),
+    ).toBeInTheDocument();
   });
 
-  it("is done from their name and from their avatar, but not from what they said", async () => {
+  it("leaves names inert, opens chats from messages and profiles from avatars", async () => {
     const { user, server } = await enter();
     emit(server, said(BOB, "one", 1));
     const element = rows()[0];
@@ -372,11 +376,12 @@ describe("choosing the person to write to", () => {
     const writingTo = () =>
       screen.queryByRole("textbox", { name: "Message to Bob" });
 
-    await user.click(row.getByText("one"));
+    expect(row.queryByRole("button", { name: "Bob" })).toBeNull();
+    await user.click(row.getByText("Bob"));
     expect(writingTo()).toBeNull();
     expect(element).toBeInTheDocument();
 
-    await user.click(row.getByText("Bob"));
+    await user.click(row.getByText("one"));
     await waitFor(() => expect(writingTo()).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Back to the room" }));
@@ -389,7 +394,7 @@ describe("choosing the person to write to", () => {
     expect(writingTo()).toBeNull();
   });
 
-  it("keeps the name clickable for somebody online outside the room", async () => {
+  it("keeps the message clickable for somebody online outside the room", async () => {
     const { user, server } = await enter();
     emit(server, said(BOB, "bye", 1));
     act(() => {
@@ -404,10 +409,10 @@ describe("choosing the person to write to", () => {
     });
 
     expect(
-      within(rows()[0]).getByText("Bob").closest(".cursor-pointer"),
+      within(rows()[0]).getByText("bye").closest(".cursor-pointer"),
     ).not.toBeNull();
 
-    await user.click(within(rows()[0]).getByText("Bob"));
+    await user.click(within(rows()[0]).getByText("bye"));
 
     expect(
       await screen.findByRole("textbox", { name: "Message to Bob" }),
@@ -457,14 +462,21 @@ describe("in a private conversation", () => {
     ).toBeInTheDocument();
     expect(log.getAllByRole("listitem")).toHaveLength(1);
     expect(log.getAllByText("Bob")).toHaveLength(1);
+    expect(log.queryByRole("button", { name: "Bob" })).toBeNull();
+    await user.click(log.getByText("Bob"));
+    await user.click(log.getByText("psst"));
+    expect(
+      screen.getByRole("log", { name: "Private chat with Bob" }),
+    ).toBeVisible();
   });
 
   it("keeps private messages clickable for somebody online outside the room", async () => {
     const { user, server } = await enter();
     act(() => server.latest.serverEmit("dm:new", dm("psst", 1)));
-    const label = () => within(rows()[0]).getByText("Private message from Bob");
+    const bubble = () =>
+      within(rows()[0]).getByText("psst").closest("[data-message-id]");
 
-    expect(label()).toHaveClass("cursor-pointer", "hover:underline");
+    expect(bubble()).toHaveClass("cursor-pointer");
 
     act(() => {
       server.latest.serverEmit("room:presence", {
@@ -477,9 +489,9 @@ describe("in a private conversation", () => {
       });
     });
 
-    expect(label()).toHaveClass("cursor-pointer", "hover:underline");
+    expect(bubble()).toHaveClass("cursor-pointer");
 
-    await user.click(label());
+    await user.click(within(rows()[0]).getByText("psst"));
     expect(
       await screen.findByRole("textbox", { name: "Message to Bob" }),
     ).toBeInTheDocument();

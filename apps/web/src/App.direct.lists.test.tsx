@@ -305,7 +305,7 @@ describe("direct messages", () => {
       expect(unread("Carol")).toBe("1 unread message");
     });
 
-    it("is cleared by clicking the name on what they said in the room", async () => {
+    it("is cleared by opening the chat from what they said in the room", async () => {
       const { user, server } = await enter();
       receive(server, dm());
       act(() =>
@@ -320,7 +320,9 @@ describe("direct messages", () => {
       );
 
       await user.click(
-        within(screen.getByRole("log", { name: "General" })).getByText("Bob"),
+        within(screen.getByRole("log", { name: "General" })).getByText(
+          "in the room",
+        ),
       );
 
       expect(unread("Bob")).toBeNull();

@@ -37,7 +37,7 @@ export interface GroupMessage {
 
 // What somebody wrote in a row, in a room or between two people: their name once, the time of the last message, and
 // each message in a bubble of its own. What others say sits on the left with their avatar, what the guest says on the
-// right; a moderator's words keep their green, bold look either way. Clicking a name chooses who to message, and
+// right; a moderator's words keep their green, bold look either way. Clicking a room message opens its private chat, and
 // `nav` makes every message a stop for the arrow keys (see rowNavigation.ts).
 function MessageGroupView({
   guestId,
@@ -54,6 +54,7 @@ function MessageGroupView({
   gone = false,
   direct,
   onSeen,
+  onOpen,
   nav,
   reactions,
   onReport,
@@ -79,9 +80,10 @@ function MessageGroupView({
   gone?: boolean;
   // A private message among the room's: says who it is to or from, in place of the name.
   direct?: { label: string };
-  // The guest has looked at this person's messages (by clicking them or the name or avatar): whatever was new in what
+  // The guest has looked at this person's messages (by clicking them or the avatar): whatever was new in what
   // they wrote is not any more.
   onSeen?: () => void;
+  onOpen?: () => void;
   // Whether they can be written to now (they are here and nobody has blocked anybody); if not, a click does nothing.
   nav?: { stopId: string | null };
   // Lets the guest react to the messages.
@@ -124,8 +126,6 @@ function MessageGroupView({
   const appearance = messagePresentation({ mine, moderator, direct: !!direct });
   const last = messages[messages.length - 1];
   const hasPersonActions = Boolean(person && !mine && identityActions);
-  // What the name and the avatar do when clicked: choosing the person (not for somebody who cannot be written to now)
-  // and, always, having seen what they wrote. Only the first looks like something that can be clicked.
 
   const gifBubble = (url: string) =>
     direct ? (
@@ -251,24 +251,12 @@ function MessageGroupView({
                     : "font-semibold"
               } ${appearance.label}`}
             >
-              {person ? (
-                <IdentityProfile
-                  person={person}
-                  nameButton
-                  tabIndex={-1}
-                  onSelect={
-                    identityActions
-                      ? () => {
-                          onSeen?.();
-                          identityActions.onMessage(person);
-                        }
-                      : undefined
-                  }
-                >
-                  {direct ? direct.label : <IdentityName person={person} />}
-                </IdentityProfile>
+              {direct ? (
+                direct.label
+              ) : person ? (
+                <IdentityName person={person} />
               ) : (
-                (direct?.label ?? nickname)
+                nickname
               )}
             </span>
           )}
@@ -361,9 +349,33 @@ function MessageGroupView({
                   data-message-id={message.id}
                   {...stop}
                   {...keyShortcut}
-                  onClick={onSeen}
+                  onClick={(event) => {
+                    onSeen?.();
+                    if (
+                      !message.banned &&
+                      !(event.target as HTMLElement).closest(
+                        "button, a, input, select, textarea, [role=button]",
+                      )
+                    )
+                      onOpen?.();
+                  }}
+                  onKeyDown={(event) => {
+                    if (
+                      onOpen &&
+                      !message.banned &&
+                      event.target === event.currentTarget &&
+                      (event.key === "Enter" || event.key === " ")
+                    ) {
+                      event.preventDefault();
+                      onSeen?.();
+                      onOpen();
+                    }
+                  }}
                   className={clsx(
                     "max-w-full rounded-2xl",
+                    onOpen &&
+                      !message.banned &&
+                      "cursor-pointer hover:brightness-125 focus-visible:brightness-125 motion-safe:transition-[filter]",
                     stop && NAV_STOP_CLASS,
                   )}
                 >

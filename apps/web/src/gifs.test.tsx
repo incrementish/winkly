@@ -901,7 +901,7 @@ describe("a GIF in a message", () => {
     return { log, video };
   }
 
-  it("is not a click on the person who sent it; their name is", async () => {
+  it("opens the sender's chat from message text but not their name or GIF controls", async () => {
     const user = userEvent.setup();
     const server = makeFakeServer({
       others: [{ guestId: "guest-bob", nickname: "Bob" }],
@@ -919,19 +919,20 @@ describe("a GIF in a message", () => {
     );
     const log = within(screen.getByRole("log"));
 
-    await user.click(log.getByRole("img", { name: "GIF" }));
-
-    expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
-    ).toBeNull();
-
-    await user.click(log.getByText("words"));
+    fireEvent.ended(log.getByRole("img", { name: "GIF" }));
+    await user.click(log.getByRole("button", { name: "Play again" }));
 
     expect(
       screen.queryByRole("textbox", { name: "Message to Bob" }),
     ).toBeNull();
 
     await user.click(log.getByText("Bob"));
+
+    expect(
+      screen.queryByRole("textbox", { name: "Message to Bob" }),
+    ).toBeNull();
+
+    await user.click(log.getByText("words"));
 
     expect(
       await screen.findByRole("textbox", { name: "Message to Bob" }),
