@@ -377,6 +377,15 @@ describe("reporting a message", () => {
       within(dialog).getByRole("button", { name: "Report and block" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(
+      within(screen.getByRole("list", { name: "People" })).queryByRole(
+        "button",
+        { name: "Message Bob" },
+      ),
+    ).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     const person = (
       await screen.findByRole("button", { name: "Message Bob" })
     ).closest("li")!;
@@ -474,6 +483,10 @@ describe("reporting a message", () => {
     });
     expect(screen.getByRole("log")).toHaveTextContent("First unwanted message");
     const sidebar = screen.getByRole("list", { name: "People" });
+    expect(within(sidebar).queryByTitle("You reported this person")).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     expect(
       within(sidebar).getByTitle("You reported this person"),
     ).toBeVisible();
@@ -588,6 +601,9 @@ describe("reporting a message", () => {
       within(report).getByRole("button", { name: "Report and block" }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(
+      screen.getByRole("button", { name: "Blocked & reported" }),
+    );
     await user.click(
       within(screen.getByRole("list", { name: "People" })).getByRole("button", {
         name: "Message Bob",
