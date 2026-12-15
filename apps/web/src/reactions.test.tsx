@@ -7,7 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
@@ -17,6 +17,7 @@ const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const CAROL = { guestId: "guest-carol", nickname: "Carol" };
 
 beforeEach(() => stubRooms());
+afterEach(() => vi.useRealTimers());
 
 const message = (
   id: string,
@@ -398,9 +399,11 @@ describe("on a touch screen", () => {
 
   it("hides the quick reactions again after one is chosen, or after a tap elsewhere", async () => {
     const { server } = await enter([message("m1", BOB, "from bob")]);
+    vi.useFakeTimers();
 
     fireEvent.pointerDown(stopOf("from bob"), touch);
-    await waitFor(() => expect(barOf("from bob")).toHaveAttribute("data-held"));
+    await act(async () => vi.advanceTimersByTimeAsync(450));
+    expect(barOf("from bob")).toHaveAttribute("data-held");
     fireEvent.pointerUp(stopOf("from bob"), touch);
     const heart = row("from bob").getByRole("button", {
       name: "React with ❤️",
@@ -415,12 +418,11 @@ describe("on a touch screen", () => {
     expect(barOf("from bob")).not.toHaveAttribute("data-held");
 
     fireEvent.pointerDown(stopOf("from bob"), touch);
-    await waitFor(() => expect(barOf("from bob")).toHaveAttribute("data-held"));
+    await act(async () => vi.advanceTimersByTimeAsync(450));
+    expect(barOf("from bob")).toHaveAttribute("data-held");
     fireEvent.pointerUp(stopOf("from bob"), touch);
     fireEvent.pointerDown(document.body, touch);
 
-    await waitFor(() =>
-      expect(barOf("from bob")).not.toHaveAttribute("data-held"),
-    );
+    expect(barOf("from bob")).not.toHaveAttribute("data-held");
   });
 });

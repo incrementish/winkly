@@ -295,7 +295,7 @@ export function MemberOverlayContent({
       .map((message) =>
         message.expiresAt ? Date.parse(message.expiresAt) : Infinity,
       )
-      .filter((value) => value > now)
+      .filter((value) => value > clock)
       .sort((a, b) => a - b)[0];
     if (deadline === undefined || !Number.isFinite(deadline)) return;
     const timeout = setTimeout(

@@ -60,12 +60,17 @@ async function signInAndJoin(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole("button", { name: "Join General" }));
 }
 
-async function openTools(user: ReturnType<typeof userEvent.setup>) {
+async function openTools(
+  user: ReturnType<typeof userEvent.setup>,
+  sections?: readonly string[],
+) {
   const toggle = await screen.findByRole("button", { name: "Admin tools" });
   if (toggle.getAttribute("aria-expanded") !== "true") await user.click(toggle);
   const panel = await screen.findByRole("region", { name: "Admin tools" });
   for (const section of panel.querySelectorAll("details")) {
     const summary = section.querySelector("summary");
+    if (sections && !sections.includes(summary?.textContent?.trim() ?? ""))
+      continue;
     if (!section.open && summary) await user.click(summary);
   }
 }
@@ -286,7 +291,7 @@ describe("the admin's rooms", () => {
         ],
       }),
     );
-    await openTools(user);
+    await openTools(user, ["Quick scenarios"]);
     await user.click(screen.getByRole("button", { name: "All scenarios" }));
     await screen.findByText("Scenario ready.");
     expect(server.latest.emittedEvents("admin:fake:scenario")).toHaveLength(1);
@@ -351,7 +356,7 @@ describe("the admin's rooms", () => {
       expect(await roomRow(index).findByText("Blocked")).toBeVisible();
     }
     await user.click(screen.getByRole("button", { name: "All" }));
-    await openTools(user);
+    await openTools(user, ["Test controls"]);
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
     await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
     await waitFor(() => {

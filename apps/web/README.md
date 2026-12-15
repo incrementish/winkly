@@ -44,6 +44,8 @@ Message hover bars have a neutral three-dot menu for viewing the sender's profil
 
 Message expiry appears only in the timestamp's hover tooltip, not in the message action bar.
 
+Private-message expiry timers catch up immediately if a deadline passes before the timer is scheduled, without waiting for a conversation poll. Deadline and long-press tests use controlled clocks to cover timing boundaries without wall-clock sleeps.
+
 Inbox request cards show when the request arrived in their top-right corner, centered beside a person button with the same height and avatar/name spacing as sidebar rows. The inbox's Conversations section shows only chats with unread messages, with each unread count; reading a chat removes it from this section without removing it from the sidebar.
 
 Added reaction chips and their add-reaction button are 28px tall and wide; chips with a count widen to fit it.

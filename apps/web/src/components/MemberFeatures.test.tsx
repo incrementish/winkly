@@ -8,7 +8,7 @@ import {
 } from "@testing-library/react";
 import { StrictMode, useState } from "react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
 import { fillBox } from "../test/app";
@@ -93,6 +93,7 @@ const setup = (token: string | null = "member-token") =>
       </MemberFeaturesProvider>
     </StrictMode>,
   );
+afterEach(() => vi.useRealTimers());
 beforeEach(async () => {
   await i18n.changeLanguage("en");
   mounts = 0;
@@ -2170,52 +2171,65 @@ describe("member overlays", () => {
     expect(unexpiredRow.querySelector("time")).not.toHaveAttribute("title");
   });
 
-  it("uses a 2000-character composer and hides messages at their deadline without waiting for a poll", async () => {
-    const deadline = Date.now() + 1500;
-    api.mockImplementation(async (_token: string, command: MemberCommand) => {
-      if (command.action === "unread")
-        return { kind: "unread", count: 0, now: Date.now() };
-      if (command.action === "profile")
-        return {
-          kind: "profile",
-          profile: { ...profile, contact: "accepted" },
-          now: Date.now(),
-        };
-      if (command.action === "conversation")
-        return {
-          kind: "conversation",
-          profile: { ...profile, contact: "accepted" },
-          messages: [
-            {
-              key: "test-message",
-              own: false,
-              text: "Expires now.",
-              sentAt: new Date(deadline - 86400000).toISOString(),
-              expiresAt: new Date(deadline).toISOString(),
-            },
-          ],
-          nextPage: false,
-          now: Date.now(),
-        };
-      return { kind: "ok", now: Date.now() };
-    });
-    setup();
-    fireEvent.click(screen.getByText("Open member"));
-    fireEvent.click(await screen.findByRole("button", { name: "Message" }));
-    expect(await screen.findByText("Expires now.")).toBeInTheDocument();
-    const loads = api.mock.calls.filter(
-      ([, command]) => command.action === "conversation",
-    ).length;
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveAttribute(
-      "maxlength",
-      "2000",
-    );
-    await waitFor(
-      () => expect(screen.queryByText("Expires now.")).not.toBeInTheDocument(),
-      { timeout: 2500 },
-    );
-    expect(
-      api.mock.calls.filter(([, command]) => command.action === "conversation"),
-    ).toHaveLength(loads);
-  });
+  it.each([false, true])(
+    "uses a 2000-character composer and hides messages without polling (deadline passes during load: %s)",
+    async (late) => {
+      vi.useFakeTimers();
+      const deadline = Date.now() + 1500;
+      api.mockImplementation(async (_token: string, command: MemberCommand) => {
+        if (command.action === "read" && late) vi.setSystemTime(deadline + 1);
+        if (command.action === "unread")
+          return { kind: "unread", count: 0, now: Date.now() };
+        if (command.action === "profile")
+          return {
+            kind: "profile",
+            profile: { ...profile, contact: "accepted" },
+            now: Date.now(),
+          };
+        if (command.action === "conversation")
+          return {
+            kind: "conversation",
+            profile: { ...profile, contact: "accepted" },
+            messages: [
+              {
+                key: "test-message",
+                own: false,
+                text: "Expires now.",
+                sentAt: new Date(deadline - 86400000).toISOString(),
+                expiresAt: new Date(deadline).toISOString(),
+              },
+            ],
+            nextPage: false,
+            now: Date.now(),
+          };
+        return { kind: "ok", now: Date.now() };
+      });
+      setup();
+      await act(async () => {
+        fireEvent.click(screen.getByText("Open member"));
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Message" }));
+      });
+      const loads = api.mock.calls.filter(
+        ([, command]) => command.action === "conversation",
+      ).length;
+      expect(screen.getByRole("textbox", { name: "Message" })).toHaveAttribute(
+        "maxlength",
+        "2000",
+      );
+      if (!late) {
+        expect(screen.getByText("Expires now.")).toBeInTheDocument();
+        await act(async () => vi.advanceTimersByTimeAsync(1499));
+        expect(screen.getByText("Expires now.")).toBeInTheDocument();
+      }
+      await act(async () => vi.advanceTimersByTimeAsync(late ? 0 : 1));
+      expect(screen.queryByText("Expires now.")).not.toBeInTheDocument();
+      expect(
+        api.mock.calls.filter(
+          ([, command]) => command.action === "conversation",
+        ),
+      ).toHaveLength(loads);
+    },
+  );
 });
