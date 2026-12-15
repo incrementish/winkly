@@ -99,6 +99,8 @@ describe("messages by the same person", () => {
       });
     });
     const row = rows()[0];
+    expect(row.querySelector("time")?.parentElement).toHaveClass("px-3");
+    expect(row.querySelector("[data-bar]")).not.toHaveClass("px-3");
     const avatar = row
       .querySelector('[aria-label="Profile: Bob"]')
       ?.closest(".absolute");

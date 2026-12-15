@@ -118,6 +118,7 @@ export function MessageEntry({
   onReport,
   reported = false,
   actions,
+  barOverTimestamp = false,
   children,
 }: {
   id: string;
@@ -129,6 +130,7 @@ export function MessageEntry({
   onReport?: () => void;
   reported?: boolean;
   actions?: ReactNode;
+  barOverTimestamp?: boolean;
   // The bubble and whatever makes it clickable or focusable.
   children: ReactNode;
 }) {
@@ -369,7 +371,7 @@ export function MessageEntry({
         <div
           data-bar
           data-held={barHeld || undefined}
-          className={`pointer-events-none absolute inset-x-0 bottom-full z-20 hidden ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
+          className={`pointer-events-none absolute inset-x-0 z-20 hidden ${barOverTimestamp ? "bottom-[calc(100%-1rem)]" : "bottom-full"} ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
         >
           <div
             ref={pillRef}

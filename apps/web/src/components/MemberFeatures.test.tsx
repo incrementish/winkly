@@ -1213,11 +1213,35 @@ describe("member overlays", () => {
     expect(back.parentElement).toContainElement(
       screen.getByRole("button", { name: "Ada" }),
     );
+    expect(
+      screen
+        .getByRole("button", { name: "Ada" })
+        .querySelector("[data-avatar]"),
+    ).toHaveClass("h-14", "w-14");
+    expect(screen.getByRole("button", { name: "Ada" })).toHaveClass(
+      "text-3xl",
+      "sm:text-4xl",
+      "leading-tight",
+      "gap-5",
+      "px-5",
+      "ms-2",
+      "sm:ms-4",
+    );
     expect(received.closest("li")).toHaveAttribute("data-side", "left");
     const receivedRow = received.closest("li")!;
+    expect(
+      receivedRow.querySelector("[data-avatar], [data-picture]"),
+    ).toBeNull();
+    expect(within(receivedRow).queryByText("Ada")).toBeNull();
+    expect(receivedRow.querySelector("time")).toHaveClass("top-0", "px-3");
+    expect(receivedRow.querySelector("time")).toBeVisible();
+    expect(received.closest("[data-nav-id]")).toHaveAttribute("tabindex", "0");
     const messageLog = received.closest('[role="log"]') as HTMLElement;
     const hoverPill =
       receivedRow.querySelector<HTMLElement>("[data-bar] > div")!;
+    expect(receivedRow.querySelector("[data-bar]")).toHaveClass(
+      "bottom-[calc(100%-1rem)]",
+    );
     messageLog.style.overflowX = "hidden";
     Object.defineProperty(messageLog, "clientWidth", {
       configurable: true,
@@ -1293,6 +1317,8 @@ describe("member overlays", () => {
     const sent = await screen.findByText("Hello back");
     expect(sent.closest("li")).toHaveAttribute("data-side", "right");
     const sentRow = sent.closest("li")!;
+    expect(sentRow.querySelector("time")).toHaveClass("top-0", "px-3");
+    expect(sentRow.querySelector("time")).toBeVisible();
     expect(sentRow).not.toHaveTextContent("Expires:");
     expect(sentRow.querySelector("time")).toHaveAttribute(
       "title",

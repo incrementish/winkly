@@ -28,6 +28,7 @@ import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
 import {
   CHAT_PERSON_BUTTON_CLASS,
+  CHAT_PERSON_NAME_CLASS,
   ChatBackButton,
   ChatHeader,
 } from "./ChatHeader";
@@ -42,7 +43,7 @@ import { Modal } from "./Modal";
 import { Notice } from "./Notice";
 import { ProfileListField } from "./ProfileListField";
 import type { ReportCandidate } from "./PersonReportDialog";
-import { Timestamp } from "./Timestamp";
+import { PrivateMessageTimestamp, Timestamp } from "./Timestamp";
 import { PersonStatusTags } from "./DirectLists";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import {
@@ -336,13 +337,14 @@ export function MemberOverlayContent({
           }
         : {}),
     });
-  const person = (profile: MemberProfile) => {
+  const person = (profile: MemberProfile, conversation = false) => {
     const content = (
       <>
         <AvatarIcon
           avatar={parseAvatar(profile.avatar)}
           picture={profile.picture ?? undefined}
-          small
+          small={!conversation}
+          large={conversation}
         />
         <span className="min-w-0 truncate">{profile.nickname}</span>
       </>
@@ -358,7 +360,7 @@ export function MemberOverlayContent({
     ) : (
       <button
         type="button"
-        className="button-outline flex h-9 min-w-0 items-center gap-2 rounded px-2 py-1 text-left hover:bg-white/10"
+        className={`button-outline flex min-w-0 items-center rounded py-1 text-left hover:bg-white/10 ${conversation ? `gap-5 px-5 ${CHAT_PERSON_NAME_CLASS}` : "h-9 gap-2 px-2"}`}
         onClick={() => showProfile(profile)}
       >
         {content}
@@ -523,74 +525,42 @@ export function MemberOverlayContent({
           : { guestId: SELF_REACTOR, nickname: t("members.you") },
       ],
     }));
-    const appearance = messagePresentation({
-      mine: message.own,
-      moderator: false,
-      direct: false,
-    });
     return (
       <li
         key={message.key}
         data-side={message.own ? "right" : "left"}
         className={`flex min-w-0 items-end gap-2 ${message.own ? "flex-row-reverse" : ""}`}
       >
-        {!message.own && (
-          <button
-            type="button"
-            onClick={() => showProfile(profile)}
-            aria-label={t("person.profile", { name: profile.nickname })}
-            className="shrink-0 rounded-full"
-          >
-            <AvatarIcon
-              avatar={parseAvatar(profile.avatar)}
-              picture={profile.picture ?? undefined}
-            />
-          </button>
-        )}
         <div
           className={`flex min-w-0 max-w-[80%] flex-col gap-1 ${message.own ? "items-end" : "items-start"}`}
         >
-          <div className="flex max-w-full flex-wrap items-center gap-x-2 text-xs">
-            {!message.own && (
-              <span className={`font-semibold ${appearance.label}`}>
-                {profile.nickname}
-              </span>
+          {!message.own &&
+            (profile.favorite ||
+              profile.blocked ||
+              reportFor(message) ||
+              personReports.reported) && (
+              <div className="flex max-w-full flex-wrap items-center gap-x-2 text-xs">
+                <PersonStatusTags
+                  favorite={profile.favorite}
+                  blocked={profile.blocked}
+                  reported={!!reportFor(message) || personReports.reported}
+                  onViewReport={
+                    reportFor(message)
+                      ? () => openMessageReport(profile, message)
+                      : personReports.reported
+                        ? personReports.openDetails
+                        : undefined
+                  }
+                  reportTitle={
+                    reportFor(message) ? t("report.reported") : undefined
+                  }
+                />
+              </div>
             )}
-            {!message.own && (
-              <PersonStatusTags
-                favorite={profile.favorite}
-                blocked={profile.blocked}
-                reported={!!reportFor(message) || personReports.reported}
-                onViewReport={
-                  reportFor(message)
-                    ? () => openMessageReport(profile, message)
-                    : personReports.reported
-                      ? personReports.openDetails
-                      : undefined
-                }
-                reportTitle={
-                  reportFor(message) ? t("report.reported") : undefined
-                }
-              />
-            )}
-            <Timestamp
-              sentAt={message.sentAt}
-              className="text-neutral-500"
-              title={
-                message.expiresAt
-                  ? t("members.expires", {
-                      time: new Date(message.expiresAt).toLocaleString([], {
-                        dateStyle: "short",
-                        timeStyle: "short",
-                      }),
-                    })
-                  : undefined
-              }
-            />
-          </div>
           <MessageEntry
             id={message.key}
             mine={message.own}
+            barOverTimestamp
             reactions={
               reactable
                 ? {
@@ -614,11 +584,27 @@ export function MemberOverlayContent({
             }
             reported={!!reportFor(message)}
           >
-            <div
-              {...navStop(message.key, true)}
-              className={`max-w-full rounded-2xl ${NAV_STOP_CLASS}`}
-            >
-              {messageContent(message)}
+            <div className="relative max-w-full pt-4">
+              <div
+                {...navStop(message.key, true)}
+                className={`max-w-full rounded-2xl ${NAV_STOP_CLASS}`}
+              >
+                {messageContent(message)}
+              </div>
+              <PrivateMessageTimestamp
+                sentAt={message.sentAt}
+                mine={message.own}
+                title={
+                  message.expiresAt
+                    ? t("members.expires", {
+                        time: new Date(message.expiresAt).toLocaleString([], {
+                          dateStyle: "short",
+                          timeStyle: "short",
+                        }),
+                      })
+                    : undefined
+                }
+              />
             </div>
           </MessageEntry>
         </div>
@@ -630,11 +616,13 @@ export function MemberOverlayContent({
   const conversationLost =
     view.kind === "conversation" && reply?.kind !== "conversation";
   const lostContact = conversationLost && contact && (
-    <span className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+    <span
+      className={`flex min-w-0 items-center gap-5 ${CHAT_PERSON_NAME_CLASS}`}
+    >
       <AvatarIcon
         avatar={parseAvatar(contact.avatar)}
         picture={contact.picture ?? undefined}
-        small
+        large
       />
       <span className="truncate">{contact.nickname}</span>
     </span>
@@ -970,14 +958,14 @@ export function MemberOverlayContent({
           {inline ? (
             <ChatHeader
               back={backToRoom}
-              person={person(reply.profile)}
+              person={person(reply.profile, true)}
               actions={profileActions(reply.profile)}
             />
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
-                  {person(reply.profile)}
+                  {person(reply.profile, true)}
                 </div>
                 {profileActions(reply.profile)}
               </div>

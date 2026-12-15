@@ -50,3 +50,21 @@ export function Timestamp({
     </time>
   );
 }
+
+export function PrivateMessageTimestamp({
+  sentAt,
+  title,
+  mine,
+}: {
+  sentAt: string;
+  title?: string;
+  mine: boolean;
+}) {
+  return (
+    <Timestamp
+      sentAt={sentAt}
+      title={title}
+      className={`absolute top-0 whitespace-nowrap px-3 text-xs text-neutral-500 ${mine ? "right-0" : "left-0"}`}
+    />
+  );
+}

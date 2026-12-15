@@ -991,10 +991,15 @@ export function ChatRoom({
                             <AvatarIcon
                               avatar={direct.active.avatar}
                               picture={direct.active.picture}
-                              small
+                              large
                             />
                             <IdentityName person={direct.active} />
                           </IdentityProfile>
+                          {direct.active.role === "moderator" && (
+                            <span className="rounded bg-green-500/20 px-1.5 py-0.5 text-xs font-semibold uppercase text-green-300">
+                              {t("room.moderatorBadge")}
+                            </span>
+                          )}
                           <PersonStatusTags
                             {...statusFor(direct.active.guestId)}
                             onViewReport={

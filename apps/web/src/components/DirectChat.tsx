@@ -137,6 +137,7 @@ export function DirectChat({
               role={first.fromRole}
               avatar={first.fromAvatar}
               picture={first.fromPicture}
+              privateChat
               blocked={!ownGuestIds.includes(first.fromGuestId) && blocked}
               reported={
                 !ownGuestIds.includes(first.fromGuestId) &&

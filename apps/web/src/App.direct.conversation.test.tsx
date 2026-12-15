@@ -73,6 +73,45 @@ it("counts new private messages while hovering a message", async () => {
   await waitFor(() => expect(screen.queryByText("1 new message")).toBeNull());
 });
 
+it("shows the partner in the header and each private message's time above it", async () => {
+  const { user, server } = await enter();
+  const firstTime = "2024-01-01T10:00:00.000Z";
+  const secondTime = "2024-01-01T10:01:00.000Z";
+  receive(server, dm({ text: "First from Bob", sentAt: firstTime }));
+  receive(server, dm({ text: "Second from Bob", sentAt: secondTime }));
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  const first = await log("Bob").findByText("First from Bob");
+  const second = log("Bob").getByText("Second from Bob");
+  const header = screen.getByRole("button", { name: "Profile: Bob" });
+  expect(header).toHaveClass(
+    "text-3xl",
+    "sm:text-4xl",
+    "leading-tight",
+    "gap-5",
+    "px-5",
+    "ms-2",
+    "sm:ms-4",
+  );
+  expect(header.querySelector("[data-avatar]")).toHaveClass("h-14", "w-14");
+  const row = first.closest("li")!;
+  expect(row.querySelector("[data-message-avatar]")).toBeNull();
+  expect(within(row).queryByText("Bob")).toBeNull();
+  for (const [message, sentAt] of [
+    [first, firstTime],
+    [second, secondTime],
+  ] as const) {
+    const bubble = message.closest("[data-message-id]")!;
+    expect(bubble).toHaveAttribute("tabindex", "0");
+    const time = bubble.parentElement!.querySelector("time")!;
+    expect(time).toHaveAttribute("datetime", sentAt);
+    expect(time).toHaveClass("top-0", "px-3");
+    expect(time).toBeVisible();
+    expect(
+      bubble.closest("[data-message]")?.querySelector("[data-bar]"),
+    ).toHaveClass("bottom-[calc(100%-1rem)]");
+  }
+});
+
 it("starts at the bottom when entering guest chats and returning to the room", async () => {
   const { user } = await enter();
   const page = document.documentElement;
@@ -458,7 +497,7 @@ describe("direct messages", () => {
 
       await user.click(people().getByRole("button", { name: "Message Bob" }));
 
-      expect(log("Bob").getByText("Bob")).toBeInTheDocument();
+      expect(log("Bob").queryByText("Bob")).toBeNull();
       // What the guest said is on the right and has no name, as in Teams.
       expect(log("Bob").queryByText("Alice")).toBeNull();
       expect(log("Bob").getByText("my answer").closest("li")).toHaveAttribute(
@@ -493,7 +532,8 @@ describe("direct messages", () => {
         "font-bold",
         "text-green-300",
       );
-      expect(log("Ada Mod").getByText("Moderator")).toBeInTheDocument();
+      expect(log("Ada Mod").queryByText("Moderator")).toBeNull();
+      expect(screen.getByText("Moderator")).toBeInTheDocument();
     });
 
     it("sends what was written to that person and clears the box", async () => {

@@ -14,7 +14,7 @@ import { GifImage } from "./GifImage";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import { MessageEntry, type ReactionOptions } from "./MessageEntry";
 import { MentionedText } from "./Mentions";
-import { Timestamp } from "./Timestamp";
+import { PrivateMessageTimestamp, Timestamp } from "./Timestamp";
 import { hasModeratorStyle, messagePresentation } from "./messagePresentation";
 import { MessageEffectsContext } from "./messageEffects";
 import {
@@ -53,6 +53,7 @@ function MessageGroupView({
   reported = false,
   gone = false,
   direct,
+  privateChat = false,
   onSeen,
   onOpen,
   nav,
@@ -80,6 +81,7 @@ function MessageGroupView({
   gone?: boolean;
   // A private message among the room's: says who it is to or from, in place of the name.
   direct?: { label: string };
+  privateChat?: boolean;
   // The guest has looked at this person's messages (by clicking them or the avatar): whatever was new in what
   // they wrote is not any more.
   onSeen?: () => void;
@@ -232,57 +234,63 @@ function MessageGroupView({
         mine && "flex-row-reverse",
       )}
     >
-      {!mine && <span aria-hidden="true" className="w-9 shrink-0" />}
+      {!mine && !privateChat && (
+        <span aria-hidden="true" className="w-9 shrink-0" />
+      )}
       <div
         className={clsx(
           "flex min-w-0 max-w-[80%] flex-col gap-1",
           mine ? "items-end" : "items-start",
         )}
       >
-        <div className="flex max-w-full flex-wrap items-center gap-2 text-xs">
-          {/* What the guest wrote needs no name, as in Teams; a private message still says who it is to. */}
-          {(!mine || direct) && (
-            <span
-              className={`${
-                direct
-                  ? "font-semibold"
-                  : moderator
-                    ? "font-bold"
-                    : "font-semibold"
-              } ${appearance.label}`}
-            >
-              {direct ? (
-                direct.label
-              ) : person ? (
-                <IdentityName person={person} />
-              ) : (
-                nickname
-              )}
-            </span>
-          )}
-          {(!mine || direct) && (
-            <GenderMark avatar={avatar} picture={picture} />
-          )}
-          <PersonStatusTags
-            favorite={favorite}
-            blocked={blocked}
-            reported={reported || !!reportedMessage}
-            onViewReport={viewReport}
-            reportTitle={reportedMessage ? t("report.reported") : undefined}
-          />
-          {!direct && moderator && (
-            <span className="rounded bg-green-500/20 px-1.5 py-0.5 font-semibold uppercase text-green-300">
-              {t("room.moderatorBadge")}
-            </span>
-          )}
-          {last && (
-            <Timestamp sentAt={last.sentAt} className="text-neutral-500" />
-          )}
-        </div>
+        {!privateChat && (
+          <div className="flex max-w-full flex-wrap items-center gap-2 px-3 text-xs">
+            {/* What the guest wrote needs no name, as in Teams; a private message still says who it is to. */}
+            {(!mine || direct) && (
+              <span
+                className={`${
+                  direct
+                    ? "font-semibold"
+                    : moderator
+                      ? "font-bold"
+                      : "font-semibold"
+                } ${appearance.label}`}
+              >
+                {direct ? (
+                  direct.label
+                ) : person ? (
+                  <IdentityName person={person} />
+                ) : (
+                  nickname
+                )}
+              </span>
+            )}
+            {(!mine || direct) && (
+              <GenderMark avatar={avatar} picture={picture} />
+            )}
+            <PersonStatusTags
+              favorite={favorite}
+              blocked={blocked}
+              reported={reported || !!reportedMessage}
+              onViewReport={viewReport}
+              reportTitle={reportedMessage ? t("report.reported") : undefined}
+            />
+            {!direct && moderator && (
+              <span className="rounded bg-green-500/20 px-1.5 py-0.5 font-semibold uppercase text-green-300">
+                {t("room.moderatorBadge")}
+              </span>
+            )}
+            {last && (
+              <Timestamp sentAt={last.sentAt} className="text-neutral-500" />
+            )}
+          </div>
+        )}
         {messages.map((message, index) => {
           const stop = nav
             ? navStop(message.id, message.id === nav.stopId)
-            : undefined;
+            : privateChat
+              ? navStop(message.id, true)
+              : undefined;
           const reactable = reactions && !message.banned;
           const hasGif =
             !message.banned &&
@@ -301,6 +309,7 @@ function MessageGroupView({
               key={message.id}
               id={message.id}
               mine={mine}
+              barOverTimestamp={privateChat}
               reactions={reactable ? reactions : undefined}
               reacted={message.reactions ?? []}
               onReport={onReport && !mine ? () => onReport(message) : undefined}
@@ -319,8 +328,8 @@ function MessageGroupView({
                 ) : undefined
               }
             >
-              <div className="relative">
-                {!mine && index === messages.length - 1 && (
+              <div className={clsx("relative", privateChat && "pt-4")}>
+                {!privateChat && !mine && index === messages.length - 1 && (
                   <span
                     data-message-avatar
                     onClick={onSeen}
@@ -381,6 +390,12 @@ function MessageGroupView({
                 >
                   {bubble(message)}
                 </div>
+                {privateChat && (
+                  <PrivateMessageTimestamp
+                    sentAt={message.sentAt}
+                    mine={mine}
+                  />
+                )}
               </div>
             </MessageEntry>
           );

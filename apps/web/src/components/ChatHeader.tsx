@@ -16,8 +16,10 @@ export function ChatBackButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-export const CHAT_PERSON_BUTTON_CLASS =
-  "control-command justify-start hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400";
+export const CHAT_PERSON_NAME_CLASS =
+  "text-3xl font-semibold leading-tight sm:text-4xl";
+
+export const CHAT_PERSON_BUTTON_CLASS = `control-command ms-2 min-w-0 justify-start gap-5 px-5 ${CHAT_PERSON_NAME_CLASS} hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400 sm:ms-4`;
 
 /** The one header every private chat uses, whoever the partner is. */
 export function ChatHeader({
