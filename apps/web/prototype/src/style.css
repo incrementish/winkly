@@ -516,13 +516,153 @@ h1 {
   gap: 10px;
   padding: 12px 17px 7px;
 }
-.composer-symbol {
+.attachment-picker {
+  position: relative;
+  flex: 0 0 auto;
+}
+.attachment-button {
   display: grid;
   place-items: center;
-  width: 28px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #505154;
   color: #b6a8ff;
 }
-.composer input {
+.attachment-button:hover,
+.attachment-button[data-open] {
+  background: #626368;
+}
+.attachment-panel {
+  position: absolute;
+  z-index: 1;
+  bottom: calc(100% + 10px);
+  left: 0;
+  width: min(352px, calc(100vw - 32px));
+  height: min(360px, calc(100dvh - 160px));
+  border: 1px solid #5a5a60;
+  border-radius: 12px;
+  background: #303234;
+  box-shadow: 0 10px 30px #0005;
+  overflow: hidden;
+}
+.attachment-tabs,
+.attachment-tab-panels,
+.attachment-tab-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.attachment-tabs {
+  height: 100%;
+}
+.attachment-tab-list {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 0 9px;
+  border-bottom: 1px solid #494a4d;
+}
+.attachment-tab-list button {
+  padding: 13px 10px 11px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: #b9babe;
+  font-size: 13px;
+  font-weight: 650;
+}
+.attachment-tab-list button[data-selected] {
+  border-bottom-color: #b6a8ff;
+  color: #fff;
+}
+.attachment-tab-panel {
+  gap: 10px;
+  padding: 12px;
+}
+.attachment-tab-panel input {
+  flex: 0 0 auto;
+  width: 100%;
+  min-width: 0;
+  height: 38px;
+  padding: 0 11px;
+  border: 1px solid #5a5a60;
+  border-radius: 7px;
+  background: #252628;
+  color: #f3f3f4;
+  font-size: 13px;
+}
+.attachment-tab-panel input::placeholder {
+  color: #a7a8ac;
+}
+.emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  align-content: start;
+  overflow-y: auto;
+}
+.emoji-grid button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 22px;
+}
+.emoji-grid button:hover,
+.emoji-grid button:focus-visible {
+  background: #4a4b4e;
+}
+.gif-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.gif-example {
+  display: grid;
+  place-items: center;
+  min-height: 82px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #63577d;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+.gif-example-1 {
+  background: #876471;
+}
+.gif-example-2 {
+  background: #567b77;
+}
+.gif-example-3 {
+  background: #6a7390;
+}
+.picker-empty {
+  grid-column: 1 / -1;
+  padding: 12px 0;
+  color: #b9babe;
+  font-size: 13px;
+}
+.picker-note {
+  color: #a7a8ac;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.video-label {
+  color: #d0d0d2;
+  font-size: 13px;
+}
+.composer > input {
   flex: 1;
   min-width: 0;
   height: 42px;
@@ -534,10 +674,10 @@ h1 {
   color: #fff;
   font-size: 14px;
 }
-.composer input:focus-visible {
+.composer > input:focus-visible {
   outline: 2px solid #9a8bff;
 }
-.composer input::placeholder {
+.composer > input::placeholder {
   color: #bcbcc0;
 }
 .send-button {

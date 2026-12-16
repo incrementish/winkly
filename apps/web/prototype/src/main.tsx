@@ -6,16 +6,25 @@ import {
   type FormEvent,
 } from "react";
 import { createRoot } from "react-dom/client";
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import {
+  Popover,
+  PopoverButton,
+  PopoverPanel,
+  Tab,
+  TabGroup,
+  TabList,
+  TabPanel,
+  TabPanels,
+} from "@headlessui/react";
 import {
   ArrowLeft,
   Bell,
   Hash,
   MessageCircle,
   MessagesSquare,
+  Plus,
   Search,
   Send,
-  UsersRound,
   X,
 } from "lucide-react";
 import "./style.css";
@@ -176,6 +185,164 @@ const initialChats: Chat[] = [
 type Filter = "All" | "Unread" | "Rooms" | "People";
 const filters: Filter[] = ["All", "Unread", "Rooms", "People"];
 
+const emojiOptions = [
+  ["😀", "grinning face"],
+  ["😃", "smiley face"],
+  ["😄", "smiling face"],
+  ["😁", "beaming face"],
+  ["😆", "laughing"],
+  ["😅", "smile with sweat"],
+  ["🤣", "rolling on the floor laughing"],
+  ["😂", "tears of joy"],
+  ["🙂", "slightly smiling face"],
+  ["😉", "winking face"],
+  ["😊", "smiling face with smiling eyes"],
+  ["😍", "heart eyes"],
+  ["🥰", "smiling face with hearts"],
+  ["😘", "blowing a kiss"],
+  ["😎", "sunglasses"],
+  ["🤔", "thinking"],
+  ["😢", "crying"],
+  ["😭", "loudly crying"],
+  ["😮", "surprised"],
+  ["🥳", "celebrating"],
+  ["❤️", "red heart"],
+  ["💜", "purple heart"],
+  ["👍", "thumbs up"],
+  ["👋", "waving hand"],
+  ["🙌", "raising hands"],
+  ["👏", "clapping hands"],
+  ["✨", "sparkles"],
+  ["🎉", "party popper"],
+  ["☕", "coffee"],
+  ["🌸", "flower"],
+  ["🌈", "rainbow"],
+  ["🔥", "fire"],
+];
+const gifExamples = ["Hello!", "Happy dance", "High five", "Thank you"];
+
+function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
+  const [emojiQuery, setEmojiQuery] = useState("");
+  const [gifQuery, setGifQuery] = useState("");
+  const [videoUrl, setVideoUrl] = useState("");
+  const emojis = emojiOptions.filter(([, name]) =>
+    name.toLowerCase().includes(emojiQuery.trim().toLowerCase()),
+  );
+  const gifs = gifExamples.filter((name) =>
+    name.toLowerCase().includes(gifQuery.trim().toLowerCase()),
+  );
+
+  return (
+    <Popover className="attachment-picker">
+      <PopoverButton className="attachment-button" aria-label="Add attachments">
+        <Plus size={21} aria-hidden="true" />
+      </PopoverButton>
+      <PopoverPanel
+        className="attachment-panel"
+        role="dialog"
+        aria-label="Add attachments"
+        onKeyDown={(event) => {
+          if (
+            event.key === "Enter" &&
+            event.target instanceof HTMLInputElement
+          ) {
+            event.preventDefault();
+          }
+        }}
+      >
+        {({ close }) => (
+          <TabGroup className="attachment-tabs">
+            <TabList
+              className="attachment-tab-list"
+              aria-label="Attachment type"
+            >
+              <Tab>Emoji</Tab>
+              <Tab>GIFs</Tab>
+              <Tab>YouTube</Tab>
+            </TabList>
+            <TabPanels className="attachment-tab-panels">
+              <TabPanel className="attachment-tab-panel">
+                <label className="sr-only" htmlFor="emoji-search">
+                  Search emoji
+                </label>
+                <input
+                  id="emoji-search"
+                  type="search"
+                  value={emojiQuery}
+                  onChange={(event) => setEmojiQuery(event.target.value)}
+                  placeholder="Search emoji"
+                />
+                <div className="emoji-grid">
+                  {emojis.map(([emoji, name]) => (
+                    <button
+                      key={name}
+                      type="button"
+                      aria-label={`Add ${name}`}
+                      onClick={() => {
+                        onEmoji(emoji);
+                        close();
+                      }}
+                    >
+                      {emoji}
+                    </button>
+                  ))}
+                  {emojis.length === 0 && (
+                    <p className="picker-empty">No emoji found.</p>
+                  )}
+                </div>
+              </TabPanel>
+              <TabPanel className="attachment-tab-panel">
+                <label className="sr-only" htmlFor="gif-search">
+                  Search GIFs
+                </label>
+                <input
+                  id="gif-search"
+                  type="search"
+                  value={gifQuery}
+                  onChange={(event) => setGifQuery(event.target.value)}
+                  placeholder="Search GIFs"
+                />
+                <div className="gif-grid" aria-label="Example GIFs">
+                  {gifs.map((name, index) => (
+                    <div
+                      key={name}
+                      className={`gif-example gif-example-${index % 4}`}
+                    >
+                      {name}
+                    </div>
+                  ))}
+                  {gifs.length === 0 && (
+                    <p className="picker-empty">No example GIFs found.</p>
+                  )}
+                </div>
+                <p className="picker-note">
+                  Example GIFs only · Nothing is connected
+                </p>
+              </TabPanel>
+              <TabPanel className="attachment-tab-panel">
+                <label className="video-label" htmlFor="video-url">
+                  YouTube link
+                </label>
+                <input
+                  id="video-url"
+                  type="text"
+                  inputMode="url"
+                  value={videoUrl}
+                  onChange={(event) => setVideoUrl(event.target.value)}
+                  placeholder="https://www.youtube.com/watch?v=..."
+                />
+                <p className="picker-note">
+                  Visual preview only · Videos aren’t attached or loaded
+                </p>
+              </TabPanel>
+            </TabPanels>
+          </TabGroup>
+        )}
+      </PopoverPanel>
+    </Popover>
+  );
+}
+
 function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
   return (
     <span
@@ -200,6 +367,7 @@ function App() {
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
   const messagesRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLInputElement>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
   const messageSearchButtonRef = useRef<HTMLButtonElement>(null);
   const selected =
@@ -245,6 +413,23 @@ function App() {
     setShowMessageSearch(false);
     setMessageQuery("");
     requestAnimationFrame(() => messageSearchButtonRef.current?.focus());
+  }
+
+  function insertEmoji(emoji: string) {
+    const input = composerRef.current;
+    const draft = drafts[selectedId] ?? "";
+    const start = input?.selectionStart ?? draft.length;
+    const end = input?.selectionEnd ?? start;
+    setDrafts((current) => ({
+      ...current,
+      [selectedId]: draft.slice(0, start) + emoji + draft.slice(end),
+    }));
+    if (window.matchMedia("(pointer: fine)").matches) {
+      requestAnimationFrame(() => {
+        input?.focus();
+        input?.setSelectionRange(start + emoji.length, start + emoji.length);
+      });
+    }
   }
 
   function sendMessage(event: FormEvent<HTMLFormElement>) {
@@ -491,18 +676,13 @@ function App() {
             ))}
           </div>
           <form className="composer" onSubmit={sendMessage}>
-            <span className="composer-symbol" aria-hidden="true">
-              {selected.kind === "room" ? (
-                <UsersRound size={20} />
-              ) : (
-                <MessageCircle size={20} />
-              )}
-            </span>
+            <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
             <label className="sr-only" htmlFor="message">
               Message {selected.name}
             </label>
             <input
               id="message"
+              ref={composerRef}
               value={drafts[selectedId] ?? ""}
               onChange={(event) =>
                 setDrafts((current) => ({

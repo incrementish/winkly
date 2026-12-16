@@ -25,6 +25,7 @@ For the standalone, visual-only chat prototype, run `npm run dev:prototype` and 
 http://localhost:5174. It uses mock data and needs no backend; changes disappear on reload. Its source is in
 [`apps/web/prototype`](apps/web/prototype). Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
+The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
 
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,
