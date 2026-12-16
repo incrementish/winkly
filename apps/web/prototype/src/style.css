@@ -766,6 +766,9 @@ h1 {
   background: #45464a;
   font-size: 13px;
 }
+.message-reactions button:disabled {
+  cursor: default;
+}
 .profile-dialog {
   position: fixed;
   inset: 0;
@@ -814,6 +817,27 @@ h1 {
   flex-wrap: wrap;
   justify-content: center;
   gap: 8px;
+}
+.read-only-notice {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+  border-top: 1px solid #505154;
+  color: #c1c2c5;
+  font-size: 13px;
+}
+.read-only-notice > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.read-only-notice p {
+  margin: 0;
+}
+.read-only-notice .contact-status-action {
+  flex: 0 0 auto;
+  margin: 0;
 }
 .composer {
   display: flex;

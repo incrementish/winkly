@@ -291,6 +291,9 @@ const initialChats: Chat[] = [
         sentAt: "Yesterday at 18:12",
       },
     ],
+    events: [
+      { kind: "blocked-by", sentAt: "Yesterday at 18:14", afterMessage: 1 },
+    ],
   },
   {
     id: "nora",
@@ -767,6 +770,19 @@ function App() {
       )
     : selected.messages;
   const events = selected.kind === "person" ? (selected.events ?? []) : [];
+  const chatReported =
+    selected.kind === "person" && reportedPeople.includes(selected.name);
+  const chatBlocked =
+    selected.kind === "person" && blockedPeople.includes(selected.name);
+  const blockedByPerson =
+    selected.kind === "person" &&
+    events
+      .slice()
+      .reverse()
+      .find(
+        (event) => event.kind === "blocked-by" || event.kind === "unblocked-by",
+      )?.kind === "blocked-by";
+  const chatReadOnly = chatBlocked || chatReported || blockedByPerson;
   const visibleChats = chats.filter((chat) => {
     const blocked =
       chat.kind === "person" &&
@@ -922,7 +938,7 @@ function App() {
   function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = (drafts[selectedId] ?? "").trim();
-    if (!text) return;
+    if (!text || chatReadOnly) return;
     const sentAt = currentTimestamp();
     setShowMessageSearch(false);
     setMessageQuery("");
@@ -1221,8 +1237,7 @@ function App() {
                   <p className="intro-detail">
                     {selected.contact
                       ? `${selected.contact.initiator === "you" ? "You" : selected.name} requested contact · ${selected.contact.when}`
-                      : blockedPeople.includes(selected.name) ||
-                          reportedPeople.includes(selected.name)
+                      : chatReadOnly
                         ? "You haven't exchanged messages."
                         : `Say hello to ${selected.name.split(" ")[0]}.`}
                   </p>
@@ -1232,23 +1247,6 @@ function App() {
                     {selected.contact.message}
                   </blockquote>
                 )}
-                {selected.kind === "person" &&
-                  (blockedPeople.includes(selected.name) ||
-                    reportedPeople.includes(selected.name)) && (
-                    <button
-                      type="button"
-                      className="contact-status-action"
-                      onClick={() =>
-                        reportedPeople.includes(selected.name)
-                          ? setReportName(selected.name)
-                          : changeBlocked(selected.name, false)
-                      }
-                    >
-                      {reportedPeople.includes(selected.name)
-                        ? "View report"
-                        : "Unblock"}
-                    </button>
-                  )}
               </div>
             )}
             {!normalizedMessageQuery &&
@@ -1345,53 +1343,65 @@ function App() {
                                 role="group"
                                 aria-label="Message reactions and actions"
                               >
-                                {["👍", "❤️", "😆", "😮"].map((emoji) => (
-                                  <button
-                                    key={emoji}
-                                    type="button"
-                                    aria-label={`React with ${emoji}`}
-                                    aria-pressed={messageReactions.includes(
-                                      emoji,
-                                    )}
-                                    onClick={() =>
-                                      toggleReaction(messageKey, emoji)
-                                    }
-                                  >
-                                    {emoji}
-                                  </button>
-                                ))}
-                                <Popover>
-                                  <PopoverButton aria-label="Choose another reaction">
-                                    <SmilePlus size={18} aria-hidden="true" />
-                                  </PopoverButton>
-                                  <PopoverPanel
-                                    anchor="top start"
-                                    className="reaction-picker"
-                                    role="dialog"
-                                    aria-label="Choose a reaction"
-                                  >
-                                    {({ close }) => (
-                                      <>
-                                        {emojiOptions.map(([emoji, name]) => (
-                                          <button
-                                            key={name}
-                                            type="button"
-                                            aria-label={`React with ${name}`}
-                                            aria-pressed={messageReactions.includes(
-                                              emoji,
+                                {!chatReadOnly && (
+                                  <>
+                                    {["👍", "❤️", "😆", "😮"].map((emoji) => (
+                                      <button
+                                        key={emoji}
+                                        type="button"
+                                        aria-label={`React with ${emoji}`}
+                                        aria-pressed={messageReactions.includes(
+                                          emoji,
+                                        )}
+                                        onClick={() =>
+                                          toggleReaction(messageKey, emoji)
+                                        }
+                                      >
+                                        {emoji}
+                                      </button>
+                                    ))}
+                                    <Popover>
+                                      <PopoverButton aria-label="Choose another reaction">
+                                        <SmilePlus
+                                          size={18}
+                                          aria-hidden="true"
+                                        />
+                                      </PopoverButton>
+                                      <PopoverPanel
+                                        anchor="top start"
+                                        className="reaction-picker"
+                                        role="dialog"
+                                        aria-label="Choose a reaction"
+                                      >
+                                        {({ close }) => (
+                                          <>
+                                            {emojiOptions.map(
+                                              ([emoji, name]) => (
+                                                <button
+                                                  key={name}
+                                                  type="button"
+                                                  aria-label={`React with ${name}`}
+                                                  aria-pressed={messageReactions.includes(
+                                                    emoji,
+                                                  )}
+                                                  onClick={() => {
+                                                    toggleReaction(
+                                                      messageKey,
+                                                      emoji,
+                                                    );
+                                                    close();
+                                                  }}
+                                                >
+                                                  {emoji}
+                                                </button>
+                                              ),
                                             )}
-                                            onClick={() => {
-                                              toggleReaction(messageKey, emoji);
-                                              close();
-                                            }}
-                                          >
-                                            {emoji}
-                                          </button>
-                                        ))}
-                                      </>
-                                    )}
-                                  </PopoverPanel>
-                                </Popover>
+                                          </>
+                                        )}
+                                      </PopoverPanel>
+                                    </Popover>
+                                  </>
+                                )}
                                 <Menu>
                                   <MenuButton
                                     className="message-menu-button"
@@ -1520,7 +1530,12 @@ function App() {
                               <button
                                 key={emoji}
                                 type="button"
-                                aria-label={`Remove ${emoji} reaction`}
+                                disabled={chatReadOnly}
+                                aria-label={
+                                  chatReadOnly
+                                    ? `${emoji} reaction`
+                                    : `Remove ${emoji} reaction`
+                                }
                                 onClick={() =>
                                   toggleReaction(messageKey, emoji)
                                 }
@@ -1547,33 +1562,62 @@ function App() {
               );
             })}
           </ScrollArea>
-          <form className="composer" onSubmit={sendMessage}>
-            <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
-            <label className="sr-only" htmlFor="message">
-              Message {selected.name}
-            </label>
-            <input
-              id="message"
-              ref={composerRef}
-              value={drafts[selectedId] ?? ""}
-              onChange={(event) =>
-                setDrafts((current) => ({
-                  ...current,
-                  [selectedId]: event.target.value,
-                }))
-              }
-              placeholder="Write a message..."
-              autoComplete="off"
-            />
-            <button
-              type="submit"
-              className="send-button"
-              disabled={!(drafts[selectedId] ?? "").trim()}
-              aria-label="Send message"
-            >
-              <Send size={20} />
-            </button>
-          </form>
+          {chatReadOnly ? (
+            <div className="read-only-notice" role="status">
+              {(chatReported || chatBlocked) && (
+                <div>
+                  <p>
+                    {chatReported
+                      ? `You reported and blocked ${selected.name}.`
+                      : `You blocked ${selected.name}.`}
+                  </p>
+                  <button
+                    type="button"
+                    className="contact-status-action"
+                    onClick={() =>
+                      chatReported
+                        ? setReportName(selected.name)
+                        : changeBlocked(selected.name, false)
+                    }
+                  >
+                    {chatReported ? "View report" : "Unblock"}
+                  </button>
+                </div>
+              )}
+              {blockedByPerson && (
+                <p>{selected.name} blocked you. Only they can unblock you.</p>
+              )}
+              <p>Messages and reactions are unavailable.</p>
+            </div>
+          ) : (
+            <form className="composer" onSubmit={sendMessage}>
+              <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
+              <label className="sr-only" htmlFor="message">
+                Message {selected.name}
+              </label>
+              <input
+                id="message"
+                ref={composerRef}
+                value={drafts[selectedId] ?? ""}
+                onChange={(event) =>
+                  setDrafts((current) => ({
+                    ...current,
+                    [selectedId]: event.target.value,
+                  }))
+                }
+                placeholder="Write a message..."
+                autoComplete="off"
+              />
+              <button
+                type="submit"
+                className="send-button"
+                disabled={!(drafts[selectedId] ?? "").trim()}
+                aria-label="Send message"
+              >
+                <Send size={20} />
+              </button>
+            </form>
+          )}
         </section>
       </main>
       <Dialog
