@@ -1,0 +1,454 @@
+import {
+  StrictMode,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowLeft,
+  Hash,
+  Info,
+  MessageCircle,
+  Search,
+  Send,
+  UsersRound,
+  X,
+} from "lucide-react";
+import "./style.css";
+
+type Message = {
+  author: string;
+  text: string;
+  own?: boolean;
+  time?: string;
+};
+
+type Chat = {
+  id: string;
+  name: string;
+  kind: "room" | "person";
+  initials: string;
+  color: string;
+  status: string;
+  preview: string;
+  time: string;
+  unread?: boolean;
+  messages: Message[];
+};
+
+const initialChats: Chat[] = [
+  {
+    id: "lounge",
+    name: "The Lounge",
+    kind: "room",
+    initials: "TL",
+    color: "lavender",
+    status: "24 people here",
+    preview: "Sam: Count me in!",
+    time: "2 min",
+    messages: [
+      {
+        author: "Maya",
+        text: "Hey everyone! How is your day going?",
+        time: "Today at 10:24",
+      },
+      {
+        author: "Alex",
+        text: "Pretty good! Finally taking a little break.",
+        own: true,
+      },
+      {
+        author: "Sam",
+        text: "Same here. Anyone doing anything fun this weekend?",
+      },
+      {
+        author: "Maya",
+        text: "Thinking about going for a walk if the weather stays nice.",
+      },
+      {
+        author: "Alex",
+        text: "That sounds like a good plan!",
+        own: true,
+        time: "Today at 10:32",
+      },
+      {
+        author: "Sam",
+        text: "Count me in! It's been too long since we all caught up.",
+      },
+    ],
+  },
+  {
+    id: "maya",
+    name: "Maya Jensen",
+    kind: "person",
+    initials: "MJ",
+    color: "peach",
+    status: "Active now",
+    preview: "Looking forward to it!",
+    time: "12 min",
+    unread: true,
+    messages: [
+      {
+        author: "Maya",
+        text: "Hey! It was so nice catching up the other day.",
+        time: "Today at 9:41",
+      },
+      {
+        author: "Alex",
+        text: "It really was! We should do it again soon.",
+        own: true,
+      },
+      { author: "Maya", text: "Definitely. Are you free this weekend?" },
+      {
+        author: "Alex",
+        text: "Saturday works for me. Maybe coffee and a walk?",
+        own: true,
+        time: "Today at 10:05",
+      },
+      { author: "Maya", text: "That sounds perfect ☕" },
+      { author: "Maya", text: "Looking forward to it!" },
+    ],
+  },
+  {
+    id: "sam",
+    name: "Sam Rivera",
+    kind: "person",
+    initials: "SR",
+    color: "mint",
+    status: "Active now",
+    preview: "You: See you there!",
+    time: "1 h",
+    messages: [
+      {
+        author: "Sam",
+        text: "Are you joining us later?",
+        time: "Today at 8:30",
+      },
+      { author: "Alex", text: "Absolutely. See you there!", own: true },
+    ],
+  },
+  {
+    id: "creative",
+    name: "Creative Corner",
+    kind: "room",
+    initials: "CC",
+    color: "gold",
+    status: "8 people here",
+    preview: "Jules: Love this idea",
+    time: "3 h",
+    messages: [
+      {
+        author: "Jules",
+        text: "What is everyone working on this week?",
+        time: "Today at 8:15",
+      },
+      {
+        author: "Alex",
+        text: "Trying out some new ideas for a chat layout.",
+        own: true,
+      },
+      { author: "Jules", text: "Love this idea" },
+    ],
+  },
+  {
+    id: "leo",
+    name: "Leo Park",
+    kind: "person",
+    initials: "LP",
+    color: "blue",
+    status: "Active earlier",
+    preview: "Thanks for sharing that!",
+    time: "Yesterday",
+    messages: [
+      {
+        author: "Leo",
+        text: "Thanks for sharing that!",
+        time: "Yesterday at 18:12",
+      },
+    ],
+  },
+];
+
+type Filter = "All" | "Unread" | "Rooms" | "People";
+const filters: Filter[] = ["All", "Unread", "Rooms", "People"];
+
+function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
+  return (
+    <span
+      className={`avatar ${chat.color} ${small ? "avatar-small" : ""}`}
+      aria-hidden="true"
+    >
+      {chat.kind === "room" ? <Hash size={small ? 15 : 21} /> : chat.initials}
+      {chat.kind === "person" && chat.status === "Active now" && (
+        <span className="online-dot" />
+      )}
+    </span>
+  );
+}
+
+function App() {
+  const [chats, setChats] = useState(initialChats);
+  const [selectedId, setSelectedId] = useState("lounge");
+  const [filter, setFilter] = useState<Filter>("All");
+  const [query, setQuery] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [mobileChat, setMobileChat] = useState(false);
+  const [showInfo, setShowInfo] = useState(false);
+  const messagesRef = useRef<HTMLDivElement>(null);
+  const selected =
+    chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
+  useLayoutEffect(() => {
+    const container = messagesRef.current;
+    if (container) container.scrollTop = container.scrollHeight;
+  }, [selectedId, selected.messages.length, mobileChat]);
+  const visibleChats = chats.filter((chat) => {
+    const matchesFilter =
+      filter === "All" ||
+      (filter === "Unread" && chat.unread) ||
+      (filter === "Rooms" && chat.kind === "room") ||
+      (filter === "People" && chat.kind === "person");
+    return (
+      matchesFilter &&
+      chat.name.toLowerCase().includes(query.trim().toLowerCase())
+    );
+  });
+
+  function openChat(id: string) {
+    setSelectedId(id);
+    setMobileChat(true);
+    setShowInfo(false);
+    setChats((current) =>
+      current.map((chat) =>
+        chat.id === id ? { ...chat, unread: false } : chat,
+      ),
+    );
+  }
+
+  function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = (drafts[selectedId] ?? "").trim();
+    if (!text) return;
+    setChats((current) =>
+      current.map((chat) =>
+        chat.id === selectedId
+          ? {
+              ...chat,
+              preview: `You: ${text}`,
+              time: "Now",
+              messages: [...chat.messages, { author: "Alex", text, own: true }],
+            }
+          : chat,
+      ),
+    );
+    setDrafts((current) => ({ ...current, [selectedId]: "" }));
+  }
+
+  return (
+    <main className={`app ${mobileChat ? "show-chat" : ""}`}>
+      <aside className="sidebar" aria-label="Chats">
+        <div className="sidebar-heading">
+          <div>
+            <span className="eyebrow">
+              WINKLY <span> / </span> PROTOTYPE
+            </span>
+            <h1>Chats</h1>
+          </div>
+          <span className="heading-icon" aria-hidden="true">
+            <MessageCircle size={21} />
+          </span>
+        </div>
+        <label className="search">
+          <Search size={18} aria-hidden="true" />
+          <span className="sr-only">Search chats</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search chats"
+          />
+          {query && (
+            <button
+              type="button"
+              className="clear-search"
+              onClick={() => setQuery("")}
+              aria-label="Clear search"
+            >
+              <X size={15} />
+            </button>
+          )}
+        </label>
+        <nav className="filters" aria-label="Filter chats">
+          {filters.map((item) => (
+            <button
+              type="button"
+              key={item}
+              className={filter === item ? "active" : ""}
+              aria-pressed={filter === item}
+              onClick={() => setFilter(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </nav>
+        <div className="list-heading">
+          YOUR CONVERSATIONS <span>{visibleChats.length}</span>
+        </div>
+        <div className="chat-list">
+          {visibleChats.map((chat) => (
+            <button
+              type="button"
+              key={chat.id}
+              className={`chat-row ${selectedId === chat.id ? "selected" : ""}`}
+              onClick={() => openChat(chat.id)}
+              aria-current={selectedId === chat.id ? "true" : undefined}
+            >
+              <Avatar chat={chat} />
+              <span className="row-copy">
+                <span className="row-top">
+                  <strong>{chat.name}</strong>
+                  <span>{chat.time}</span>
+                </span>
+                <span className="row-bottom">
+                  <span>{chat.preview}</span>
+                  {chat.unread && (
+                    <span className="unread-dot" aria-label="Unread" />
+                  )}
+                </span>
+              </span>
+            </button>
+          ))}
+          {visibleChats.length === 0 && (
+            <p className="empty-list">No chats found.</p>
+          )}
+        </div>
+        <div className="sidebar-footer">
+          <span className="self-avatar">A</span>
+          <span>
+            <strong>Alex Morgan</strong>
+            <small>Just here to chat</small>
+          </span>
+          <span className="prototype-badge">DEMO</span>
+        </div>
+      </aside>
+
+      <section
+        className="conversation"
+        aria-label={`Conversation with ${selected.name}`}
+      >
+        <header className="conversation-header">
+          <button
+            type="button"
+            className="icon-button back-button"
+            onClick={() => setMobileChat(false)}
+            aria-label="Back to chats"
+          >
+            <ArrowLeft size={22} />
+          </button>
+          <Avatar chat={selected} small />
+          <div className="header-name">
+            <h2>{selected.name}</h2>
+            <p>{selected.status}</p>
+          </div>
+          <button
+            type="button"
+            className={`icon-button info-button ${showInfo ? "is-active" : ""}`}
+            onClick={() => setShowInfo(!showInfo)}
+            aria-label="Conversation details"
+            aria-expanded={showInfo}
+          >
+            <Info size={21} />
+          </button>
+        </header>
+        {showInfo && (
+          <div className="info-panel">
+            <strong>
+              {selected.kind === "room" ? "About this room" : "About this chat"}
+            </strong>
+            <p>
+              {selected.kind === "room"
+                ? "A space to chat and share with the community."
+                : "A private conversation, just between you and your contact."}
+            </p>
+            <small>Prototype only · Nothing is sent or saved</small>
+          </div>
+        )}
+        <div
+          className="messages"
+          key={selected.id}
+          ref={messagesRef}
+          aria-live="polite"
+        >
+          <div className="conversation-intro">
+            <Avatar chat={selected} />
+            <h3>{selected.name}</h3>
+            <p>
+              {selected.kind === "room"
+                ? "A place for good conversations"
+                : "Your conversation on Winkly"}
+            </p>
+          </div>
+          {selected.messages.map((message, index) => (
+            <div className="message-group" key={`${index}-${message.author}`}>
+              {message.time && <div className="timestamp">{message.time}</div>}
+              <div className={`message-line ${message.own ? "own" : ""}`}>
+                {!message.own && (
+                  <span className="message-avatar" aria-hidden="true">
+                    {message.author.slice(0, 1)}
+                  </span>
+                )}
+                <div className="message-content">
+                  {!message.own && selected.kind === "room" && (
+                    <span className="sender-name">{message.author}</span>
+                  )}
+                  <div className="bubble">{message.text}</div>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        <form className="composer" onSubmit={sendMessage}>
+          <span className="composer-symbol" aria-hidden="true">
+            {selected.kind === "room" ? (
+              <UsersRound size={20} />
+            ) : (
+              <MessageCircle size={20} />
+            )}
+          </span>
+          <label className="sr-only" htmlFor="message">
+            Message {selected.name}
+          </label>
+          <input
+            id="message"
+            value={drafts[selectedId] ?? ""}
+            onChange={(event) =>
+              setDrafts((current) => ({
+                ...current,
+                [selectedId]: event.target.value,
+              }))
+            }
+            placeholder="Write a message..."
+            autoComplete="off"
+          />
+          <button
+            type="submit"
+            className="send-button"
+            disabled={!(drafts[selectedId] ?? "").trim()}
+            aria-label="Send message"
+          >
+            <Send size={20} />
+          </button>
+        </form>
+        <div className="demo-note">
+          Visual prototype · Changes disappear on reload
+        </div>
+      </section>
+    </main>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

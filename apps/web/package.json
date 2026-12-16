@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:prototype": "vite prototype --config prototype/vite.config.ts --port 5174 --strictPort",
+    "build:prototype": "tsc --noEmit -p prototype/tsconfig.json && vite build prototype --config prototype/vite.config.ts",
     "lint": "eslint .",
     "build": "tsc --noEmit -p tsconfig.build.json && vite build",
     "build:pages": "npm run build && node scripts/pagesHeaders.mjs",

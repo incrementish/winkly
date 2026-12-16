@@ -21,6 +21,10 @@ npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to st
 the Docker engine. The Docker Desktop CLI must be available; on Linux, start the Docker daemon manually. The first-time
 setup still requires Docker to be running before `npm run setup`.
 
+For the standalone, visual-only chat prototype, run `npm run dev:prototype` and open
+http://localhost:5174. It uses mock data and needs no backend; changes disappear on reload. Its source is in
+[`apps/web/prototype`](apps/web/prototype).
+
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,
 `npm run setup` creates it from the example. Edit the root `.env` and run `npm run env:generate` after changes; generated

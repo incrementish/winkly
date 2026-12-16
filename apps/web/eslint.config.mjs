@@ -50,5 +50,10 @@ export default defineConfig([
     },
     rules: { "@typescript-eslint/no-deprecated": "error" },
   },
-  globalIgnores(["dist/", "playwright-report/", "test-results/"]),
+  globalIgnores([
+    "dist/",
+    "prototype/dist/",
+    "playwright-report/",
+    "test-results/",
+  ]),
 ]);

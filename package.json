@@ -20,6 +20,7 @@
     "dev:admin": "npm run dev --workspace apps/admin",
     "dev:chat-server": "npm run dev --workspace apps/chat-server",
     "dev:web": "npm run dev --workspace apps/web",
+    "dev:prototype": "npm run dev:prototype --workspace apps/web",
     "test:chat-server": "npm test --workspace apps/chat-server",
     "test:web": "npm test --workspace apps/web --",
     "test:web:unit": "npm run test:unit --workspace apps/web --",
