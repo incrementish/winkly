@@ -127,8 +127,6 @@ input:focus-visible {
   flex: 1;
   min-height: 0;
   display: flex;
-  padding: 10px;
-  gap: 10px;
   overflow: hidden;
 }
 .sidebar {
@@ -138,7 +136,6 @@ input:focus-visible {
   flex: 0 0 340px;
   min-height: 0;
   background: #303234;
-  border-radius: 10px;
   overflow: hidden;
 }
 .sidebar-collapsed #chat-sidebar {
@@ -495,6 +492,29 @@ h1 {
 .member-row:disabled:hover {
   background: transparent;
 }
+.member-category-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.member-category-label svg {
+  flex: 0 0 auto;
+  color: #b6a8ff;
+}
+.moderator-row {
+  background: #294137;
+}
+.moderator-row:hover {
+  background: #345043;
+}
+.moderator-row strong,
+.moderator-row .member-category-label,
+.moderator-row .member-category-label svg {
+  color: #a7e8ba;
+}
+.moderator-avatar {
+  background: linear-gradient(140deg, #85cda0, #3e8460);
+}
 .message-avatar {
   display: grid;
   place-items: center;
@@ -510,6 +530,7 @@ h1 {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  margin: 10px;
   background: #38393b;
   border-radius: 10px;
   overflow: hidden;
@@ -1213,6 +1234,7 @@ h1 {
   }
   .conversation {
     display: none;
+    margin: 0;
   }
   .show-chat #chat-sidebar {
     display: none;
