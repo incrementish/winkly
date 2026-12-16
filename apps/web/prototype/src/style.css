@@ -279,6 +279,18 @@ h1 {
   height: 40px;
   font-size: 12px;
 }
+.person-avatar-button {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.person-avatar-button:hover {
+  box-shadow: 0 0 0 2px #a99bff;
+}
 .avatar img,
 .message-avatar img {
   width: 100%;
@@ -605,6 +617,9 @@ h1 {
 .message-line.own {
   justify-content: flex-end;
 }
+.message-line:has(.message-reactions) > .person-avatar-button {
+  margin-bottom: 16px;
+}
 .message-avatar {
   width: 36px;
   height: 36px;
@@ -682,7 +697,6 @@ h1 {
   background: #303234;
   box-shadow: 0 4px 14px #0006;
   visibility: hidden;
-  transition: visibility 0s linear 450ms;
 }
 .message-actions.read-only-actions {
   flex-direction: row;
@@ -701,7 +715,6 @@ h1 {
 .message-interaction:focus-within .message-actions,
 .message-interaction:has(.message-actions [data-open]) .message-actions {
   visibility: visible;
-  transition-delay: 0s;
 }
 .message-action-time {
   padding: 4px 7px;
@@ -728,12 +741,16 @@ h1 {
   color: #e4e4e7;
   font-size: 17px;
 }
-.message-actions button:hover,
+.message-actions button:hover:not(:disabled),
 .message-actions button[data-open],
 .message-actions button[aria-pressed="true"],
 .reaction-picker button:hover,
 .reaction-picker button[aria-pressed="true"] {
   background: #5a5a60;
+}
+.message-actions button:disabled {
+  color: #858589;
+  cursor: not-allowed;
 }
 .message-menu,
 .reaction-picker {
@@ -768,20 +785,25 @@ h1 {
   gap: 2px;
 }
 .message-reactions {
+  position: relative;
   display: flex;
-  justify-content: flex-start;
-  gap: 3px;
-  margin-top: 3px;
-}
-.own .message-reactions {
   justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: -8px;
+  padding-right: 8px;
 }
 .message-reactions button {
-  padding: 2px 6px;
-  border: 1px solid #696a70;
-  border-radius: 12px;
-  background: #45464a;
-  font-size: 13px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #303234;
+  font-size: 17px;
+  line-height: 1;
 }
 .message-reactions button:disabled {
   cursor: default;
@@ -860,7 +882,8 @@ h1 {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 16px 14px;
+  padding: 10px 16px;
+  border-top: 1px solid #454649;
 }
 .attachment-picker {
   position: relative;
@@ -1089,6 +1112,7 @@ h1 {
     min-height: 64px;
   }
   .conversation-header.searching .avatar,
+  .conversation-header.searching .person-avatar-button,
   .conversation-header.searching .header-name {
     display: none;
   }
@@ -1103,6 +1127,6 @@ h1 {
     max-width: 78%;
   }
   .composer {
-    padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
   }
 }

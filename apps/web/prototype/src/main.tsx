@@ -6,6 +6,7 @@ import {
   useState,
   type FormEvent,
   type HTMLAttributes,
+  type ReactNode,
   type RefObject,
   type SyntheticEvent,
 } from "react";
@@ -38,7 +39,6 @@ import {
   Flag,
   Hash,
   MessagesSquare,
-  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -661,6 +661,20 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
   );
 }
 
+function newPersonChat(name: string, id: string): Chat {
+  return {
+    id,
+    name,
+    kind: "person",
+    initials: name.slice(0, 2).toUpperCase(),
+    color: "lavender",
+    status: "Active now",
+    preview: "No messages yet",
+    time: "Now",
+    messages: [],
+  };
+}
+
 function currentTimestamp() {
   return new Date().toLocaleString(undefined, {
     year: "numeric",
@@ -852,15 +866,7 @@ function App() {
         return [
           ...current,
           {
-            id: newChatId,
-            name: personName,
-            kind: "person",
-            initials: personName.slice(0, 2).toUpperCase(),
-            color: "lavender",
-            status: "Active now",
-            preview: "No messages yet",
-            time: "Now",
-            messages: [],
+            ...newPersonChat(personName, newChatId),
             events: [{ ...event, afterMessage: 0 }],
           },
         ];
@@ -901,6 +907,88 @@ function App() {
     if (blocked) {
       setFavorites((current) => current.filter((name) => name !== personName));
     }
+  }
+
+  function personActions(personName: string, avatar: ReactNode) {
+    const reported = reportedPeople.includes(personName);
+    const blocked = blockedPeople.includes(personName) || reported;
+    const favorite = favorites.includes(personName);
+    const sourceRoom = selected.kind === "room" ? selected.name : undefined;
+
+    return (
+      <Menu>
+        <MenuButton
+          className="person-avatar-button"
+          aria-label={`Actions for ${personName}`}
+        >
+          {avatar}
+        </MenuButton>
+        <MenuItems anchor="bottom start" className="message-menu">
+          <MenuItem>
+            <button type="button" onClick={() => setProfileName(personName)}>
+              View profile
+            </button>
+          </MenuItem>
+          {!blocked && (
+            <MenuItem>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!favorite) {
+                    const id = `person-${crypto.randomUUID()}`;
+                    setChats((current) =>
+                      current.some(
+                        (chat) =>
+                          chat.kind === "person" && chat.name === personName,
+                      )
+                        ? current
+                        : [...current, newPersonChat(personName, id)],
+                    );
+                  }
+                  setFavorites((current) =>
+                    favorite
+                      ? current.filter((name) => name !== personName)
+                      : [...current, personName],
+                  );
+                }}
+              >
+                {favorite ? "Remove favorite" : "Add favorite"}
+              </button>
+            </MenuItem>
+          )}
+          {reported ? (
+            <MenuItem>
+              <button type="button" onClick={() => setReportName(personName)}>
+                View report
+              </button>
+            </MenuItem>
+          ) : (
+            <>
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={() =>
+                    changeBlocked(personName, !blocked, sourceRoom)
+                  }
+                >
+                  {blocked ? "Unblock" : "Block"}
+                </button>
+              </MenuItem>
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setReportDraft({ personName, scope: "person", sourceRoom })
+                  }
+                >
+                  Report person
+                </button>
+              </MenuItem>
+            </>
+          )}
+        </MenuItems>
+      </Menu>
+    );
   }
 
   function fitMessageActions(event: SyntheticEvent<HTMLDivElement>) {
@@ -1172,7 +1260,11 @@ function App() {
                 <PanelLeftOpen size={21} />
               </button>
             )}
-            <Avatar chat={selected} small />
+            {selected.kind === "person" ? (
+              personActions(selected.name, <Avatar chat={selected} small />)
+            ) : (
+              <Avatar chat={selected} small />
+            )}
             <div className="header-name">
               <h2>{selected.name}</h2>
               <p>{selected.status}</p>
@@ -1248,7 +1340,11 @@ function App() {
               </p>
             ) : (
               <div className="conversation-intro">
-                <Avatar chat={selected} />
+                {selected.kind === "person" ? (
+                  personActions(selected.name, <Avatar chat={selected} />)
+                ) : (
+                  <Avatar chat={selected} />
+                )}
                 <h3>{selected.name}</h3>
                 {selected.kind === "room" ? (
                   <p>A place for good conversations</p>
@@ -1293,8 +1389,6 @@ function App() {
                         chat.name.split(" ")[0] === message.author,
                     )?.name ?? message.author);
               const reported = reportedPeople.includes(personName);
-              const blocked = blockedPeople.includes(personName) || reported;
-              const favorite = favorites.includes(personName);
               const continues =
                 previous?.author === message.author &&
                 previous.own === message.own &&
@@ -1320,14 +1414,23 @@ function App() {
                       <div className="timestamp">{message.time}</div>
                     )}
                     <div className={`message-line ${message.own ? "own" : ""}`}>
-                      {!message.own && (
-                        <span
-                          className={`message-avatar ${followedBySame ? "avatar-placeholder" : ""} ${selected.kind === "person" ? selected.color : ""}`}
-                          aria-hidden="true"
-                        >
-                          <img src={personAvatar(message.author)} alt="" />
-                        </span>
-                      )}
+                      {!message.own &&
+                        (followedBySame ? (
+                          <span
+                            className="message-avatar avatar-placeholder"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          personActions(
+                            personName,
+                            <span
+                              className={`message-avatar ${selected.kind === "person" ? selected.color : ""}`}
+                              aria-hidden="true"
+                            >
+                              <img src={personAvatar(message.author)} alt="" />
+                            </span>,
+                          )
+                        ))}
                       <div className="message-content">
                         {!message.own &&
                           selected.kind === "room" &&
@@ -1427,121 +1530,29 @@ function App() {
                                     </Popover>
                                   </>
                                 )}
-                                <Menu>
-                                  <MenuButton
-                                    className="message-menu-button"
-                                    aria-label={`Actions for ${personName}`}
-                                  >
-                                    <MoreHorizontal
-                                      size={18}
-                                      aria-hidden="true"
-                                    />
-                                  </MenuButton>
-                                  <MenuItems
-                                    anchor="bottom end"
-                                    className="message-menu"
-                                  >
-                                    <MenuItem>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          setProfileName(personName)
-                                        }
-                                      >
-                                        View profile
-                                      </button>
-                                    </MenuItem>
-                                    {!blocked && (
-                                      <MenuItem>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setFavorites((current) =>
-                                              favorite
-                                                ? current.filter(
-                                                    (name) =>
-                                                      name !== personName,
-                                                  )
-                                                : [...current, personName],
-                                            )
-                                          }
-                                        >
-                                          {favorite
-                                            ? "Remove favorite"
-                                            : "Add favorite"}
-                                        </button>
-                                      </MenuItem>
-                                    )}
-                                    {reported ? (
-                                      <MenuItem>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            setReportName(personName)
-                                          }
-                                        >
-                                          View report
-                                        </button>
-                                      </MenuItem>
-                                    ) : (
-                                      <MenuItem>
-                                        <button
-                                          type="button"
-                                          onClick={() =>
-                                            changeBlocked(
-                                              personName,
-                                              !blocked,
-                                              selected.kind === "room"
-                                                ? selected.name
-                                                : undefined,
-                                            )
-                                          }
-                                        >
-                                          {blocked ? "Unblock" : "Block"}
-                                        </button>
-                                      </MenuItem>
-                                    )}
-                                    {!reported && (
-                                      <>
-                                        <MenuItem>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setReportDraft({
-                                                personName,
-                                                scope: "person",
-                                                sourceRoom:
-                                                  selected.kind === "room"
-                                                    ? selected.name
-                                                    : undefined,
-                                              })
-                                            }
-                                          >
-                                            Report person
-                                          </button>
-                                        </MenuItem>
-                                        <MenuItem>
-                                          <button
-                                            type="button"
-                                            onClick={() =>
-                                              setReportDraft({
-                                                personName,
-                                                scope: "message",
-                                                messageText: message.text,
-                                                sourceRoom:
-                                                  selected.kind === "room"
-                                                    ? selected.name
-                                                    : undefined,
-                                              })
-                                            }
-                                          >
-                                            Report message
-                                          </button>
-                                        </MenuItem>
-                                      </>
-                                    )}
-                                  </MenuItems>
-                                </Menu>
+                                <button
+                                  type="button"
+                                  disabled={reported}
+                                  aria-label="Report message"
+                                  title={
+                                    reported
+                                      ? "A report is already active for this person"
+                                      : "Report message"
+                                  }
+                                  onClick={() =>
+                                    setReportDraft({
+                                      personName,
+                                      scope: "message",
+                                      messageText: message.text,
+                                      sourceRoom:
+                                        selected.kind === "room"
+                                          ? selected.name
+                                          : undefined,
+                                    })
+                                  }
+                                >
+                                  <Flag size={18} aria-hidden="true" />
+                                </button>
                               </div>
                             )}
                           </div>
