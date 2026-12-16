@@ -37,8 +37,83 @@ input:focus-visible {
   border: 0;
 }
 
-.app {
+.app-shell {
   height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.site-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 60px;
+  padding: 0 16px;
+  background: #38393b;
+  border-bottom: 1px solid #494a4d;
+  z-index: 2;
+}
+.header-group {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.brand-mark,
+.header-control {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+}
+.brand-mark {
+  background: linear-gradient(140deg, #a899ed, #7655ce);
+  color: #fff;
+}
+.header-control {
+  background: #505154;
+  color: #f3f3f4;
+}
+.header-control:hover,
+.header-control[data-open] {
+  background: #626368;
+}
+.header-profile {
+  color: #fff;
+  background: #71708b;
+  font-weight: 750;
+}
+.header-popover {
+  position: static;
+}
+.header-panel {
+  position: absolute;
+  right: 16px;
+  top: calc(100% + 6px);
+  width: min(290px, calc(100vw - 32px));
+  padding: 18px;
+  border: 1px solid #5a5a60;
+  border-radius: 12px;
+  background: #45464a;
+  box-shadow: 0 10px 30px #0005;
+}
+.header-panel h2 {
+  font-size: 15px;
+}
+.header-panel p {
+  margin: 10px 0;
+  color: #d0d0d2;
+  font-size: 13px;
+}
+.header-panel small {
+  color: #aaaab0;
+  font-size: 11px;
+}
+.app {
+  flex: 1;
+  min-height: 0;
   display: flex;
   padding: 10px;
   gap: 10px;
@@ -112,6 +187,10 @@ h1 {
 }
 .search input::placeholder {
   color: #babbbf;
+}
+.search:focus-within {
+  outline: 2px solid #9a8bff;
+  outline-offset: 2px;
 }
 .clear-search {
   display: grid;
@@ -264,48 +343,12 @@ h1 {
   color: #a9aaaf;
   font-size: 13px;
 }
-.sidebar-footer {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 16px 19px;
-  border-top: 1px solid #414244;
-}
-.self-avatar,
 .message-avatar {
   display: grid;
   place-items: center;
   flex: 0 0 auto;
   border-radius: 50%;
   font-weight: 700;
-}
-.self-avatar {
-  width: 36px;
-  height: 36px;
-  background: #71708b;
-  font-size: 14px;
-}
-.sidebar-footer strong,
-.sidebar-footer small {
-  display: block;
-}
-.sidebar-footer strong {
-  font-size: 13px;
-}
-.sidebar-footer small {
-  margin-top: 3px;
-  color: #a5a6aa;
-  font-size: 11px;
-}
-.prototype-badge {
-  margin-left: auto;
-  color: #aaa6c1;
-  background: #414047;
-  border-radius: 5px;
-  padding: 4px 6px;
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
 }
 
 .conversation {
@@ -351,37 +394,46 @@ h1 {
   background: transparent;
   color: #b6a8ff;
 }
-.icon-button:hover,
-.icon-button.is-active {
+.icon-button:hover {
   background: #4b4b50;
 }
 .back-button {
   display: none;
 }
-.info-panel {
-  position: absolute;
-  z-index: 1;
-  top: 66px;
-  right: 16px;
-  width: min(290px, calc(100% - 32px));
-  padding: 18px;
-  border: 1px solid #5a5a60;
-  border-radius: 12px;
-  background: #45464a;
-  box-shadow: 0 10px 30px #0005;
+.message-search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: min(280px, 55%);
+  min-width: 0;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: #505154;
+  color: #c1c2c5;
 }
-.info-panel strong {
+.message-search:focus-within {
+  outline: 2px solid #9a8bff;
+  outline-offset: 2px;
+}
+.message-search input {
+  flex: 1;
+  min-width: 0;
+  width: 0;
+  border: 0;
+  outline: 0;
+  color: #f6f6f7;
+  background: transparent;
   font-size: 14px;
 }
-.info-panel p {
-  margin: 9px 0 13px;
-  color: #d0d0d2;
-  font-size: 13px;
-  line-height: 1.5;
+.message-search input::placeholder {
+  color: #babbbf;
 }
-.info-panel small {
-  color: #aaaab0;
-  font-size: 11px;
+.search-results {
+  padding: 12px 0 18px;
+  color: #b9babe;
+  font-size: 13px;
+  text-align: center;
 }
 .messages {
   flex: 1;
@@ -537,6 +589,14 @@ h1 {
   .conversation-header {
     padding: 10px 14px;
     min-height: 64px;
+  }
+  .conversation-header.searching .avatar,
+  .conversation-header.searching .header-name {
+    display: none;
+  }
+  .conversation-header.searching .message-search {
+    flex: 1;
+    width: auto;
   }
   .messages {
     padding: 14px 14px;
