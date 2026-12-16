@@ -6,12 +6,21 @@ import {
   type FormEvent,
   type HTMLAttributes,
   type RefObject,
+  type SyntheticEvent,
 } from "react";
 import { createRoot } from "react-dom/client";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
 import { OverlayScrollbars } from "overlayscrollbars";
 import {
+  Dialog,
+  DialogBackdrop,
+  DialogPanel,
+  DialogTitle,
+  Menu,
+  MenuButton,
+  MenuItem,
+  MenuItems,
   Popover,
   PopoverButton,
   PopoverPanel,
@@ -26,11 +35,13 @@ import {
   Bell,
   Hash,
   MessagesSquare,
+  MoreHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Search,
   Send,
+  SmilePlus,
   X,
 } from "lucide-react";
 import "./style.css";
@@ -40,6 +51,7 @@ type Message = {
   text: string;
   own?: boolean;
   time?: string;
+  sentAt: string;
 };
 
 type Chat = {
@@ -52,6 +64,12 @@ type Chat = {
   preview: string;
   time: string;
   unread?: boolean;
+  contact?: {
+    initiator: "you" | "them";
+    when: string;
+    message: string;
+    sentAt: string;
+  };
   messages: Message[];
 };
 
@@ -70,29 +88,35 @@ const initialChats: Chat[] = [
         author: "Maya",
         text: "Hey everyone! How is your day going?",
         time: "Today at 10:24",
+        sentAt: "Today at 10:24",
       },
       {
         author: "Alex",
         text: "Pretty good! Finally taking a little break.",
         own: true,
+        sentAt: "Today at 10:25",
       },
       {
         author: "Sam",
         text: "Same here. Anyone doing anything fun this weekend?",
+        sentAt: "Today at 10:26",
       },
       {
         author: "Maya",
         text: "Thinking about going for a walk if the weather stays nice.",
+        sentAt: "Today at 10:30",
       },
       {
         author: "Alex",
         text: "That sounds like a good plan!",
         own: true,
         time: "Today at 10:32",
+        sentAt: "Today at 10:32",
       },
       {
         author: "Sam",
         text: "Count me in! It's been too long since we all caught up.",
+        sentAt: "Today at 10:33",
       },
     ],
   },
@@ -106,26 +130,47 @@ const initialChats: Chat[] = [
     preview: "Looking forward to it!",
     time: "12 min",
     unread: true,
+    contact: {
+      initiator: "them",
+      when: "2 days ago",
+      message: "Hi! It would be lovely to get to know you.",
+      sentAt: "2 days ago at 14:30",
+    },
     messages: [
       {
         author: "Maya",
         text: "Hey! It was so nice catching up the other day.",
         time: "Today at 9:41",
+        sentAt: "Today at 9:41",
       },
       {
         author: "Alex",
         text: "It really was! We should do it again soon.",
         own: true,
+        sentAt: "Today at 9:43",
       },
-      { author: "Maya", text: "Definitely. Are you free this weekend?" },
+      {
+        author: "Maya",
+        text: "Definitely. Are you free this weekend?",
+        sentAt: "Today at 9:45",
+      },
       {
         author: "Alex",
         text: "Saturday works for me. Maybe coffee and a walk?",
         own: true,
         time: "Today at 10:05",
+        sentAt: "Today at 10:05",
       },
-      { author: "Maya", text: "That sounds perfect ☕" },
-      { author: "Maya", text: "Looking forward to it!" },
+      {
+        author: "Maya",
+        text: "That sounds perfect ☕",
+        sentAt: "Today at 10:06",
+      },
+      {
+        author: "Maya",
+        text: "Looking forward to it!",
+        sentAt: "Today at 10:07",
+      },
     ],
   },
   {
@@ -137,13 +182,25 @@ const initialChats: Chat[] = [
     status: "Active now",
     preview: "You: See you there!",
     time: "1 h",
+    contact: {
+      initiator: "you",
+      when: "Last week",
+      message: "Hey Sam, would you like to chat?",
+      sentAt: "Last week at 16:20",
+    },
     messages: [
       {
         author: "Sam",
         text: "Are you joining us later?",
         time: "Today at 8:30",
+        sentAt: "Today at 8:30",
       },
-      { author: "Alex", text: "Absolutely. See you there!", own: true },
+      {
+        author: "Alex",
+        text: "Absolutely. See you there!",
+        own: true,
+        sentAt: "Today at 8:32",
+      },
     ],
   },
   {
@@ -160,13 +217,15 @@ const initialChats: Chat[] = [
         author: "Jules",
         text: "What is everyone working on this week?",
         time: "Today at 8:15",
+        sentAt: "Today at 8:15",
       },
       {
         author: "Alex",
         text: "Trying out some new ideas for a chat layout.",
         own: true,
+        sentAt: "Today at 8:17",
       },
-      { author: "Jules", text: "Love this idea" },
+      { author: "Jules", text: "Love this idea", sentAt: "Today at 8:18" },
     ],
   },
   {
@@ -175,16 +234,88 @@ const initialChats: Chat[] = [
     kind: "person",
     initials: "LP",
     color: "blue",
-    status: "Active earlier",
+    status: "Offline",
     preview: "Thanks for sharing that!",
     time: "Yesterday",
+    contact: {
+      initiator: "them",
+      when: "Last month",
+      message: "Hi Alex, I enjoyed our conversation in the room!",
+      sentAt: "Last month at 19:45",
+    },
     messages: [
       {
         author: "Leo",
         text: "Thanks for sharing that!",
         time: "Yesterday at 18:12",
+        sentAt: "Yesterday at 18:12",
       },
     ],
+  },
+  {
+    id: "nora",
+    name: "Nora Hansen",
+    kind: "person",
+    initials: "NH",
+    color: "peach",
+    status: "Active 2 hours ago",
+    preview: "That sounds lovely!",
+    time: "2 h",
+    contact: {
+      initiator: "them",
+      when: "Yesterday",
+      message: "Hi, would you like to keep chatting?",
+      sentAt: "Yesterday at 11:30",
+    },
+    messages: [
+      {
+        author: "Nora",
+        text: "That sounds lovely!",
+        time: "Today at 12:15",
+        sentAt: "Today at 12:15",
+      },
+    ],
+  },
+  {
+    id: "jamie",
+    name: "Jamie Lee",
+    kind: "person",
+    initials: "JL",
+    color: "mint",
+    status: "Active yesterday",
+    preview: "You: Talk soon!",
+    time: "Yesterday",
+    contact: {
+      initiator: "you",
+      when: "3 days ago",
+      message: "Hi Jamie, it was nice meeting you!",
+      sentAt: "3 days ago at 15:10",
+    },
+    messages: [
+      {
+        author: "Jamie",
+        text: "It was great to catch up!",
+        time: "Yesterday at 17:20",
+        sentAt: "Yesterday at 17:20",
+      },
+      {
+        author: "Alex",
+        text: "Talk soon!",
+        own: true,
+        sentAt: "Yesterday at 17:21",
+      },
+    ],
+  },
+  {
+    id: "avery",
+    name: "Avery Taylor",
+    kind: "person",
+    initials: "AT",
+    color: "lavender",
+    status: "Active now",
+    preview: "Say hello",
+    time: "New",
+    messages: [],
   },
 ];
 
@@ -407,8 +538,10 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
       ) : (
         <img src={personAvatar(chat.name)} alt="" />
       )}
-      {chat.kind === "person" && chat.status === "Active now" && (
-        <span className="online-dot" />
+      {chat.kind === "person" && (
+        <span
+          className={`status-dot ${chat.status === "Active now" ? "online" : chat.status === "Offline" ? "offline" : "inactive"}`}
+        />
       )}
     </span>
   );
@@ -424,6 +557,10 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
+  const [reactions, setReactions] = useState<Record<string, string[]>>({});
+  const [favorites, setFavorites] = useState<string[]>([]);
+  const [blockedPeople, setBlockedPeople] = useState<string[]>([]);
+  const [profileName, setProfileName] = useState<string | null>(null);
   const messagesRef = useRef<HTMLElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
@@ -438,8 +575,21 @@ function App() {
     if (showMessageSearch) messageSearchRef.current?.focus();
   }, [showMessageSearch]);
   const normalizedMessageQuery = messageQuery.trim().toLowerCase();
+  const requestMessage: Message | undefined = selected.contact && {
+    author:
+      selected.contact.initiator === "you"
+        ? "Alex"
+        : selected.name.split(" ")[0],
+    text: selected.contact.message,
+    own: selected.contact.initiator === "you",
+    time: selected.contact.when,
+    sentAt: selected.contact.sentAt,
+  };
   const visibleMessages = normalizedMessageQuery
-    ? selected.messages.filter((message) =>
+    ? [
+        ...(requestMessage ? [requestMessage] : []),
+        ...selected.messages,
+      ].filter((message) =>
         message.text.toLowerCase().includes(normalizedMessageQuery),
       )
     : selected.messages;
@@ -473,6 +623,33 @@ function App() {
     requestAnimationFrame(() => messageSearchButtonRef.current?.focus());
   }
 
+  function toggleReaction(messageKey: string, emoji: string) {
+    setReactions((current) => {
+      const selectedReactions = current[messageKey] ?? [];
+      return {
+        ...current,
+        [messageKey]: selectedReactions.includes(emoji)
+          ? selectedReactions.filter((reaction) => reaction !== emoji)
+          : [...selectedReactions, emoji],
+      };
+    });
+  }
+
+  function fitMessageActions(event: SyntheticEvent<HTMLDivElement>) {
+    const actions =
+      event.currentTarget.querySelector<HTMLElement>(".message-actions");
+    const viewport = messagesRef.current;
+    if (!actions || !viewport) return;
+
+    actions.style.transform = "";
+    const bounds = viewport.getBoundingClientRect();
+    const rect = actions.getBoundingClientRect();
+    const shift =
+      Math.max(0, bounds.left + 8 - rect.left) +
+      Math.min(0, bounds.right - 8 - rect.right);
+    if (shift) actions.style.transform = `translateX(${shift}px)`;
+  }
+
   function insertEmoji(emoji: string) {
     const input = composerRef.current;
     const draft = drafts[selectedId] ?? "";
@@ -494,16 +671,38 @@ function App() {
     event.preventDefault();
     const text = (drafts[selectedId] ?? "").trim();
     if (!text) return;
+    const sentAt = new Date().toLocaleString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
     setShowMessageSearch(false);
     setMessageQuery("");
     setChats((current) =>
-      current.map((chat) =>
+      current.map((chat): Chat =>
         chat.id === selectedId
           ? {
               ...chat,
+              contact:
+                chat.kind === "person" && !chat.contact
+                  ? {
+                      initiator: "you",
+                      when: "Just now",
+                      message: text,
+                      sentAt,
+                    }
+                  : chat.contact,
               preview: `You: ${text}`,
               time: "Now",
-              messages: [...chat.messages, { author: "Alex", text, own: true }],
+              messages:
+                chat.kind === "person" && !chat.contact
+                  ? chat.messages
+                  : [
+                      ...chat.messages,
+                      { author: "Alex", text, own: true, sentAt },
+                    ],
             }
           : chat,
       ),
@@ -611,6 +810,9 @@ function App() {
                 {selectedId === chat.id && (
                   <span className="sr-only desktop-current">Current chat</span>
                 )}
+                {chat.kind === "person" && (
+                  <span className="sr-only">{chat.status}</span>
+                )}
                 <Avatar chat={chat} />
                 <span className="row-copy">
                   <span className="row-top">
@@ -709,7 +911,7 @@ function App() {
             )}
           </header>
           <ScrollArea
-            className={`messages ${normalizedMessageQuery ? "searching-messages" : ""}`}
+            className="messages"
             viewportRef={messagesRef}
             aria-live="polite"
           >
@@ -723,16 +925,38 @@ function App() {
               <div className="conversation-intro">
                 <Avatar chat={selected} />
                 <h3>{selected.name}</h3>
-                <p>
-                  {selected.kind === "room"
-                    ? "A place for good conversations"
-                    : "Your conversation on Winkly"}
-                </p>
+                {selected.kind === "room" ? (
+                  <p>A place for good conversations</p>
+                ) : (
+                  <p className="intro-detail">
+                    {selected.contact
+                      ? `${selected.contact.initiator === "you" ? "You" : selected.name} requested contact · ${selected.contact.when}`
+                      : `Say hello to ${selected.name.split(" ")[0]}.`}
+                  </p>
+                )}
+                {selected.kind === "person" && selected.contact && (
+                  <blockquote className="intro-request">
+                    {selected.contact.message}
+                  </blockquote>
+                )}
               </div>
             )}
             {visibleMessages.map((message, index) => {
               const previous = visibleMessages[index - 1];
               const next = visibleMessages[index + 1];
+              const originalIndex = selected.messages.indexOf(message);
+              const messageKey = `${selected.id}:${originalIndex < 0 ? "request" : originalIndex}`;
+              const messageReactions = reactions[messageKey] ?? [];
+              const personName =
+                selected.kind === "person"
+                  ? selected.name
+                  : (chats.find(
+                      (chat) =>
+                        chat.kind === "person" &&
+                        chat.name.split(" ")[0] === message.author,
+                    )?.name ?? message.author);
+              const blocked = blockedPeople.includes(personName);
+              const favorite = favorites.includes(personName);
               const continues =
                 previous?.author === message.author &&
                 previous.own === message.own &&
@@ -744,7 +968,7 @@ function App() {
               return (
                 <div
                   className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
-                  key={`${index}-${message.author}`}
+                  key={messageKey}
                 >
                   {message.time && (
                     <div className="timestamp">{message.time}</div>
@@ -764,7 +988,166 @@ function App() {
                         !continues && (
                           <span className="sender-name">{message.author}</span>
                         )}
-                      <div className="bubble">{message.text}</div>
+                      <div
+                        className="message-interaction"
+                        onPointerEnter={fitMessageActions}
+                        onFocus={fitMessageActions}
+                      >
+                        <div
+                          className="bubble"
+                          tabIndex={0}
+                          aria-describedby={`sent-at-${messageKey}`}
+                          onClick={(event) => event.currentTarget.focus()}
+                        >
+                          {message.text}
+                        </div>
+                        <div className="message-actions">
+                          <span
+                            className="message-action-time"
+                            id={`sent-at-${messageKey}`}
+                          >
+                            {message.sentAt}
+                          </span>
+                          {!message.own && (
+                            <div
+                              className="message-action-controls"
+                              role="group"
+                              aria-label="Message reactions and actions"
+                            >
+                              {["👍", "❤️", "😆", "😮"].map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  aria-label={`React with ${emoji}`}
+                                  aria-pressed={messageReactions.includes(
+                                    emoji,
+                                  )}
+                                  onClick={() =>
+                                    toggleReaction(messageKey, emoji)
+                                  }
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                              <Popover>
+                                <PopoverButton aria-label="Choose another reaction">
+                                  <SmilePlus size={18} aria-hidden="true" />
+                                </PopoverButton>
+                                <PopoverPanel
+                                  anchor="top start"
+                                  className="reaction-picker"
+                                  role="dialog"
+                                  aria-label="Choose a reaction"
+                                >
+                                  {({ close }) => (
+                                    <>
+                                      {emojiOptions.map(([emoji, name]) => (
+                                        <button
+                                          key={name}
+                                          type="button"
+                                          aria-label={`React with ${name}`}
+                                          aria-pressed={messageReactions.includes(
+                                            emoji,
+                                          )}
+                                          onClick={() => {
+                                            toggleReaction(messageKey, emoji);
+                                            close();
+                                          }}
+                                        >
+                                          {emoji}
+                                        </button>
+                                      ))}
+                                    </>
+                                  )}
+                                </PopoverPanel>
+                              </Popover>
+                              <Menu>
+                                <MenuButton
+                                  className="message-menu-button"
+                                  aria-label={`Actions for ${personName}`}
+                                >
+                                  <MoreHorizontal
+                                    size={18}
+                                    aria-hidden="true"
+                                  />
+                                </MenuButton>
+                                <MenuItems
+                                  anchor="bottom end"
+                                  className="message-menu"
+                                >
+                                  <MenuItem>
+                                    <button
+                                      type="button"
+                                      onClick={() => setProfileName(personName)}
+                                    >
+                                      View profile
+                                    </button>
+                                  </MenuItem>
+                                  {!blocked && (
+                                    <MenuItem>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setFavorites((current) =>
+                                            favorite
+                                              ? current.filter(
+                                                  (name) => name !== personName,
+                                                )
+                                              : [...current, personName],
+                                          )
+                                        }
+                                      >
+                                        {favorite
+                                          ? "Remove favorite"
+                                          : "Add favorite"}
+                                      </button>
+                                    </MenuItem>
+                                  )}
+                                  <MenuItem>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setBlockedPeople((current) =>
+                                          blocked
+                                            ? current.filter(
+                                                (name) => name !== personName,
+                                              )
+                                            : [...current, personName],
+                                        );
+                                        if (!blocked)
+                                          setFavorites((current) =>
+                                            current.filter(
+                                              (name) => name !== personName,
+                                            ),
+                                          );
+                                      }}
+                                    >
+                                      {blocked ? "Unblock" : "Block"}
+                                    </button>
+                                  </MenuItem>
+                                </MenuItems>
+                              </Menu>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                      {!message.own && messageReactions.length > 0 && (
+                        <div
+                          className="message-reactions"
+                          aria-label="Your reactions"
+                        >
+                          {messageReactions.map((emoji) => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              aria-label={`Remove ${emoji} reaction`}
+                              onClick={() => toggleReaction(messageKey, emoji)}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -800,6 +1183,27 @@ function App() {
           </form>
         </section>
       </main>
+      <Dialog
+        open={profileName !== null}
+        onClose={() => setProfileName(null)}
+        className="profile-dialog"
+      >
+        <DialogBackdrop className="profile-backdrop" />
+        <DialogPanel className="profile-panel">
+          {profileName && (
+            <img
+              className="profile-picture"
+              src={personAvatar(profileName)}
+              alt=""
+            />
+          )}
+          <DialogTitle>{profileName}</DialogTitle>
+          <p>Prototype profile · Nothing is connected</p>
+          <button type="button" onClick={() => setProfileName(null)}>
+            Close
+          </button>
+        </DialogPanel>
+      </Dialog>
     </div>
   );
 }
