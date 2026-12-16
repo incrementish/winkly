@@ -658,6 +658,16 @@ h1 {
 .message-interaction {
   position: relative;
 }
+.message-interaction:hover::after,
+.message-interaction:focus-within::after {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 2;
+  height: 6px;
+  content: "";
+}
 .message-actions {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -672,6 +682,12 @@ h1 {
   background: #303234;
   box-shadow: 0 4px 14px #0006;
   visibility: hidden;
+  transition: visibility 0s linear 450ms;
+}
+.message-actions.read-only-actions {
+  flex-direction: row;
+  align-items: center;
+  padding: 3px 4px 3px 7px;
 }
 .message-actions::after {
   position: absolute;
@@ -685,6 +701,7 @@ h1 {
 .message-interaction:focus-within .message-actions,
 .message-interaction:has(.message-actions [data-open]) .message-actions {
   visibility: visible;
+  transition-delay: 0s;
 }
 .message-action-time {
   padding: 4px 7px;

@@ -1178,7 +1178,26 @@ function App() {
               <p>{selected.status}</p>
             </div>
             {showMessageSearch ? (
-              <div className="message-search">
+              <div
+                className="message-search"
+                onPointerDown={(event) => {
+                  if (
+                    event.target instanceof Element &&
+                    !event.target.closest("input, button")
+                  ) {
+                    event.preventDefault();
+                  }
+                }}
+                onBlur={(event) => {
+                  if (
+                    !messageQuery.trim() &&
+                    !event.currentTarget.contains(event.relatedTarget)
+                  ) {
+                    setShowMessageSearch(false);
+                    setMessageQuery("");
+                  }
+                }}
+              >
                 <Search size={18} aria-hidden="true" />
                 <label className="sr-only" htmlFor="message-search">
                   Search in {selected.name}
@@ -1330,7 +1349,9 @@ function App() {
                           >
                             {message.text}
                           </div>
-                          <div className="message-actions">
+                          <div
+                            className={`message-actions ${chatReadOnly && !message.own ? "read-only-actions" : ""}`}
+                          >
                             <span
                               className="message-action-time"
                               id={`sent-at-${messageKey}`}
@@ -1341,7 +1362,11 @@ function App() {
                               <div
                                 className="message-action-controls"
                                 role="group"
-                                aria-label="Message reactions and actions"
+                                aria-label={
+                                  chatReadOnly
+                                    ? "Message actions"
+                                    : "Message reactions and actions"
+                                }
                               >
                                 {!chatReadOnly && (
                                   <>
