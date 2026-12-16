@@ -1,4 +1,5 @@
 import {
+  Fragment,
   StrictMode,
   useLayoutEffect,
   useRef,
@@ -32,7 +33,9 @@ import {
 } from "@headlessui/react";
 import {
   ArrowLeft,
+  Ban,
   Bell,
+  Flag,
   Hash,
   MessagesSquare,
   MoreHorizontal,
@@ -42,6 +45,7 @@ import {
   Search,
   Send,
   SmilePlus,
+  Star,
   X,
 } from "lucide-react";
 import "./style.css";
@@ -52,6 +56,28 @@ type Message = {
   own?: boolean;
   time?: string;
   sentAt: string;
+};
+
+type ChatEvent = {
+  kind:
+    | "blocked"
+    | "unblocked"
+    | "blocked-by"
+    | "unblocked-by"
+    | "person-reported"
+    | "message-reported"
+    | "person-report-withdrawn"
+    | "message-report-withdrawn";
+  sentAt: string;
+  afterMessage: number;
+  messageText?: string;
+  sourceRoom?: string;
+};
+
+type MockReport = {
+  scope: "person" | "message";
+  messageText?: string;
+  sourceRoom?: string;
 };
 
 type Chat = {
@@ -71,6 +97,7 @@ type Chat = {
     sentAt: string;
   };
   messages: Message[];
+  events?: ChatEvent[];
 };
 
 const initialChats: Chat[] = [
@@ -202,6 +229,14 @@ const initialChats: Chat[] = [
         sentAt: "Today at 8:32",
       },
     ],
+    events: [
+      {
+        kind: "blocked",
+        sentAt: "Today at 10:35",
+        afterMessage: 2,
+        sourceRoom: "The Lounge",
+      },
+    ],
   },
   {
     id: "creative",
@@ -210,7 +245,7 @@ const initialChats: Chat[] = [
     initials: "CC",
     color: "gold",
     status: "8 people here",
-    preview: "Jules: Love this idea",
+    preview: "Nora: I'd like to share mine too.",
     time: "3 h",
     messages: [
       {
@@ -226,6 +261,11 @@ const initialChats: Chat[] = [
         sentAt: "Today at 8:17",
       },
       { author: "Jules", text: "Love this idea", sentAt: "Today at 8:18" },
+      {
+        author: "Nora",
+        text: "I'd like to share mine too.",
+        sentAt: "Today at 8:19",
+      },
     ],
   },
   {
@@ -259,7 +299,7 @@ const initialChats: Chat[] = [
     initials: "NH",
     color: "peach",
     status: "Active 2 hours ago",
-    preview: "That sounds lovely!",
+    preview: "You: Thanks for understanding.",
     time: "2 h",
     contact: {
       initiator: "them",
@@ -274,6 +314,32 @@ const initialChats: Chat[] = [
         time: "Today at 12:15",
         sentAt: "Today at 12:15",
       },
+      {
+        author: "Nora",
+        text: "Thanks for letting me know.",
+        sentAt: "Today at 12:19",
+      },
+      {
+        author: "Alex",
+        text: "Thanks for understanding.",
+        own: true,
+        sentAt: "Today at 12:20",
+      },
+    ],
+    events: [
+      {
+        kind: "message-reported",
+        messageText: "I'd like to share mine too.",
+        sourceRoom: "Creative Corner",
+        sentAt: "Today at 12:16",
+        afterMessage: 1,
+      },
+      {
+        kind: "message-report-withdrawn",
+        messageText: "I'd like to share mine too.",
+        sentAt: "Today at 12:18",
+        afterMessage: 1,
+      },
     ],
   },
   {
@@ -283,7 +349,7 @@ const initialChats: Chat[] = [
     initials: "JL",
     color: "mint",
     status: "Active yesterday",
-    preview: "You: Talk soon!",
+    preview: "Thanks for understanding.",
     time: "Yesterday",
     contact: {
       initiator: "you",
@@ -304,6 +370,43 @@ const initialChats: Chat[] = [
         own: true,
         sentAt: "Yesterday at 17:21",
       },
+      {
+        author: "Jamie",
+        text: "Thanks for giving me another chance.",
+        sentAt: "Yesterday at 17:24",
+      },
+      {
+        author: "Alex",
+        text: "I appreciate that.",
+        own: true,
+        sentAt: "Yesterday at 17:25",
+      },
+      {
+        author: "Jamie",
+        text: "Thanks for understanding.",
+        sentAt: "Yesterday at 17:29",
+      },
+    ],
+    events: [
+      {
+        kind: "message-reported",
+        messageText: "It was great to catch up!",
+        sentAt: "Yesterday at 17:22",
+        afterMessage: 2,
+      },
+      {
+        kind: "message-report-withdrawn",
+        messageText: "It was great to catch up!",
+        sentAt: "Yesterday at 17:23",
+        afterMessage: 2,
+      },
+      { kind: "blocked-by", sentAt: "Yesterday at 17:26", afterMessage: 4 },
+      { kind: "unblocked-by", sentAt: "Yesterday at 17:28", afterMessage: 4 },
+      {
+        kind: "person-reported",
+        sentAt: "Yesterday at 17:30",
+        afterMessage: 5,
+      },
     ],
   },
   {
@@ -319,8 +422,16 @@ const initialChats: Chat[] = [
   },
 ];
 
-type Filter = "All" | "Unread" | "Rooms" | "People";
-const filters: Filter[] = ["All", "Unread", "Rooms", "People"];
+type Filter =
+  "All" | "Unread" | "Rooms" | "People" | "Favorites" | "Blocked & reported";
+const filters: Filter[] = [
+  "All",
+  "Unread",
+  "Rooms",
+  "People",
+  "Favorites",
+  "Blocked & reported",
+];
 
 function ScrollArea({
   viewportRef,
@@ -547,6 +658,55 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
   );
 }
 
+function currentTimestamp() {
+  return new Date().toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function ConversationEvent({
+  event,
+  name,
+}: {
+  event: ChatEvent;
+  name: string;
+}) {
+  const labels: Record<ChatEvent["kind"], string> = {
+    blocked: `You blocked ${name}.`,
+    unblocked: `You unblocked ${name}.`,
+    "blocked-by": `${name} blocked you.`,
+    "unblocked-by": `${name} unblocked you.`,
+    "person-reported": `You reported and blocked ${name}.`,
+    "message-reported": `You reported a message from ${name} and blocked them.`,
+    "person-report-withdrawn": `You withdrew your report about ${name} and unblocked them.`,
+    "message-report-withdrawn": `You withdrew your report about a message from ${name} and unblocked them.`,
+  };
+  const isReport = event.kind.includes("report");
+  return (
+    <div className="conversation-event">
+      {isReport ? (
+        <Flag size={15} aria-hidden="true" />
+      ) : (
+        <Ban size={15} aria-hidden="true" />
+      )}
+      <div>
+        <p>{labels[event.kind]}</p>
+        {event.sourceRoom && (
+          <p className="conversation-event-source">
+            From general chat: {event.sourceRoom}
+          </p>
+        )}
+        {event.messageText && <blockquote>{event.messageText}</blockquote>}
+        <span>{event.sentAt}</span>
+      </div>
+    </div>
+  );
+}
+
 function App() {
   const [chats, setChats] = useState(initialChats);
   const [selectedId, setSelectedId] = useState("lounge");
@@ -558,9 +718,17 @@ function App() {
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
-  const [favorites, setFavorites] = useState<string[]>([]);
-  const [blockedPeople, setBlockedPeople] = useState<string[]>([]);
+  const [favorites, setFavorites] = useState<string[]>(["Maya Jensen"]);
+  const [blockedPeople, setBlockedPeople] = useState<string[]>(["Sam Rivera"]);
+  const [reports, setReports] = useState<Record<string, MockReport>>({
+    "Jamie Lee": { scope: "person" },
+  });
+  const reportedPeople = Object.keys(reports);
   const [profileName, setProfileName] = useState<string | null>(null);
+  const [reportName, setReportName] = useState<string | null>(null);
+  const [reportDraft, setReportDraft] = useState<
+    ({ personName: string } & MockReport) | null
+  >(null);
   const messagesRef = useRef<HTMLElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
@@ -570,7 +738,12 @@ function App() {
   useLayoutEffect(() => {
     const container = messagesRef.current;
     if (container) container.scrollTop = container.scrollHeight;
-  }, [selectedId, selected.messages.length, mobileChat]);
+  }, [
+    selectedId,
+    selected.messages.length,
+    selected.events?.length,
+    mobileChat,
+  ]);
   useLayoutEffect(() => {
     if (showMessageSearch) messageSearchRef.current?.focus();
   }, [showMessageSearch]);
@@ -593,12 +766,22 @@ function App() {
         message.text.toLowerCase().includes(normalizedMessageQuery),
       )
     : selected.messages;
+  const events = selected.kind === "person" ? (selected.events ?? []) : [];
   const visibleChats = chats.filter((chat) => {
+    const blocked =
+      chat.kind === "person" &&
+      (blockedPeople.includes(chat.name) || reportedPeople.includes(chat.name));
     const matchesFilter =
-      filter === "All" ||
-      (filter === "Unread" && chat.unread) ||
-      (filter === "Rooms" && chat.kind === "room") ||
-      (filter === "People" && chat.kind === "person");
+      filter === "Blocked & reported"
+        ? blocked
+        : !blocked &&
+          (filter === "All" ||
+            (filter === "Unread" && chat.unread) ||
+            (filter === "Rooms" && chat.kind === "room") ||
+            (filter === "People" && chat.kind === "person") ||
+            (filter === "Favorites" &&
+              chat.kind === "person" &&
+              favorites.includes(chat.name)));
     return (
       matchesFilter &&
       chat.name.toLowerCase().includes(query.trim().toLowerCase())
@@ -633,6 +816,75 @@ function App() {
           : [...selectedReactions, emoji],
       };
     });
+  }
+
+  function appendChatEvent(
+    personName: string,
+    kind: ChatEvent["kind"],
+    messageText?: string,
+    sourceRoom?: string,
+  ) {
+    const sentAt = currentTimestamp();
+    const newChatId = `person-${crypto.randomUUID()}`;
+    setChats((current) => {
+      const event = { kind, sentAt, messageText, sourceRoom };
+      if (
+        !current.some(
+          (chat) => chat.kind === "person" && chat.name === personName,
+        )
+      ) {
+        return [
+          ...current,
+          {
+            id: newChatId,
+            name: personName,
+            kind: "person",
+            initials: personName.slice(0, 2).toUpperCase(),
+            color: "lavender",
+            status: "Active now",
+            preview: "No messages yet",
+            time: "Now",
+            messages: [],
+            events: [{ ...event, afterMessage: 0 }],
+          },
+        ];
+      }
+      return current.map((chat) =>
+        chat.kind === "person" && chat.name === personName
+          ? {
+              ...chat,
+              events: [
+                ...(chat.events ?? []),
+                {
+                  ...event,
+                  afterMessage: chat.messages.length,
+                },
+              ],
+            }
+          : chat,
+      );
+    });
+  }
+
+  function changeBlocked(
+    personName: string,
+    blocked: boolean,
+    sourceRoom?: string,
+  ) {
+    appendChatEvent(
+      personName,
+      blocked ? "blocked" : "unblocked",
+      undefined,
+      sourceRoom,
+    );
+    setBlockedPeople((current) =>
+      blocked
+        ? [...current, personName]
+        : current.filter((name) => name !== personName),
+    );
+    if (blocked) {
+      setFavorites((current) => current.filter((name) => name !== personName));
+    }
   }
 
   function fitMessageActions(event: SyntheticEvent<HTMLDivElement>) {
@@ -671,13 +923,7 @@ function App() {
     event.preventDefault();
     const text = (drafts[selectedId] ?? "").trim();
     if (!text) return;
-    const sentAt = new Date().toLocaleString(undefined, {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const sentAt = currentTimestamp();
     setShowMessageSearch(false);
     setMessageQuery("");
     setChats((current) =>
@@ -816,7 +1062,43 @@ function App() {
                 <Avatar chat={chat} />
                 <span className="row-copy">
                   <span className="row-top">
-                    <strong>{chat.name}</strong>
+                    <span className="row-name">
+                      <strong>{chat.name}</strong>
+                      {chat.kind === "person" &&
+                        favorites.includes(chat.name) && (
+                          <span
+                            className="favorite-tag"
+                            role="img"
+                            aria-label="Favorite"
+                            title="Favorite"
+                          >
+                            <Star size={14} aria-hidden="true" />
+                          </span>
+                        )}
+                      {chat.kind === "person" &&
+                        (blockedPeople.includes(chat.name) ||
+                          reportedPeople.includes(chat.name)) && (
+                          <span
+                            className="blocked-tag"
+                            role="img"
+                            aria-label="Blocked"
+                            title="Blocked"
+                          >
+                            <Ban size={14} aria-hidden="true" />
+                          </span>
+                        )}
+                      {chat.kind === "person" &&
+                        reportedPeople.includes(chat.name) && (
+                          <span
+                            className="reported-tag"
+                            role="img"
+                            aria-label="Reported and blocked"
+                            title="Reported and blocked"
+                          >
+                            <Flag size={14} aria-hidden="true" />
+                          </span>
+                        )}
+                    </span>
                     <span>{chat.time}</span>
                   </span>
                   <span className="row-bottom">
@@ -829,7 +1111,15 @@ function App() {
               </button>
             ))}
             {visibleChats.length === 0 && (
-              <p className="empty-list">No chats found.</p>
+              <p className="empty-list">
+                {query.trim()
+                  ? "No chats found."
+                  : filter === "Favorites"
+                    ? "No favorites yet."
+                    : filter === "Blocked & reported"
+                      ? "No blocked or reported people."
+                      : "No chats found."}
+              </p>
             )}
           </ScrollArea>
         </aside>
@@ -931,7 +1221,10 @@ function App() {
                   <p className="intro-detail">
                     {selected.contact
                       ? `${selected.contact.initiator === "you" ? "You" : selected.name} requested contact · ${selected.contact.when}`
-                      : `Say hello to ${selected.name.split(" ")[0]}.`}
+                      : blockedPeople.includes(selected.name) ||
+                          reportedPeople.includes(selected.name)
+                        ? "You haven't exchanged messages."
+                        : `Say hello to ${selected.name.split(" ")[0]}.`}
                   </p>
                 )}
                 {selected.kind === "person" && selected.contact && (
@@ -939,8 +1232,35 @@ function App() {
                     {selected.contact.message}
                   </blockquote>
                 )}
+                {selected.kind === "person" &&
+                  (blockedPeople.includes(selected.name) ||
+                    reportedPeople.includes(selected.name)) && (
+                    <button
+                      type="button"
+                      className="contact-status-action"
+                      onClick={() =>
+                        reportedPeople.includes(selected.name)
+                          ? setReportName(selected.name)
+                          : changeBlocked(selected.name, false)
+                      }
+                    >
+                      {reportedPeople.includes(selected.name)
+                        ? "View report"
+                        : "Unblock"}
+                    </button>
+                  )}
               </div>
             )}
+            {!normalizedMessageQuery &&
+              events.map((event, index) =>
+                event.afterMessage === 0 ? (
+                  <ConversationEvent
+                    key={index}
+                    event={event}
+                    name={selected.name}
+                  />
+                ) : null,
+              )}
             {visibleMessages.map((message, index) => {
               const previous = visibleMessages[index - 1];
               const next = visibleMessages[index + 1];
@@ -955,202 +1275,275 @@ function App() {
                         chat.kind === "person" &&
                         chat.name.split(" ")[0] === message.author,
                     )?.name ?? message.author);
-              const blocked = blockedPeople.includes(personName);
+              const reported = reportedPeople.includes(personName);
+              const blocked = blockedPeople.includes(personName) || reported;
               const favorite = favorites.includes(personName);
               const continues =
                 previous?.author === message.author &&
                 previous.own === message.own &&
-                !message.time;
+                !message.time &&
+                (normalizedMessageQuery ||
+                  !events.some(
+                    (event) => event.afterMessage === originalIndex,
+                  ));
               const followedBySame =
                 next?.author === message.author &&
                 next.own === message.own &&
-                !next.time;
+                !next.time &&
+                (normalizedMessageQuery ||
+                  !events.some(
+                    (event) => event.afterMessage === originalIndex + 1,
+                  ));
               return (
-                <div
-                  className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
-                  key={messageKey}
-                >
-                  {message.time && (
-                    <div className="timestamp">{message.time}</div>
-                  )}
-                  <div className={`message-line ${message.own ? "own" : ""}`}>
-                    {!message.own && (
-                      <span
-                        className={`message-avatar ${followedBySame ? "avatar-placeholder" : ""} ${selected.kind === "person" ? selected.color : ""}`}
-                        aria-hidden="true"
-                      >
-                        <img src={personAvatar(message.author)} alt="" />
-                      </span>
+                <Fragment key={messageKey}>
+                  <div
+                    className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
+                  >
+                    {message.time && (
+                      <div className="timestamp">{message.time}</div>
                     )}
-                    <div className="message-content">
-                      {!message.own &&
-                        selected.kind === "room" &&
-                        !continues && (
-                          <span className="sender-name">{message.author}</span>
-                        )}
-                      <div
-                        className="message-interaction"
-                        onPointerEnter={fitMessageActions}
-                        onFocus={fitMessageActions}
-                      >
-                        <div
-                          className="bubble"
-                          tabIndex={0}
-                          aria-describedby={`sent-at-${messageKey}`}
-                          onClick={(event) => event.currentTarget.focus()}
+                    <div className={`message-line ${message.own ? "own" : ""}`}>
+                      {!message.own && (
+                        <span
+                          className={`message-avatar ${followedBySame ? "avatar-placeholder" : ""} ${selected.kind === "person" ? selected.color : ""}`}
+                          aria-hidden="true"
                         >
-                          {message.text}
-                        </div>
-                        <div className="message-actions">
-                          <span
-                            className="message-action-time"
-                            id={`sent-at-${messageKey}`}
+                          <img src={personAvatar(message.author)} alt="" />
+                        </span>
+                      )}
+                      <div className="message-content">
+                        {!message.own &&
+                          selected.kind === "room" &&
+                          !continues && (
+                            <span className="sender-name">
+                              {message.author}
+                            </span>
+                          )}
+                        <div
+                          className="message-interaction"
+                          onPointerEnter={fitMessageActions}
+                          onFocus={fitMessageActions}
+                        >
+                          <div
+                            className="bubble"
+                            tabIndex={0}
+                            aria-describedby={`sent-at-${messageKey}`}
+                            onClick={(event) => event.currentTarget.focus()}
                           >
-                            {message.sentAt}
-                          </span>
-                          {!message.own && (
-                            <div
-                              className="message-action-controls"
-                              role="group"
-                              aria-label="Message reactions and actions"
+                            {message.text}
+                          </div>
+                          <div className="message-actions">
+                            <span
+                              className="message-action-time"
+                              id={`sent-at-${messageKey}`}
                             >
-                              {["👍", "❤️", "😆", "😮"].map((emoji) => (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  aria-label={`React with ${emoji}`}
-                                  aria-pressed={messageReactions.includes(
-                                    emoji,
-                                  )}
-                                  onClick={() =>
-                                    toggleReaction(messageKey, emoji)
-                                  }
-                                >
-                                  {emoji}
-                                </button>
-                              ))}
-                              <Popover>
-                                <PopoverButton aria-label="Choose another reaction">
-                                  <SmilePlus size={18} aria-hidden="true" />
-                                </PopoverButton>
-                                <PopoverPanel
-                                  anchor="top start"
-                                  className="reaction-picker"
-                                  role="dialog"
-                                  aria-label="Choose a reaction"
-                                >
-                                  {({ close }) => (
-                                    <>
-                                      {emojiOptions.map(([emoji, name]) => (
-                                        <button
-                                          key={name}
-                                          type="button"
-                                          aria-label={`React with ${name}`}
-                                          aria-pressed={messageReactions.includes(
-                                            emoji,
-                                          )}
-                                          onClick={() => {
-                                            toggleReaction(messageKey, emoji);
-                                            close();
-                                          }}
-                                        >
-                                          {emoji}
-                                        </button>
-                                      ))}
-                                    </>
-                                  )}
-                                </PopoverPanel>
-                              </Popover>
-                              <Menu>
-                                <MenuButton
-                                  className="message-menu-button"
-                                  aria-label={`Actions for ${personName}`}
-                                >
-                                  <MoreHorizontal
-                                    size={18}
-                                    aria-hidden="true"
-                                  />
-                                </MenuButton>
-                                <MenuItems
-                                  anchor="bottom end"
-                                  className="message-menu"
-                                >
-                                  <MenuItem>
-                                    <button
-                                      type="button"
-                                      onClick={() => setProfileName(personName)}
-                                    >
-                                      View profile
-                                    </button>
-                                  </MenuItem>
-                                  {!blocked && (
+                              {message.sentAt}
+                            </span>
+                            {!message.own && (
+                              <div
+                                className="message-action-controls"
+                                role="group"
+                                aria-label="Message reactions and actions"
+                              >
+                                {["👍", "❤️", "😆", "😮"].map((emoji) => (
+                                  <button
+                                    key={emoji}
+                                    type="button"
+                                    aria-label={`React with ${emoji}`}
+                                    aria-pressed={messageReactions.includes(
+                                      emoji,
+                                    )}
+                                    onClick={() =>
+                                      toggleReaction(messageKey, emoji)
+                                    }
+                                  >
+                                    {emoji}
+                                  </button>
+                                ))}
+                                <Popover>
+                                  <PopoverButton aria-label="Choose another reaction">
+                                    <SmilePlus size={18} aria-hidden="true" />
+                                  </PopoverButton>
+                                  <PopoverPanel
+                                    anchor="top start"
+                                    className="reaction-picker"
+                                    role="dialog"
+                                    aria-label="Choose a reaction"
+                                  >
+                                    {({ close }) => (
+                                      <>
+                                        {emojiOptions.map(([emoji, name]) => (
+                                          <button
+                                            key={name}
+                                            type="button"
+                                            aria-label={`React with ${name}`}
+                                            aria-pressed={messageReactions.includes(
+                                              emoji,
+                                            )}
+                                            onClick={() => {
+                                              toggleReaction(messageKey, emoji);
+                                              close();
+                                            }}
+                                          >
+                                            {emoji}
+                                          </button>
+                                        ))}
+                                      </>
+                                    )}
+                                  </PopoverPanel>
+                                </Popover>
+                                <Menu>
+                                  <MenuButton
+                                    className="message-menu-button"
+                                    aria-label={`Actions for ${personName}`}
+                                  >
+                                    <MoreHorizontal
+                                      size={18}
+                                      aria-hidden="true"
+                                    />
+                                  </MenuButton>
+                                  <MenuItems
+                                    anchor="bottom end"
+                                    className="message-menu"
+                                  >
                                     <MenuItem>
                                       <button
                                         type="button"
                                         onClick={() =>
-                                          setFavorites((current) =>
-                                            favorite
-                                              ? current.filter(
-                                                  (name) => name !== personName,
-                                                )
-                                              : [...current, personName],
-                                          )
+                                          setProfileName(personName)
                                         }
                                       >
-                                        {favorite
-                                          ? "Remove favorite"
-                                          : "Add favorite"}
+                                        View profile
                                       </button>
                                     </MenuItem>
-                                  )}
-                                  <MenuItem>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setBlockedPeople((current) =>
-                                          blocked
-                                            ? current.filter(
-                                                (name) => name !== personName,
-                                              )
-                                            : [...current, personName],
-                                        );
-                                        if (!blocked)
-                                          setFavorites((current) =>
-                                            current.filter(
-                                              (name) => name !== personName,
-                                            ),
-                                          );
-                                      }}
-                                    >
-                                      {blocked ? "Unblock" : "Block"}
-                                    </button>
-                                  </MenuItem>
-                                </MenuItems>
-                              </Menu>
-                            </div>
-                          )}
+                                    {!blocked && (
+                                      <MenuItem>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setFavorites((current) =>
+                                              favorite
+                                                ? current.filter(
+                                                    (name) =>
+                                                      name !== personName,
+                                                  )
+                                                : [...current, personName],
+                                            )
+                                          }
+                                        >
+                                          {favorite
+                                            ? "Remove favorite"
+                                            : "Add favorite"}
+                                        </button>
+                                      </MenuItem>
+                                    )}
+                                    {reported ? (
+                                      <MenuItem>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            setReportName(personName)
+                                          }
+                                        >
+                                          View report
+                                        </button>
+                                      </MenuItem>
+                                    ) : (
+                                      <MenuItem>
+                                        <button
+                                          type="button"
+                                          onClick={() =>
+                                            changeBlocked(
+                                              personName,
+                                              !blocked,
+                                              selected.kind === "room"
+                                                ? selected.name
+                                                : undefined,
+                                            )
+                                          }
+                                        >
+                                          {blocked ? "Unblock" : "Block"}
+                                        </button>
+                                      </MenuItem>
+                                    )}
+                                    {!reported && (
+                                      <>
+                                        <MenuItem>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setReportDraft({
+                                                personName,
+                                                scope: "person",
+                                                sourceRoom:
+                                                  selected.kind === "room"
+                                                    ? selected.name
+                                                    : undefined,
+                                              })
+                                            }
+                                          >
+                                            Report person
+                                          </button>
+                                        </MenuItem>
+                                        <MenuItem>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setReportDraft({
+                                                personName,
+                                                scope: "message",
+                                                messageText: message.text,
+                                                sourceRoom:
+                                                  selected.kind === "room"
+                                                    ? selected.name
+                                                    : undefined,
+                                              })
+                                            }
+                                          >
+                                            Report message
+                                          </button>
+                                        </MenuItem>
+                                      </>
+                                    )}
+                                  </MenuItems>
+                                </Menu>
+                              </div>
+                            )}
+                          </div>
                         </div>
+                        {!message.own && messageReactions.length > 0 && (
+                          <div
+                            className="message-reactions"
+                            aria-label="Your reactions"
+                          >
+                            {messageReactions.map((emoji) => (
+                              <button
+                                key={emoji}
+                                type="button"
+                                aria-label={`Remove ${emoji} reaction`}
+                                onClick={() =>
+                                  toggleReaction(messageKey, emoji)
+                                }
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </div>
-                      {!message.own && messageReactions.length > 0 && (
-                        <div
-                          className="message-reactions"
-                          aria-label="Your reactions"
-                        >
-                          {messageReactions.map((emoji) => (
-                            <button
-                              key={emoji}
-                              type="button"
-                              aria-label={`Remove ${emoji} reaction`}
-                              onClick={() => toggleReaction(messageKey, emoji)}
-                            >
-                              {emoji}
-                            </button>
-                          ))}
-                        </div>
-                      )}
                     </div>
                   </div>
-                </div>
+                  {!normalizedMessageQuery &&
+                    events.map((event, eventIndex) =>
+                      event.afterMessage === originalIndex + 1 ? (
+                        <ConversationEvent
+                          key={eventIndex}
+                          event={event}
+                          name={selected.name}
+                        />
+                      ) : null,
+                    )}
+                </Fragment>
               );
             })}
           </ScrollArea>
@@ -1202,6 +1595,116 @@ function App() {
           <button type="button" onClick={() => setProfileName(null)}>
             Close
           </button>
+        </DialogPanel>
+      </Dialog>
+      <Dialog
+        open={reportName !== null}
+        onClose={() => setReportName(null)}
+        className="profile-dialog"
+      >
+        <DialogBackdrop className="profile-backdrop" />
+        <DialogPanel className="profile-panel">
+          <DialogTitle>Report about {reportName}</DialogTitle>
+          <p>
+            {reportName && reports[reportName]?.scope === "message"
+              ? "You reported a message."
+              : "You reported this person."}{" "}
+            Withdrawing the report will also unblock them.
+          </p>
+          {reportName && reports[reportName]?.sourceRoom && (
+            <p>Reported from general chat: {reports[reportName].sourceRoom}</p>
+          )}
+          {reportName && reports[reportName]?.messageText && (
+            <blockquote className="report-quote">
+              {reports[reportName].messageText}
+            </blockquote>
+          )}
+          <div className="report-buttons">
+            <button type="button" onClick={() => setReportName(null)}>
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!reportName) return;
+                const report = reports[reportName];
+                if (!report) return;
+                appendChatEvent(
+                  reportName,
+                  report.scope === "person"
+                    ? "person-report-withdrawn"
+                    : "message-report-withdrawn",
+                  report.messageText,
+                );
+                setReports((current) => {
+                  const next = { ...current };
+                  delete next[reportName];
+                  return next;
+                });
+                setBlockedPeople((current) =>
+                  current.filter((name) => name !== reportName),
+                );
+                setReportName(null);
+              }}
+            >
+              Withdraw and unblock
+            </button>
+          </div>
+        </DialogPanel>
+      </Dialog>
+      <Dialog
+        open={reportDraft !== null}
+        onClose={() => setReportDraft(null)}
+        className="profile-dialog"
+      >
+        <DialogBackdrop className="profile-backdrop" />
+        <DialogPanel className="profile-panel">
+          <DialogTitle>
+            {reportDraft?.scope === "message"
+              ? "Report message"
+              : "Report person"}
+          </DialogTitle>
+          <p>
+            This is a prototype. Reporting {reportDraft?.personName} will also
+            block them.
+          </p>
+          {reportDraft?.sourceRoom && (
+            <p>From general chat: {reportDraft.sourceRoom}</p>
+          )}
+          {reportDraft?.messageText && (
+            <blockquote className="report-quote">
+              {reportDraft.messageText}
+            </blockquote>
+          )}
+          <div className="report-buttons">
+            <button type="button" onClick={() => setReportDraft(null)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (!reportDraft) return;
+                const { personName, scope, messageText, sourceRoom } =
+                  reportDraft;
+                appendChatEvent(
+                  personName,
+                  scope === "person" ? "person-reported" : "message-reported",
+                  messageText,
+                  sourceRoom,
+                );
+                setReports((current) => ({
+                  ...current,
+                  [personName]: { scope, messageText, sourceRoom },
+                }));
+                setFavorites((current) =>
+                  current.filter((name) => name !== personName),
+                );
+                setReportDraft(null);
+              }}
+            >
+              Report and block
+            </button>
+          </div>
         </DialogPanel>
       </Dialog>
     </div>
