@@ -38,15 +38,24 @@ import {
   Bell,
   Flag,
   Hash,
+  Mars,
   MessagesSquare,
+  NonBinary,
   PanelLeftClose,
   PanelLeftOpen,
+  PanelRightClose,
+  PanelRightOpen,
   Plus,
   Search,
   Send,
+  ShieldCheck,
   SmilePlus,
   Star,
+  UserRound,
+  UsersRound,
+  Venus,
   X,
+  type LucideIcon,
 } from "lucide-react";
 import "./style.css";
 
@@ -101,6 +110,66 @@ type Chat = {
   events?: ChatEvent[];
 };
 
+type RoomMember = {
+  name: string;
+  gender: "Woman" | "Man" | "Non-binary" | "Other";
+  age: number;
+  color: string;
+  own?: boolean;
+  moderator?: boolean;
+};
+
+type MemberCategory = RoomMember["gender"] | "Moderators";
+const memberCategories: { name: MemberCategory; icon: LucideIcon }[] = [
+  { name: "Woman", icon: Venus },
+  { name: "Man", icon: Mars },
+  { name: "Non-binary", icon: NonBinary },
+  { name: "Other", icon: UserRound },
+  { name: "Moderators", icon: ShieldCheck },
+];
+const allMemberCategories = memberCategories.map((category) => category.name);
+
+const roomMembers: Record<string, RoomMember[]> = {
+  lounge: [
+    {
+      name: "Alex Morgan",
+      gender: "Non-binary",
+      age: 29,
+      color: "lavender",
+      own: true,
+    },
+    { name: "Maya Jensen", gender: "Woman", age: 28, color: "peach" },
+    { name: "Sam Rivera", gender: "Man", age: 34, color: "mint" },
+    { name: "Avery Taylor", gender: "Other", age: 25, color: "blue" },
+    {
+      name: "Morgan Lee",
+      gender: "Other",
+      age: 41,
+      color: "gold",
+      moderator: true,
+    },
+  ],
+  creative: [
+    {
+      name: "Alex Morgan",
+      gender: "Non-binary",
+      age: 29,
+      color: "lavender",
+      own: true,
+    },
+    { name: "Jules", gender: "Non-binary", age: 31, color: "mint" },
+    { name: "Avery Taylor", gender: "Other", age: 25, color: "lavender" },
+    { name: "Nora Hansen", gender: "Woman", age: 37, color: "peach" },
+    {
+      name: "Morgan Lee",
+      gender: "Other",
+      age: 41,
+      color: "gold",
+      moderator: true,
+    },
+  ],
+};
+
 const initialChats: Chat[] = [
   {
     id: "lounge",
@@ -108,7 +177,7 @@ const initialChats: Chat[] = [
     kind: "room",
     initials: "TL",
     color: "lavender",
-    status: "24 people here",
+    status: "5 people here",
     preview: "Sam: Count me in!",
     time: "2 min",
     messages: [
@@ -245,7 +314,7 @@ const initialChats: Chat[] = [
     kind: "room",
     initials: "CC",
     color: "gold",
-    status: "8 people here",
+    status: "5 people here",
     preview: "Nora: I'd like to share mine too.",
     time: "3 h",
     messages: [
@@ -757,6 +826,11 @@ function App() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mobileChat, setMobileChat] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const [selectedMemberCategories, setSelectedMemberCategories] =
+    useState<MemberCategory[]>(allMemberCategories);
+  const [minimumAge, setMinimumAge] = useState("");
+  const [maximumAge, setMaximumAge] = useState("");
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
@@ -775,6 +849,8 @@ function App() {
   const composerRef = useRef<HTMLInputElement>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
   const messageSearchButtonRef = useRef<HTMLButtonElement>(null);
+  const membersToggleRef = useRef<HTMLButtonElement>(null);
+  const membersCloseRef = useRef<HTMLButtonElement>(null);
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
   useLayoutEffect(() => {
@@ -789,6 +865,15 @@ function App() {
   useLayoutEffect(() => {
     if (showMessageSearch) messageSearchRef.current?.focus();
   }, [showMessageSearch]);
+  useLayoutEffect(() => {
+    if (
+      membersOpen &&
+      selected.kind === "room" &&
+      window.matchMedia("(max-width: 700px)").matches
+    ) {
+      membersCloseRef.current?.focus();
+    }
+  }, [membersOpen, selected.kind]);
   const normalizedMessageQuery = messageQuery.trim().toLowerCase();
   const requestMessage: Message | undefined = selected.contact && {
     author:
@@ -830,6 +915,16 @@ function App() {
     selected.kind === "person" &&
     !selected.contact &&
     selected.contactState !== "accepted";
+  const members =
+    selected.kind === "room" ? (roomMembers[selected.id] ?? []) : [];
+  const visibleMembers = members.filter(
+    (member) =>
+      selectedMemberCategories.includes(
+        member.moderator ? "Moderators" : member.gender,
+      ) &&
+      (!minimumAge || member.age >= Number(minimumAge)) &&
+      (!maximumAge || member.age <= Number(maximumAge)),
+  );
   const visibleChats = chats.filter((chat) => {
     const blocked =
       chat.kind === "person" &&
@@ -864,6 +959,7 @@ function App() {
   }
 
   function openPersonChat(personName: string) {
+    setMembersOpen(false);
     const existing = chats.find(
       (chat) => chat.kind === "person" && chat.name === personName,
     );
@@ -1169,7 +1265,7 @@ function App() {
         </div>
       </header>
       <main
-        className={`app ${mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
+        className={`app ${mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
       >
         <aside id="chat-sidebar" className="sidebar" aria-label="Chats">
           <div className="sidebar-heading">
@@ -1314,6 +1410,7 @@ function App() {
                 setSidebarCollapsed(false);
                 setShowMessageSearch(false);
                 setMessageQuery("");
+                setMembersOpen(false);
               }}
               aria-label="Back to chats"
             >
@@ -1395,6 +1492,35 @@ function App() {
                 aria-expanded={false}
               >
                 <Search size={21} />
+              </button>
+            )}
+            {selected.kind === "room" && (
+              <button
+                type="button"
+                ref={membersToggleRef}
+                className="icon-button"
+                onPointerDown={(event) => {
+                  if (showMessageSearch && !messageQuery.trim()) {
+                    event.preventDefault();
+                  }
+                }}
+                onClick={() => {
+                  if (showMessageSearch && !messageQuery.trim()) {
+                    setShowMessageSearch(false);
+                  }
+                  setMembersOpen((open) => !open);
+                }}
+                aria-label={
+                  membersOpen ? "Collapse room members" : "Expand room members"
+                }
+                aria-controls="room-members-sidebar"
+                aria-expanded={membersOpen}
+              >
+                {membersOpen ? (
+                  <PanelRightClose size={21} />
+                ) : (
+                  <PanelRightOpen size={21} />
+                )}
               </button>
             )}
           </header>
@@ -1779,6 +1905,152 @@ function App() {
             </form>
           )}
         </section>
+        {selected.kind === "room" && membersOpen && (
+          <aside
+            id="room-members-sidebar"
+            className="sidebar room-sidebar"
+            aria-label="Room members"
+          >
+            <div className="sidebar-heading">
+              <h2>People</h2>
+              <button
+                type="button"
+                ref={membersCloseRef}
+                className="heading-icon"
+                aria-label="Collapse room members"
+                aria-controls="room-members-sidebar"
+                aria-expanded="true"
+                onClick={() => {
+                  setMembersOpen(false);
+                  requestAnimationFrame(() =>
+                    membersToggleRef.current?.focus(),
+                  );
+                }}
+              >
+                <PanelRightClose size={21} />
+              </button>
+            </div>
+            <div className="member-filters">
+              <fieldset className="member-categories">
+                <legend>Show people</legend>
+                <div className="member-category-choices">
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={
+                        selectedMemberCategories.length ===
+                        memberCategories.length
+                      }
+                      ref={(input) => {
+                        if (input) {
+                          input.indeterminate =
+                            selectedMemberCategories.length > 0 &&
+                            selectedMemberCategories.length <
+                              memberCategories.length;
+                        }
+                      }}
+                      onChange={(event) =>
+                        setSelectedMemberCategories(
+                          event.target.checked ? allMemberCategories : [],
+                        )
+                      }
+                    />
+                    <UsersRound size={16} aria-hidden="true" />
+                    All
+                  </label>
+                  {memberCategories.map(({ name, icon: Icon }) => (
+                    <label key={name}>
+                      <input
+                        type="checkbox"
+                        checked={selectedMemberCategories.includes(name)}
+                        onChange={(event) => {
+                          const checked = event.target.checked;
+                          setSelectedMemberCategories((current) =>
+                            checked
+                              ? [...current, name]
+                              : current.filter((value) => value !== name),
+                          );
+                        }}
+                      />
+                      <Icon
+                        className={
+                          name === "Moderators" ? "moderator-badge" : undefined
+                        }
+                        size={16}
+                        aria-hidden="true"
+                      />
+                      {name}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div className="age-filters">
+                <label>
+                  Min age
+                  <input
+                    type="number"
+                    min="18"
+                    max="120"
+                    placeholder="18"
+                    value={minimumAge}
+                    onChange={(event) => setMinimumAge(event.target.value)}
+                  />
+                </label>
+                <label>
+                  Max age
+                  <input
+                    type="number"
+                    min="18"
+                    max="120"
+                    placeholder="Any"
+                    value={maximumAge}
+                    onChange={(event) => setMaximumAge(event.target.value)}
+                  />
+                </label>
+              </div>
+            </div>
+            <p className="member-count" aria-live="polite">
+              {visibleMembers.length} of {members.length} people
+            </p>
+            <ScrollArea className="chat-list">
+              {visibleMembers.map((member) => (
+                <button
+                  type="button"
+                  key={member.name}
+                  className="chat-row member-row"
+                  disabled={member.own}
+                  onClick={() => openPersonChat(member.name)}
+                >
+                  <span className={`avatar ${member.color}`} aria-hidden="true">
+                    <img src={personAvatar(member.name)} alt="" />
+                  </span>
+                  <span className="row-copy">
+                    <span className="row-top">
+                      <strong>
+                        {member.name}
+                        {member.own ? " (You)" : ""}
+                      </strong>
+                      {member.moderator && (
+                        <ShieldCheck
+                          className="moderator-badge"
+                          size={16}
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                    <span className="row-bottom">
+                      {member.moderator ? "Moderator" : member.gender} ·{" "}
+                      {member.age}
+                    </span>
+                  </span>
+                </button>
+              ))}
+              {visibleMembers.length === 0 && (
+                <p className="empty-list">No people match these filters.</p>
+              )}
+            </ScrollArea>
+          </aside>
+        )}
       </main>
       <Dialog
         open={profileName !== null}
