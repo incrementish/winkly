@@ -288,8 +288,9 @@ h1 {
   border-radius: 50%;
   background: transparent;
 }
-.person-avatar-button:hover {
-  box-shadow: 0 0 0 2px #a99bff;
+.person-avatar-button:hover > span,
+.room-message:hover {
+  filter: brightness(1.15);
 }
 .avatar img,
 .message-avatar img {
@@ -651,6 +652,11 @@ h1 {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.room-message {
+  display: block;
+  border: 0;
+  text-align: left;
+}
 .own .bubble {
   background: linear-gradient(120deg, #985af2, #c23be9);
 }
@@ -877,6 +883,34 @@ h1 {
 .read-only-notice .contact-status-action {
   flex: 0 0 auto;
   margin: 0;
+}
+.request-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 16px;
+  border-top: 1px solid #454649;
+  color: #c1c2c5;
+  font-size: 13px;
+}
+.request-notice p {
+  margin: 0;
+}
+.request-actions {
+  display: flex;
+  gap: 8px;
+}
+.request-actions button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #505154;
+  color: #f3f3f4;
+}
+.request-actions button:hover {
+  background: #626368;
 }
 .composer {
   display: flex;
@@ -1127,6 +1161,9 @@ h1 {
     max-width: 78%;
   }
   .composer {
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  }
+  .request-notice {
     padding: 8px 12px max(8px, env(safe-area-inset-bottom));
   }
 }

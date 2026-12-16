@@ -96,6 +96,7 @@ type Chat = {
     message: string;
     sentAt: string;
   };
+  contactState?: "pending" | "accepted" | "declined";
   messages: Message[];
   events?: ChatEvent[];
 };
@@ -262,6 +263,11 @@ const initialChats: Chat[] = [
       },
       { author: "Jules", text: "Love this idea", sentAt: "Today at 8:18" },
       {
+        author: "Avery",
+        text: "I'm looking forward to seeing everyone's ideas.",
+        sentAt: "Today at 8:18",
+      },
+      {
         author: "Nora",
         text: "I'd like to share mine too.",
         sentAt: "Today at 8:19",
@@ -411,6 +417,25 @@ const initialChats: Chat[] = [
         afterMessage: 5,
       },
     ],
+  },
+  {
+    id: "jules",
+    name: "Jules",
+    kind: "person",
+    initials: "JU",
+    color: "mint",
+    status: "Active now",
+    preview: "I'd love to hear more about your ideas!",
+    time: "New",
+    unread: true,
+    contact: {
+      initiator: "them",
+      when: "Today",
+      message: "I'd love to hear more about your ideas!",
+      sentAt: "Today at 8:20",
+    },
+    contactState: "pending",
+    messages: [],
   },
   {
     id: "avery",
@@ -797,6 +822,14 @@ function App() {
         (event) => event.kind === "blocked-by" || event.kind === "unblocked-by",
       )?.kind === "blocked-by";
   const chatReadOnly = chatBlocked || chatReported || blockedByPerson;
+  const pendingRequest =
+    selected.kind === "person" && selected.contactState === "pending";
+  const declinedRequest =
+    selected.kind === "person" && selected.contactState === "declined";
+  const needsIntroduction =
+    selected.kind === "person" &&
+    !selected.contact &&
+    selected.contactState !== "accepted";
   const visibleChats = chats.filter((chat) => {
     const blocked =
       chat.kind === "person" &&
@@ -826,6 +859,34 @@ function App() {
     setChats((current) =>
       current.map((chat) =>
         chat.id === id ? { ...chat, unread: false } : chat,
+      ),
+    );
+  }
+
+  function openPersonChat(personName: string) {
+    const existing = chats.find(
+      (chat) => chat.kind === "person" && chat.name === personName,
+    );
+    if (existing) {
+      openChat(existing.id);
+      return;
+    }
+    const id = `person-${crypto.randomUUID()}`;
+    setChats((current) => [...current, newPersonChat(personName, id)]);
+    openChat(id);
+  }
+
+  function respondToRequest(accept: boolean) {
+    setChats((current) =>
+      current.map((chat) =>
+        chat.id === selectedId
+          ? {
+              ...chat,
+              contact: accept ? chat.contact : undefined,
+              contactState: accept ? "accepted" : "declined",
+              preview: accept ? chat.preview : "Request declined",
+            }
+          : chat,
       ),
     );
   }
@@ -1026,7 +1087,7 @@ function App() {
   function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = (drafts[selectedId] ?? "").trim();
-    if (!text || chatReadOnly) return;
+    if (!text || chatReadOnly || pendingRequest || declinedRequest) return;
     const sentAt = currentTimestamp();
     setShowMessageSearch(false);
     setMessageQuery("");
@@ -1036,7 +1097,9 @@ function App() {
           ? {
               ...chat,
               contact:
-                chat.kind === "person" && !chat.contact
+                chat.kind === "person" &&
+                !chat.contact &&
+                chat.contactState !== "accepted"
                   ? {
                       initiator: "you",
                       when: "Just now",
@@ -1044,10 +1107,18 @@ function App() {
                       sentAt,
                     }
                   : chat.contact,
+              contactState:
+                chat.kind === "person" &&
+                !chat.contact &&
+                chat.contactState !== "accepted"
+                  ? "pending"
+                  : chat.contactState,
               preview: `You: ${text}`,
               time: "Now",
               messages:
-                chat.kind === "person" && !chat.contact
+                chat.kind === "person" &&
+                !chat.contact &&
+                chat.contactState !== "accepted"
                   ? chat.messages
                   : [
                       ...chat.messages,
@@ -1352,9 +1423,11 @@ function App() {
                   <p className="intro-detail">
                     {selected.contact
                       ? `${selected.contact.initiator === "you" ? "You" : selected.name} requested contact · ${selected.contact.when}`
-                      : chatReadOnly
+                      : chatReadOnly || declinedRequest
                         ? "You haven't exchanged messages."
-                        : `Say hello to ${selected.name.split(" ")[0]}.`}
+                        : needsIntroduction
+                          ? "Send a message request. You can chat after they accept."
+                          : `Say hello to ${selected.name.split(" ")[0]}.`}
                   </p>
                 )}
                 {selected.kind === "person" && selected.contact && (
@@ -1444,14 +1517,26 @@ function App() {
                           onPointerEnter={fitMessageActions}
                           onFocus={fitMessageActions}
                         >
-                          <div
-                            className="bubble"
-                            tabIndex={0}
-                            aria-describedby={`sent-at-${messageKey}`}
-                            onClick={(event) => event.currentTarget.focus()}
-                          >
-                            {message.text}
-                          </div>
+                          {selected.kind === "room" && !message.own ? (
+                            <button
+                              type="button"
+                              className="bubble room-message"
+                              aria-label={`Open private chat with ${personName}: ${message.text}`}
+                              aria-describedby={`sent-at-${messageKey}`}
+                              onClick={() => openPersonChat(personName)}
+                            >
+                              {message.text}
+                            </button>
+                          ) : (
+                            <div
+                              className="bubble"
+                              tabIndex={0}
+                              aria-describedby={`sent-at-${messageKey}`}
+                              onClick={(event) => event.currentTarget.focus()}
+                            >
+                              {message.text}
+                            </div>
+                          )}
                           <div
                             className={`message-actions ${chatReadOnly && !message.own ? "read-only-actions" : ""}`}
                           >
@@ -1625,6 +1710,39 @@ function App() {
               )}
               <p>Messages and reactions are unavailable.</p>
             </div>
+          ) : pendingRequest ? (
+            <div className="request-notice" role="status">
+              {selected.contact?.initiator === "them" ? (
+                <>
+                  <p>Accept this request to start chatting.</p>
+                  <div className="request-actions">
+                    <button
+                      type="button"
+                      onClick={() => respondToRequest(true)}
+                    >
+                      Accept
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => respondToRequest(false)}
+                    >
+                      Decline
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p>Request sent. Awaiting a response from {selected.name}.</p>
+              )}
+            </div>
+          ) : declinedRequest ? (
+            <div className="request-notice" role="status">
+              <p>You declined this request.</p>
+              <div className="request-actions">
+                <button type="button" onClick={() => respondToRequest(true)}>
+                  Allow messages
+                </button>
+              </div>
+            </div>
           ) : (
             <form className="composer" onSubmit={sendMessage}>
               <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
@@ -1641,14 +1759,20 @@ function App() {
                     [selectedId]: event.target.value,
                   }))
                 }
-                placeholder="Write a message..."
+                placeholder={
+                  needsIntroduction
+                    ? "Say hello or mention a shared interest..."
+                    : "Write a message..."
+                }
                 autoComplete="off"
               />
               <button
                 type="submit"
                 className="send-button"
                 disabled={!(drafts[selectedId] ?? "").trim()}
-                aria-label="Send message"
+                aria-label={
+                  needsIntroduction ? "Send message request" : "Send message"
+                }
               >
                 <Send size={20} />
               </button>
