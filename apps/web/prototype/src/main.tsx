@@ -4,8 +4,13 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type HTMLAttributes,
+  type RefObject,
 } from "react";
 import { createRoot } from "react-dom/client";
+import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
+import lorelei from "@dicebear/styles/lorelei.json";
+import { OverlayScrollbars } from "overlayscrollbars";
 import {
   Popover,
   PopoverButton,
@@ -20,8 +25,9 @@ import {
   ArrowLeft,
   Bell,
   Hash,
-  MessageCircle,
   MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   Search,
   Send,
@@ -185,6 +191,53 @@ const initialChats: Chat[] = [
 type Filter = "All" | "Unread" | "Rooms" | "People";
 const filters: Filter[] = ["All", "Unread", "Rooms", "People"];
 
+function ScrollArea({
+  viewportRef,
+  children,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & {
+  viewportRef?: RefObject<HTMLElement | null>;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    if (!ref.current) return;
+    const scrollbars = OverlayScrollbars(ref.current, {
+      overflow: { x: "hidden", y: "scroll" },
+      scrollbars: {
+        theme: "os-theme-winkly",
+        autoHide: "never",
+        clickScroll: "instant",
+        pointers: ["mouse", "pen"],
+      },
+    });
+    if (viewportRef) viewportRef.current = scrollbars.elements().viewport;
+    return () => {
+      if (viewportRef) viewportRef.current = null;
+      scrollbars.destroy();
+    };
+  }, [viewportRef]);
+
+  return (
+    <div ref={ref} {...props}>
+      <div className="scroll-content">{children}</div>
+    </div>
+  );
+}
+
+const avatarStyle = new Style(lorelei);
+const avatarImages = new Map<string, string>();
+
+function personAvatar(name: string) {
+  const seed = name.split(" ")[0];
+  let image = avatarImages.get(seed);
+  if (!image) {
+    image = new DiceBearAvatar(avatarStyle, { seed, size: 96 }).toDataUri();
+    avatarImages.set(seed, image);
+  }
+  return image;
+}
+
 const emojiOptions = [
   ["😀", "grinning face"],
   ["😃", "smiley face"],
@@ -272,7 +325,7 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                   onChange={(event) => setEmojiQuery(event.target.value)}
                   placeholder="Search emoji"
                 />
-                <div className="emoji-grid">
+                <ScrollArea className="emoji-grid">
                   {emojis.map(([emoji, name]) => (
                     <button
                       key={name}
@@ -289,7 +342,7 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                   {emojis.length === 0 && (
                     <p className="picker-empty">No emoji found.</p>
                   )}
-                </div>
+                </ScrollArea>
               </TabPanel>
               <TabPanel className="attachment-tab-panel">
                 <label className="sr-only" htmlFor="gif-search">
@@ -302,7 +355,7 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                   onChange={(event) => setGifQuery(event.target.value)}
                   placeholder="Search GIFs"
                 />
-                <div className="gif-grid" aria-label="Example GIFs">
+                <ScrollArea className="gif-grid" aria-label="Example GIFs">
                   {gifs.map((name, index) => (
                     <div
                       key={name}
@@ -314,7 +367,7 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                   {gifs.length === 0 && (
                     <p className="picker-empty">No example GIFs found.</p>
                   )}
-                </div>
+                </ScrollArea>
                 <p className="picker-note">
                   Example GIFs only · Nothing is connected
                 </p>
@@ -349,7 +402,11 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
       className={`avatar ${chat.color} ${small ? "avatar-small" : ""}`}
       aria-hidden="true"
     >
-      {chat.kind === "room" ? <Hash size={small ? 15 : 21} /> : chat.initials}
+      {chat.kind === "room" ? (
+        <Hash size={small ? 15 : 21} />
+      ) : (
+        <img src={personAvatar(chat.name)} alt="" />
+      )}
       {chat.kind === "person" && chat.status === "Active now" && (
         <span className="online-dot" />
       )}
@@ -364,9 +421,10 @@ function App() {
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mobileChat, setMobileChat] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
-  const messagesRef = useRef<HTMLDivElement>(null);
+  const messagesRef = useRef<HTMLElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
   const messageSearchButtonRef = useRef<HTMLButtonElement>(null);
@@ -490,18 +548,25 @@ function App() {
           </Popover>
         </div>
       </header>
-      <main className={`app ${mobileChat ? "show-chat" : ""}`}>
-        <aside className="sidebar" aria-label="Chats">
+      <main
+        className={`app ${mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}
+      >
+        <aside id="chat-sidebar" className="sidebar" aria-label="Chats">
           <div className="sidebar-heading">
-            <div>
-              <span className="eyebrow">
-                WINKLY <span> / </span> PROTOTYPE
-              </span>
-              <h1>Chats</h1>
-            </div>
-            <span className="heading-icon" aria-hidden="true">
-              <MessageCircle size={21} />
-            </span>
+            <h1>Chats</h1>
+            <button
+              type="button"
+              className="heading-icon"
+              aria-label="Collapse chats"
+              aria-controls="chat-sidebar"
+              aria-expanded="true"
+              onClick={() => {
+                setSidebarCollapsed(true);
+                setMobileChat(true);
+              }}
+            >
+              <PanelLeftClose size={21} />
+            </button>
           </div>
           <label className="search">
             <Search size={18} aria-hidden="true" />
@@ -535,18 +600,17 @@ function App() {
               </button>
             ))}
           </nav>
-          <div className="list-heading">
-            YOUR CONVERSATIONS <span>{visibleChats.length}</span>
-          </div>
-          <div className="chat-list">
+          <ScrollArea className="chat-list">
             {visibleChats.map((chat) => (
               <button
                 type="button"
                 key={chat.id}
                 className={`chat-row ${selectedId === chat.id ? "selected" : ""}`}
                 onClick={() => openChat(chat.id)}
-                aria-current={selectedId === chat.id ? "true" : undefined}
               >
+                {selectedId === chat.id && (
+                  <span className="sr-only desktop-current">Current chat</span>
+                )}
                 <Avatar chat={chat} />
                 <span className="row-copy">
                   <span className="row-top">
@@ -565,7 +629,7 @@ function App() {
             {visibleChats.length === 0 && (
               <p className="empty-list">No chats found.</p>
             )}
-          </div>
+          </ScrollArea>
         </aside>
 
         <section
@@ -580,6 +644,7 @@ function App() {
               className="icon-button back-button"
               onClick={() => {
                 setMobileChat(false);
+                setSidebarCollapsed(false);
                 setShowMessageSearch(false);
                 setMessageQuery("");
               }}
@@ -587,6 +652,18 @@ function App() {
             >
               <ArrowLeft size={22} />
             </button>
+            {sidebarCollapsed && (
+              <button
+                type="button"
+                className="icon-button expand-sidebar"
+                aria-label="Expand chats"
+                aria-controls="chat-sidebar"
+                aria-expanded="false"
+                onClick={() => setSidebarCollapsed(false)}
+              >
+                <PanelLeftOpen size={21} />
+              </button>
+            )}
             <Avatar chat={selected} small />
             <div className="header-name">
               <h2>{selected.name}</h2>
@@ -631,10 +708,9 @@ function App() {
               </button>
             )}
           </header>
-          <div
-            className="messages"
-            key={selected.id}
-            ref={messagesRef}
+          <ScrollArea
+            className={`messages ${normalizedMessageQuery ? "searching-messages" : ""}`}
+            viewportRef={messagesRef}
             aria-live="polite"
           >
             {normalizedMessageQuery ? (
@@ -654,27 +730,47 @@ function App() {
                 </p>
               </div>
             )}
-            {visibleMessages.map((message, index) => (
-              <div className="message-group" key={`${index}-${message.author}`}>
-                {message.time && (
-                  <div className="timestamp">{message.time}</div>
-                )}
-                <div className={`message-line ${message.own ? "own" : ""}`}>
-                  {!message.own && (
-                    <span className="message-avatar" aria-hidden="true">
-                      {message.author.slice(0, 1)}
-                    </span>
+            {visibleMessages.map((message, index) => {
+              const previous = visibleMessages[index - 1];
+              const next = visibleMessages[index + 1];
+              const continues =
+                previous?.author === message.author &&
+                previous.own === message.own &&
+                !message.time;
+              const followedBySame =
+                next?.author === message.author &&
+                next.own === message.own &&
+                !next.time;
+              return (
+                <div
+                  className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
+                  key={`${index}-${message.author}`}
+                >
+                  {message.time && (
+                    <div className="timestamp">{message.time}</div>
                   )}
-                  <div className="message-content">
-                    {!message.own && selected.kind === "room" && (
-                      <span className="sender-name">{message.author}</span>
+                  <div className={`message-line ${message.own ? "own" : ""}`}>
+                    {!message.own && (
+                      <span
+                        className={`message-avatar ${followedBySame ? "avatar-placeholder" : ""} ${selected.kind === "person" ? selected.color : ""}`}
+                        aria-hidden="true"
+                      >
+                        <img src={personAvatar(message.author)} alt="" />
+                      </span>
                     )}
-                    <div className="bubble">{message.text}</div>
+                    <div className="message-content">
+                      {!message.own &&
+                        selected.kind === "room" &&
+                        !continues && (
+                          <span className="sender-name">{message.author}</span>
+                        )}
+                      <div className="bubble">{message.text}</div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              );
+            })}
+          </ScrollArea>
           <form className="composer" onSubmit={sendMessage}>
             <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
             <label className="sr-only" htmlFor="message">
@@ -702,9 +798,6 @@ function App() {
               <Send size={20} />
             </button>
           </form>
-          <div className="demo-note">
-            Visual prototype · Changes disappear on reload
-          </div>
         </section>
       </main>
     </div>
