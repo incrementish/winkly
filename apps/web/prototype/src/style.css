@@ -921,7 +921,7 @@ h1 {
   content: "";
 }
 .message-interaction:hover .message-actions,
-.message-interaction:focus-within .message-actions,
+.message-group:focus-within .message-actions,
 .message-interaction:has(.message-actions [data-open]) .message-actions {
   visibility: visible;
 }

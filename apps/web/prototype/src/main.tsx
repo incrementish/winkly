@@ -7,6 +7,7 @@ import {
   useState,
   type FormEvent,
   type HTMLAttributes,
+  type KeyboardEvent,
   type ReactNode,
   type RefObject,
   type SyntheticEvent,
@@ -61,6 +62,9 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { neighbour, reveal, useGridNavigation } from "../../src/gridNavigation";
+import { onMessageKey } from "../../src/messageKeys";
+import { useRowNavigation } from "../../src/rowNavigation";
 import "./style.css";
 
 type Message = {
@@ -812,12 +816,14 @@ function ActionMenu({
   content,
   listButton,
   alignEnd,
+  tabIndex,
   children,
 }: {
   name: string;
   content: ReactNode;
   listButton?: boolean;
   alignEnd?: boolean;
+  tabIndex?: number;
   children: ReactNode;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -836,6 +842,7 @@ function ActionMenu({
             className={
               listButton ? "chat-list-actions" : "person-avatar-button"
             }
+            tabIndex={tabIndex}
             aria-label={`Actions for ${name}`}
           >
             {content}
@@ -851,6 +858,37 @@ function ActionMenu({
       )}
     </Menu>
   );
+}
+
+function onPrototypeMessageKey(event: KeyboardEvent<HTMLDivElement>) {
+  if (
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    !(event.target instanceof HTMLElement) ||
+    !event.currentTarget.contains(event.target)
+  )
+    return;
+
+  if (onMessageKey(event)) return;
+
+  const message =
+    event.currentTarget.querySelector<HTMLElement>("[data-nav-id]");
+  const avatar = event.currentTarget.querySelector<HTMLElement>(
+    ".person-avatar-button",
+  );
+  const target =
+    event.key === "ArrowLeft" && event.target === message
+      ? avatar
+      : (event.key === "ArrowRight" || event.key === "Escape") &&
+          event.target === avatar
+        ? message
+        : null;
+  if (target) {
+    event.preventDefault();
+    target.focus();
+  }
 }
 
 const avatarStyle = new Style(lorelei);
@@ -1120,6 +1158,11 @@ function App() {
   const [chats, setChats] = useState(initialChats);
   const [selectedId, setSelectedId] = useState("lounge");
   const [filter, setFilter] = useState<Filter>("All");
+  const [focusedFilter, setFocusedFilter] = useState<Filter | null>(null);
+  const [focusedChatId, setFocusedChatId] = useState<string | null>(null);
+  const [focusedMemberName, setFocusedMemberName] = useState<string | null>(
+    null,
+  );
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mobileChat, setMobileChat] = useState(false);
@@ -1143,14 +1186,22 @@ function App() {
   const [profileName, setProfileName] = useState<string | null>(null);
   const [reportName, setReportName] = useState<string | null>(null);
   const [reportDraft, setReportDraft] = useState<
-    ({ personName: string } & MockReport) | null
+    ({ personName: string; sourceChatId?: string } & MockReport) | null
   >(null);
   const messagesRef = useRef<HTMLElement>(null);
+  const conversationRef = useRef<HTMLElement>(null);
   const composerRef = useRef<HTMLInputElement>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
   const messageSearchButtonRef = useRef<HTMLButtonElement>(null);
+  const chatsToggleRef = useRef<HTMLButtonElement>(null);
+  const chatsCloseRef = useRef<HTMLButtonElement>(null);
   const membersToggleRef = useRef<HTMLButtonElement>(null);
   const membersCloseRef = useRef<HTMLButtonElement>(null);
+  const focusChatsAfterToggle = useRef(false);
+  const focusMembersAfterToggle = useRef(false);
+  const focusChatAfterMemberOpen = useRef(false);
+  const chatListRef = useRef<HTMLDivElement>(null);
+  const memberCategoryKeys = useGridNavigation();
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
   const profile = profileName ? personProfiles[profileName] : undefined;
@@ -1181,10 +1232,29 @@ function App() {
     if (showMessageSearch) messageSearchRef.current?.focus();
   }, [showMessageSearch]);
   useLayoutEffect(() => {
-    if (membersOpen && selected.kind === "room") {
-      membersCloseRef.current?.focus();
-    }
+    if (!focusChatsAfterToggle.current) return;
+    focusChatsAfterToggle.current = false;
+    (sidebarCollapsed ? chatsToggleRef : chatsCloseRef).current?.focus();
+  }, [sidebarCollapsed]);
+  useLayoutEffect(() => {
+    if (!focusMembersAfterToggle.current) return;
+    focusMembersAfterToggle.current = false;
+    (membersOpen ? membersCloseRef : membersToggleRef).current?.focus();
   }, [membersOpen, selected.kind]);
+  useLayoutEffect(() => {
+    if (!focusChatAfterMemberOpen.current || membersOpen) return;
+    focusChatAfterMemberOpen.current = false;
+    const row = Array.from(
+      chatListRef.current?.querySelectorAll<HTMLElement>(".chat-list-item") ??
+        [],
+    )
+      .find((item) => item.dataset.chatId === selectedId)
+      ?.querySelector<HTMLElement>(".chat-row");
+    const header = conversationRef.current?.querySelector<HTMLElement>(
+      ".conversation-header .person-avatar-button",
+    );
+    (row?.getClientRects().length ? row : header)?.focus();
+  }, [selectedId, membersOpen]);
   const normalizedMessageQuery = messageQuery.trim().toLowerCase();
   const requestMessage: Message | undefined = selected.contact && {
     author:
@@ -1204,6 +1274,11 @@ function App() {
         message.text.toLowerCase().includes(normalizedMessageQuery),
       )
     : selected.messages;
+  const messageKeys = visibleMessages.map((message) => {
+    const index = selected.messages.indexOf(message);
+    return `${selected.id}:${index < 0 ? "request" : index}`;
+  });
+  const messageNavigation = useRowNavigation(messageKeys);
   const events = selected.kind === "person" ? (selected.events ?? []) : [];
   const chatReported =
     selected.kind === "person" && reportedPeople.includes(selected.name);
@@ -1236,6 +1311,11 @@ function App() {
       (!minimumAge || member.age >= Number(minimumAge)) &&
       (!maximumAge || member.age <= Number(maximumAge)),
   );
+  const memberStopName = visibleMembers.some(
+    (member) => !member.own && member.name === focusedMemberName,
+  )
+    ? focusedMemberName
+    : visibleMembers.find((member) => !member.own)?.name;
   const visibleChats = chats.filter((chat) => {
     const blocked =
       chat.kind === "person" &&
@@ -1261,6 +1341,87 @@ function App() {
       chat.name.toLowerCase().includes(query.trim().toLowerCase())
     );
   });
+  const chatStopId = visibleChats.some((chat) => chat.id === focusedChatId)
+    ? focusedChatId
+    : (visibleChats.find((chat) => chat.id === selectedId)?.id ??
+      visibleChats[0]?.id);
+
+  function onFilterKey(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !(event.target instanceof HTMLButtonElement) ||
+      ![
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+        "Home",
+        "End",
+      ].includes(event.key)
+    )
+      return;
+    event.preventDefault();
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>("button"),
+    );
+    const target = neighbour(items, event.target, event.key);
+    if (target) {
+      target.focus();
+      reveal(target);
+    }
+  }
+
+  function onListKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      !(event.target instanceof HTMLElement) ||
+      !event.currentTarget.contains(event.target)
+    )
+      return;
+    const row = event.target.closest<HTMLElement>(".chat-list-item");
+    if (!row) return;
+    if (event.key === "Tab") {
+      if (event.target.matches(".chat-list-actions")) {
+        row.querySelector<HTMLElement>(".chat-row")?.focus();
+      }
+      return;
+    }
+    if (event.shiftKey) return;
+    const rows = Array.from(
+      event.currentTarget.querySelectorAll<HTMLElement>(".chat-list-item"),
+    ).filter((item) => item.querySelector(".chat-row:not(:disabled)"));
+    const index = rows.indexOf(row);
+    if (index < 0) return;
+    let target: HTMLElement | null | undefined;
+    if (event.key === "ArrowRight") {
+      target = row.querySelector<HTMLElement>(".chat-list-actions");
+    } else if (event.key === "ArrowLeft") {
+      target = row.querySelector<HTMLElement>(".chat-row");
+    } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+      const next =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? rows.length - 1
+            : index + (event.key === "ArrowUp" ? -1 : 1);
+      target =
+        rows[
+          Math.max(0, Math.min(next, rows.length - 1))
+        ]?.querySelector<HTMLElement>(".chat-row");
+    } else {
+      return;
+    }
+    event.preventDefault();
+    if (target) {
+      target.focus();
+      reveal(target);
+    }
+  }
 
   function openChat(id: string) {
     setSelectedId(id);
@@ -1368,6 +1529,28 @@ function App() {
     setHiddenChats((current) => current.filter((id) => !ids.includes(id)));
   }
 
+  function restoreChatFocusAfterRemoval(chatId: string) {
+    const list = chatListRef.current;
+    const rows = Array.from(
+      list?.querySelectorAll<HTMLElement>(".chat-list-item") ?? [],
+    );
+    const index = rows.findIndex((row) => row.dataset.chatId === chatId);
+    if (index < 0) return;
+    const row = rows[index];
+    const next = rows[index + 1]?.querySelector<HTMLElement>(".chat-row");
+    const previous = rows[index - 1]?.querySelector<HTMLElement>(".chat-row");
+    const filterButton = list
+      ?.closest(".sidebar")
+      ?.querySelector<HTMLElement>('.filters button[aria-pressed="true"]');
+    requestAnimationFrame(() => {
+      if (row.isConnected || document.activeElement !== document.body) return;
+      const target = [next, previous, filterButton].find(
+        (element) => element?.isConnected,
+      );
+      target?.focus();
+    });
+  }
+
   function changeBlocked(
     personName: string,
     blocked: boolean,
@@ -1396,13 +1579,14 @@ function App() {
       <MenuItem>
         <button
           type="button"
-          onClick={() =>
+          onClick={(event) => {
+            if (event.detail === 0) restoreChatFocusAfterRemoval(chatId);
             setHiddenChats((current) =>
               hidden
                 ? current.filter((id) => id !== chatId)
                 : [...current, chatId],
-            )
-          }
+            );
+          }}
         >
           {hidden ? "Unhide chat" : "Hide chat"}
         </button>
@@ -1413,7 +1597,12 @@ function App() {
   function personActions(
     personName: string,
     content: ReactNode,
-    options?: { sourceRoom?: string; listButton?: boolean; chatId?: string },
+    options?: {
+      sourceRoom?: string;
+      listButton?: boolean;
+      chatId?: string;
+      tabIndex?: number;
+    },
   ) {
     const reported = reportedPeople.includes(personName);
     const blocked = blockedPeople.includes(personName) || reported;
@@ -1426,6 +1615,7 @@ function App() {
         content={content}
         listButton={options?.listButton}
         alignEnd={options?.listButton && Boolean(sourceRoom)}
+        tabIndex={options?.tabIndex}
       >
         <MenuItem>
           <button type="button" onClick={() => setProfileName(personName)}>
@@ -1436,7 +1626,15 @@ function App() {
           <MenuItem>
             <button
               type="button"
-              onClick={() => {
+              onClick={(event) => {
+                if (
+                  event.detail === 0 &&
+                  options?.chatId &&
+                  filter === "Favorites" &&
+                  favorite
+                ) {
+                  restoreChatFocusAfterRemoval(options.chatId);
+                }
                 if (!favorite) {
                   const id = `person-${crypto.randomUUID()}`;
                   setChats((current) =>
@@ -1471,7 +1669,12 @@ function App() {
             <MenuItem>
               <button
                 type="button"
-                onClick={() => changeBlocked(personName, !blocked, sourceRoom)}
+                onClick={(event) => {
+                  if (event.detail === 0 && options?.chatId) {
+                    restoreChatFocusAfterRemoval(options.chatId);
+                  }
+                  changeBlocked(personName, !blocked, sourceRoom);
+                }}
               >
                 {blocked ? "Unblock" : "Block"}
               </button>
@@ -1480,7 +1683,12 @@ function App() {
               <button
                 type="button"
                 onClick={() =>
-                  setReportDraft({ personName, scope: "person", sourceRoom })
+                  setReportDraft({
+                    personName,
+                    scope: "person",
+                    sourceRoom,
+                    sourceChatId: options?.chatId,
+                  })
                 }
               >
                 Report person
@@ -1620,11 +1828,13 @@ function App() {
             <h1>Chats</h1>
             <button
               type="button"
+              ref={chatsCloseRef}
               className="heading-icon"
               aria-label="Collapse chats"
               aria-controls="chat-sidebar"
               aria-expanded="true"
               onClick={() => {
+                focusChatsAfterToggle.current = true;
                 setSidebarCollapsed(true);
                 setMobileChat(true);
               }}
@@ -1654,13 +1864,25 @@ function App() {
                     </button>
                   )}
                 </label>
-                <nav className="filters" aria-label="Filter chats">
+                <nav
+                  className="filters"
+                  role="toolbar"
+                  aria-label="Filter chats"
+                  onKeyDown={onFilterKey}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      setFocusedFilter(null);
+                    }
+                  }}
+                >
                   {filters.map((item) => (
                     <button
                       type="button"
                       key={item}
                       className={filter === item ? "active" : ""}
                       aria-pressed={filter === item}
+                      tabIndex={item === (focusedFilter ?? filter) ? 0 : -1}
+                      onFocus={() => setFocusedFilter(item)}
                       onClick={() => setFilter(item)}
                     >
                       {item}
@@ -1670,122 +1892,155 @@ function App() {
               </>
             }
           >
-            {visibleChats.map((chat) => (
-              <div className="chat-list-item" key={chat.id}>
-                <button
-                  type="button"
-                  className={`chat-row ${selectedId === chat.id ? "selected" : ""}`}
-                  onClick={() => openChat(chat.id)}
+            <div
+              ref={chatListRef}
+              role="group"
+              aria-label="Chat list"
+              onFocus={(event) => {
+                if (!(event.target instanceof HTMLElement)) return;
+                const id =
+                  event.target.closest<HTMLElement>(".chat-list-item")?.dataset
+                    .chatId;
+                if (id) setFocusedChatId(id);
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setFocusedChatId(null);
+                }
+              }}
+              onKeyDownCapture={onListKey}
+            >
+              {visibleChats.map((chat) => (
+                <div
+                  className="chat-list-item"
+                  key={chat.id}
+                  data-chat-id={chat.id}
                 >
-                  {selectedId === chat.id && (
-                    <span className="sr-only desktop-current">
-                      Current chat
-                    </span>
-                  )}
-                  {chat.kind === "person" && (
-                    <span className="sr-only">{chat.status}</span>
-                  )}
-                  <Avatar chat={chat} />
-                  <span className="row-copy">
-                    <span className="row-top">
-                      <span className="row-name">
-                        <strong>{chat.name}</strong>
-                        {(chat.kind === "person"
-                          ? favorites.includes(chat.name)
-                          : favoriteRooms.includes(chat.id)) && (
-                          <span
-                            className="favorite-tag"
-                            role="img"
-                            aria-label="Favorite"
-                            title="Favorite"
-                          >
-                            <Star size={14} aria-hidden="true" />
-                          </span>
-                        )}
-                        {chat.kind === "person" &&
-                          (blockedPeople.includes(chat.name) ||
-                            reportedPeople.includes(chat.name)) && (
-                            <span
-                              className="blocked-tag"
-                              role="img"
-                              aria-label="Blocked"
-                              title="Blocked"
-                            >
-                              <Ban size={14} aria-hidden="true" />
-                            </span>
-                          )}
-                        {chat.kind === "person" &&
-                          reportedPeople.includes(chat.name) && (
-                            <span
-                              className="reported-tag"
-                              role="img"
-                              aria-label="Reported and blocked"
-                              title="Reported and blocked"
-                            >
-                              <Flag size={14} aria-hidden="true" />
-                            </span>
-                          )}
-                      </span>
-                      <span className="row-time">{chat.time}</span>
-                    </span>
-                    <span className="row-bottom">
-                      <span>{chat.preview}</span>
-                      {chat.unread && (
-                        <span className="unread-dot" aria-label="Unread" />
-                      )}
-                    </span>
-                  </span>
-                </button>
-                {chat.kind === "person" ? (
-                  personActions(
-                    chat.name,
-                    <MoreHorizontal size={20} aria-hidden="true" />,
-                    { listButton: true, chatId: chat.id },
-                  )
-                ) : (
-                  <ActionMenu
-                    name={chat.name}
-                    content={<MoreHorizontal size={20} aria-hidden="true" />}
-                    listButton
+                  <button
+                    type="button"
+                    className={`chat-row ${selectedId === chat.id ? "selected" : ""}`}
+                    tabIndex={chat.id === chatStopId ? 0 : -1}
+                    onClick={() => openChat(chat.id)}
                   >
-                    <MenuItem>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFavoriteRooms((current) =>
-                            current.includes(chat.id)
-                              ? current.filter((id) => id !== chat.id)
-                              : [...current, chat.id],
-                          )
-                        }
-                      >
-                        {favoriteRooms.includes(chat.id)
-                          ? "Remove favorite"
-                          : "Add favorite"}
-                      </button>
-                    </MenuItem>
-                    {hideChatAction(chat.id)}
-                  </ActionMenu>
-                )}
-              </div>
-            ))}
-            {visibleChats.length === 0 && (
-              <p className="empty-list">
-                {query.trim()
-                  ? "No chats found."
-                  : filter === "Favorites"
-                    ? "No favorites yet."
-                    : filter === "Hidden"
-                      ? "No hidden chats."
-                      : filter === "Blocked & reported"
-                        ? "No blocked or reported people."
-                        : "No chats found."}
-              </p>
-            )}
+                    {selectedId === chat.id && (
+                      <span className="sr-only desktop-current">
+                        Current chat
+                      </span>
+                    )}
+                    {chat.kind === "person" && (
+                      <span className="sr-only">{chat.status}</span>
+                    )}
+                    <Avatar chat={chat} />
+                    <span className="row-copy">
+                      <span className="row-top">
+                        <span className="row-name">
+                          <strong>{chat.name}</strong>
+                          {(chat.kind === "person"
+                            ? favorites.includes(chat.name)
+                            : favoriteRooms.includes(chat.id)) && (
+                            <span
+                              className="favorite-tag"
+                              role="img"
+                              aria-label="Favorite"
+                              title="Favorite"
+                            >
+                              <Star size={14} aria-hidden="true" />
+                            </span>
+                          )}
+                          {chat.kind === "person" &&
+                            (blockedPeople.includes(chat.name) ||
+                              reportedPeople.includes(chat.name)) && (
+                              <span
+                                className="blocked-tag"
+                                role="img"
+                                aria-label="Blocked"
+                                title="Blocked"
+                              >
+                                <Ban size={14} aria-hidden="true" />
+                              </span>
+                            )}
+                          {chat.kind === "person" &&
+                            reportedPeople.includes(chat.name) && (
+                              <span
+                                className="reported-tag"
+                                role="img"
+                                aria-label="Reported and blocked"
+                                title="Reported and blocked"
+                              >
+                                <Flag size={14} aria-hidden="true" />
+                              </span>
+                            )}
+                        </span>
+                        <span className="row-time">{chat.time}</span>
+                      </span>
+                      <span className="row-bottom">
+                        <span>{chat.preview}</span>
+                        {chat.unread && (
+                          <span className="unread-dot" aria-label="Unread" />
+                        )}
+                      </span>
+                    </span>
+                  </button>
+                  {chat.kind === "person" ? (
+                    personActions(
+                      chat.name,
+                      <MoreHorizontal size={20} aria-hidden="true" />,
+                      { listButton: true, chatId: chat.id, tabIndex: -1 },
+                    )
+                  ) : (
+                    <ActionMenu
+                      name={chat.name}
+                      content={<MoreHorizontal size={20} aria-hidden="true" />}
+                      listButton
+                      tabIndex={-1}
+                    >
+                      <MenuItem>
+                        <button
+                          type="button"
+                          onClick={(event) => {
+                            if (
+                              event.detail === 0 &&
+                              filter === "Favorites" &&
+                              favoriteRooms.includes(chat.id)
+                            ) {
+                              restoreChatFocusAfterRemoval(chat.id);
+                            }
+                            setFavoriteRooms((current) =>
+                              current.includes(chat.id)
+                                ? current.filter((id) => id !== chat.id)
+                                : [...current, chat.id],
+                            );
+                          }}
+                        >
+                          {favoriteRooms.includes(chat.id)
+                            ? "Remove favorite"
+                            : "Add favorite"}
+                        </button>
+                      </MenuItem>
+                      {hideChatAction(chat.id)}
+                    </ActionMenu>
+                  )}
+                </div>
+              ))}
+              {visibleChats.length === 0 && (
+                <p className="empty-list">
+                  {query.trim()
+                    ? "No chats found."
+                    : filter === "Favorites"
+                      ? "No favorites yet."
+                      : filter === "Hidden"
+                        ? "No hidden chats."
+                        : filter === "Blocked & reported"
+                          ? "No blocked or reported people."
+                          : "No chats found."}
+                </p>
+              )}
+            </div>
           </SidebarContent>
         </aside>
 
         <section
+          ref={conversationRef}
           className="conversation"
           aria-label={`Conversation with ${selected.name}`}
         >
@@ -1809,11 +2064,23 @@ function App() {
             {sidebarCollapsed && (
               <button
                 type="button"
+                ref={chatsToggleRef}
                 className="icon-button expand-sidebar"
                 aria-label="Expand chats"
                 aria-controls="chat-sidebar"
                 aria-expanded="false"
-                onClick={() => setSidebarCollapsed(false)}
+                onClick={() => {
+                  focusChatsAfterToggle.current = true;
+                  if (
+                    membersOpen &&
+                    window.matchMedia(
+                      "(min-width: 701px) and (max-width: 950px)",
+                    ).matches
+                  ) {
+                    setMembersOpen(false);
+                  }
+                  setSidebarCollapsed(false);
+                }}
               >
                 <PanelLeftOpen size={21} />
               </button>
@@ -1898,6 +2165,7 @@ function App() {
                   if (showMessageSearch && !messageQuery.trim()) {
                     setShowMessageSearch(false);
                   }
+                  focusMembersAfterToggle.current = true;
                   setMembersOpen(true);
                 }}
                 aria-label="Expand room members"
@@ -1911,7 +2179,30 @@ function App() {
           <ScrollArea
             className="messages"
             viewportRef={messagesRef}
+            role="log"
+            aria-label={`Messages in ${selected.name}`}
             aria-live="polite"
+            onFocus={messageNavigation.onFocus}
+            onBlur={messageNavigation.onBlur}
+            onKeyDownCapture={(event) => {
+              if (
+                event.altKey ||
+                event.ctrlKey ||
+                event.metaKey ||
+                !(event.target instanceof HTMLElement) ||
+                !event.currentTarget.contains(event.target)
+              )
+                return;
+              if (event.key === "Tab") {
+                const message =
+                  event.target.closest<HTMLElement>("[data-message]");
+                const stop =
+                  message?.querySelector<HTMLElement>("[data-nav-id]");
+                if (stop && event.target !== stop) stop.focus();
+                return;
+              }
+              if (!event.shiftKey) messageNavigation.onKeyDownCapture(event);
+            }}
           >
             {normalizedMessageQuery ? (
               <p className="search-results">
@@ -1922,7 +2213,9 @@ function App() {
             ) : (
               <div className="conversation-intro">
                 {selected.kind === "person" ? (
-                  personActions(selected.name, <Avatar chat={selected} />)
+                  personActions(selected.name, <Avatar chat={selected} />, {
+                    tabIndex: -1,
+                  })
                 ) : (
                   <Avatar chat={selected} />
                 )}
@@ -1961,7 +2254,7 @@ function App() {
               const previous = visibleMessages[index - 1];
               const next = visibleMessages[index + 1];
               const originalIndex = selected.messages.indexOf(message);
-              const messageKey = `${selected.id}:${originalIndex < 0 ? "request" : originalIndex}`;
+              const messageKey = messageKeys[index];
               const messageReactions = reactions[messageKey] ?? [];
               const personName =
                 selected.kind === "person"
@@ -1992,6 +2285,8 @@ function App() {
                 <Fragment key={messageKey}>
                   <div
                     className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
+                    data-message
+                    onKeyDown={onPrototypeMessageKey}
                   >
                     {message.time && (
                       <div className="timestamp">{message.time}</div>
@@ -2017,6 +2312,7 @@ function App() {
                                 selected.kind === "room"
                                   ? selected.name
                                   : undefined,
+                              tabIndex: -1,
                             },
                           )
                         ))}
@@ -2037,6 +2333,10 @@ function App() {
                             <button
                               type="button"
                               className="bubble room-message"
+                              data-nav-id={messageKey}
+                              tabIndex={
+                                messageNavigation.stopId === messageKey ? 0 : -1
+                              }
                               aria-label={`Open private chat with ${personName}: ${message.text}`}
                               aria-describedby={`sent-at-${messageKey}`}
                               onClick={() => openPersonChat(personName)}
@@ -2046,7 +2346,10 @@ function App() {
                           ) : (
                             <div
                               className="bubble"
-                              tabIndex={0}
+                              data-nav-id={messageKey}
+                              tabIndex={
+                                messageNavigation.stopId === messageKey ? 0 : -1
+                              }
                               aria-describedby={`sent-at-${messageKey}`}
                               onClick={(event) => event.currentTarget.focus()}
                             >
@@ -2065,6 +2368,7 @@ function App() {
                             {!message.own && (
                               <div
                                 className="message-action-controls"
+                                data-bar
                                 role="group"
                                 aria-label={
                                   chatReadOnly
@@ -2078,6 +2382,7 @@ function App() {
                                       <button
                                         key={emoji}
                                         type="button"
+                                        tabIndex={-1}
                                         aria-label={`React with ${emoji}`}
                                         aria-pressed={messageReactions.includes(
                                           emoji,
@@ -2090,7 +2395,10 @@ function App() {
                                       </button>
                                     ))}
                                     <Popover>
-                                      <PopoverButton aria-label="Choose another reaction">
+                                      <PopoverButton
+                                        aria-label="Choose another reaction"
+                                        tabIndex={-1}
+                                      >
                                         <SmilePlus
                                           size={18}
                                           aria-hidden="true"
@@ -2133,6 +2441,7 @@ function App() {
                                 )}
                                 <button
                                   type="button"
+                                  tabIndex={-1}
                                   disabled={reported}
                                   aria-label="Report message"
                                   title={
@@ -2167,6 +2476,8 @@ function App() {
                               <button
                                 key={emoji}
                                 type="button"
+                                data-chip
+                                tabIndex={-1}
                                 disabled={chatReadOnly}
                                 aria-label={
                                   chatReadOnly
@@ -2311,10 +2622,8 @@ function App() {
                 aria-controls="room-members-sidebar"
                 aria-expanded="true"
                 onClick={() => {
+                  focusMembersAfterToggle.current = true;
                   setMembersOpen(false);
-                  requestAnimationFrame(() =>
-                    membersToggleRef.current?.focus(),
-                  );
                 }}
               >
                 <PanelRightClose size={21} />
@@ -2326,10 +2635,27 @@ function App() {
                   <div className="member-filters">
                     <fieldset className="member-categories">
                       <legend>Show people</legend>
-                      <div className="member-category-choices">
+                      <div
+                        ref={memberCategoryKeys.ref}
+                        className="member-category-choices"
+                        role="toolbar"
+                        aria-label="Show people"
+                        onFocus={memberCategoryKeys.onFocus}
+                        onKeyDown={(event) => {
+                          if (
+                            !event.altKey &&
+                            !event.ctrlKey &&
+                            !event.metaKey &&
+                            !event.shiftKey
+                          ) {
+                            memberCategoryKeys.onKeyDown(event);
+                          }
+                        }}
+                      >
                         <label>
                           <input
                             type="checkbox"
+                            data-grid-item
                             checked={
                               selectedMemberCategories.length ===
                               allMemberCategories.length
@@ -2357,6 +2683,7 @@ function App() {
                             <label key={name}>
                               <input
                                 type="checkbox"
+                                data-grid-item
                                 checked={selectedMemberCategories.includes(
                                   name,
                                 )}
@@ -2421,54 +2748,84 @@ function App() {
                 </>
               }
             >
-              {visibleMembers.map((member) => {
-                const Icon =
-                  memberCategoryIcons[
-                    member.moderator ? "Moderators" : member.gender
-                  ];
-                return (
-                  <div className="chat-list-item" key={member.name}>
-                    <button
-                      type="button"
-                      className={`chat-row member-row ${member.moderator ? "moderator-row" : ""} ${member.own ? "own-member-row" : ""}`}
-                      disabled={member.own}
-                      onClick={() => openPersonChat(member.name)}
+              <div
+                role="group"
+                aria-label="Room member list"
+                onFocus={(event) => {
+                  if (!(event.target instanceof HTMLElement)) return;
+                  const name =
+                    event.target.closest<HTMLElement>(".chat-list-item")
+                      ?.dataset.memberName;
+                  if (name) setFocusedMemberName(name);
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setFocusedMemberName(null);
+                  }
+                }}
+                onKeyDownCapture={onListKey}
+              >
+                {visibleMembers.map((member) => {
+                  const Icon =
+                    memberCategoryIcons[
+                      member.moderator ? "Moderators" : member.gender
+                    ];
+                  return (
+                    <div
+                      className="chat-list-item"
+                      key={member.name}
+                      data-member-name={member.name}
                     >
-                      <span
-                        className={`avatar ${member.moderator ? "moderator-avatar" : member.color}`}
-                        aria-hidden="true"
+                      <button
+                        type="button"
+                        className={`chat-row member-row ${member.moderator ? "moderator-row" : ""} ${member.own ? "own-member-row" : ""}`}
+                        disabled={member.own}
+                        tabIndex={member.name === memberStopName ? 0 : -1}
+                        onClick={(event) => {
+                          focusChatAfterMemberOpen.current = event.detail === 0;
+                          openPersonChat(member.name);
+                        }}
                       >
-                        <img src={personAvatar(member.name)} alt="" />
-                      </span>
-                      <span className="row-copy">
-                        <span className="row-top">
-                          <strong>{member.name}</strong>
-                          {member.own && (
-                            <span className="own-member-badge">You</span>
-                          )}
+                        <span
+                          className={`avatar ${member.moderator ? "moderator-avatar" : member.color}`}
+                          aria-hidden="true"
+                        >
+                          <img src={personAvatar(member.name)} alt="" />
                         </span>
-                        <span className="row-bottom">
-                          <span className="member-category-label">
-                            <Icon size={15} aria-hidden="true" />
-                            {member.moderator
-                              ? "Moderator"
-                              : member.gender} · {member.age}
+                        <span className="row-copy">
+                          <span className="row-top">
+                            <strong>{member.name}</strong>
+                            {member.own && (
+                              <span className="own-member-badge">You</span>
+                            )}
+                          </span>
+                          <span className="row-bottom">
+                            <span className="member-category-label">
+                              <Icon size={15} aria-hidden="true" />
+                              {member.moderator
+                                ? "Moderator"
+                                : member.gender} · {member.age}
+                            </span>
                           </span>
                         </span>
-                      </span>
-                    </button>
-                    {!member.own &&
-                      personActions(
-                        member.name,
-                        <MoreHorizontal size={20} aria-hidden="true" />,
-                        { listButton: true, sourceRoom: selected.name },
-                      )}
-                  </div>
-                );
-              })}
-              {visibleMembers.length === 0 && (
-                <p className="empty-list">No people match these filters.</p>
-              )}
+                      </button>
+                      {!member.own &&
+                        personActions(
+                          member.name,
+                          <MoreHorizontal size={20} aria-hidden="true" />,
+                          {
+                            listButton: true,
+                            sourceRoom: selected.name,
+                            tabIndex: -1,
+                          },
+                        )}
+                    </div>
+                  );
+                })}
+                {visibleMembers.length === 0 && (
+                  <p className="empty-list">No people match these filters.</p>
+                )}
+              </div>
             </SidebarContent>
           </aside>
         )}
@@ -2675,10 +3032,18 @@ function App() {
             <div className="report-buttons">
               <button
                 type="button"
-                onClick={() => {
+                onClick={(event) => {
                   if (!reportDraft) return;
-                  const { personName, scope, messageText, sourceRoom } =
-                    reportDraft;
+                  const {
+                    personName,
+                    scope,
+                    messageText,
+                    sourceRoom,
+                    sourceChatId,
+                  } = reportDraft;
+                  if (event.detail === 0 && sourceChatId) {
+                    restoreChatFocusAfterRemoval(sourceChatId);
+                  }
                   appendChatEvent(
                     personName,
                     scope === "person" ? "person-reported" : "message-reported",
