@@ -648,20 +648,13 @@ const initialChats: Chat[] = [
 ];
 
 type Filter =
-  | "All"
-  | "Unread"
-  | "Rooms"
-  | "People"
-  | "Favorites"
-  | "Hidden"
-  | "Blocked & reported";
+  "All" | "Unread" | "Rooms" | "People" | "Favorites" | "Blocked & reported";
 const filters: Filter[] = [
   "All",
   "Unread",
   "Rooms",
   "People",
   "Favorites",
-  "Hidden",
   "Blocked & reported",
 ];
 
@@ -1098,6 +1091,39 @@ function FavoriteTag() {
   );
 }
 
+function SafetyTags({
+  blocked,
+  reported,
+}: {
+  blocked: boolean;
+  reported: boolean;
+}) {
+  return (
+    <>
+      {blocked && (
+        <span
+          className="blocked-tag"
+          role="img"
+          aria-label="Blocked"
+          title="Blocked"
+        >
+          <Ban size={14} aria-hidden="true" />
+        </span>
+      )}
+      {reported && (
+        <span
+          className="reported-tag"
+          role="img"
+          aria-label="Reported and blocked"
+          title="Reported and blocked"
+        >
+          <Flag size={14} aria-hidden="true" />
+        </span>
+      )}
+    </>
+  );
+}
+
 function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
   return (
     <span
@@ -1202,8 +1228,8 @@ function App() {
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const [favorites, setFavorites] = useState<string[]>(["Maya Jensen"]);
   const [favoriteRooms, setFavoriteRooms] = useState<string[]>([]);
-  const [mutedRooms, setMutedRooms] = useState<string[]>([]);
-  const [hiddenChats, setHiddenChats] = useState<string[]>([]);
+  const [mutedChats, setMutedChats] = useState<string[]>([]);
+  const [removedChats, setRemovedChats] = useState<string[]>([]);
   const [blockedPeople, setBlockedPeople] = useState<string[]>(["Sam Rivera"]);
   const [reports, setReports] = useState<Record<string, MockReport>>({
     "Jamie Lee": { scope: "person" },
@@ -1358,22 +1384,18 @@ function App() {
     const blocked =
       chat.kind === "person" &&
       (blockedPeople.includes(chat.name) || reportedPeople.includes(chat.name));
-    const hidden = hiddenChats.includes(chat.id);
     const matchesFilter =
-      filter === "Hidden"
-        ? hidden
-        : !hidden &&
-          (filter === "Blocked & reported"
-            ? blocked
-            : !blocked &&
-              (filter === "All" ||
-                (filter === "Unread" && chat.unread) ||
-                (filter === "Rooms" && chat.kind === "room") ||
-                (filter === "People" && chat.kind === "person") ||
-                (filter === "Favorites" &&
-                  (chat.kind === "person"
-                    ? favorites.includes(chat.name)
-                    : favoriteRooms.includes(chat.id)))));
+      filter === "Blocked & reported"
+        ? blocked
+        : !blocked &&
+          ((filter === "All" && !removedChats.includes(chat.id)) ||
+            (filter === "Unread" && chat.unread) ||
+            (filter === "Rooms" && chat.kind === "room") ||
+            (filter === "People" && chat.kind === "person") ||
+            (filter === "Favorites" &&
+              (chat.kind === "person"
+                ? favorites.includes(chat.name)
+                : favoriteRooms.includes(chat.id))));
     return (
       matchesFilter &&
       chat.name.toLowerCase().includes(query.trim().toLowerCase())
@@ -1560,13 +1582,6 @@ function App() {
     });
   }
 
-  function unhidePersonChat(personName: string) {
-    const ids = chats
-      .filter((chat) => chat.kind === "person" && chat.name === personName)
-      .map((chat) => chat.id);
-    setHiddenChats((current) => current.filter((id) => !ids.includes(id)));
-  }
-
   function restoreChatFocusAfterRemoval(chatId: string) {
     const list = chatListRef.current;
     const rows = Array.from(
@@ -1627,27 +1642,46 @@ function App() {
         : current.filter((name) => name !== personName),
     );
     if (blocked) {
-      unhidePersonChat(personName);
       setFavorites((current) => current.filter((name) => name !== personName));
     }
   }
 
-  function hideChatAction(chatId: string) {
-    const hidden = hiddenChats.includes(chatId);
+  function removeChatAction(chatId: string) {
     return (
       <MenuItem>
         <button
           type="button"
           onClick={(event) => {
-            if (event.detail === 0) restoreChatFocusAfterRemoval(chatId);
-            setHiddenChats((current) =>
-              hidden
-                ? current.filter((id) => id !== chatId)
-                : [...current, chatId],
+            if (event.detail === 0 && filter === "All") {
+              restoreChatFocusAfterRemoval(chatId);
+            }
+            setRemovedChats((current) =>
+              current.includes(chatId) ? current : [...current, chatId],
             );
           }}
         >
-          {hidden ? "Unhide chat" : "Hide chat"}
+          Remove
+        </button>
+      </MenuItem>
+    );
+  }
+
+  function notificationAction(chatId: string) {
+    return (
+      <MenuItem>
+        <button
+          type="button"
+          onClick={() =>
+            setMutedChats((current) =>
+              current.includes(chatId)
+                ? current.filter((id) => id !== chatId)
+                : [...current, chatId],
+            )
+          }
+        >
+          {mutedChats.includes(chatId)
+            ? "Turn on notifications"
+            : "Turn off notifications"}
         </button>
       </MenuItem>
     );
@@ -1717,7 +1751,8 @@ function App() {
             </button>
           </MenuItem>
         )}
-        {!blocked && options?.chatId && hideChatAction(options.chatId)}
+        {options?.chatId && notificationAction(options.chatId)}
+        {options?.chatId && removeChatAction(options.chatId)}
         {reported ? (
           <MenuItem>
             <button type="button" onClick={() => setReportName(personName)}>
@@ -1800,6 +1835,9 @@ function App() {
     event.preventDefault();
     const text = (drafts[selectedId] ?? "").trim();
     if (!text || chatReadOnly || pendingRequest || declinedRequest) return;
+    setRemovedChats((current) =>
+      current.filter((chatId) => chatId !== selectedId),
+    );
     const sentAt = currentTimestamp();
     setShowMessageSearch(false);
     setMessageQuery("");
@@ -2023,40 +2061,25 @@ function App() {
                             : favoriteRooms.includes(chat.id)) && (
                             <FavoriteTag />
                           )}
-                          {chat.kind === "room" &&
-                            mutedRooms.includes(chat.id) && (
-                              <span
-                                className="muted-tag"
-                                role="img"
-                                aria-label="Notifications off"
-                                title="Notifications off"
-                              >
-                                <BellOff size={14} aria-hidden="true" />
-                              </span>
-                            )}
-                          {chat.kind === "person" &&
-                            (blockedPeople.includes(chat.name) ||
-                              reportedPeople.includes(chat.name)) && (
-                              <span
-                                className="blocked-tag"
-                                role="img"
-                                aria-label="Blocked"
-                                title="Blocked"
-                              >
-                                <Ban size={14} aria-hidden="true" />
-                              </span>
-                            )}
-                          {chat.kind === "person" &&
-                            reportedPeople.includes(chat.name) && (
-                              <span
-                                className="reported-tag"
-                                role="img"
-                                aria-label="Reported and blocked"
-                                title="Reported and blocked"
-                              >
-                                <Flag size={14} aria-hidden="true" />
-                              </span>
-                            )}
+                          {mutedChats.includes(chat.id) && (
+                            <span
+                              className="muted-tag"
+                              role="img"
+                              aria-label="Notifications off"
+                              title="Notifications off"
+                            >
+                              <BellOff size={14} aria-hidden="true" />
+                            </span>
+                          )}
+                          {chat.kind === "person" && (
+                            <SafetyTags
+                              blocked={
+                                blockedPeople.includes(chat.name) ||
+                                reportedPeople.includes(chat.name)
+                              }
+                              reported={reportedPeople.includes(chat.name)}
+                            />
+                          )}
                         </span>
                         <span className="row-time">{chat.time}</span>
                       </span>
@@ -2104,23 +2127,8 @@ function App() {
                             : "Add favorite"}
                         </button>
                       </MenuItem>
-                      <MenuItem>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setMutedRooms((current) =>
-                              current.includes(chat.id)
-                                ? current.filter((id) => id !== chat.id)
-                                : [...current, chat.id],
-                            )
-                          }
-                        >
-                          {mutedRooms.includes(chat.id)
-                            ? "Turn on notifications"
-                            : "Turn off notifications"}
-                        </button>
-                      </MenuItem>
-                      {hideChatAction(chat.id)}
+                      {notificationAction(chat.id)}
+                      {removeChatAction(chat.id)}
                     </ActionMenu>
                   )}
                 </div>
@@ -2131,11 +2139,9 @@ function App() {
                     ? "No chats found."
                     : filter === "Favorites"
                       ? "No favorites yet."
-                      : filter === "Hidden"
-                        ? "No hidden chats."
-                        : filter === "Blocked & reported"
-                          ? "No blocked or reported people."
-                          : "No chats found."}
+                      : filter === "Blocked & reported"
+                        ? "No blocked or reported people."
+                        : "No chats found."}
                 </p>
               )}
             </div>
@@ -2195,30 +2201,43 @@ function App() {
             )}
             <div className="header-name">
               <h2>{selected.name}</h2>
-              {selected.kind === "person" ? (
-                <p>{selected.status}</p>
-              ) : (
-                <p
-                  className="room-notifications"
+              <p className="chat-status">
+                {(selected.kind === "person"
+                  ? favorites.includes(selected.name)
+                  : favoriteRooms.includes(selected.id)) && <FavoriteTag />}
+                <span
                   role="img"
                   aria-label={
-                    mutedRooms.includes(selected.id)
+                    mutedChats.includes(selected.id)
                       ? "Notifications off"
                       : "Notifications on"
                   }
                   title={
-                    mutedRooms.includes(selected.id)
+                    mutedChats.includes(selected.id)
                       ? "Notifications off"
                       : "Notifications on"
                   }
                 >
-                  {mutedRooms.includes(selected.id) ? (
+                  {mutedChats.includes(selected.id) ? (
                     <BellOff size={14} aria-hidden="true" />
                   ) : (
                     <Bell size={14} aria-hidden="true" />
                   )}
-                </p>
-              )}
+                </span>
+                {selected.kind === "person" && (
+                  <>
+                    <SafetyTags
+                      blocked={chatBlocked || chatReported}
+                      reported={chatReported}
+                    />
+                    <span
+                      className="chat-status-separator"
+                      aria-hidden="true"
+                    />
+                    <span>{selected.status}</span>
+                  </>
+                )}
+              </p>
             </div>
             {showMessageSearch ? (
               <div
@@ -3191,7 +3210,6 @@ function App() {
                     ...current,
                     [personName]: { scope, messageText, sourceRoom },
                   }));
-                  unhidePersonChat(personName);
                   setFavorites((current) =>
                     current.filter((name) => name !== personName),
                   );

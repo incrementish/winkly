@@ -649,8 +649,18 @@ h1 {
   color: #adaeb3;
   font-size: 12px;
 }
-.header-name .room-notifications {
+.header-name .chat-status {
   display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chat-status > [role="img"] {
+  display: inline-flex;
+}
+.chat-status-separator {
+  width: 1px;
+  height: 12px;
+  background: #73747a;
 }
 .icon-button {
   display: grid;
