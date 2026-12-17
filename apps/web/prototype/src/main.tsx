@@ -1,6 +1,7 @@
 import {
   Fragment,
   StrictMode,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -40,6 +41,7 @@ import {
   Hash,
   Mars,
   MessagesSquare,
+  MoreHorizontal,
   NonBinary,
   PanelLeftClose,
   PanelLeftOpen,
@@ -570,6 +572,95 @@ function ScrollArea({
   );
 }
 
+function MenuPointerDismissal({
+  open,
+  buttonRef,
+  itemsRef,
+}: {
+  open: boolean;
+  buttonRef: RefObject<HTMLButtonElement | null>;
+  itemsRef: RefObject<HTMLDivElement | null>;
+}) {
+  useEffect(() => {
+    if (!open) return;
+    let startedOutside = false;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target;
+      startedOutside =
+        target instanceof Node &&
+        !buttonRef.current?.contains(target) &&
+        !itemsRef.current?.contains(target);
+    }
+    function onPointerUp() {
+      if (!startedOutside) return;
+      startedOutside = false;
+      const button = buttonRef.current;
+      // Headless UI also restores focus when clicking a non-focusable target.
+      requestAnimationFrame(() => {
+        if (
+          button?.getAttribute("aria-expanded") === "false" &&
+          button.ownerDocument.activeElement === button
+        ) {
+          button.blur();
+        }
+      });
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
+    document.addEventListener("pointerup", onPointerUp, true);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("pointerup", onPointerUp, true);
+    };
+  }, [open, buttonRef, itemsRef]);
+  return null;
+}
+
+function PersonActionMenu({
+  personName,
+  content,
+  listButton,
+  alignEnd,
+  children,
+}: {
+  personName: string;
+  content: ReactNode;
+  listButton?: boolean;
+  alignEnd?: boolean;
+  children: ReactNode;
+}) {
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const itemsRef = useRef<HTMLDivElement>(null);
+  return (
+    <Menu>
+      {({ open }) => (
+        <>
+          <MenuPointerDismissal
+            open={open}
+            buttonRef={buttonRef}
+            itemsRef={itemsRef}
+          />
+          <MenuButton
+            ref={buttonRef}
+            className={
+              listButton ? "chat-list-actions" : "person-avatar-button"
+            }
+            aria-label={`Actions for ${personName}`}
+          >
+            {content}
+          </MenuButton>
+          <MenuItems
+            ref={itemsRef}
+            anchor={alignEnd ? "bottom end" : "bottom start"}
+            className="dropdown-panel message-menu"
+          >
+            {children}
+          </MenuItems>
+        </>
+      )}
+    </Menu>
+  );
+}
+
 const avatarStyle = new Style(lorelei);
 const avatarImages = new Map<string, string>();
 
@@ -636,7 +727,8 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
         <Plus size={21} aria-hidden="true" />
       </PopoverButton>
       <PopoverPanel
-        className="attachment-panel"
+        anchor="top start"
+        className="dropdown-panel attachment-panel"
         role="dialog"
         aria-label="Add attachments"
         onKeyDown={(event) => {
@@ -1068,85 +1160,84 @@ function App() {
     }
   }
 
-  function personActions(personName: string, avatar: ReactNode) {
+  function personActions(
+    personName: string,
+    content: ReactNode,
+    options?: { sourceRoom?: string; listButton?: boolean },
+  ) {
     const reported = reportedPeople.includes(personName);
     const blocked = blockedPeople.includes(personName) || reported;
     const favorite = favorites.includes(personName);
-    const sourceRoom = selected.kind === "room" ? selected.name : undefined;
+    const sourceRoom = options?.sourceRoom;
 
     return (
-      <Menu>
-        <MenuButton
-          className="person-avatar-button"
-          aria-label={`Actions for ${personName}`}
-        >
-          {avatar}
-        </MenuButton>
-        <MenuItems anchor="bottom start" className="message-menu">
+      <PersonActionMenu
+        personName={personName}
+        content={content}
+        listButton={options?.listButton}
+        alignEnd={options?.listButton && Boolean(sourceRoom)}
+      >
+        <MenuItem>
+          <button type="button" onClick={() => setProfileName(personName)}>
+            View profile
+          </button>
+        </MenuItem>
+        {!blocked && (
           <MenuItem>
-            <button type="button" onClick={() => setProfileName(personName)}>
-              View profile
+            <button
+              type="button"
+              onClick={() => {
+                if (!favorite) {
+                  const id = `person-${crypto.randomUUID()}`;
+                  setChats((current) =>
+                    current.some(
+                      (chat) =>
+                        chat.kind === "person" && chat.name === personName,
+                    )
+                      ? current
+                      : [...current, newPersonChat(personName, id)],
+                  );
+                }
+                setFavorites((current) =>
+                  favorite
+                    ? current.filter((name) => name !== personName)
+                    : [...current, personName],
+                );
+              }}
+            >
+              {favorite ? "Remove favorite" : "Add favorite"}
             </button>
           </MenuItem>
-          {!blocked && (
+        )}
+        {reported ? (
+          <MenuItem>
+            <button type="button" onClick={() => setReportName(personName)}>
+              View report
+            </button>
+          </MenuItem>
+        ) : (
+          <>
             <MenuItem>
               <button
                 type="button"
-                onClick={() => {
-                  if (!favorite) {
-                    const id = `person-${crypto.randomUUID()}`;
-                    setChats((current) =>
-                      current.some(
-                        (chat) =>
-                          chat.kind === "person" && chat.name === personName,
-                      )
-                        ? current
-                        : [...current, newPersonChat(personName, id)],
-                    );
-                  }
-                  setFavorites((current) =>
-                    favorite
-                      ? current.filter((name) => name !== personName)
-                      : [...current, personName],
-                  );
-                }}
+                onClick={() => changeBlocked(personName, !blocked, sourceRoom)}
               >
-                {favorite ? "Remove favorite" : "Add favorite"}
+                {blocked ? "Unblock" : "Block"}
               </button>
             </MenuItem>
-          )}
-          {reported ? (
             <MenuItem>
-              <button type="button" onClick={() => setReportName(personName)}>
-                View report
+              <button
+                type="button"
+                onClick={() =>
+                  setReportDraft({ personName, scope: "person", sourceRoom })
+                }
+              >
+                Report person
               </button>
             </MenuItem>
-          ) : (
-            <>
-              <MenuItem>
-                <button
-                  type="button"
-                  onClick={() =>
-                    changeBlocked(personName, !blocked, sourceRoom)
-                  }
-                >
-                  {blocked ? "Unblock" : "Block"}
-                </button>
-              </MenuItem>
-              <MenuItem>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setReportDraft({ personName, scope: "person", sourceRoom })
-                  }
-                >
-                  Report person
-                </button>
-              </MenuItem>
-            </>
-          )}
-        </MenuItems>
-      </Menu>
+          </>
+        )}
+      </PersonActionMenu>
     );
   }
 
@@ -1245,7 +1336,10 @@ function App() {
             >
               <Bell size={21} />
             </PopoverButton>
-            <PopoverPanel className="header-panel">
+            <PopoverPanel
+              anchor="bottom end"
+              className="dropdown-panel header-panel"
+            >
               <h2>Notifications</h2>
               <p>No notifications yet.</p>
               <small>Prototype only · Nothing is connected</small>
@@ -1258,7 +1352,10 @@ function App() {
             >
               A
             </PopoverButton>
-            <PopoverPanel className="header-panel">
+            <PopoverPanel
+              anchor="bottom end"
+              className="dropdown-panel header-panel"
+            >
               <h2>Alex Morgan</h2>
               <p>Just here to chat</p>
               <small>Prototype profile · Nothing is connected</small>
@@ -1320,68 +1417,77 @@ function App() {
           </nav>
           <ScrollArea className="chat-list">
             {visibleChats.map((chat) => (
-              <button
-                type="button"
-                key={chat.id}
-                className={`chat-row ${selectedId === chat.id ? "selected" : ""}`}
-                onClick={() => openChat(chat.id)}
-              >
-                {selectedId === chat.id && (
-                  <span className="sr-only desktop-current">Current chat</span>
-                )}
-                {chat.kind === "person" && (
-                  <span className="sr-only">{chat.status}</span>
-                )}
-                <Avatar chat={chat} />
-                <span className="row-copy">
-                  <span className="row-top">
-                    <span className="row-name">
-                      <strong>{chat.name}</strong>
-                      {chat.kind === "person" &&
-                        favorites.includes(chat.name) && (
-                          <span
-                            className="favorite-tag"
-                            role="img"
-                            aria-label="Favorite"
-                            title="Favorite"
-                          >
-                            <Star size={14} aria-hidden="true" />
-                          </span>
-                        )}
-                      {chat.kind === "person" &&
-                        (blockedPeople.includes(chat.name) ||
-                          reportedPeople.includes(chat.name)) && (
-                          <span
-                            className="blocked-tag"
-                            role="img"
-                            aria-label="Blocked"
-                            title="Blocked"
-                          >
-                            <Ban size={14} aria-hidden="true" />
-                          </span>
-                        )}
-                      {chat.kind === "person" &&
-                        reportedPeople.includes(chat.name) && (
-                          <span
-                            className="reported-tag"
-                            role="img"
-                            aria-label="Reported and blocked"
-                            title="Reported and blocked"
-                          >
-                            <Flag size={14} aria-hidden="true" />
-                          </span>
-                        )}
+              <div className="chat-list-item" key={chat.id}>
+                <button
+                  type="button"
+                  className={`chat-row ${selectedId === chat.id ? "selected" : ""}`}
+                  onClick={() => openChat(chat.id)}
+                >
+                  {selectedId === chat.id && (
+                    <span className="sr-only desktop-current">
+                      Current chat
                     </span>
-                    <span>{chat.time}</span>
+                  )}
+                  {chat.kind === "person" && (
+                    <span className="sr-only">{chat.status}</span>
+                  )}
+                  <Avatar chat={chat} />
+                  <span className="row-copy">
+                    <span className="row-top">
+                      <span className="row-name">
+                        <strong>{chat.name}</strong>
+                        {chat.kind === "person" &&
+                          favorites.includes(chat.name) && (
+                            <span
+                              className="favorite-tag"
+                              role="img"
+                              aria-label="Favorite"
+                              title="Favorite"
+                            >
+                              <Star size={14} aria-hidden="true" />
+                            </span>
+                          )}
+                        {chat.kind === "person" &&
+                          (blockedPeople.includes(chat.name) ||
+                            reportedPeople.includes(chat.name)) && (
+                            <span
+                              className="blocked-tag"
+                              role="img"
+                              aria-label="Blocked"
+                              title="Blocked"
+                            >
+                              <Ban size={14} aria-hidden="true" />
+                            </span>
+                          )}
+                        {chat.kind === "person" &&
+                          reportedPeople.includes(chat.name) && (
+                            <span
+                              className="reported-tag"
+                              role="img"
+                              aria-label="Reported and blocked"
+                              title="Reported and blocked"
+                            >
+                              <Flag size={14} aria-hidden="true" />
+                            </span>
+                          )}
+                      </span>
+                      <span>{chat.time}</span>
+                    </span>
+                    <span className="row-bottom">
+                      <span>{chat.preview}</span>
+                      {chat.unread && (
+                        <span className="unread-dot" aria-label="Unread" />
+                      )}
+                    </span>
                   </span>
-                  <span className="row-bottom">
-                    <span>{chat.preview}</span>
-                    {chat.unread && (
-                      <span className="unread-dot" aria-label="Unread" />
-                    )}
-                  </span>
-                </span>
-              </button>
+                </button>
+                {chat.kind === "person" &&
+                  personActions(
+                    chat.name,
+                    <MoreHorizontal size={20} aria-hidden="true" />,
+                    { listButton: true },
+                  )}
+              </div>
             ))}
             {visibleChats.length === 0 && (
               <p className="empty-list">
@@ -1624,6 +1730,12 @@ function App() {
                             >
                               <img src={personAvatar(message.author)} alt="" />
                             </span>,
+                            {
+                              sourceRoom:
+                                selected.kind === "room"
+                                  ? selected.name
+                                  : undefined,
+                            },
                           )
                         ))}
                       <div className="message-content">
@@ -1704,7 +1816,7 @@ function App() {
                                       </PopoverButton>
                                       <PopoverPanel
                                         anchor="top start"
-                                        className="reaction-picker"
+                                        className="dropdown-panel reaction-picker"
                                         role="dialog"
                                         aria-label="Choose a reaction"
                                       >
@@ -2020,36 +2132,43 @@ function App() {
                     member.moderator ? "Moderators" : member.gender
                   ];
                 return (
-                  <button
-                    type="button"
-                    key={member.name}
-                    className={`chat-row member-row ${member.moderator ? "moderator-row" : ""} ${member.own ? "own-member-row" : ""}`}
-                    disabled={member.own}
-                    onClick={() => openPersonChat(member.name)}
-                  >
-                    <span
-                      className={`avatar ${member.moderator ? "moderator-avatar" : member.color}`}
-                      aria-hidden="true"
+                  <div className="chat-list-item" key={member.name}>
+                    <button
+                      type="button"
+                      className={`chat-row member-row ${member.moderator ? "moderator-row" : ""} ${member.own ? "own-member-row" : ""}`}
+                      disabled={member.own}
+                      onClick={() => openPersonChat(member.name)}
                     >
-                      <img src={personAvatar(member.name)} alt="" />
-                    </span>
-                    <span className="row-copy">
-                      <span className="row-top">
-                        <strong>{member.name}</strong>
-                        {member.own && (
-                          <span className="own-member-badge">You</span>
-                        )}
+                      <span
+                        className={`avatar ${member.moderator ? "moderator-avatar" : member.color}`}
+                        aria-hidden="true"
+                      >
+                        <img src={personAvatar(member.name)} alt="" />
                       </span>
-                      <span className="row-bottom">
-                        <span className="member-category-label">
-                          <Icon size={15} aria-hidden="true" />
-                          {member.moderator
-                            ? "Moderator"
-                            : member.gender} · {member.age}
+                      <span className="row-copy">
+                        <span className="row-top">
+                          <strong>{member.name}</strong>
+                          {member.own && (
+                            <span className="own-member-badge">You</span>
+                          )}
+                        </span>
+                        <span className="row-bottom">
+                          <span className="member-category-label">
+                            <Icon size={15} aria-hidden="true" />
+                            {member.moderator
+                              ? "Moderator"
+                              : member.gender} · {member.age}
+                          </span>
                         </span>
                       </span>
-                    </span>
-                  </button>
+                    </button>
+                    {!member.own &&
+                      personActions(
+                        member.name,
+                        <MoreHorizontal size={20} aria-hidden="true" />,
+                        { listButton: true, sourceRoom: selected.name },
+                      )}
+                  </div>
                 );
               })}
               {visibleMembers.length === 0 && (

@@ -100,16 +100,22 @@ input:focus-visible {
 .header-popover {
   position: static;
 }
+.dropdown-panel {
+  --anchor-gap: 8px;
+  --anchor-padding: 12px;
+  z-index: 10;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  outline: none;
+}
 .header-panel {
-  position: absolute;
-  right: 16px;
-  top: calc(100% + 6px);
   width: min(290px, calc(100vw - 32px));
   padding: 18px;
   border: 1px solid #5a5a60;
   border-radius: 12px;
   background: #45464a;
   box-shadow: 0 10px 30px #0005;
+  overflow: auto;
 }
 .header-panel h2 {
   font-size: 15px;
@@ -250,8 +256,48 @@ h1 {
   background: transparent;
   color: inherit;
 }
-.chat-list .chat-row + .chat-row {
+.chat-list-item + .chat-list-item {
   margin-top: 2px;
+}
+.chat-list-item {
+  position: relative;
+}
+.chat-list-actions {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #5a5a60;
+  color: #fff;
+  box-shadow: 0 2px 6px #0004;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.chat-list-item:hover .chat-list-actions,
+.chat-list-item:focus-within .chat-list-actions,
+.chat-list-actions[data-open] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.chat-list-actions:hover,
+.chat-list-actions[data-open] {
+  background: #73747a;
+}
+@media (hover: none), (max-width: 700px) {
+  .chat-list-actions {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .chat-list-item:has(.chat-list-actions) .chat-row {
+    padding-right: 56px;
+  }
 }
 .chat-row:hover {
   background: #3d3f42;
@@ -891,16 +937,15 @@ h1 {
 }
 .message-menu,
 .reaction-picker {
-  z-index: 10;
   padding: 6px;
   border: 1px solid #5a5a60;
   border-radius: 12px;
   background: #38393b;
   box-shadow: 0 8px 24px #0007;
-  --anchor-gap: 6px;
+  overflow: auto;
 }
 .message-menu {
-  min-width: 175px;
+  min-width: min(175px, calc(100vw - 24px));
 }
 .message-menu button {
   display: block;
@@ -1070,10 +1115,6 @@ h1 {
   background: #626368;
 }
 .attachment-panel {
-  position: absolute;
-  z-index: 1;
-  bottom: calc(100% + 10px);
-  left: 0;
   width: min(352px, calc(100vw - 32px));
   height: min(360px, calc(100dvh - 160px));
   border: 1px solid #5a5a60;
