@@ -33,9 +33,12 @@ button {
   cursor: pointer;
 }
 button:focus-visible,
-input:focus-visible {
+input[type="checkbox"]:focus-visible {
   outline: 2px solid #9a8bff;
   outline-offset: 2px;
+}
+input:not([type="checkbox"]):focus {
+  outline: none;
 }
 .sr-only {
   position: absolute;
@@ -146,6 +149,7 @@ input:focus-visible {
 .sidebar-heading {
   padding: 25px 20px 19px;
   display: flex;
+  flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
 }
@@ -196,10 +200,6 @@ h1 {
 .search input::placeholder {
   color: #babbbf;
 }
-.search:focus-within {
-  outline: 2px solid #9a8bff;
-  outline-offset: 2px;
-}
 .clear-search {
   display: grid;
   place-items: center;
@@ -230,13 +230,35 @@ h1 {
   background: #4a4664;
   color: #e2ddff;
 }
+.sidebar-content {
+  flex: 1;
+  min-height: 0;
+}
+.sidebar-scroll {
+  height: 100%;
+}
+.sidebar-scroll:not(.compact) > .scroll-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.sidebar-scroll.compact [data-overlayscrollbars-viewport] {
+  scroll-padding: 4px;
+}
 .chat-list {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 0 8px 12px;
 }
+.sidebar-scroll.compact .chat-list {
+  overflow: visible;
+}
 .chat-list:has(.os-scrollbar-vertical:not(.os-scrollbar-unusable))
+  .scroll-content,
+.sidebar-scroll.compact:has(.os-scrollbar-vertical:not(.os-scrollbar-unusable))
+  .chat-list
   .scroll-content {
   padding-right: 12px;
 }
@@ -277,7 +299,7 @@ h1 {
   transform: translateY(-50%);
 }
 .chat-list-item:hover .chat-list-actions,
-.chat-list-item:focus-within .chat-list-actions,
+.chat-list-item:has(:focus-visible) .chat-list-actions,
 .chat-list-actions[data-open] {
   opacity: 1;
   pointer-events: auto;
@@ -292,7 +314,7 @@ h1 {
 }
 .chat-list-item:has(.chat-list-actions):is(
     :hover,
-    :focus-within,
+    :has(:focus-visible),
     :has(.chat-list-actions[data-open])
   )
   :is(.row-time, .unread-dot) {
@@ -655,10 +677,6 @@ h1 {
   border-radius: 20px;
   background: #505154;
   color: #c1c2c5;
-}
-.message-search:focus-within {
-  outline: 2px solid #9a8bff;
-  outline-offset: 2px;
 }
 .message-search input {
   flex: 1;
@@ -1273,8 +1291,8 @@ h1 {
 .attachment-button {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -1343,6 +1361,35 @@ h1 {
 }
 .attachment-tab-panel input::placeholder {
   color: #a7a8ac;
+}
+.image-drop-zone {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  border: 1px dashed #77787e;
+  border-radius: 8px;
+  background: #292a2d;
+  color: #f3f3f4;
+  text-align: center;
+}
+.image-drop-zone:hover {
+  border-color: #b6a8ff;
+  background: #36353d;
+}
+.image-drop-zone svg {
+  color: #b6a8ff;
+}
+.image-drop-zone strong {
+  font-size: 14px;
+}
+.image-drop-zone span {
+  color: #b9babe;
+  font-size: 13px;
 }
 .emoji-grid {
   flex: 1;
@@ -1422,16 +1469,15 @@ h1 {
   color: #fff;
   font-size: 14px;
 }
-.composer > input:focus-visible {
-  outline: 2px solid #9a8bff;
-}
 .composer > input::placeholder {
   color: #bcbcc0;
 }
 .send-button {
   display: grid;
   place-items: center;
-  padding: 7px;
+  width: 38px;
+  height: 38px;
+  padding: 0;
   border: 0;
   color: #46adff;
   background: none;

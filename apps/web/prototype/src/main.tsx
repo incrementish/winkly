@@ -41,6 +41,7 @@ import {
   Bell,
   Flag,
   Hash,
+  ImagePlus,
   Mars,
   MessagesSquare,
   MoreHorizontal,
@@ -631,27 +632,36 @@ const initialChats: Chat[] = [
 ];
 
 type Filter =
-  "All" | "Unread" | "Rooms" | "People" | "Favorites" | "Blocked & reported";
+  | "All"
+  | "Unread"
+  | "Rooms"
+  | "People"
+  | "Favorites"
+  | "Hidden"
+  | "Blocked & reported";
 const filters: Filter[] = [
   "All",
   "Unread",
   "Rooms",
   "People",
   "Favorites",
+  "Hidden",
   "Blocked & reported",
 ];
 
 function ScrollArea({
   viewportRef,
+  enabled = true,
   children,
   ...props
 }: HTMLAttributes<HTMLDivElement> & {
   viewportRef?: RefObject<HTMLElement | null>;
+  enabled?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
-    if (!ref.current) return;
+    if (!enabled || !ref.current) return;
     const scrollbars = OverlayScrollbars(ref.current, {
       overflow: { x: "hidden", y: "scroll" },
       scrollbars: {
@@ -666,11 +676,54 @@ function ScrollArea({
       if (viewportRef) viewportRef.current = null;
       scrollbars.destroy();
     };
-  }, [viewportRef]);
+  }, [enabled, viewportRef]);
 
   return (
     <div ref={ref} {...props}>
       <div className="scroll-content">{children}</div>
+    </div>
+  );
+}
+
+function SidebarContent({
+  controls,
+  children,
+}: {
+  controls: ReactNode;
+  children: ReactNode;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const [compact, setCompact] = useState(false);
+
+  useLayoutEffect(() => {
+    const container = containerRef.current;
+    const controlsElement = controlsRef.current;
+    if (!container || !controlsElement) return;
+
+    const update = () => {
+      setCompact(container.clientHeight - controlsElement.offsetHeight < 200);
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(container);
+    observer.observe(controlsElement);
+    update();
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={containerRef} className="sidebar-content">
+      <ScrollArea
+        className={`sidebar-scroll ${compact ? "compact" : ""}`}
+        enabled={compact}
+      >
+        <div ref={controlsRef} className="sidebar-controls">
+          {controls}
+        </div>
+        <ScrollArea className="chat-list" enabled={!compact}>
+          {children}
+        </ScrollArea>
+      </ScrollArea>
     </div>
   );
 }
@@ -754,14 +807,14 @@ function MenuPointerDismissal({
   return null;
 }
 
-function PersonActionMenu({
-  personName,
+function ActionMenu({
+  name,
   content,
   listButton,
   alignEnd,
   children,
 }: {
-  personName: string;
+  name: string;
   content: ReactNode;
   listButton?: boolean;
   alignEnd?: boolean;
@@ -783,7 +836,7 @@ function PersonActionMenu({
             className={
               listButton ? "chat-list-actions" : "person-avatar-button"
             }
-            aria-label={`Actions for ${personName}`}
+            aria-label={`Actions for ${name}`}
           >
             {content}
           </MenuButton>
@@ -886,7 +939,8 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
               aria-label="Attachment type"
             >
               <Tab>Emoji</Tab>
-              <Tab>GIFs</Tab>
+              <Tab>Image</Tab>
+              <Tab>GIF</Tab>
               <Tab>YouTube</Tab>
             </TabList>
             <TabPanels className="attachment-tab-panels">
@@ -919,6 +973,13 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                     <p className="picker-empty">No emoji found.</p>
                   )}
                 </ScrollArea>
+              </TabPanel>
+              <TabPanel className="attachment-tab-panel">
+                <button type="button" className="image-drop-zone">
+                  <ImagePlus size={32} aria-hidden="true" />
+                  <strong>Drag an image here</strong>
+                  <span>or click to choose a file</span>
+                </button>
               </TabPanel>
               <TabPanel className="attachment-tab-panel">
                 <label className="sr-only" htmlFor="gif-search">
@@ -1072,6 +1133,8 @@ function App() {
   const [messageQuery, setMessageQuery] = useState("");
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const [favorites, setFavorites] = useState<string[]>(["Maya Jensen"]);
+  const [favoriteRooms, setFavoriteRooms] = useState<string[]>([]);
+  const [hiddenChats, setHiddenChats] = useState<string[]>([]);
   const [blockedPeople, setBlockedPeople] = useState<string[]>(["Sam Rivera"]);
   const [reports, setReports] = useState<Record<string, MockReport>>({
     "Jamie Lee": { scope: "person" },
@@ -1177,17 +1240,22 @@ function App() {
     const blocked =
       chat.kind === "person" &&
       (blockedPeople.includes(chat.name) || reportedPeople.includes(chat.name));
+    const hidden = hiddenChats.includes(chat.id);
     const matchesFilter =
-      filter === "Blocked & reported"
-        ? blocked
-        : !blocked &&
-          (filter === "All" ||
-            (filter === "Unread" && chat.unread) ||
-            (filter === "Rooms" && chat.kind === "room") ||
-            (filter === "People" && chat.kind === "person") ||
-            (filter === "Favorites" &&
-              chat.kind === "person" &&
-              favorites.includes(chat.name)));
+      filter === "Hidden"
+        ? hidden
+        : !hidden &&
+          (filter === "Blocked & reported"
+            ? blocked
+            : !blocked &&
+              (filter === "All" ||
+                (filter === "Unread" && chat.unread) ||
+                (filter === "Rooms" && chat.kind === "room") ||
+                (filter === "People" && chat.kind === "person") ||
+                (filter === "Favorites" &&
+                  (chat.kind === "person"
+                    ? favorites.includes(chat.name)
+                    : favoriteRooms.includes(chat.id)))));
     return (
       matchesFilter &&
       chat.name.toLowerCase().includes(query.trim().toLowerCase())
@@ -1293,6 +1361,13 @@ function App() {
     });
   }
 
+  function unhidePersonChat(personName: string) {
+    const ids = chats
+      .filter((chat) => chat.kind === "person" && chat.name === personName)
+      .map((chat) => chat.id);
+    setHiddenChats((current) => current.filter((id) => !ids.includes(id)));
+  }
+
   function changeBlocked(
     personName: string,
     blocked: boolean,
@@ -1310,14 +1385,35 @@ function App() {
         : current.filter((name) => name !== personName),
     );
     if (blocked) {
+      unhidePersonChat(personName);
       setFavorites((current) => current.filter((name) => name !== personName));
     }
+  }
+
+  function hideChatAction(chatId: string) {
+    const hidden = hiddenChats.includes(chatId);
+    return (
+      <MenuItem>
+        <button
+          type="button"
+          onClick={() =>
+            setHiddenChats((current) =>
+              hidden
+                ? current.filter((id) => id !== chatId)
+                : [...current, chatId],
+            )
+          }
+        >
+          {hidden ? "Unhide chat" : "Hide chat"}
+        </button>
+      </MenuItem>
+    );
   }
 
   function personActions(
     personName: string,
     content: ReactNode,
-    options?: { sourceRoom?: string; listButton?: boolean },
+    options?: { sourceRoom?: string; listButton?: boolean; chatId?: string },
   ) {
     const reported = reportedPeople.includes(personName);
     const blocked = blockedPeople.includes(personName) || reported;
@@ -1325,8 +1421,8 @@ function App() {
     const sourceRoom = options?.sourceRoom;
 
     return (
-      <PersonActionMenu
-        personName={personName}
+      <ActionMenu
+        name={personName}
         content={content}
         listButton={options?.listButton}
         alignEnd={options?.listButton && Boolean(sourceRoom)}
@@ -1363,6 +1459,7 @@ function App() {
             </button>
           </MenuItem>
         )}
+        {!blocked && options?.chatId && hideChatAction(options.chatId)}
         {reported ? (
           <MenuItem>
             <button type="button" onClick={() => setReportName(personName)}>
@@ -1391,7 +1488,7 @@ function App() {
             </MenuItem>
           </>
         )}
-      </PersonActionMenu>
+      </ActionMenu>
     );
   }
 
@@ -1535,39 +1632,44 @@ function App() {
               <PanelLeftClose size={21} />
             </button>
           </div>
-          <label className="search">
-            <Search size={18} aria-hidden="true" />
-            <span className="sr-only">Search chats</span>
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search chats"
-            />
-            {query && (
-              <button
-                type="button"
-                className="clear-search"
-                onClick={() => setQuery("")}
-                aria-label="Clear search"
-              >
-                <X size={15} />
-              </button>
-            )}
-          </label>
-          <nav className="filters" aria-label="Filter chats">
-            {filters.map((item) => (
-              <button
-                type="button"
-                key={item}
-                className={filter === item ? "active" : ""}
-                aria-pressed={filter === item}
-                onClick={() => setFilter(item)}
-              >
-                {item}
-              </button>
-            ))}
-          </nav>
-          <ScrollArea className="chat-list">
+          <SidebarContent
+            controls={
+              <>
+                <label className="search">
+                  <Search size={18} aria-hidden="true" />
+                  <span className="sr-only">Search chats</span>
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search chats"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      className="clear-search"
+                      onClick={() => setQuery("")}
+                      aria-label="Clear search"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </label>
+                <nav className="filters" aria-label="Filter chats">
+                  {filters.map((item) => (
+                    <button
+                      type="button"
+                      key={item}
+                      className={filter === item ? "active" : ""}
+                      aria-pressed={filter === item}
+                      onClick={() => setFilter(item)}
+                    >
+                      {item}
+                    </button>
+                  ))}
+                </nav>
+              </>
+            }
+          >
             {visibleChats.map((chat) => (
               <div className="chat-list-item" key={chat.id}>
                 <button
@@ -1588,17 +1690,18 @@ function App() {
                     <span className="row-top">
                       <span className="row-name">
                         <strong>{chat.name}</strong>
-                        {chat.kind === "person" &&
-                          favorites.includes(chat.name) && (
-                            <span
-                              className="favorite-tag"
-                              role="img"
-                              aria-label="Favorite"
-                              title="Favorite"
-                            >
-                              <Star size={14} aria-hidden="true" />
-                            </span>
-                          )}
+                        {(chat.kind === "person"
+                          ? favorites.includes(chat.name)
+                          : favoriteRooms.includes(chat.id)) && (
+                          <span
+                            className="favorite-tag"
+                            role="img"
+                            aria-label="Favorite"
+                            title="Favorite"
+                          >
+                            <Star size={14} aria-hidden="true" />
+                          </span>
+                        )}
                         {chat.kind === "person" &&
                           (blockedPeople.includes(chat.name) ||
                             reportedPeople.includes(chat.name)) && (
@@ -1633,12 +1736,37 @@ function App() {
                     </span>
                   </span>
                 </button>
-                {chat.kind === "person" &&
+                {chat.kind === "person" ? (
                   personActions(
                     chat.name,
                     <MoreHorizontal size={20} aria-hidden="true" />,
-                    { listButton: true },
-                  )}
+                    { listButton: true, chatId: chat.id },
+                  )
+                ) : (
+                  <ActionMenu
+                    name={chat.name}
+                    content={<MoreHorizontal size={20} aria-hidden="true" />}
+                    listButton
+                  >
+                    <MenuItem>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setFavoriteRooms((current) =>
+                            current.includes(chat.id)
+                              ? current.filter((id) => id !== chat.id)
+                              : [...current, chat.id],
+                          )
+                        }
+                      >
+                        {favoriteRooms.includes(chat.id)
+                          ? "Remove favorite"
+                          : "Add favorite"}
+                      </button>
+                    </MenuItem>
+                    {hideChatAction(chat.id)}
+                  </ActionMenu>
+                )}
               </div>
             ))}
             {visibleChats.length === 0 && (
@@ -1647,12 +1775,14 @@ function App() {
                   ? "No chats found."
                   : filter === "Favorites"
                     ? "No favorites yet."
-                    : filter === "Blocked & reported"
-                      ? "No blocked or reported people."
-                      : "No chats found."}
+                    : filter === "Hidden"
+                      ? "No hidden chats."
+                      : filter === "Blocked & reported"
+                        ? "No blocked or reported people."
+                        : "No chats found."}
               </p>
             )}
-          </ScrollArea>
+          </SidebarContent>
         </aside>
 
         <section
@@ -2190,94 +2320,107 @@ function App() {
                 <PanelRightClose size={21} />
               </button>
             </div>
-            <div className="member-filters">
-              <fieldset className="member-categories">
-                <legend>Show people</legend>
-                <div className="member-category-choices">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={
-                        selectedMemberCategories.length ===
-                        allMemberCategories.length
-                      }
-                      ref={(input) => {
-                        if (input) {
-                          input.indeterminate =
-                            selectedMemberCategories.length > 0 &&
-                            selectedMemberCategories.length <
-                              allMemberCategories.length;
-                        }
-                      }}
-                      onChange={(event) =>
-                        setSelectedMemberCategories(
-                          event.target.checked ? allMemberCategories : [],
-                        )
-                      }
-                    />
-                    <UsersRound size={16} aria-hidden="true" />
-                    All
-                  </label>
-                  {allMemberCategories.map((name) => {
-                    const Icon = memberCategoryIcons[name];
-                    return (
-                      <label key={name}>
+            <SidebarContent
+              controls={
+                <>
+                  <div className="member-filters">
+                    <fieldset className="member-categories">
+                      <legend>Show people</legend>
+                      <div className="member-category-choices">
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={
+                              selectedMemberCategories.length ===
+                              allMemberCategories.length
+                            }
+                            ref={(input) => {
+                              if (input) {
+                                input.indeterminate =
+                                  selectedMemberCategories.length > 0 &&
+                                  selectedMemberCategories.length <
+                                    allMemberCategories.length;
+                              }
+                            }}
+                            onChange={(event) =>
+                              setSelectedMemberCategories(
+                                event.target.checked ? allMemberCategories : [],
+                              )
+                            }
+                          />
+                          <UsersRound size={16} aria-hidden="true" />
+                          All
+                        </label>
+                        {allMemberCategories.map((name) => {
+                          const Icon = memberCategoryIcons[name];
+                          return (
+                            <label key={name}>
+                              <input
+                                type="checkbox"
+                                checked={selectedMemberCategories.includes(
+                                  name,
+                                )}
+                                onChange={(event) => {
+                                  const checked = event.target.checked;
+                                  setSelectedMemberCategories((current) =>
+                                    checked
+                                      ? [...current, name]
+                                      : current.filter(
+                                          (value) => value !== name,
+                                        ),
+                                  );
+                                }}
+                              />
+                              <Icon
+                                className={
+                                  name === "Moderators"
+                                    ? "moderator-badge"
+                                    : undefined
+                                }
+                                size={16}
+                                aria-hidden="true"
+                              />
+                              {name}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </fieldset>
+                    <div className="age-filters">
+                      <label>
+                        Min age
                         <input
-                          type="checkbox"
-                          checked={selectedMemberCategories.includes(name)}
-                          onChange={(event) => {
-                            const checked = event.target.checked;
-                            setSelectedMemberCategories((current) =>
-                              checked
-                                ? [...current, name]
-                                : current.filter((value) => value !== name),
-                            );
-                          }}
-                        />
-                        <Icon
-                          className={
-                            name === "Moderators"
-                              ? "moderator-badge"
-                              : undefined
+                          type="number"
+                          min="18"
+                          max="120"
+                          placeholder="18"
+                          value={minimumAge}
+                          onChange={(event) =>
+                            setMinimumAge(event.target.value)
                           }
-                          size={16}
-                          aria-hidden="true"
                         />
-                        {name}
                       </label>
-                    );
-                  })}
-                </div>
-              </fieldset>
-              <div className="age-filters">
-                <label>
-                  Min age
-                  <input
-                    type="number"
-                    min="18"
-                    max="120"
-                    placeholder="18"
-                    value={minimumAge}
-                    onChange={(event) => setMinimumAge(event.target.value)}
-                  />
-                </label>
-                <label>
-                  Max age
-                  <input
-                    type="number"
-                    min="18"
-                    max="120"
-                    placeholder="Any"
-                    value={maximumAge}
-                    onChange={(event) => setMaximumAge(event.target.value)}
-                  />
-                </label>
-              </div>
-            </div>
-            <p className="member-count" aria-live="polite">
-              {visibleMembers.length} of {members.length} people
-            </p>
-            <ScrollArea className="chat-list">
+                      <label>
+                        Max age
+                        <input
+                          type="number"
+                          min="18"
+                          max="120"
+                          placeholder="Any"
+                          value={maximumAge}
+                          onChange={(event) =>
+                            setMaximumAge(event.target.value)
+                          }
+                        />
+                      </label>
+                    </div>
+                  </div>
+                  <p className="member-count" aria-live="polite">
+                    {visibleMembers.length} of {members.length} people
+                  </p>
+                </>
+              }
+            >
               {visibleMembers.map((member) => {
                 const Icon =
                   memberCategoryIcons[
@@ -2326,7 +2469,7 @@ function App() {
               {visibleMembers.length === 0 && (
                 <p className="empty-list">No people match these filters.</p>
               )}
-            </ScrollArea>
+            </SidebarContent>
           </aside>
         )}
       </main>
@@ -2546,6 +2689,7 @@ function App() {
                     ...current,
                     [personName]: { scope, messageText, sourceRoom },
                   }));
+                  unhidePersonChat(personName);
                   setFavorites((current) =>
                     current.filter((name) => name !== personName),
                   );
