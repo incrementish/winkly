@@ -2023,7 +2023,7 @@ function App() {
                   <button
                     type="button"
                     key={member.name}
-                    className={`chat-row member-row ${member.moderator ? "moderator-row" : ""}`}
+                    className={`chat-row member-row ${member.moderator ? "moderator-row" : ""} ${member.own ? "own-member-row" : ""}`}
                     disabled={member.own}
                     onClick={() => openPersonChat(member.name)}
                   >
@@ -2035,10 +2035,10 @@ function App() {
                     </span>
                     <span className="row-copy">
                       <span className="row-top">
-                        <strong>
-                          {member.name}
-                          {member.own ? " (You)" : ""}
-                        </strong>
+                        <strong>{member.name}</strong>
+                        {member.own && (
+                          <span className="own-member-badge">You</span>
+                        )}
                       </span>
                       <span className="row-bottom">
                         <span className="member-category-label">

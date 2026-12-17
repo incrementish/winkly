@@ -250,6 +250,9 @@ h1 {
   background: transparent;
   color: inherit;
 }
+.chat-list .chat-row + .chat-row {
+  margin-top: 2px;
+}
 .chat-row:hover {
   background: #3d3f42;
 }
@@ -441,16 +444,21 @@ h1 {
 .member-category-choices {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 8px;
+  gap: 2px;
   margin-top: 8px;
 }
 .member-category-choices label {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
   color: #f3f3f4;
   font-size: 13px;
   cursor: pointer;
+}
+.member-category-choices label:hover {
+  background: #414346;
 }
 .member-category-choices input {
   width: 16px;
@@ -489,8 +497,17 @@ h1 {
 .member-row:disabled {
   cursor: default;
 }
-.member-row:disabled:hover {
-  background: transparent;
+.member-row.own-member-row,
+.member-row.own-member-row:disabled:hover {
+  background: #41405a;
+}
+.row-top > .own-member-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #6b5fb1;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
 }
 .member-category-label {
   display: inline-flex;
