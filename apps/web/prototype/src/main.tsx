@@ -14,6 +14,7 @@ import {
 import { createRoot } from "react-dom/client";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
+import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
 import { OverlayScrollbars } from "overlayscrollbars";
 import {
   Dialog,
@@ -46,7 +47,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
-  PanelRightOpen,
   Plus,
   Search,
   Send,
@@ -176,6 +176,105 @@ const roomMembers: Record<string, RoomMember[]> = {
       moderator: true,
     },
   ],
+};
+
+const countryFlags = {
+  Australia: AU,
+  Canada: CA,
+  Denmark: DK,
+  France: FR,
+  Norway: NO,
+  "South Korea": KR,
+  Spain: ES,
+  "United Kingdom": GB,
+};
+
+type PersonProfile = {
+  age?: number;
+  country: keyof typeof countryFlags;
+  languages: string[];
+  hobbies: string[];
+  openTo: string[];
+  interestedIn: string[];
+  sexualInterests: string[];
+  about: string;
+};
+
+const personProfiles: Partial<Record<string, PersonProfile>> = {
+  "Maya Jensen": {
+    country: "Denmark",
+    languages: ["Danish", "English"],
+    hobbies: ["Coffee", "Walking", "Photography"],
+    openTo: ["Chat", "Friendship", "Dating"],
+    interestedIn: ["Men", "Women", "Non-binary people"],
+    sexualInterests: ["Kissing", "Sensual touch", "Cuddling"],
+    about: "Always up for a good conversation and a walk outdoors.",
+  },
+  "Sam Rivera": {
+    country: "Spain",
+    languages: ["Spanish", "English"],
+    hobbies: ["Music", "Cooking", "Travel"],
+    openTo: ["Chat", "Friendship", "One-night stand"],
+    interestedIn: ["Women", "Trans people"],
+    sexualInterests: ["Flirting", "Sensual touch", "Roleplay"],
+    about: "Enjoys trying new recipes and making weekend plans.",
+  },
+  "Avery Taylor": {
+    country: "Canada",
+    languages: ["English", "French"],
+    hobbies: ["Art", "Books", "Gaming"],
+    openTo: ["Chat", "Friendship", "Relationship"],
+    interestedIn: ["Everyone"],
+    sexualInterests: ["Kissing", "Cuddling", "Roleplay"],
+    about: "Curious about creative ideas and the people behind them.",
+  },
+  "Morgan Lee": {
+    country: "United Kingdom",
+    languages: ["English"],
+    hobbies: ["Community", "Gardening", "Music"],
+    openTo: ["Chat", "Friendship"],
+    interestedIn: ["Everyone"],
+    sexualInterests: ["Cuddling", "Sensual touch"],
+    about: "Enjoys helping people feel welcome and sharing ideas.",
+  },
+  Jules: {
+    country: "France",
+    languages: ["French", "English"],
+    hobbies: ["Design", "Art", "Film"],
+    openTo: ["Chat", "Dating", "Casual encounters"],
+    interestedIn: ["Women", "Non-binary people", "Trans people"],
+    sexualInterests: ["Flirting", "Roleplay", "Bondage"],
+    about: "Loves exploring new ideas and creative projects.",
+  },
+  "Nora Hansen": {
+    country: "Norway",
+    languages: ["Norwegian", "English"],
+    hobbies: ["Crafts", "Nature", "Reading"],
+    openTo: ["Chat", "Friendship", "Relationship"],
+    interestedIn: ["Men", "Women"],
+    sexualInterests: ["Kissing", "Cuddling", "Sensual touch"],
+    about: "Usually working on a creative project or planning a hike.",
+  },
+  "Leo Park": {
+    age: 32,
+    country: "South Korea",
+    languages: ["Korean", "English"],
+    hobbies: ["Photography", "Food", "Film"],
+    openTo: ["Chat", "Dating", "Relationship"],
+    interestedIn: ["Men", "Trans people"],
+    sexualInterests: ["Flirting", "Kissing", "Sensual touch"],
+    about: "Enjoys discovering new places and sharing recommendations.",
+  },
+  "Jamie Lee": {
+    age: 30,
+    country: "Australia",
+    languages: ["English"],
+    hobbies: ["Music", "Travel", "Cooking"],
+    openTo: ["Chat", "Friendship", "One-night stand"],
+    interestedIn: ["Everyone"],
+    sexualInterests: ["Flirting", "Roleplay", "Bondage"],
+    about: "Always looking for a new recipe or a great playlist.",
+  },
 };
 
 const initialChats: Chat[] = [
@@ -572,6 +671,42 @@ function ScrollArea({
   );
 }
 
+function DialogScrollArea({ children }: { children: ReactNode }) {
+  const scrollbarPointer = useRef<number | null>(null);
+
+  useEffect(() => {
+    function handlePointerEnd(event: PointerEvent) {
+      if (event.pointerId !== scrollbarPointer.current) return;
+      // Keep scrollbar interactions from counting as outside clicks.
+      if (event.type === "pointerup") event.preventDefault();
+      scrollbarPointer.current = null;
+    }
+
+    window.addEventListener("pointerup", handlePointerEnd, true);
+    window.addEventListener("pointercancel", handlePointerEnd, true);
+    return () => {
+      window.removeEventListener("pointerup", handlePointerEnd, true);
+      window.removeEventListener("pointercancel", handlePointerEnd, true);
+    };
+  }, []);
+
+  return (
+    <ScrollArea
+      className="profile-dialog-scroll"
+      onPointerDownCapture={(event) => {
+        if (
+          event.target instanceof Element &&
+          event.target.closest(".os-scrollbar")
+        ) {
+          scrollbarPointer.current = event.pointerId;
+        }
+      }}
+    >
+      {children}
+    </ScrollArea>
+  );
+}
+
 function MenuPointerDismissal({
   open,
   buttonRef,
@@ -792,7 +927,7 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                   onChange={(event) => setGifQuery(event.target.value)}
                   placeholder="Search GIFs"
                 />
-                <ScrollArea className="gif-grid" aria-label="Example GIFs">
+                <ScrollArea className="gif-grid" aria-label="GIFs">
                   {gifs.map((name, index) => (
                     <div
                       key={name}
@@ -802,12 +937,9 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                     </div>
                   ))}
                   {gifs.length === 0 && (
-                    <p className="picker-empty">No example GIFs found.</p>
+                    <p className="picker-empty">No GIFs found.</p>
                   )}
                 </ScrollArea>
-                <p className="picker-note">
-                  Example GIFs only · Nothing is connected
-                </p>
               </TabPanel>
               <TabPanel className="attachment-tab-panel">
                 <label className="video-label" htmlFor="video-url">
@@ -821,9 +953,6 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
                   onChange={(event) => setVideoUrl(event.target.value)}
                   placeholder="https://www.youtube.com/watch?v=..."
                 />
-                <p className="picker-note">
-                  Visual preview only · Videos aren’t attached or loaded
-                </p>
               </TabPanel>
             </TabPanels>
           </TabGroup>
@@ -831,6 +960,14 @@ function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
       </PopoverPanel>
     </Popover>
   );
+}
+
+function statusColor(status: string) {
+  return status === "Active now"
+    ? "online"
+    : status === "Offline"
+      ? "offline"
+      : "inactive";
 }
 
 function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
@@ -845,9 +982,7 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
         <img src={personAvatar(chat.name)} alt="" />
       )}
       {chat.kind === "person" && (
-        <span
-          className={`status-dot ${chat.status === "Active now" ? "online" : chat.status === "Offline" ? "offline" : "inactive"}`}
-        />
+        <span className={`status-dot ${statusColor(chat.status)}`} />
       )}
     </span>
   );
@@ -951,6 +1086,16 @@ function App() {
   const membersCloseRef = useRef<HTMLButtonElement>(null);
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
+  const profile = profileName ? personProfiles[profileName] : undefined;
+  const CountryFlag = profile ? countryFlags[profile.country] : undefined;
+  const profileAge = profileName
+    ? (Object.values(roomMembers)
+        .flat()
+        .find((member) => member.name === profileName)?.age ?? profile?.age)
+    : undefined;
+  const profileStatus = chats.find(
+    (chat) => chat.kind === "person" && chat.name === profileName,
+  )?.status;
   useLayoutEffect(() => {
     const container = messagesRef.current;
     if (container) container.scrollTop = container.scrollHeight;
@@ -1324,7 +1469,7 @@ function App() {
     <div className="app-shell">
       <header className="site-header" aria-label="Winkly">
         <div className="header-group">
-          <div className="brand-mark" aria-label="Winkly prototype">
+          <div className="brand-mark" aria-label="Winkly">
             <MessagesSquare size={24} aria-hidden="true" />
           </div>
         </div>
@@ -1342,7 +1487,6 @@ function App() {
             >
               <h2>Notifications</h2>
               <p>No notifications yet.</p>
-              <small>Prototype only · Nothing is connected</small>
             </PopoverPanel>
           </Popover>
           <Popover className="header-popover">
@@ -1358,7 +1502,6 @@ function App() {
             >
               <h2>Alex Morgan</h2>
               <p>Just here to chat</p>
-              <small>Prototype profile · Nothing is connected</small>
             </PopoverPanel>
           </Popover>
         </div>
@@ -1622,7 +1765,7 @@ function App() {
                 aria-controls="room-members-sidebar"
                 aria-expanded={false}
               >
-                <PanelRightOpen size={21} />
+                <UsersRound size={21} aria-hidden="true" />
               </button>
             )}
           </header>
@@ -2184,20 +2327,95 @@ function App() {
         className="profile-dialog"
       >
         <DialogBackdrop className="profile-backdrop" />
-        <DialogPanel className="profile-panel">
-          {profileName && (
-            <img
-              className="profile-picture"
-              src={personAvatar(profileName)}
-              alt=""
-            />
-          )}
-          <DialogTitle>{profileName}</DialogTitle>
-          <p>Prototype profile · Nothing is connected</p>
-          <button type="button" onClick={() => setProfileName(null)}>
-            Close
-          </button>
-        </DialogPanel>
+        <DialogScrollArea>
+          <DialogPanel className="profile-panel person-profile">
+            <div className="profile-identity">
+              {profileName && (
+                <span className="profile-avatar">
+                  <img
+                    className="profile-picture"
+                    src={personAvatar(profileName)}
+                    alt=""
+                  />
+                  {profileStatus && (
+                    <span
+                      className={`status-dot ${statusColor(profileStatus)}`}
+                      aria-hidden="true"
+                    />
+                  )}
+                </span>
+              )}
+              <div className="profile-identity-text">
+                <DialogTitle>{profileName}</DialogTitle>
+                {profileStatus && (
+                  <p className="profile-status">{profileStatus}</p>
+                )}
+              </div>
+            </div>
+            {profile && (
+              <div className="profile-details">
+                <section>
+                  <h3>About</h3>
+                  <p>{profile.about}</p>
+                </section>
+                <dl className="profile-facts">
+                  {profileAge !== undefined && (
+                    <div>
+                      <dt>Age</dt>
+                      <dd>{profileAge}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt>Country</dt>
+                    <dd className="profile-country">
+                      {CountryFlag && <CountryFlag aria-hidden="true" />}
+                      {profile.country}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Languages</dt>
+                    <dd>{profile.languages.join(", ")}</dd>
+                  </div>
+                </dl>
+                <section>
+                  <h3>Open to</h3>
+                  <ul className="profile-interests">
+                    {profile.openTo.map((option) => (
+                      <li key={option}>{option}</li>
+                    ))}
+                  </ul>
+                </section>
+                <section>
+                  <h3>Interested in</h3>
+                  <ul className="profile-interests">
+                    {profile.interestedIn.map((option) => (
+                      <li key={option}>{option}</li>
+                    ))}
+                  </ul>
+                </section>
+                <section>
+                  <h3>Sexual interests</h3>
+                  <ul className="profile-interests">
+                    {profile.sexualInterests.map((interest) => (
+                      <li key={interest}>{interest}</li>
+                    ))}
+                  </ul>
+                </section>
+                <section>
+                  <h3>Hobbies</h3>
+                  <ul className="profile-interests">
+                    {profile.hobbies.map((hobby) => (
+                      <li key={hobby}>{hobby}</li>
+                    ))}
+                  </ul>
+                </section>
+              </div>
+            )}
+            <button type="button" onClick={() => setProfileName(null)}>
+              Close
+            </button>
+          </DialogPanel>
+        </DialogScrollArea>
       </Dialog>
       <Dialog
         open={reportName !== null}
@@ -2205,54 +2423,62 @@ function App() {
         className="profile-dialog"
       >
         <DialogBackdrop className="profile-backdrop" />
-        <DialogPanel className="profile-panel">
-          <DialogTitle>Report about {reportName}</DialogTitle>
-          <p>
-            {reportName && reports[reportName]?.scope === "message"
-              ? "You reported a message."
-              : "You reported this person."}{" "}
-            Withdrawing the report will also unblock them.
-          </p>
-          {reportName && reports[reportName]?.sourceRoom && (
-            <p>Reported from general chat: {reports[reportName].sourceRoom}</p>
-          )}
-          {reportName && reports[reportName]?.messageText && (
-            <blockquote className="report-quote">
-              {reports[reportName].messageText}
-            </blockquote>
-          )}
-          <div className="report-buttons">
-            <button type="button" onClick={() => setReportName(null)}>
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!reportName) return;
-                const report = reports[reportName];
-                if (!report) return;
-                appendChatEvent(
-                  reportName,
-                  report.scope === "person"
-                    ? "person-report-withdrawn"
-                    : "message-report-withdrawn",
-                  report.messageText,
-                );
-                setReports((current) => {
-                  const next = { ...current };
-                  delete next[reportName];
-                  return next;
-                });
-                setBlockedPeople((current) =>
-                  current.filter((name) => name !== reportName),
-                );
-                setReportName(null);
-              }}
-            >
-              Withdraw and unblock
-            </button>
-          </div>
-        </DialogPanel>
+        <DialogScrollArea>
+          <DialogPanel className="profile-panel report-panel">
+            <DialogTitle>Report about {reportName}</DialogTitle>
+            <p>
+              {reportName && reports[reportName]?.scope === "message"
+                ? "You reported a message."
+                : "You reported this person."}{" "}
+              Withdrawing the report will also unblock them.
+            </p>
+            {reportName && reports[reportName]?.sourceRoom && (
+              <div className="report-detail">
+                <span className="report-detail-label">General chat</span>
+                <span>{reports[reportName].sourceRoom}</span>
+              </div>
+            )}
+            {reportName && reports[reportName]?.messageText && (
+              <div className="report-detail">
+                <h3 className="report-detail-label">Reported message</h3>
+                <blockquote className="report-quote">
+                  {reports[reportName].messageText}
+                </blockquote>
+              </div>
+            )}
+            <div className="report-buttons">
+              <button type="button" onClick={() => setReportName(null)}>
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!reportName) return;
+                  const report = reports[reportName];
+                  if (!report) return;
+                  appendChatEvent(
+                    reportName,
+                    report.scope === "person"
+                      ? "person-report-withdrawn"
+                      : "message-report-withdrawn",
+                    report.messageText,
+                  );
+                  setReports((current) => {
+                    const next = { ...current };
+                    delete next[reportName];
+                    return next;
+                  });
+                  setBlockedPeople((current) =>
+                    current.filter((name) => name !== reportName),
+                  );
+                  setReportName(null);
+                }}
+              >
+                Withdraw and unblock
+              </button>
+            </div>
+          </DialogPanel>
+        </DialogScrollArea>
       </Dialog>
       <Dialog
         open={reportDraft !== null}
@@ -2260,54 +2486,59 @@ function App() {
         className="profile-dialog"
       >
         <DialogBackdrop className="profile-backdrop" />
-        <DialogPanel className="profile-panel">
-          <DialogTitle>
-            {reportDraft?.scope === "message"
-              ? "Report message"
-              : "Report person"}
-          </DialogTitle>
-          <p>
-            This is a prototype. Reporting {reportDraft?.personName} will also
-            block them.
-          </p>
-          {reportDraft?.sourceRoom && (
-            <p>From general chat: {reportDraft.sourceRoom}</p>
-          )}
-          {reportDraft?.messageText && (
-            <blockquote className="report-quote">
-              {reportDraft.messageText}
-            </blockquote>
-          )}
-          <div className="report-buttons">
-            <button type="button" onClick={() => setReportDraft(null)}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (!reportDraft) return;
-                const { personName, scope, messageText, sourceRoom } =
-                  reportDraft;
-                appendChatEvent(
-                  personName,
-                  scope === "person" ? "person-reported" : "message-reported",
-                  messageText,
-                  sourceRoom,
-                );
-                setReports((current) => ({
-                  ...current,
-                  [personName]: { scope, messageText, sourceRoom },
-                }));
-                setFavorites((current) =>
-                  current.filter((name) => name !== personName),
-                );
-                setReportDraft(null);
-              }}
-            >
-              Report and block
-            </button>
-          </div>
-        </DialogPanel>
+        <DialogScrollArea>
+          <DialogPanel className="profile-panel report-panel">
+            <DialogTitle>
+              {reportDraft?.scope === "message"
+                ? "Report message"
+                : "Report person"}
+            </DialogTitle>
+            <p>Reporting {reportDraft?.personName} will also block them.</p>
+            {reportDraft?.sourceRoom && (
+              <div className="report-detail">
+                <span className="report-detail-label">General chat</span>
+                <span>{reportDraft.sourceRoom}</span>
+              </div>
+            )}
+            {reportDraft?.messageText && (
+              <div className="report-detail">
+                <h3 className="report-detail-label">Message to report</h3>
+                <blockquote className="report-quote">
+                  {reportDraft.messageText}
+                </blockquote>
+              </div>
+            )}
+            <div className="report-buttons">
+              <button type="button" onClick={() => setReportDraft(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!reportDraft) return;
+                  const { personName, scope, messageText, sourceRoom } =
+                    reportDraft;
+                  appendChatEvent(
+                    personName,
+                    scope === "person" ? "person-reported" : "message-reported",
+                    messageText,
+                    sourceRoom,
+                  );
+                  setReports((current) => ({
+                    ...current,
+                    [personName]: { scope, messageText, sourceRoom },
+                  }));
+                  setFavorites((current) =>
+                    current.filter((name) => name !== personName),
+                  );
+                  setReportDraft(null);
+                }}
+              >
+                Report and block
+              </button>
+            </div>
+          </DialogPanel>
+        </DialogScrollArea>
       </Dialog>
     </div>
   );
