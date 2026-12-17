@@ -17,6 +17,7 @@ import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
 import { OverlayScrollbars } from "overlayscrollbars";
 import {
+  CloseButton,
   Dialog,
   DialogBackdrop,
   DialogPanel,
@@ -191,6 +192,7 @@ const countryFlags = {
 
 type PersonProfile = {
   age?: number;
+  gender?: RoomMember["gender"];
   country: keyof typeof countryFlags;
   languages: string[];
   hobbies: string[];
@@ -257,6 +259,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
   },
   "Leo Park": {
     age: 32,
+    gender: "Man",
     country: "South Korea",
     languages: ["Korean", "English"],
     hobbies: ["Photography", "Food", "Film"],
@@ -267,6 +270,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
   },
   "Jamie Lee": {
     age: 30,
+    gender: "Non-binary",
     country: "Australia",
     languages: ["English"],
     hobbies: ["Music", "Travel", "Cooking"],
@@ -1088,10 +1092,15 @@ function App() {
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
   const profile = profileName ? personProfiles[profileName] : undefined;
   const CountryFlag = profile ? countryFlags[profile.country] : undefined;
-  const profileAge = profileName
-    ? (Object.values(roomMembers)
+  const profileMember = profileName
+    ? Object.values(roomMembers)
         .flat()
-        .find((member) => member.name === profileName)?.age ?? profile?.age)
+        .find((member) => member.name === profileName)
+    : undefined;
+  const profileAge = profileMember?.age ?? profile?.age;
+  const profileGender = profileMember?.gender ?? profile?.gender;
+  const GenderIcon = profileGender
+    ? memberCategoryIcons[profileGender]
     : undefined;
   const profileStatus = chats.find(
     (chat) => chat.kind === "person" && chat.name === profileName,
@@ -1614,7 +1623,7 @@ function App() {
                             </span>
                           )}
                       </span>
-                      <span>{chat.time}</span>
+                      <span className="row-time">{chat.time}</span>
                     </span>
                     <span className="row-bottom">
                       <span>{chat.preview}</span>
@@ -2329,6 +2338,9 @@ function App() {
         <DialogBackdrop className="profile-backdrop" />
         <DialogScrollArea>
           <DialogPanel className="profile-panel person-profile">
+            <CloseButton className="dialog-close" aria-label="Close">
+              <X size={20} aria-hidden="true" />
+            </CloseButton>
             <div className="profile-identity">
               {profileName && (
                 <span className="profile-avatar">
@@ -2365,9 +2377,18 @@ function App() {
                       <dd>{profileAge}</dd>
                     </div>
                   )}
+                  {profileGender && GenderIcon && (
+                    <div>
+                      <dt>Gender</dt>
+                      <dd className="profile-fact-value">
+                        <GenderIcon size={16} aria-hidden="true" />
+                        {profileGender}
+                      </dd>
+                    </div>
+                  )}
                   <div>
                     <dt>Country</dt>
-                    <dd className="profile-country">
+                    <dd className="profile-fact-value profile-country">
                       {CountryFlag && <CountryFlag aria-hidden="true" />}
                       {profile.country}
                     </dd>
@@ -2411,9 +2432,6 @@ function App() {
                 </section>
               </div>
             )}
-            <button type="button" onClick={() => setProfileName(null)}>
-              Close
-            </button>
           </DialogPanel>
         </DialogScrollArea>
       </Dialog>
@@ -2425,6 +2443,9 @@ function App() {
         <DialogBackdrop className="profile-backdrop" />
         <DialogScrollArea>
           <DialogPanel className="profile-panel report-panel">
+            <CloseButton className="dialog-close" aria-label="Close">
+              <X size={20} aria-hidden="true" />
+            </CloseButton>
             <DialogTitle>Report about {reportName}</DialogTitle>
             <p>
               {reportName && reports[reportName]?.scope === "message"
@@ -2447,9 +2468,6 @@ function App() {
               </div>
             )}
             <div className="report-buttons">
-              <button type="button" onClick={() => setReportName(null)}>
-                Close
-              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -2488,6 +2506,9 @@ function App() {
         <DialogBackdrop className="profile-backdrop" />
         <DialogScrollArea>
           <DialogPanel className="profile-panel report-panel">
+            <CloseButton className="dialog-close" aria-label="Close">
+              <X size={20} aria-hidden="true" />
+            </CloseButton>
             <DialogTitle>
               {reportDraft?.scope === "message"
                 ? "Report message"
@@ -2509,9 +2530,6 @@ function App() {
               </div>
             )}
             <div className="report-buttons">
-              <button type="button" onClick={() => setReportDraft(null)}>
-                Cancel
-              </button>
               <button
                 type="button"
                 onClick={() => {
