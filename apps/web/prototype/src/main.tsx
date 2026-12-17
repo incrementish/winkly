@@ -43,6 +43,7 @@ import {
   Flag,
   Hash,
   ImagePlus,
+  LogOut,
   Mars,
   MessagesSquare,
   MoreHorizontal,
@@ -53,6 +54,7 @@ import {
   Plus,
   Search,
   Send,
+  Settings,
   ShieldCheck,
   SmilePlus,
   Star,
@@ -208,6 +210,15 @@ type PersonProfile = {
 };
 
 const personProfiles: Partial<Record<string, PersonProfile>> = {
+  "Alex Morgan": {
+    country: "Denmark",
+    languages: ["Danish", "English"],
+    hobbies: ["Music", "Coffee", "Travel"],
+    openTo: ["Chat", "Friendship"],
+    interestedIn: ["Everyone"],
+    sexualInterests: ["Flirting", "Cuddling"],
+    about: "Just here to chat.",
+  },
   "Maya Jensen": {
     country: "Denmark",
     languages: ["Danish", "English"],
@@ -1312,10 +1323,10 @@ function App() {
       (!maximumAge || member.age <= Number(maximumAge)),
   );
   const memberStopName = visibleMembers.some(
-    (member) => !member.own && member.name === focusedMemberName,
+    (member) => member.name === focusedMemberName,
   )
     ? focusedMemberName
-    : visibleMembers.find((member) => !member.own)?.name;
+    : visibleMembers[0]?.name;
   const visibleChats = chats.filter((chat) => {
     const blocked =
       chat.kind === "person" &&
@@ -1803,21 +1814,40 @@ function App() {
               <p>No notifications yet.</p>
             </PopoverPanel>
           </Popover>
-          <Popover className="header-popover">
-            <PopoverButton
+          <Menu>
+            <MenuButton
               className="header-control header-profile"
               aria-label="Profile"
             >
               A
-            </PopoverButton>
-            <PopoverPanel
+            </MenuButton>
+            <MenuItems
               anchor="bottom end"
-              className="dropdown-panel header-panel"
+              className="dropdown-panel message-menu profile-menu"
             >
-              <h2>Alex Morgan</h2>
-              <p>Just here to chat</p>
-            </PopoverPanel>
-          </Popover>
+              <MenuItem>
+                <button
+                  type="button"
+                  onClick={() => setProfileName("Alex Morgan")}
+                >
+                  <UserRound size={18} aria-hidden="true" />
+                  Your profile
+                </button>
+              </MenuItem>
+              <MenuItem>
+                <button type="button">
+                  <Settings size={18} aria-hidden="true" />
+                  Settings
+                </button>
+              </MenuItem>
+              <MenuItem>
+                <button type="button">
+                  <LogOut size={18} aria-hidden="true" />
+                  Log out
+                </button>
+              </MenuItem>
+            </MenuItems>
+          </Menu>
         </div>
       </header>
       <main
@@ -2779,11 +2809,15 @@ function App() {
                       <button
                         type="button"
                         className={`chat-row member-row ${member.moderator ? "moderator-row" : ""} ${member.own ? "own-member-row" : ""}`}
-                        disabled={member.own}
                         tabIndex={member.name === memberStopName ? 0 : -1}
                         onClick={(event) => {
-                          focusChatAfterMemberOpen.current = event.detail === 0;
-                          openPersonChat(member.name);
+                          if (member.own) {
+                            setProfileName(member.name);
+                          } else {
+                            focusChatAfterMemberOpen.current =
+                              event.detail === 0;
+                            openPersonChat(member.name);
+                          }
                         }}
                       >
                         <span

@@ -128,6 +128,11 @@ input:not([type="checkbox"]):focus {
   color: #d0d0d2;
   font-size: 13px;
 }
+.message-menu.profile-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 .app {
   flex: 1;
   min-height: 0;
@@ -570,12 +575,11 @@ h1 {
   color: #aaaab0;
   font-size: 12px;
 }
-.member-row:disabled {
-  cursor: default;
-}
-.member-row.own-member-row,
-.member-row.own-member-row:disabled:hover {
+.member-row.own-member-row {
   background: #41405a;
+}
+.member-row.own-member-row:hover {
+  background: #4b4967;
 }
 .row-top > .own-member-badge {
   padding: 3px 8px;
