@@ -40,6 +40,7 @@ import {
   ArrowLeft,
   Ban,
   Bell,
+  BellOff,
   Flag,
   Hash,
   ImagePlus,
@@ -1084,6 +1085,19 @@ function statusColor(status: string) {
       : "inactive";
 }
 
+function FavoriteTag() {
+  return (
+    <span
+      className="favorite-tag"
+      role="img"
+      aria-label="Favorite"
+      title="Favorite"
+    >
+      <Star size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
 function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
   return (
     <span
@@ -1188,6 +1202,7 @@ function App() {
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const [favorites, setFavorites] = useState<string[]>(["Maya Jensen"]);
   const [favoriteRooms, setFavoriteRooms] = useState<string[]>([]);
+  const [mutedRooms, setMutedRooms] = useState<string[]>([]);
   const [hiddenChats, setHiddenChats] = useState<string[]>([]);
   const [blockedPeople, setBlockedPeople] = useState<string[]>(["Sam Rivera"]);
   const [reports, setReports] = useState<Record<string, MockReport>>({
@@ -1197,7 +1212,12 @@ function App() {
   const [profileName, setProfileName] = useState<string | null>(null);
   const [reportName, setReportName] = useState<string | null>(null);
   const [reportDraft, setReportDraft] = useState<
-    ({ personName: string; sourceChatId?: string } & MockReport) | null
+    | ({
+        personName: string;
+        sourceChatId?: string;
+        sourceMember?: boolean;
+      } & MockReport)
+    | null
   >(null);
   const messagesRef = useRef<HTMLElement>(null);
   const conversationRef = useRef<HTMLElement>(null);
@@ -1212,6 +1232,7 @@ function App() {
   const focusMembersAfterToggle = useRef(false);
   const focusChatAfterMemberOpen = useRef(false);
   const chatListRef = useRef<HTMLDivElement>(null);
+  const memberListRef = useRef<HTMLDivElement>(null);
   const memberCategoryKeys = useGridNavigation();
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
@@ -1313,7 +1334,13 @@ function App() {
     !selected.contact &&
     selected.contactState !== "accepted";
   const members =
-    selected.kind === "room" ? (roomMembers[selected.id] ?? []) : [];
+    selected.kind === "room"
+      ? (roomMembers[selected.id] ?? []).filter(
+          (member) =>
+            !blockedPeople.includes(member.name) &&
+            !reportedPeople.includes(member.name),
+        )
+      : [];
   const visibleMembers = members.filter(
     (member) =>
       selectedMemberCategories.includes(
@@ -1562,6 +1589,27 @@ function App() {
     });
   }
 
+  function restoreMemberFocusAfterRemoval(personName: string) {
+    const rows = Array.from(
+      memberListRef.current?.querySelectorAll<HTMLElement>(".chat-list-item") ??
+        [],
+    );
+    const index = rows.findIndex(
+      (row) => row.dataset.memberName === personName,
+    );
+    if (index < 0) return;
+    const row = rows[index];
+    const next = rows[index + 1]?.querySelector<HTMLElement>(".chat-row");
+    const previous = rows[index - 1]?.querySelector<HTMLElement>(".chat-row");
+    requestAnimationFrame(() => {
+      if (row.isConnected || document.activeElement !== document.body) return;
+      const target = [next, previous, membersCloseRef.current].find(
+        (element) => element?.isConnected,
+      );
+      target?.focus();
+    });
+  }
+
   function changeBlocked(
     personName: string,
     blocked: boolean,
@@ -1613,6 +1661,7 @@ function App() {
       listButton?: boolean;
       chatId?: string;
       tabIndex?: number;
+      sourceMember?: boolean;
     },
   ) {
     const reported = reportedPeople.includes(personName);
@@ -1684,6 +1733,9 @@ function App() {
                   if (event.detail === 0 && options?.chatId) {
                     restoreChatFocusAfterRemoval(options.chatId);
                   }
+                  if (options?.sourceMember) {
+                    restoreMemberFocusAfterRemoval(personName);
+                  }
                   changeBlocked(personName, !blocked, sourceRoom);
                 }}
               >
@@ -1699,6 +1751,7 @@ function App() {
                     scope: "person",
                     sourceRoom,
                     sourceChatId: options?.chatId,
+                    sourceMember: options?.sourceMember,
                   })
                 }
               >
@@ -1968,15 +2021,19 @@ function App() {
                           {(chat.kind === "person"
                             ? favorites.includes(chat.name)
                             : favoriteRooms.includes(chat.id)) && (
-                            <span
-                              className="favorite-tag"
-                              role="img"
-                              aria-label="Favorite"
-                              title="Favorite"
-                            >
-                              <Star size={14} aria-hidden="true" />
-                            </span>
+                            <FavoriteTag />
                           )}
+                          {chat.kind === "room" &&
+                            mutedRooms.includes(chat.id) && (
+                              <span
+                                className="muted-tag"
+                                role="img"
+                                aria-label="Notifications off"
+                                title="Notifications off"
+                              >
+                                <BellOff size={14} aria-hidden="true" />
+                              </span>
+                            )}
                           {chat.kind === "person" &&
                             (blockedPeople.includes(chat.name) ||
                               reportedPeople.includes(chat.name)) && (
@@ -2045,6 +2102,22 @@ function App() {
                           {favoriteRooms.includes(chat.id)
                             ? "Remove favorite"
                             : "Add favorite"}
+                        </button>
+                      </MenuItem>
+                      <MenuItem>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMutedRooms((current) =>
+                              current.includes(chat.id)
+                                ? current.filter((id) => id !== chat.id)
+                                : [...current, chat.id],
+                            )
+                          }
+                        >
+                          {mutedRooms.includes(chat.id)
+                            ? "Turn on notifications"
+                            : "Turn off notifications"}
                         </button>
                       </MenuItem>
                       {hideChatAction(chat.id)}
@@ -2122,7 +2195,30 @@ function App() {
             )}
             <div className="header-name">
               <h2>{selected.name}</h2>
-              <p>{selected.status}</p>
+              {selected.kind === "person" ? (
+                <p>{selected.status}</p>
+              ) : (
+                <p
+                  className="room-notifications"
+                  role="img"
+                  aria-label={
+                    mutedRooms.includes(selected.id)
+                      ? "Notifications off"
+                      : "Notifications on"
+                  }
+                  title={
+                    mutedRooms.includes(selected.id)
+                      ? "Notifications off"
+                      : "Notifications on"
+                  }
+                >
+                  {mutedRooms.includes(selected.id) ? (
+                    <BellOff size={14} aria-hidden="true" />
+                  ) : (
+                    <Bell size={14} aria-hidden="true" />
+                  )}
+                </p>
+              )}
             </div>
             {showMessageSearch ? (
               <div
@@ -2661,124 +2757,112 @@ function App() {
             </div>
             <SidebarContent
               controls={
-                <>
-                  <div className="member-filters">
-                    <fieldset className="member-categories">
-                      <legend>Show people</legend>
-                      <div
-                        ref={memberCategoryKeys.ref}
-                        className="member-category-choices"
-                        role="toolbar"
-                        aria-label="Show people"
-                        onFocus={memberCategoryKeys.onFocus}
-                        onKeyDown={(event) => {
-                          if (
-                            !event.altKey &&
-                            !event.ctrlKey &&
-                            !event.metaKey &&
-                            !event.shiftKey
-                          ) {
-                            memberCategoryKeys.onKeyDown(event);
+                <div className="member-filters">
+                  <fieldset className="member-categories">
+                    <legend>Show people</legend>
+                    <div
+                      ref={memberCategoryKeys.ref}
+                      className="member-category-choices"
+                      role="toolbar"
+                      aria-label="Show people"
+                      onFocus={memberCategoryKeys.onFocus}
+                      onKeyDown={(event) => {
+                        if (
+                          !event.altKey &&
+                          !event.ctrlKey &&
+                          !event.metaKey &&
+                          !event.shiftKey
+                        ) {
+                          memberCategoryKeys.onKeyDown(event);
+                        }
+                      }}
+                    >
+                      <label>
+                        <input
+                          type="checkbox"
+                          data-grid-item
+                          checked={
+                            selectedMemberCategories.length ===
+                            allMemberCategories.length
                           }
-                        }}
-                      >
-                        <label>
-                          <input
-                            type="checkbox"
-                            data-grid-item
-                            checked={
-                              selectedMemberCategories.length ===
-                              allMemberCategories.length
+                          ref={(input) => {
+                            if (input) {
+                              input.indeterminate =
+                                selectedMemberCategories.length > 0 &&
+                                selectedMemberCategories.length <
+                                  allMemberCategories.length;
                             }
-                            ref={(input) => {
-                              if (input) {
-                                input.indeterminate =
-                                  selectedMemberCategories.length > 0 &&
-                                  selectedMemberCategories.length <
-                                    allMemberCategories.length;
+                          }}
+                          onChange={(event) =>
+                            setSelectedMemberCategories(
+                              event.target.checked ? allMemberCategories : [],
+                            )
+                          }
+                        />
+                        <UsersRound size={16} aria-hidden="true" />
+                        All
+                      </label>
+                      {allMemberCategories.map((name) => {
+                        const Icon = memberCategoryIcons[name];
+                        return (
+                          <label key={name}>
+                            <input
+                              type="checkbox"
+                              data-grid-item
+                              checked={selectedMemberCategories.includes(name)}
+                              onChange={(event) => {
+                                const checked = event.target.checked;
+                                setSelectedMemberCategories((current) =>
+                                  checked
+                                    ? [...current, name]
+                                    : current.filter((value) => value !== name),
+                                );
+                              }}
+                            />
+                            <Icon
+                              className={
+                                name === "Moderators"
+                                  ? "moderator-badge"
+                                  : undefined
                               }
-                            }}
-                            onChange={(event) =>
-                              setSelectedMemberCategories(
-                                event.target.checked ? allMemberCategories : [],
-                              )
-                            }
-                          />
-                          <UsersRound size={16} aria-hidden="true" />
-                          All
-                        </label>
-                        {allMemberCategories.map((name) => {
-                          const Icon = memberCategoryIcons[name];
-                          return (
-                            <label key={name}>
-                              <input
-                                type="checkbox"
-                                data-grid-item
-                                checked={selectedMemberCategories.includes(
-                                  name,
-                                )}
-                                onChange={(event) => {
-                                  const checked = event.target.checked;
-                                  setSelectedMemberCategories((current) =>
-                                    checked
-                                      ? [...current, name]
-                                      : current.filter(
-                                          (value) => value !== name,
-                                        ),
-                                  );
-                                }}
-                              />
-                              <Icon
-                                className={
-                                  name === "Moderators"
-                                    ? "moderator-badge"
-                                    : undefined
-                                }
-                                size={16}
-                                aria-hidden="true"
-                              />
-                              {name}
-                            </label>
-                          );
-                        })}
-                      </div>
-                    </fieldset>
-                    <div className="age-filters">
-                      <label>
-                        Min age
-                        <input
-                          type="number"
-                          min="18"
-                          max="120"
-                          placeholder="18"
-                          value={minimumAge}
-                          onChange={(event) =>
-                            setMinimumAge(event.target.value)
-                          }
-                        />
-                      </label>
-                      <label>
-                        Max age
-                        <input
-                          type="number"
-                          min="18"
-                          max="120"
-                          placeholder="Any"
-                          value={maximumAge}
-                          onChange={(event) =>
-                            setMaximumAge(event.target.value)
-                          }
-                        />
-                      </label>
+                              size={16}
+                              aria-hidden="true"
+                            />
+                            {name}
+                          </label>
+                        );
+                      })}
                     </div>
+                  </fieldset>
+                  <div className="age-filters">
+                    <label>
+                      Min age
+                      <input
+                        type="number"
+                        min="18"
+                        max="120"
+                        placeholder="18"
+                        value={minimumAge}
+                        onChange={(event) => setMinimumAge(event.target.value)}
+                      />
+                    </label>
+                    <label>
+                      Max age
+                      <input
+                        type="number"
+                        min="18"
+                        max="120"
+                        placeholder="Any"
+                        value={maximumAge}
+                        onChange={(event) => setMaximumAge(event.target.value)}
+                      />
+                    </label>
                   </div>
-                  <p className="member-count" aria-live="polite">
-                    {visibleMembers.length} of {members.length} people
-                  </p>
-                </>
+                </div>
               }
             >
               <div
+                ref={memberListRef}
                 role="group"
                 aria-label="Room member list"
                 onFocus={(event) => {
@@ -2800,6 +2884,11 @@ function App() {
                     memberCategoryIcons[
                       member.moderator ? "Moderators" : member.gender
                     ];
+                  const status =
+                    chats.find(
+                      (chat) =>
+                        chat.kind === "person" && chat.name === member.name,
+                    )?.status ?? "Active now";
                   return (
                     <div
                       className="chat-list-item"
@@ -2820,15 +2909,24 @@ function App() {
                           }
                         }}
                       >
+                        <span className="sr-only">{status}</span>
                         <span
                           className={`avatar ${member.moderator ? "moderator-avatar" : member.color}`}
                           aria-hidden="true"
                         >
                           <img src={personAvatar(member.name)} alt="" />
+                          <span
+                            className={`status-dot ${statusColor(status)}`}
+                          />
                         </span>
                         <span className="row-copy">
                           <span className="row-top">
-                            <strong>{member.name}</strong>
+                            <span className="row-name">
+                              <strong>{member.name}</strong>
+                              {favorites.includes(member.name) && (
+                                <FavoriteTag />
+                              )}
+                            </span>
                             {member.own && (
                               <span className="own-member-badge">You</span>
                             )}
@@ -2851,6 +2949,7 @@ function App() {
                             listButton: true,
                             sourceRoom: selected.name,
                             tabIndex: -1,
+                            sourceMember: true,
                           },
                         )}
                     </div>
@@ -3074,9 +3173,13 @@ function App() {
                     messageText,
                     sourceRoom,
                     sourceChatId,
+                    sourceMember,
                   } = reportDraft;
                   if (event.detail === 0 && sourceChatId) {
                     restoreChatFocusAfterRemoval(sourceChatId);
+                  }
+                  if (sourceMember) {
+                    restoreMemberFocusAfterRemoval(personName);
                   }
                   appendChatEvent(
                     personName,

@@ -445,7 +445,8 @@ h1 {
 }
 .favorite-tag,
 .blocked-tag,
-.reported-tag {
+.reported-tag,
+.muted-tag {
   display: inline-flex;
   flex: 0 0 auto;
 }
@@ -490,7 +491,7 @@ h1 {
 .member-filters {
   display: grid;
   gap: 12px;
-  padding: 0 20px;
+  padding: 0 20px 18px;
 }
 .age-filters label {
   display: grid;
@@ -570,11 +571,6 @@ h1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
 }
-.member-count {
-  padding: 18px 20px 8px;
-  color: #aaaab0;
-  font-size: 12px;
-}
 .member-row.own-member-row {
   background: #41405a;
 }
@@ -652,6 +648,9 @@ h1 {
   margin-top: 4px;
   color: #adaeb3;
   font-size: 12px;
+}
+.header-name .room-notifications {
+  display: flex;
 }
 .icon-button {
   display: grid;
