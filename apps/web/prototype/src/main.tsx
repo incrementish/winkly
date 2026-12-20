@@ -117,6 +117,7 @@ type Chat = {
   status: string;
   preview: string;
   time: string;
+  activityAt?: number;
   unread?: boolean;
   contact?: {
     initiator: "you" | "them";
@@ -141,45 +142,49 @@ type RoomMember = {
 type DiscoverRoom = {
   id: string;
   name: string;
+  listName?: string;
   description: string;
   category:
-    | "Men"
-    | "Women"
-    | "Trans & non-binary"
-    | "Casual"
-    | "Dating"
-    | "Sex & intimacy";
+    "Men" | "Women" | "Trans & non-binary" | "Casual" | "Dating" | "Naughty";
   color: string;
   people: number;
   starter: string;
+  isRegion?: boolean;
 };
+
+const danishRegions = [
+  { id: "sjaelland", name: "Sjælland" },
+  { id: "fyn", name: "Fyn" },
+  { id: "jylland", name: "Jylland" },
+  { id: "bornholm", name: "Bornholm" },
+];
 
 const discoverRooms: DiscoverRoom[] = [
   ...(["Men", "Women"] as const).flatMap((category, genderIndex) =>
     [
+      { id: "all-ages", name: "All ages" },
       { id: "18-25", name: "18–25" },
       { id: "26-35", name: "26–35" },
       { id: "36-49", name: "36–49" },
-      { id: "50-plus", name: "50+" },
-      { id: "hovedstaden", name: "Hovedstaden" },
-      { id: "sjaelland", name: "Sjælland" },
-      { id: "syddanmark", name: "Syddanmark" },
-      { id: "midtjylland", name: "Midtjylland" },
-      { id: "nordjylland", name: "Nordjylland" },
+      { id: "50-64", name: "50–64" },
+      { id: "65-plus", name: "65+" },
+      ...danishRegions,
     ].map(({ id, name }, index) => ({
       id: `${category.toLowerCase()}-${id}`,
       name: `${category} · ${name}`,
       description: `A place for ${category.toLowerCase()} to chat.`,
       category,
       color: genderIndex === 0 ? "blue" : "peach",
-      people: [34, 28, 21, 15, 42, 24, 19, 26, 17][index],
+      people: [38, 34, 28, 21, 15, 42, 24, 19, 26, 17][index],
       starter: "Hello everyone! What brings you here today?",
+      isRegion: danishRegions.some((region) => region.id === id),
     })),
   ),
   {
     id: "trans-men",
-    name: "Trans men",
-    description: "A place for trans men to meet and chat.",
+    name: "Trans · Men",
+    listName: "Trans men & those interested",
+    description: "For trans men and people interested in meeting them.",
     category: "Trans & non-binary",
     color: "blue",
     people: 16,
@@ -187,8 +192,9 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "trans-women",
-    name: "Trans women",
-    description: "A place for trans women to meet and chat.",
+    name: "Trans · Women",
+    listName: "Trans women & those interested",
+    description: "For trans women and people interested in meeting them.",
     category: "Trans & non-binary",
     color: "peach",
     people: 19,
@@ -197,7 +203,8 @@ const discoverRooms: DiscoverRoom[] = [
   {
     id: "non-binary",
     name: "Non-binary",
-    description: "Meet and chat with other non-binary people.",
+    listName: "Non-binary & those interested",
+    description: "For non-binary people and people interested in meeting them.",
     category: "Trans & non-binary",
     color: "lavender",
     people: 14,
@@ -205,17 +212,34 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "trans-dating",
-    name: "Trans & non-binary dating",
-    description: "Dating and connections for trans and non-binary people.",
+    name: "Trans · Dating",
+    listName: "Trans & non-binary dating",
+    description:
+      "For trans and non-binary people and those interested in dating them.",
     category: "Trans & non-binary",
     color: "mint",
     people: 23,
     starter: "What do you enjoy doing on a first date?",
   },
+  ...[
+    { id: "lounge", name: "Lounge" },
+    { id: "support", name: "Support" },
+    ...danishRegions,
+  ].map(({ id, name }, index) => ({
+    id: `trans-${id}`,
+    name: `Trans · ${name}`,
+    description:
+      "For trans and non-binary people and those interested in meeting them.",
+    category: "Trans & non-binary" as const,
+    color: "lavender",
+    people: [24, 18, 12, 14, 16, 11][index],
+    starter: "Hello everyone! How is your day going?",
+    isRegion: danishRegions.some((region) => region.id === id),
+  })),
   {
     id: "lounge",
-    name: "The Lounge",
-    description: "Come on in, say hello, and meet someone new.",
+    name: "Lounge",
+    description: "Say hello and meet people.",
     category: "Casual",
     color: "lavender",
     people: 42,
@@ -223,8 +247,8 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "dating-lounge",
-    name: "Dating Lounge",
-    description: "Good conversation and a little bit of chemistry.",
+    name: "Dating",
+    description: "Meet people and chat.",
     category: "Dating",
     color: "peach",
     people: 68,
@@ -232,8 +256,8 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "flirting",
-    name: "The Flirting Room",
-    description: "Playful chats, compliments, and getting to know each other.",
+    name: "Flirting",
+    description: "Flirt and get to know people.",
     category: "Dating",
     color: "gold",
     people: 53,
@@ -242,89 +266,80 @@ const discoverRooms: DiscoverRoom[] = [
   {
     id: "first-dates",
     name: "First Dates",
-    description: "Share stories, advice, and first-date ideas.",
+    description: "Talk about first dates.",
     category: "Dating",
     color: "blue",
     people: 29,
     starter: "Coffee date or dinner date?",
   },
   {
-    id: "looking-for-love",
-    name: "Looking for Love",
-    description: "For meaningful connections and romantic possibilities.",
-    category: "Dating",
-    color: "peach",
-    people: 37,
-    starter: "What do you appreciate most in a partner?",
-  },
-  {
     id: "casual-connections",
-    name: "Casual Connections",
-    description: "Meet people for relaxed conversation without expectations.",
+    name: "Meet People",
+    description: "Chat without expectations.",
     category: "Casual",
     color: "mint",
     people: 46,
     starter: "What brings you here tonight?",
   },
-  {
-    id: "date-night",
-    name: "Date Night",
-    description: "Inspiration for nights out and staying in together.",
-    category: "Dating",
-    color: "lavender",
-    people: 24,
-    starter: "What's your favorite date night activity?",
-  },
+  ...danishRegions.map(({ id, name }, index) => ({
+    id: `dating-${id}`,
+    name: `Dating · ${name}`,
+    description: `Meet people in ${name}.`,
+    category: "Dating" as const,
+    color: "peach",
+    people: [35, 22, 30, 12][index],
+    starter: "What do you enjoy doing on a first date?",
+    isRegion: true,
+  })),
   {
     id: "sex-and-intimacy",
-    name: "Sex & Intimacy",
-    description: "Open, respectful conversations about sex and connection.",
-    category: "Sex & intimacy",
+    name: "Naughty Chat",
+    description: "Chat about sex and intimacy.",
+    category: "Naughty",
     color: "peach",
     people: 56,
     starter: "What makes a conversation about intimacy feel comfortable?",
   },
   {
     id: "desires",
-    name: "Desires & Fantasies",
-    description: "A welcoming space to talk about what interests you.",
-    category: "Sex & intimacy",
+    name: "Fantasy",
+    description: "Talk about fantasies.",
+    category: "Naughty",
     color: "lavender",
     people: 41,
     starter: "What helps you talk openly about your desires?",
   },
   {
     id: "kink",
-    name: "Kink & Exploration",
-    description: "Discuss curiosity, boundaries, and exploring together.",
-    category: "Sex & intimacy",
+    name: "BDSM",
+    description: "Talk about BDSM and boundaries.",
+    category: "Naughty",
     color: "gold",
     people: 34,
     starter: "How do you start a conversation about boundaries?",
   },
   {
-    id: "sexual-wellness",
-    name: "Sexual Wellness",
-    description: "Thoughtful conversations about pleasure and wellbeing.",
-    category: "Sex & intimacy",
+    id: "swingers",
+    name: "Swingers",
+    description: "Chat about the swinger lifestyle.",
+    category: "Naughty",
     color: "mint",
     people: 27,
-    starter: "What resources have helped you learn about sexual wellness?",
+    starter: "What do you enjoy about the lifestyle?",
   },
   {
     id: "after-dark",
-    name: "After Dark",
-    description: "Late-night conversations about attraction and intimacy.",
-    category: "Sex & intimacy",
+    name: "Extreme",
+    description: "Talk about adventurous interests.",
+    category: "Naughty",
     color: "blue",
     people: 49,
-    starter: "Who's still up for a conversation?",
+    starter: "What helps you talk openly about boundaries?",
   },
   {
     id: "relationships",
     name: "Relationships",
-    description:
-      "Talk about connection, communication, and everything in between.",
+    description: "Talk about relationships.",
     category: "Dating",
     color: "mint",
     people: 31,
@@ -332,12 +347,138 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "creative",
-    name: "Creative Corner",
-    description: "Share what you're making and get inspired together.",
+    name: "Creative",
+    description: "Share what you're making.",
     category: "Casual",
     color: "gold",
     people: 18,
     starter: "",
+  },
+  {
+    id: "coffee-chat",
+    name: "Coffee Chat",
+    description: "Relax and chat.",
+    category: "Casual",
+    color: "peach",
+    people: 32,
+    starter: "What are you up to today?",
+  },
+  {
+    id: "friendship",
+    name: "Friendship",
+    description: "Make new friends.",
+    category: "Casual",
+    color: "mint",
+    people: 27,
+    starter: "What do you like doing with friends?",
+  },
+  {
+    id: "music",
+    name: "Music",
+    description: "Share what you're listening to.",
+    category: "Casual",
+    color: "lavender",
+    people: 22,
+    starter: "What have you been listening to lately?",
+  },
+  {
+    id: "movies",
+    name: "Movies & TV",
+    description: "Talk about what you're watching.",
+    category: "Casual",
+    color: "blue",
+    people: 20,
+    starter: "Seen anything good lately?",
+  },
+  {
+    id: "gaming",
+    name: "Gaming",
+    description: "Chat about games.",
+    category: "Casual",
+    color: "gold",
+    people: 19,
+    starter: "What are you playing lately?",
+  },
+  {
+    id: "food",
+    name: "Food",
+    description: "Share food and cooking ideas.",
+    category: "Casual",
+    color: "peach",
+    people: 17,
+    starter: "What's your favorite meal?",
+  },
+  {
+    id: "night-owls",
+    name: "Night Owls",
+    description: "Chat late into the night.",
+    category: "Casual",
+    color: "lavender",
+    people: 25,
+    starter: "Anyone else still awake?",
+  },
+  {
+    id: "dating-over-30",
+    name: "Dating 30+",
+    description: "Dating and chat for adults over 30.",
+    category: "Dating",
+    color: "blue",
+    people: 28,
+    starter: "What's your favorite way to meet someone?",
+  },
+  {
+    id: "dating-over-50",
+    name: "Dating 50+",
+    description: "Dating and chat for adults over 50.",
+    category: "Dating",
+    color: "gold",
+    people: 22,
+    starter: "What makes a great date for you?",
+  },
+  {
+    id: "desire",
+    name: "Desire",
+    description: "Talk about desires.",
+    category: "Naughty",
+    color: "peach",
+    people: 31,
+    starter: "What helps you talk openly about desires?",
+  },
+  {
+    id: "fetishes",
+    name: "Fetishes",
+    description: "Talk about fetishes.",
+    category: "Naughty",
+    color: "lavender",
+    people: 26,
+    starter: "How do you talk about your interests?",
+  },
+  {
+    id: "roleplay",
+    name: "Roleplay",
+    description: "Talk about roleplay.",
+    category: "Naughty",
+    color: "gold",
+    people: 23,
+    starter: "What makes a good roleplay scenario?",
+  },
+  {
+    id: "toys",
+    name: "Toys",
+    description: "Chat about adult toys.",
+    category: "Naughty",
+    color: "mint",
+    people: 20,
+    starter: "What would you recommend to a beginner?",
+  },
+  {
+    id: "dirty-talk",
+    name: "Dirty Talk",
+    description: "Chat about dirty talk.",
+    category: "Naughty",
+    color: "blue",
+    people: 18,
+    starter: "What makes flirting fun for you?",
   },
 ];
 
@@ -348,40 +489,41 @@ const roomSections: {
   icon: LucideIcon;
 }[] = [
   {
+    category: "Casual",
+    title: "Casual",
+    description: "Chat and meet people.",
+    icon: UsersRound,
+  },
+  {
+    category: "Dating",
+    title: "Dating",
+    description: "Dating, flirting, and relationships.",
+    icon: Heart,
+  },
+  {
+    category: "Naughty",
+    title: "Naughty",
+    description: "Sex, fantasies, and more.",
+    icon: Flame,
+  },
+  {
+    category: "Trans & non-binary",
+    title: "Trans & non-binary",
+    description:
+      "For trans and non-binary people and those interested in meeting them.",
+    icon: NonBinary,
+  },
+  {
     category: "Men",
     title: "Men",
-    description: "Chat by age or Danish region.",
+    description: "Ages and regions.",
     icon: Mars,
   },
   {
     category: "Women",
     title: "Women",
-    description: "Chat by age or Danish region.",
+    description: "Ages and regions.",
     icon: Venus,
-  },
-  {
-    category: "Trans & non-binary",
-    title: "Trans & non-binary",
-    description: "Meet, chat, and make connections.",
-    icon: NonBinary,
-  },
-  {
-    category: "Casual",
-    title: "Casual chats",
-    description: "Relaxed conversations and new friends, without the pressure.",
-    icon: UsersRound,
-  },
-  {
-    category: "Dating",
-    title: "Dating & romance",
-    description: "Meet, flirt, and talk about dating and relationships.",
-    icon: Heart,
-  },
-  {
-    category: "Sex & intimacy",
-    title: "Sex & intimacy",
-    description: "Open conversations about sex, desire, and sexual wellbeing.",
-    icon: Flame,
   },
 ];
 
@@ -556,7 +698,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
 const initialChats: Chat[] = [
   {
     id: "lounge",
-    name: "The Lounge",
+    name: "Lounge",
     kind: "room",
     initials: "TL",
     color: "lavender",
@@ -687,13 +829,13 @@ const initialChats: Chat[] = [
         kind: "blocked",
         sentAt: "Today at 10:35",
         afterMessage: 2,
-        sourceRoom: "The Lounge",
+        sourceRoom: "Lounge",
       },
     ],
   },
   {
     id: "creative",
-    name: "Creative Corner",
+    name: "Creative",
     kind: "room",
     initials: "CC",
     color: "gold",
@@ -791,7 +933,7 @@ const initialChats: Chat[] = [
       {
         kind: "message-reported",
         messageText: "I'd like to share mine too.",
-        sourceRoom: "Creative Corner",
+        sourceRoom: "Creative",
         sentAt: "Today at 12:16",
         afterMessage: 1,
       },
@@ -1515,6 +1657,17 @@ function currentTimestamp() {
   });
 }
 
+function relativeTime(timestamp: number, now: number) {
+  const minutes = Math.floor(Math.max(0, now - timestamp) / 60_000);
+  if (minutes < 1) return "now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} d ago`;
+  return new Date(timestamp).toLocaleDateString();
+}
+
 function ConversationEvent({
   event,
   name,
@@ -1555,7 +1708,26 @@ function ConversationEvent({
 }
 
 function App() {
-  const [chats, setChats] = useState(initialChats);
+  const [now, setNow] = useState(() => Date.now());
+  const [chats, setChats] = useState<Chat[]>(() => {
+    const minutesAgo: Record<string, number> = {
+      lounge: 2,
+      creative: 180,
+      maya: 12,
+      sam: 60,
+      leo: 1440,
+      nora: 120,
+      jamie: 1440,
+      jules: 1,
+    };
+    return initialChats.map((chat) => ({
+      ...chat,
+      activityAt:
+        minutesAgo[chat.id] === undefined
+          ? undefined
+          : now - minutesAgo[chat.id] * 60_000,
+    }));
+  });
   const [selectedId, setSelectedId] = useState("lounge");
   const [showRooms, setShowRooms] = useState(true);
   const [filter, setFilter] = useState<Filter>("All");
@@ -1578,6 +1750,9 @@ function App() {
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const [favorites, setFavorites] = useState<string[]>(["Maya Jensen"]);
   const [favoriteRooms, setFavoriteRooms] = useState<string[]>([]);
+  const [favoriteOrder, setFavoriteOrder] = useState<string[]>([
+    "person:Maya Jensen",
+  ]);
   const [mutedChats, setMutedChats] = useState<string[]>([]);
   const [removedChats, setRemovedChats] = useState<string[]>([]);
   const [blockedPeople, setBlockedPeople] = useState<string[]>(["Sam Rivera"]);
@@ -1627,6 +1802,10 @@ function App() {
   const profileStatus = chats.find(
     (chat) => chat.kind === "person" && chat.name === profileName,
   )?.status;
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
   useLayoutEffect(() => {
     const container = messagesRef.current;
     if (container) container.scrollTop = container.scrollHeight;
@@ -1732,7 +1911,7 @@ function App() {
     ? focusedMemberName
     : visibleMembers[0]?.name;
   const favoriteUnjoinedRooms =
-    filter === "Favorites"
+    filter === "All" || filter === "Favorites"
       ? discoverRooms
           .filter(
             (room) =>
@@ -1741,27 +1920,61 @@ function App() {
           )
           .map(newRoomChat)
       : [];
-  const visibleChats = [...chats, ...favoriteUnjoinedRooms].filter((chat) => {
-    const blocked =
-      chat.kind === "person" &&
-      (blockedPeople.includes(chat.name) || reportedPeople.includes(chat.name));
-    const matchesFilter =
-      filter === "Blocked & reported"
-        ? blocked
-        : !blocked &&
-          ((filter === "All" && !removedChats.includes(chat.id)) ||
-            (filter === "Unread" && chat.unread) ||
-            (filter === "Rooms" && chat.kind === "room") ||
-            (filter === "People" && chat.kind === "person") ||
-            (filter === "Favorites" &&
-              (chat.kind === "person"
-                ? favorites.includes(chat.name)
-                : favoriteRooms.includes(chat.id))));
-    return (
-      matchesFilter &&
-      chat.name.toLowerCase().includes(query.trim().toLowerCase())
-    );
-  });
+  function isFavorite(chat: Chat) {
+    return chat.kind === "person"
+      ? favorites.includes(chat.name)
+      : favoriteRooms.includes(chat.id);
+  }
+  function favoriteKey(chat: Chat) {
+    return chat.kind === "person" ? `person:${chat.name}` : `room:${chat.id}`;
+  }
+  function chatSection(chat: Chat) {
+    return isFavorite(chat)
+      ? "Favorites"
+      : chat.kind === "person"
+        ? "Messages"
+        : "Rooms";
+  }
+  const visibleChats = [...chats, ...favoriteUnjoinedRooms]
+    .filter((chat) => {
+      const blocked =
+        chat.kind === "person" &&
+        (blockedPeople.includes(chat.name) ||
+          reportedPeople.includes(chat.name));
+      const matchesFilter =
+        filter === "Blocked & reported"
+          ? blocked
+          : !blocked &&
+            ((filter === "All" &&
+              (!removedChats.includes(chat.id) || isFavorite(chat))) ||
+              (filter === "Unread" && chat.kind === "person" && chat.unread) ||
+              (filter === "Rooms" && chat.kind === "room") ||
+              (filter === "People" && chat.kind === "person") ||
+              (filter === "Favorites" && isFavorite(chat)));
+      return (
+        matchesFilter &&
+        chat.name.toLowerCase().includes(query.trim().toLowerCase())
+      );
+    })
+    .sort((a, b) => {
+      if (filter === "All") {
+        const sections = ["Favorites", "Messages", "Rooms"];
+        const sectionDifference =
+          sections.indexOf(chatSection(a)) - sections.indexOf(chatSection(b));
+        if (sectionDifference) return sectionDifference;
+      }
+      if (
+        (filter === "All" || filter === "Favorites") &&
+        isFavorite(a) &&
+        isFavorite(b)
+      ) {
+        return (
+          favoriteOrder.indexOf(favoriteKey(a)) -
+          favoriteOrder.indexOf(favoriteKey(b))
+        );
+      }
+      return (b.activityAt ?? 0) - (a.activityAt ?? 0);
+    });
   const chatStopId = visibleChats.some((chat) => chat.id === focusedChatId)
     ? focusedChatId
     : (visibleChats.find((chat) => chat.id === selectedId)?.id ??
@@ -1865,10 +2078,23 @@ function App() {
   }
 
   function toggleFavoriteRoom(id: string) {
+    const key = `room:${id}`;
     setFavoriteRooms((current) =>
       current.includes(id)
         ? current.filter((roomId) => roomId !== id)
         : [...current, id],
+    );
+    setFavoriteOrder((current) =>
+      current.includes(key)
+        ? current.filter((item) => item !== key)
+        : [...current, key],
+    );
+  }
+
+  function removeFavoritePerson(name: string) {
+    setFavorites((current) => current.filter((item) => item !== name));
+    setFavoriteOrder((current) =>
+      current.filter((item) => item !== `person:${name}`),
     );
   }
 
@@ -2019,7 +2245,7 @@ function App() {
         : current.filter((name) => name !== personName),
     );
     if (blocked) {
-      setFavorites((current) => current.filter((name) => name !== personName));
+      removeFavoritePerson(personName);
     }
   }
 
@@ -2101,7 +2327,7 @@ function App() {
                 if (
                   event.detail === 0 &&
                   options?.chatId &&
-                  filter === "Favorites" &&
+                  (filter === "Favorites" || filter === "All") &&
                   favorite
                 ) {
                   restoreChatFocusAfterRemoval(options.chatId);
@@ -2121,6 +2347,11 @@ function App() {
                   favorite
                     ? current.filter((name) => name !== personName)
                     : [...current, personName],
+                );
+                setFavoriteOrder((current) =>
+                  favorite
+                    ? current.filter((item) => item !== `person:${personName}`)
+                    : [...current, `person:${personName}`],
                 );
               }}
             >
@@ -2216,6 +2447,8 @@ function App() {
       current.filter((chatId) => chatId !== selectedId),
     );
     const sentAt = currentTimestamp();
+    const activityAt = Date.now();
+    setNow(activityAt);
     setShowMessageSearch(false);
     setMessageQuery("");
     setChats((current) =>
@@ -2242,6 +2475,7 @@ function App() {
                   : chat.contactState,
               preview: `You: ${text}`,
               time: "Now",
+              activityAt,
               messages:
                 chat.kind === "person" &&
                 !chat.contact &&
@@ -2422,115 +2656,140 @@ function App() {
               }}
               onKeyDownCapture={onListKey}
             >
-              {visibleChats.map((chat) => (
-                <div
-                  className="chat-list-item"
-                  key={chat.id}
-                  data-chat-id={chat.id}
-                >
-                  <button
-                    type="button"
-                    className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.unread ? "unread" : ""}`}
-                    tabIndex={chat.id === chatStopId ? 0 : -1}
-                    onClick={() => {
-                      const room = favoriteUnjoinedRooms.some(
-                        (item) => item.id === chat.id,
-                      )
-                        ? discoverRooms.find((item) => item.id === chat.id)
-                        : undefined;
-                      if (room) openRoom(room);
-                      else openChat(chat.id);
-                    }}
-                  >
-                    {!showRooms && selectedId === chat.id && (
-                      <span className="sr-only desktop-current">
-                        Current chat
-                      </span>
+              {visibleChats.map((chat, index) => (
+                <Fragment key={chat.id}>
+                  {filter === "All" &&
+                    (index === 0 ||
+                      chatSection(visibleChats[index - 1]) !==
+                        chatSection(chat)) && (
+                      <h2 className="chat-section-heading">
+                        {chatSection(chat)}
+                      </h2>
                     )}
-                    {chat.kind === "person" && (
-                      <span className="sr-only">{chat.status}</span>
-                    )}
-                    {chat.unread && <span className="sr-only">Unread</span>}
-                    <Avatar chat={chat} />
-                    <span className="row-copy">
-                      <span className="row-top">
-                        <span className="row-name">
-                          <strong>{chat.name}</strong>
-                          {(chat.kind === "person"
-                            ? favorites.includes(chat.name)
-                            : favoriteRooms.includes(chat.id)) && (
-                            <FavoriteTag />
-                          )}
-                          {mutedChats.includes(chat.id) && (
-                            <span
-                              className="muted-tag"
-                              role="img"
-                              aria-label="Notifications off"
-                              title="Notifications off"
-                            >
-                              <BellOff size={14} aria-hidden="true" />
-                            </span>
-                          )}
-                          {chat.kind === "person" && (
-                            <SafetyTags
-                              blocked={
-                                blockedPeople.includes(chat.name) ||
-                                reportedPeople.includes(chat.name)
-                              }
-                              reported={reportedPeople.includes(chat.name)}
-                            />
-                          )}
-                        </span>
-                        <span className="row-time">{chat.time}</span>
-                      </span>
-                      <span className="row-bottom">
-                        <span>{chat.preview}</span>
-                      </span>
-                    </span>
-                  </button>
-                  {chat.kind === "person" ? (
-                    personActions(
-                      chat.name,
-                      <MoreHorizontal size={20} aria-hidden="true" />,
-                      { listButton: true, chatId: chat.id, tabIndex: -1 },
-                    )
-                  ) : (
-                    <ActionMenu
-                      name={chat.name}
-                      content={<MoreHorizontal size={20} aria-hidden="true" />}
-                      listButton
-                      tabIndex={-1}
+                  <div className="chat-list-item" data-chat-id={chat.id}>
+                    <button
+                      type="button"
+                      className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && chat.unread ? "unread" : ""}`}
+                      tabIndex={chat.id === chatStopId ? 0 : -1}
+                      onClick={() => {
+                        const room = favoriteUnjoinedRooms.some(
+                          (item) => item.id === chat.id,
+                        )
+                          ? discoverRooms.find((item) => item.id === chat.id)
+                          : undefined;
+                        if (room) openRoom(room);
+                        else openChat(chat.id);
+                      }}
                     >
-                      <MenuItem>
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            if (
-                              event.detail === 0 &&
-                              filter === "Favorites" &&
-                              favoriteRooms.includes(chat.id)
-                            ) {
-                              restoreChatFocusAfterRemoval(chat.id);
-                            }
-                            toggleFavoriteRoom(chat.id);
-                          }}
-                        >
-                          {favoriteRooms.includes(chat.id)
-                            ? "Remove favorite"
-                            : "Add favorite"}
-                        </button>
-                      </MenuItem>
-                      {!favoriteUnjoinedRooms.some(
-                        (room) => room.id === chat.id,
-                      ) && (
-                        <>
-                          {notificationAction(chat.id)}
-                          {removeChatAction(chat.id)}
-                        </>
+                      {!showRooms && selectedId === chat.id && (
+                        <span className="sr-only desktop-current">
+                          Current chat
+                        </span>
                       )}
-                    </ActionMenu>
-                  )}
-                </div>
+                      {chat.kind === "person" && (
+                        <span className="sr-only">{chat.status}</span>
+                      )}
+                      {chat.kind === "person" && chat.unread && (
+                        <span className="sr-only">Unread</span>
+                      )}
+                      <Avatar chat={chat} />
+                      <span className="row-copy">
+                        <span className="row-top">
+                          <span className="row-name">
+                            <strong>{chat.name}</strong>
+                            {(chat.kind === "person"
+                              ? favorites.includes(chat.name)
+                              : favoriteRooms.includes(chat.id)) && (
+                              <FavoriteTag />
+                            )}
+                            {mutedChats.includes(chat.id) && (
+                              <span
+                                className="muted-tag"
+                                role="img"
+                                aria-label="Notifications off"
+                                title="Notifications off"
+                              >
+                                <BellOff size={14} aria-hidden="true" />
+                              </span>
+                            )}
+                            {chat.kind === "person" && (
+                              <SafetyTags
+                                blocked={
+                                  blockedPeople.includes(chat.name) ||
+                                  reportedPeople.includes(chat.name)
+                                }
+                                reported={reportedPeople.includes(chat.name)}
+                              />
+                            )}
+                          </span>
+                          {chat.kind === "person" &&
+                            chat.activityAt !== undefined && (
+                              <span className="row-time">
+                                {relativeTime(chat.activityAt, now)}
+                              </span>
+                            )}
+                        </span>
+                        <span className="row-bottom">
+                          <span>
+                            {chat.kind === "room"
+                              ? chat.activityAt !== undefined
+                                ? `You wrote ${relativeTime(chat.activityAt, now)}`
+                                : favoriteUnjoinedRooms.some(
+                                      (room) => room.id === chat.id,
+                                    )
+                                  ? "Not visited yet"
+                                  : "Visited"
+                              : chat.preview}
+                          </span>
+                        </span>
+                      </span>
+                    </button>
+                    {chat.kind === "person" ? (
+                      personActions(
+                        chat.name,
+                        <MoreHorizontal size={20} aria-hidden="true" />,
+                        { listButton: true, chatId: chat.id, tabIndex: -1 },
+                      )
+                    ) : (
+                      <ActionMenu
+                        name={chat.name}
+                        content={
+                          <MoreHorizontal size={20} aria-hidden="true" />
+                        }
+                        listButton
+                        tabIndex={-1}
+                      >
+                        <MenuItem>
+                          <button
+                            type="button"
+                            onClick={(event) => {
+                              if (
+                                event.detail === 0 &&
+                                (filter === "Favorites" || filter === "All") &&
+                                favoriteRooms.includes(chat.id)
+                              ) {
+                                restoreChatFocusAfterRemoval(chat.id);
+                              }
+                              toggleFavoriteRoom(chat.id);
+                            }}
+                          >
+                            {favoriteRooms.includes(chat.id)
+                              ? "Remove favorite"
+                              : "Add favorite"}
+                          </button>
+                        </MenuItem>
+                        {!favoriteUnjoinedRooms.some(
+                          (room) => room.id === chat.id,
+                        ) && (
+                          <>
+                            {notificationAction(chat.id)}
+                            {removeChatAction(chat.id)}
+                          </>
+                        )}
+                      </ActionMenu>
+                    )}
+                  </div>
+                </Fragment>
               ))}
               {visibleChats.length === 0 && (
                 <p className="empty-list">
@@ -2601,6 +2860,10 @@ function App() {
                       const rooms = discoverRooms.filter(
                         (room) => room.category === category,
                       );
+                      const roomGroups = [
+                        rooms.filter((room) => !room.isRegion),
+                        rooms.filter((room) => room.isRegion),
+                      ];
                       return (
                         <section
                           className="rooms-section"
@@ -2617,70 +2880,69 @@ function App() {
                             </div>
                             <span>{rooms.length} rooms</span>
                           </div>
-                          <div className="rooms-list">
-                            {rooms.map((room) => {
-                              const joined = chats.some(
-                                (chat) => chat.id === room.id,
-                              );
-                              return (
-                                <div className="room-list-item" key={room.id}>
-                                  <button
-                                    type="button"
-                                    className="room-list-row"
-                                    onClick={() => openRoom(room)}
-                                    title={room.description}
-                                  >
-                                    <Hash size={17} aria-hidden="true" />
-                                    <span className="room-list-name">
-                                      <span>{room.name}</span>
-                                      {favoriteRooms.includes(room.id) && (
-                                        <FavoriteTag />
-                                      )}
-                                    </span>
-                                    <span
-                                      className="room-list-people"
-                                      aria-hidden="true"
-                                    >
-                                      <span
-                                        className="room-online-dot"
-                                        aria-hidden="true"
-                                      />
-                                      {room.people}
-                                    </span>
-                                    <span className="sr-only">
-                                      {room.people} here,{" "}
-                                      {joined ? "open room" : "join room"}
-                                    </span>
-                                    <ArrowRight size={15} aria-hidden="true" />
-                                  </button>
-                                  <ActionMenu
-                                    name={room.name}
-                                    content={
-                                      <MoreHorizontal
-                                        size={20}
-                                        aria-hidden="true"
-                                      />
-                                    }
-                                    buttonClassName="room-list-actions"
-                                    alignEnd
-                                  >
-                                    <MenuItem>
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          toggleFavoriteRoom(room.id)
-                                        }
-                                      >
-                                        {favoriteRooms.includes(room.id)
-                                          ? "Remove favorite"
-                                          : "Add favorite"}
-                                      </button>
-                                    </MenuItem>
-                                  </ActionMenu>
-                                </div>
-                              );
-                            })}
-                          </div>
+                          {roomGroups.map(
+                            (group, index) =>
+                              group.length > 0 && (
+                                <Fragment key={index}>
+                                  {index === 1 && (
+                                    <hr className="rooms-list-divider" />
+                                  )}
+                                  <div className="rooms-list">
+                                    {group.map((room) => {
+                                      const joined = chats.some(
+                                        (chat) => chat.id === room.id,
+                                      );
+                                      return (
+                                        <button
+                                          type="button"
+                                          className="room-list-row"
+                                          key={room.id}
+                                          onClick={() => openRoom(room)}
+                                          title={room.description}
+                                        >
+                                          <Hash size={17} aria-hidden="true" />
+                                          <span className="room-list-name">
+                                            <span aria-hidden="true">
+                                              {room.listName ??
+                                                room.name.replace(
+                                                  `${category === "Trans & non-binary" ? "Trans" : category} · `,
+                                                  "",
+                                                )}
+                                            </span>
+                                            <span className="sr-only">
+                                              {room.listName
+                                                ? `${room.name}, ${room.listName}`
+                                                : room.name}
+                                            </span>
+                                            {favoriteRooms.includes(
+                                              room.id,
+                                            ) && <FavoriteTag />}
+                                          </span>
+                                          <span
+                                            className="room-list-people"
+                                            aria-hidden="true"
+                                          >
+                                            <span
+                                              className="room-online-dot"
+                                              aria-hidden="true"
+                                            />
+                                            {room.people}
+                                          </span>
+                                          <span className="sr-only">
+                                            {room.people} here,{" "}
+                                            {joined ? "open room" : "join room"}
+                                          </span>
+                                          <ArrowRight
+                                            size={15}
+                                            aria-hidden="true"
+                                          />
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </Fragment>
+                              ),
+                          )}
                         </section>
                       );
                     },
@@ -2837,6 +3099,26 @@ function App() {
                 >
                   <Search size={21} />
                 </button>
+              )}
+              {selected.kind === "room" && (
+                <ActionMenu
+                  name={selected.name}
+                  content={<MoreHorizontal size={21} aria-hidden="true" />}
+                  buttonClassName="icon-button"
+                  alignEnd
+                >
+                  <MenuItem>
+                    <button
+                      type="button"
+                      onClick={() => toggleFavoriteRoom(selected.id)}
+                    >
+                      {favoriteRooms.includes(selected.id)
+                        ? "Remove favorite"
+                        : "Add favorite"}
+                    </button>
+                  </MenuItem>
+                  {notificationAction(selected.id)}
+                </ActionMenu>
               )}
               {selected.kind === "room" && !membersOpen && (
                 <button
@@ -3730,9 +4012,7 @@ function App() {
                     ...current,
                     [personName]: { scope, messageText, sourceRoom },
                   }));
-                  setFavorites((current) =>
-                    current.filter((name) => name !== personName),
-                  );
+                  removeFavoritePerson(personName);
                   setReportDraft(null);
                 }}
               >
