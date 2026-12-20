@@ -66,7 +66,6 @@ import {
   Settings,
   ShieldCheck,
   SmilePlus,
-  Sparkles,
   Star,
   UserRound,
   UsersRound,
@@ -143,13 +142,76 @@ type DiscoverRoom = {
   id: string;
   name: string;
   description: string;
-  category: "Casual" | "Dating" | "Sex & intimacy";
+  category:
+    | "Men"
+    | "Women"
+    | "Trans & non-binary"
+    | "Casual"
+    | "Dating"
+    | "Sex & intimacy";
   color: string;
   people: number;
   starter: string;
 };
 
 const discoverRooms: DiscoverRoom[] = [
+  ...(["Men", "Women"] as const).flatMap((category, genderIndex) =>
+    [
+      { id: "18-25", name: "18–25" },
+      { id: "26-35", name: "26–35" },
+      { id: "36-49", name: "36–49" },
+      { id: "50-plus", name: "50+" },
+      { id: "hovedstaden", name: "Hovedstaden" },
+      { id: "sjaelland", name: "Sjælland" },
+      { id: "syddanmark", name: "Syddanmark" },
+      { id: "midtjylland", name: "Midtjylland" },
+      { id: "nordjylland", name: "Nordjylland" },
+    ].map(({ id, name }, index) => ({
+      id: `${category.toLowerCase()}-${id}`,
+      name: `${category} · ${name}`,
+      description: `A place for ${category.toLowerCase()} to chat.`,
+      category,
+      color: genderIndex === 0 ? "blue" : "peach",
+      people: [34, 28, 21, 15, 42, 24, 19, 26, 17][index],
+      starter: "Hello everyone! What brings you here today?",
+    })),
+  ),
+  {
+    id: "trans-men",
+    name: "Trans men",
+    description: "A place for trans men to meet and chat.",
+    category: "Trans & non-binary",
+    color: "blue",
+    people: 16,
+    starter: "Hello everyone! How is your day going?",
+  },
+  {
+    id: "trans-women",
+    name: "Trans women",
+    description: "A place for trans women to meet and chat.",
+    category: "Trans & non-binary",
+    color: "peach",
+    people: 19,
+    starter: "Hello everyone! How is your day going?",
+  },
+  {
+    id: "non-binary",
+    name: "Non-binary",
+    description: "Meet and chat with other non-binary people.",
+    category: "Trans & non-binary",
+    color: "lavender",
+    people: 14,
+    starter: "Hello everyone! How is your day going?",
+  },
+  {
+    id: "trans-dating",
+    name: "Trans & non-binary dating",
+    description: "Dating and connections for trans and non-binary people.",
+    category: "Trans & non-binary",
+    color: "mint",
+    people: 23,
+    starter: "What do you enjoy doing on a first date?",
+  },
   {
     id: "lounge",
     name: "The Lounge",
@@ -285,6 +347,24 @@ const roomSections: {
   description: string;
   icon: LucideIcon;
 }[] = [
+  {
+    category: "Men",
+    title: "Men",
+    description: "Chat by age or Danish region.",
+    icon: Mars,
+  },
+  {
+    category: "Women",
+    title: "Women",
+    description: "Chat by age or Danish region.",
+    icon: Venus,
+  },
+  {
+    category: "Trans & non-binary",
+    title: "Trans & non-binary",
+    description: "Meet, chat, and make connections.",
+    icon: NonBinary,
+  },
   {
     category: "Casual",
     title: "Casual chats",
@@ -997,6 +1077,7 @@ function ActionMenu({
   listButton,
   alignEnd,
   tabIndex,
+  buttonClassName,
   children,
 }: {
   name: string;
@@ -1004,6 +1085,7 @@ function ActionMenu({
   listButton?: boolean;
   alignEnd?: boolean;
   tabIndex?: number;
+  buttonClassName?: string;
   children: ReactNode;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -1020,7 +1102,8 @@ function ActionMenu({
           <MenuButton
             ref={buttonRef}
             className={
-              listButton ? "chat-list-actions" : "person-avatar-button"
+              buttonClassName ??
+              (listButton ? "chat-list-actions" : "person-avatar-button")
             }
             tabIndex={tabIndex}
             aria-label={`Actions for ${name}`}
@@ -1392,6 +1475,22 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
   );
 }
 
+function newRoomChat(room: DiscoverRoom): Chat {
+  return {
+    id: room.id,
+    name: room.name,
+    kind: "room",
+    initials: room.name.slice(0, 2).toUpperCase(),
+    color: room.color,
+    status: `${room.people} people here`,
+    preview: `Maya: ${room.starter}`,
+    time: "Now",
+    messages: [
+      { author: "Maya", text: room.starter, time: "Today", sentAt: "Today" },
+    ],
+  };
+}
+
 function newPersonChat(name: string, id: string): Chat {
   return {
     id,
@@ -1632,7 +1731,17 @@ function App() {
   )
     ? focusedMemberName
     : visibleMembers[0]?.name;
-  const visibleChats = chats.filter((chat) => {
+  const favoriteUnjoinedRooms =
+    filter === "Favorites"
+      ? discoverRooms
+          .filter(
+            (room) =>
+              favoriteRooms.includes(room.id) &&
+              !chats.some((chat) => chat.id === room.id),
+          )
+          .map(newRoomChat)
+      : [];
+  const visibleChats = [...chats, ...favoriteUnjoinedRooms].filter((chat) => {
     const blocked =
       chat.kind === "person" &&
       (blockedPeople.includes(chat.name) || reportedPeople.includes(chat.name));
@@ -1750,29 +1859,17 @@ function App() {
 
   function openRoom(room: DiscoverRoom) {
     if (!chats.some((chat) => chat.id === room.id)) {
-      setChats((current) => [
-        ...current,
-        {
-          id: room.id,
-          name: room.name,
-          kind: "room",
-          initials: room.name.slice(0, 2).toUpperCase(),
-          color: room.color,
-          status: `${room.people} people here`,
-          preview: `Maya: ${room.starter}`,
-          time: "Now",
-          messages: [
-            {
-              author: "Maya",
-              text: room.starter,
-              time: "Today",
-              sentAt: "Today",
-            },
-          ],
-        },
-      ]);
+      setChats((current) => [...current, newRoomChat(room)]);
     }
     openChat(room.id);
+  }
+
+  function toggleFavoriteRoom(id: string) {
+    setFavoriteRooms((current) =>
+      current.includes(id)
+        ? current.filter((roomId) => roomId !== id)
+        : [...current, id],
+    );
   }
 
   function openPersonChat(personName: string) {
@@ -2335,7 +2432,15 @@ function App() {
                     type="button"
                     className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.unread ? "unread" : ""}`}
                     tabIndex={chat.id === chatStopId ? 0 : -1}
-                    onClick={() => openChat(chat.id)}
+                    onClick={() => {
+                      const room = favoriteUnjoinedRooms.some(
+                        (item) => item.id === chat.id,
+                      )
+                        ? discoverRooms.find((item) => item.id === chat.id)
+                        : undefined;
+                      if (room) openRoom(room);
+                      else openChat(chat.id);
+                    }}
                   >
                     {!showRooms && selectedId === chat.id && (
                       <span className="sr-only desktop-current">
@@ -2407,11 +2512,7 @@ function App() {
                             ) {
                               restoreChatFocusAfterRemoval(chat.id);
                             }
-                            setFavoriteRooms((current) =>
-                              current.includes(chat.id)
-                                ? current.filter((id) => id !== chat.id)
-                                : [...current, chat.id],
-                            );
+                            toggleFavoriteRoom(chat.id);
                           }}
                         >
                           {favoriteRooms.includes(chat.id)
@@ -2419,8 +2520,14 @@ function App() {
                             : "Add favorite"}
                         </button>
                       </MenuItem>
-                      {notificationAction(chat.id)}
-                      {removeChatAction(chat.id)}
+                      {!favoriteUnjoinedRooms.some(
+                        (room) => room.id === chat.id,
+                      ) && (
+                        <>
+                          {notificationAction(chat.id)}
+                          {removeChatAction(chat.id)}
+                        </>
+                      )}
                     </ActionMenu>
                   )}
                 </div>
@@ -2479,82 +2586,106 @@ function App() {
               <div className="rooms-overview-content">
                 <div className="rooms-hero">
                   <span className="rooms-hero-icon">
-                    <Sparkles size={21} aria-hidden="true" /> Find your people
+                    <DK width={22} aria-hidden="true" /> Find your people in
+                    Denmark
                   </span>
                   <h1>Good conversations start here.</h1>
                   <p>
-                    Whether you're looking for a spark, a little advice, or a
-                    place to be yourself, there's a room for you.
+                    Meet people across Denmark, find your community, and join a
+                    conversation that feels right for you.
                   </p>
                 </div>
-                {roomSections.map(
-                  ({ category, title, description, icon: Icon }) => {
-                    const rooms = discoverRooms.filter(
-                      (room) => room.category === category,
-                    );
-                    return (
-                      <section
-                        className="rooms-section"
-                        key={category}
-                        aria-label={title}
-                      >
-                        <div className="rooms-section-heading">
-                          <div>
-                            <h2>
-                              <Icon size={20} aria-hidden="true" />
-                              {title}
-                            </h2>
-                            <p>{description}</p>
+                <div className="rooms-groups">
+                  {roomSections.map(
+                    ({ category, title, description, icon: Icon }) => {
+                      const rooms = discoverRooms.filter(
+                        (room) => room.category === category,
+                      );
+                      return (
+                        <section
+                          className="rooms-section"
+                          key={category}
+                          aria-label={title}
+                        >
+                          <div className="rooms-section-heading">
+                            <div>
+                              <h2>
+                                <Icon size={20} aria-hidden="true" />
+                                {title}
+                              </h2>
+                              <p>{description}</p>
+                            </div>
+                            <span>{rooms.length} rooms</span>
                           </div>
-                          <span>{rooms.length} rooms</span>
-                        </div>
-                        <div className="rooms-grid">
-                          {rooms.map((room) => {
-                            const joined = chats.some(
-                              (chat) => chat.id === room.id,
-                            );
-                            return (
-                              <button
-                                type="button"
-                                className="room-card"
-                                key={room.id}
-                                onClick={() => openRoom(room)}
-                              >
-                                <span
-                                  className={`room-card-icon ${room.color}`}
-                                >
-                                  <Icon size={23} aria-hidden="true" />
-                                </span>
-                                <span className="room-card-category">
-                                  {room.category}
-                                </span>
-                                <span className="room-card-name">
-                                  {room.name}
-                                </span>
-                                <span className="room-card-description">
-                                  {room.description}
-                                </span>
-                                <span className="room-card-footer">
-                                  <span>
+                          <div className="rooms-list">
+                            {rooms.map((room) => {
+                              const joined = chats.some(
+                                (chat) => chat.id === room.id,
+                              );
+                              return (
+                                <div className="room-list-item" key={room.id}>
+                                  <button
+                                    type="button"
+                                    className="room-list-row"
+                                    onClick={() => openRoom(room)}
+                                    title={room.description}
+                                  >
+                                    <Hash size={17} aria-hidden="true" />
+                                    <span className="room-list-name">
+                                      <span>{room.name}</span>
+                                      {favoriteRooms.includes(room.id) && (
+                                        <FavoriteTag />
+                                      )}
+                                    </span>
                                     <span
-                                      className="room-online-dot"
+                                      className="room-list-people"
                                       aria-hidden="true"
-                                    />
-                                    {room.people} here
-                                  </span>
-                                  <span>
-                                    {joined ? "Open room" : "Join room"}{" "}
+                                    >
+                                      <span
+                                        className="room-online-dot"
+                                        aria-hidden="true"
+                                      />
+                                      {room.people}
+                                    </span>
+                                    <span className="sr-only">
+                                      {room.people} here,{" "}
+                                      {joined ? "open room" : "join room"}
+                                    </span>
                                     <ArrowRight size={15} aria-hidden="true" />
-                                  </span>
-                                </span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </section>
-                    );
-                  },
-                )}
+                                  </button>
+                                  <ActionMenu
+                                    name={room.name}
+                                    content={
+                                      <MoreHorizontal
+                                        size={20}
+                                        aria-hidden="true"
+                                      />
+                                    }
+                                    buttonClassName="room-list-actions"
+                                    alignEnd
+                                  >
+                                    <MenuItem>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          toggleFavoriteRoom(room.id)
+                                        }
+                                      >
+                                        {favoriteRooms.includes(room.id)
+                                          ? "Remove favorite"
+                                          : "Add favorite"}
+                                      </button>
+                                    </MenuItem>
+                                  </ActionMenu>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </section>
+                      );
+                    },
+                  )}
+                </div>
               </div>
             </ScrollArea>
           </section>
