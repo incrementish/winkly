@@ -182,6 +182,28 @@ h1 {
 .heading-icon:hover {
   background: #505154;
 }
+.browse-rooms-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 32px);
+  margin: 0 16px 16px;
+  padding: 12px;
+  border: 0;
+  border-radius: 10px;
+  background: #414346;
+  color: #e2ddff;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+}
+.browse-rooms-button:hover,
+.browse-rooms-button.active {
+  background: #4a4664;
+}
+.browse-rooms-button span {
+  flex: 1;
+}
 .search {
   display: flex;
   align-items: center;
@@ -358,7 +380,7 @@ h1 {
 }
 @keyframes unread-pulse {
   50% {
-    opacity: 0.5;
+    background-color: #fbbf240a;
   }
 }
 .avatar {
@@ -617,6 +639,157 @@ h1 {
   background: #38393b;
   border-radius: 10px;
   overflow: hidden;
+}
+.rooms-overview-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 72px;
+  padding: 12px 24px;
+  border-bottom: 1px solid #454649;
+  font-size: 15px;
+  font-weight: 700;
+}
+.rooms-overview-scroll {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+.rooms-overview-content {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 32px;
+}
+.rooms-hero {
+  padding: 34px;
+  border: 1px solid #716394;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #59446c, #49425e 55%, #3b414d);
+}
+.rooms-hero-icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ded3ff;
+  font-size: 13px;
+  font-weight: 700;
+}
+.rooms-hero h1 {
+  max-width: 650px;
+  margin-top: 16px;
+  font-size: clamp(28px, 3.5vw, 42px);
+  line-height: 1.1;
+}
+.rooms-hero p {
+  max-width: 560px;
+  margin-top: 12px;
+  color: #e0d9e8;
+  font-size: 15px;
+  line-height: 1.5;
+}
+.rooms-section + .rooms-section {
+  margin-top: 32px;
+  border-top: 1px solid #55565a;
+}
+.rooms-section-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 32px 0 18px;
+}
+.rooms-section-heading h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 21px;
+  letter-spacing: -0.02em;
+}
+.rooms-section-heading h2 svg {
+  color: #c7b9ef;
+}
+.rooms-section-heading p {
+  margin-top: 5px;
+  color: #b9babe;
+  font-size: 13px;
+}
+.rooms-section-heading > span {
+  color: #b9babe;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 14px;
+}
+.room-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 222px;
+  padding: 18px;
+  border: 1px solid #55565a;
+  border-radius: 14px;
+  background: #414245;
+  color: inherit;
+  text-align: left;
+}
+.room-card:hover {
+  border-color: #9c8bce;
+  background: #49494f;
+}
+.room-card-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  color: #fff;
+}
+.room-card-category {
+  margin-top: 15px;
+  color: #c7b9ef;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.room-card-name {
+  margin-top: 5px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.room-card-description {
+  margin-top: 7px;
+  color: #c2c2c7;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.room-card-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 18px;
+  color: #c2c2c7;
+  font-size: 12px;
+}
+.room-card-footer > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.room-card-footer > span:last-child {
+  color: #d3c7ff;
+  font-weight: 700;
+}
+.room-online-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #68d797;
 }
 .conversation-header {
   display: flex;
@@ -1546,6 +1719,16 @@ h1 {
   .conversation-header {
     padding: 10px 14px;
     min-height: 64px;
+  }
+  .rooms-overview-header {
+    min-height: 64px;
+    padding: 10px 14px;
+  }
+  .rooms-overview-content {
+    padding: 20px 16px 28px;
+  }
+  .rooms-hero {
+    padding: 24px;
   }
   .conversation-header.searching .avatar,
   .conversation-header.searching .person-avatar-button,

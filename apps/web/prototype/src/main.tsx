@@ -42,11 +42,15 @@ import {
 } from "@headlessui/react";
 import {
   ArrowLeft,
+  ArrowRight,
   Ban,
   Bell,
   BellOff,
+  Compass,
+  Flame,
   Flag,
   Hash,
+  Heart,
   ImagePlus,
   LogOut,
   Mars,
@@ -62,6 +66,7 @@ import {
   Settings,
   ShieldCheck,
   SmilePlus,
+  Sparkles,
   Star,
   UserRound,
   UsersRound,
@@ -133,6 +138,172 @@ type RoomMember = {
   own?: boolean;
   moderator?: boolean;
 };
+
+type DiscoverRoom = {
+  id: string;
+  name: string;
+  description: string;
+  category: "Casual" | "Dating" | "Sex & intimacy";
+  color: string;
+  people: number;
+  starter: string;
+};
+
+const discoverRooms: DiscoverRoom[] = [
+  {
+    id: "lounge",
+    name: "The Lounge",
+    description: "Come on in, say hello, and meet someone new.",
+    category: "Casual",
+    color: "lavender",
+    people: 42,
+    starter: "",
+  },
+  {
+    id: "dating-lounge",
+    name: "Dating Lounge",
+    description: "Good conversation and a little bit of chemistry.",
+    category: "Dating",
+    color: "peach",
+    people: 68,
+    starter: "What's your idea of a perfect first date?",
+  },
+  {
+    id: "flirting",
+    name: "The Flirting Room",
+    description: "Playful chats, compliments, and getting to know each other.",
+    category: "Dating",
+    color: "gold",
+    people: 53,
+    starter: "What's the best conversation starter you've heard?",
+  },
+  {
+    id: "first-dates",
+    name: "First Dates",
+    description: "Share stories, advice, and first-date ideas.",
+    category: "Dating",
+    color: "blue",
+    people: 29,
+    starter: "Coffee date or dinner date?",
+  },
+  {
+    id: "looking-for-love",
+    name: "Looking for Love",
+    description: "For meaningful connections and romantic possibilities.",
+    category: "Dating",
+    color: "peach",
+    people: 37,
+    starter: "What do you appreciate most in a partner?",
+  },
+  {
+    id: "casual-connections",
+    name: "Casual Connections",
+    description: "Meet people for relaxed conversation without expectations.",
+    category: "Casual",
+    color: "mint",
+    people: 46,
+    starter: "What brings you here tonight?",
+  },
+  {
+    id: "date-night",
+    name: "Date Night",
+    description: "Inspiration for nights out and staying in together.",
+    category: "Dating",
+    color: "lavender",
+    people: 24,
+    starter: "What's your favorite date night activity?",
+  },
+  {
+    id: "sex-and-intimacy",
+    name: "Sex & Intimacy",
+    description: "Open, respectful conversations about sex and connection.",
+    category: "Sex & intimacy",
+    color: "peach",
+    people: 56,
+    starter: "What makes a conversation about intimacy feel comfortable?",
+  },
+  {
+    id: "desires",
+    name: "Desires & Fantasies",
+    description: "A welcoming space to talk about what interests you.",
+    category: "Sex & intimacy",
+    color: "lavender",
+    people: 41,
+    starter: "What helps you talk openly about your desires?",
+  },
+  {
+    id: "kink",
+    name: "Kink & Exploration",
+    description: "Discuss curiosity, boundaries, and exploring together.",
+    category: "Sex & intimacy",
+    color: "gold",
+    people: 34,
+    starter: "How do you start a conversation about boundaries?",
+  },
+  {
+    id: "sexual-wellness",
+    name: "Sexual Wellness",
+    description: "Thoughtful conversations about pleasure and wellbeing.",
+    category: "Sex & intimacy",
+    color: "mint",
+    people: 27,
+    starter: "What resources have helped you learn about sexual wellness?",
+  },
+  {
+    id: "after-dark",
+    name: "After Dark",
+    description: "Late-night conversations about attraction and intimacy.",
+    category: "Sex & intimacy",
+    color: "blue",
+    people: 49,
+    starter: "Who's still up for a conversation?",
+  },
+  {
+    id: "relationships",
+    name: "Relationships",
+    description:
+      "Talk about connection, communication, and everything in between.",
+    category: "Dating",
+    color: "mint",
+    people: 31,
+    starter: "What's one thing that makes communication easier for you?",
+  },
+  {
+    id: "creative",
+    name: "Creative Corner",
+    description: "Share what you're making and get inspired together.",
+    category: "Casual",
+    color: "gold",
+    people: 18,
+    starter: "",
+  },
+];
+
+const roomSections: {
+  category: DiscoverRoom["category"];
+  title: string;
+  description: string;
+  icon: LucideIcon;
+}[] = [
+  {
+    category: "Casual",
+    title: "Casual chats",
+    description: "Relaxed conversations and new friends, without the pressure.",
+    icon: UsersRound,
+  },
+  {
+    category: "Dating",
+    title: "Dating & romance",
+    description: "Meet, flirt, and talk about dating and relationships.",
+    icon: Heart,
+  },
+  {
+    category: "Sex & intimacy",
+    title: "Sex & intimacy",
+    description: "Open conversations about sex, desire, and sexual wellbeing.",
+    icon: Flame,
+  },
+];
 
 type MemberCategory = RoomMember["gender"] | "Moderators";
 const memberCategoryIcons: Record<MemberCategory, LucideIcon> = {
@@ -1287,6 +1458,7 @@ function ConversationEvent({
 function App() {
   const [chats, setChats] = useState(initialChats);
   const [selectedId, setSelectedId] = useState("lounge");
+  const [showRooms, setShowRooms] = useState(true);
   const [filter, setFilter] = useState<Filter>("All");
   const [focusedFilter, setFocusedFilter] = useState<Filter | null>(null);
   const [focusedChatId, setFocusedChatId] = useState<string | null>(null);
@@ -1295,7 +1467,7 @@ function App() {
   );
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [mobileChat, setMobileChat] = useState(false);
+  const [mobileChat, setMobileChat] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [selectedMemberCategories, setSelectedMemberCategories] =
@@ -1440,7 +1612,7 @@ function App() {
     selected.contactState !== "accepted";
   const members =
     selected.kind === "room"
-      ? (roomMembers[selected.id] ?? []).filter(
+      ? (roomMembers[selected.id] ?? roomMembers.lounge).filter(
           (member) =>
             !member.own &&
             !blockedPeople.includes(member.name) &&
@@ -1565,6 +1737,7 @@ function App() {
 
   function openChat(id: string) {
     setSelectedId(id);
+    setShowRooms(false);
     setMobileChat(true);
     setShowMessageSearch(false);
     setMessageQuery("");
@@ -1573,6 +1746,33 @@ function App() {
         chat.id === id ? { ...chat, unread: false } : chat,
       ),
     );
+  }
+
+  function openRoom(room: DiscoverRoom) {
+    if (!chats.some((chat) => chat.id === room.id)) {
+      setChats((current) => [
+        ...current,
+        {
+          id: room.id,
+          name: room.name,
+          kind: "room",
+          initials: room.name.slice(0, 2).toUpperCase(),
+          color: room.color,
+          status: `${room.people} people here`,
+          preview: `Maya: ${room.starter}`,
+          time: "Now",
+          messages: [
+            {
+              author: "Maya",
+              text: room.starter,
+              time: "Today",
+              sentAt: "Today",
+            },
+          ],
+        },
+      ]);
+    }
+    openChat(room.id);
   }
 
   function openPersonChat(personName: string) {
@@ -2022,7 +2222,7 @@ function App() {
         </div>
       </header>
       <main
-        className={`app ${mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
+        className={`app ${mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
       >
         <aside id="chat-sidebar" className="sidebar" aria-label="Chats">
           <div className="sidebar-heading">
@@ -2046,6 +2246,20 @@ function App() {
           <SidebarContent
             controls={
               <>
+                <button
+                  type="button"
+                  className={`browse-rooms-button ${showRooms ? "active" : ""}`}
+                  aria-current={showRooms ? "page" : undefined}
+                  onClick={() => {
+                    setShowRooms(true);
+                    setMobileChat(true);
+                    setMembersOpen(false);
+                  }}
+                >
+                  <Compass size={19} aria-hidden="true" />
+                  <span>Explore rooms</span>
+                  <ArrowRight size={17} aria-hidden="true" />
+                </button>
                 <label className="search">
                   <Search size={18} aria-hidden="true" />
                   <span className="sr-only">Search chats</span>
@@ -2119,11 +2333,11 @@ function App() {
                 >
                   <button
                     type="button"
-                    className={`chat-row ${selectedId === chat.id ? "selected" : ""} ${chat.unread ? "unread" : ""}`}
+                    className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.unread ? "unread" : ""}`}
                     tabIndex={chat.id === chatStopId ? 0 : -1}
                     onClick={() => openChat(chat.id)}
                   >
-                    {selectedId === chat.id && (
+                    {!showRooms && selectedId === chat.id && (
                       <span className="sr-only desktop-current">
                         Current chat
                       </span>
@@ -2226,610 +2440,739 @@ function App() {
           </SidebarContent>
         </aside>
 
-        <section
-          ref={conversationRef}
-          className="conversation"
-          aria-label={`Conversation with ${selected.name}`}
-        >
-          <header
-            className={`conversation-header ${showMessageSearch ? "searching" : ""}`}
+        {showRooms ? (
+          <section
+            className="conversation rooms-overview"
+            aria-label="Explore rooms"
           >
-            <button
-              type="button"
-              className="icon-button back-button"
-              onClick={() => {
-                setMobileChat(false);
-                setSidebarCollapsed(false);
-                setShowMessageSearch(false);
-                setMessageQuery("");
-                setMembersOpen(false);
-              }}
-              aria-label="Back to chats"
-            >
-              <ArrowLeft size={22} />
-            </button>
-            {sidebarCollapsed && (
+            <header className="rooms-overview-header">
               <button
                 type="button"
-                ref={chatsToggleRef}
-                className="icon-button expand-sidebar"
-                aria-label="Expand chats"
-                aria-controls="chat-sidebar"
-                aria-expanded="false"
+                className="icon-button back-button"
+                aria-label="Back to chats"
                 onClick={() => {
-                  focusChatsAfterToggle.current = true;
-                  if (
-                    membersOpen &&
-                    window.matchMedia(
-                      "(min-width: 701px) and (max-width: 950px)",
-                    ).matches
-                  ) {
-                    setMembersOpen(false);
-                  }
+                  setMobileChat(false);
                   setSidebarCollapsed(false);
                 }}
               >
-                <PanelLeftOpen size={21} />
+                <ArrowLeft size={22} />
               </button>
-            )}
-            {selected.kind === "person" ? (
-              personActions(selected.name, <Avatar chat={selected} small />)
-            ) : (
-              <Avatar chat={selected} small />
-            )}
-            <div className="header-name">
-              <h2>{selected.name}</h2>
-              <p className="chat-status">
-                {(selected.kind === "person"
-                  ? favorites.includes(selected.name)
-                  : favoriteRooms.includes(selected.id)) && <FavoriteTag />}
-                <span
-                  role="img"
-                  aria-label={
-                    mutedChats.includes(selected.id)
-                      ? "Notifications off"
-                      : "Notifications on"
-                  }
-                  title={
-                    mutedChats.includes(selected.id)
-                      ? "Notifications off"
-                      : "Notifications on"
-                  }
+              {sidebarCollapsed && (
+                <button
+                  type="button"
+                  ref={chatsToggleRef}
+                  className="icon-button expand-sidebar"
+                  aria-label="Expand chats"
+                  aria-controls="chat-sidebar"
+                  aria-expanded="false"
+                  onClick={() => {
+                    focusChatsAfterToggle.current = true;
+                    setSidebarCollapsed(false);
+                  }}
                 >
-                  {mutedChats.includes(selected.id) ? (
-                    <BellOff size={14} aria-hidden="true" />
-                  ) : (
-                    <Bell size={14} aria-hidden="true" />
-                  )}
-                </span>
-                {selected.kind === "person" && (
-                  <>
-                    <SafetyTags
-                      blocked={chatBlocked || chatReported}
-                      reported={chatReported}
-                    />
-                    <span
-                      className="chat-status-separator"
-                      aria-hidden="true"
-                    />
-                    <span>{selected.status}</span>
-                  </>
+                  <PanelLeftOpen size={21} />
+                </button>
+              )}
+              <span>Explore rooms</span>
+            </header>
+            <ScrollArea className="rooms-overview-scroll">
+              <div className="rooms-overview-content">
+                <div className="rooms-hero">
+                  <span className="rooms-hero-icon">
+                    <Sparkles size={21} aria-hidden="true" /> Find your people
+                  </span>
+                  <h1>Good conversations start here.</h1>
+                  <p>
+                    Whether you're looking for a spark, a little advice, or a
+                    place to be yourself, there's a room for you.
+                  </p>
+                </div>
+                {roomSections.map(
+                  ({ category, title, description, icon: Icon }) => {
+                    const rooms = discoverRooms.filter(
+                      (room) => room.category === category,
+                    );
+                    return (
+                      <section
+                        className="rooms-section"
+                        key={category}
+                        aria-label={title}
+                      >
+                        <div className="rooms-section-heading">
+                          <div>
+                            <h2>
+                              <Icon size={20} aria-hidden="true" />
+                              {title}
+                            </h2>
+                            <p>{description}</p>
+                          </div>
+                          <span>{rooms.length} rooms</span>
+                        </div>
+                        <div className="rooms-grid">
+                          {rooms.map((room) => {
+                            const joined = chats.some(
+                              (chat) => chat.id === room.id,
+                            );
+                            return (
+                              <button
+                                type="button"
+                                className="room-card"
+                                key={room.id}
+                                onClick={() => openRoom(room)}
+                              >
+                                <span
+                                  className={`room-card-icon ${room.color}`}
+                                >
+                                  <Icon size={23} aria-hidden="true" />
+                                </span>
+                                <span className="room-card-category">
+                                  {room.category}
+                                </span>
+                                <span className="room-card-name">
+                                  {room.name}
+                                </span>
+                                <span className="room-card-description">
+                                  {room.description}
+                                </span>
+                                <span className="room-card-footer">
+                                  <span>
+                                    <span
+                                      className="room-online-dot"
+                                      aria-hidden="true"
+                                    />
+                                    {room.people} here
+                                  </span>
+                                  <span>
+                                    {joined ? "Open room" : "Join room"}{" "}
+                                    <ArrowRight size={15} aria-hidden="true" />
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </section>
+                    );
+                  },
                 )}
-              </p>
-            </div>
-            {showMessageSearch ? (
-              <div
-                className="message-search"
-                onPointerDown={(event) => {
-                  if (
-                    event.target instanceof Element &&
-                    !event.target.closest("input, button")
-                  ) {
-                    event.preventDefault();
-                  }
+              </div>
+            </ScrollArea>
+          </section>
+        ) : (
+          <section
+            ref={conversationRef}
+            className="conversation"
+            aria-label={`Conversation with ${selected.name}`}
+          >
+            <header
+              className={`conversation-header ${showMessageSearch ? "searching" : ""}`}
+            >
+              <button
+                type="button"
+                className="icon-button back-button"
+                onClick={() => {
+                  setMobileChat(false);
+                  setSidebarCollapsed(false);
+                  setShowMessageSearch(false);
+                  setMessageQuery("");
+                  setMembersOpen(false);
                 }}
-                onBlur={(event) => {
-                  if (
-                    !messageQuery.trim() &&
-                    !event.currentTarget.contains(event.relatedTarget)
-                  ) {
-                    setShowMessageSearch(false);
-                    setMessageQuery("");
-                  }
-                }}
+                aria-label="Back to chats"
               >
-                <Search size={18} aria-hidden="true" />
-                <label className="sr-only" htmlFor="message-search">
-                  Search in {selected.name}
+                <ArrowLeft size={22} />
+              </button>
+              {sidebarCollapsed && (
+                <button
+                  type="button"
+                  ref={chatsToggleRef}
+                  className="icon-button expand-sidebar"
+                  aria-label="Expand chats"
+                  aria-controls="chat-sidebar"
+                  aria-expanded="false"
+                  onClick={() => {
+                    focusChatsAfterToggle.current = true;
+                    if (
+                      membersOpen &&
+                      window.matchMedia(
+                        "(min-width: 701px) and (max-width: 950px)",
+                      ).matches
+                    ) {
+                      setMembersOpen(false);
+                    }
+                    setSidebarCollapsed(false);
+                  }}
+                >
+                  <PanelLeftOpen size={21} />
+                </button>
+              )}
+              {selected.kind === "person" ? (
+                personActions(selected.name, <Avatar chat={selected} small />)
+              ) : (
+                <Avatar chat={selected} small />
+              )}
+              <div className="header-name">
+                <h2>{selected.name}</h2>
+                <p className="chat-status">
+                  {(selected.kind === "person"
+                    ? favorites.includes(selected.name)
+                    : favoriteRooms.includes(selected.id)) && <FavoriteTag />}
+                  <span
+                    role="img"
+                    aria-label={
+                      mutedChats.includes(selected.id)
+                        ? "Notifications off"
+                        : "Notifications on"
+                    }
+                    title={
+                      mutedChats.includes(selected.id)
+                        ? "Notifications off"
+                        : "Notifications on"
+                    }
+                  >
+                    {mutedChats.includes(selected.id) ? (
+                      <BellOff size={14} aria-hidden="true" />
+                    ) : (
+                      <Bell size={14} aria-hidden="true" />
+                    )}
+                  </span>
+                  {selected.kind === "person" && (
+                    <>
+                      <SafetyTags
+                        blocked={chatBlocked || chatReported}
+                        reported={chatReported}
+                      />
+                      <span
+                        className="chat-status-separator"
+                        aria-hidden="true"
+                      />
+                      <span>{selected.status}</span>
+                    </>
+                  )}
+                </p>
+              </div>
+              {showMessageSearch ? (
+                <div
+                  className="message-search"
+                  onPointerDown={(event) => {
+                    if (
+                      event.target instanceof Element &&
+                      !event.target.closest("input, button")
+                    ) {
+                      event.preventDefault();
+                    }
+                  }}
+                  onBlur={(event) => {
+                    if (
+                      !messageQuery.trim() &&
+                      !event.currentTarget.contains(event.relatedTarget)
+                    ) {
+                      setShowMessageSearch(false);
+                      setMessageQuery("");
+                    }
+                  }}
+                >
+                  <Search size={18} aria-hidden="true" />
+                  <label className="sr-only" htmlFor="message-search">
+                    Search in {selected.name}
+                  </label>
+                  <input
+                    id="message-search"
+                    ref={messageSearchRef}
+                    value={messageQuery}
+                    onChange={(event) => setMessageQuery(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") closeMessageSearch();
+                    }}
+                    placeholder="Search in chat"
+                    autoComplete="off"
+                  />
+                  <button
+                    type="button"
+                    className="clear-search"
+                    onClick={closeMessageSearch}
+                    aria-label="Close message search"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  ref={messageSearchButtonRef}
+                  className="icon-button"
+                  onClick={() => setShowMessageSearch(true)}
+                  aria-label="Search in chat"
+                  aria-expanded={false}
+                >
+                  <Search size={21} />
+                </button>
+              )}
+              {selected.kind === "room" && !membersOpen && (
+                <button
+                  type="button"
+                  ref={membersToggleRef}
+                  className="icon-button"
+                  onPointerDown={(event) => {
+                    if (showMessageSearch && !messageQuery.trim()) {
+                      event.preventDefault();
+                    }
+                  }}
+                  onClick={() => {
+                    if (showMessageSearch && !messageQuery.trim()) {
+                      setShowMessageSearch(false);
+                    }
+                    focusMembersAfterToggle.current = true;
+                    setMembersOpen(true);
+                  }}
+                  aria-label="Expand room members"
+                  aria-controls="room-members-sidebar"
+                  aria-expanded={false}
+                >
+                  <UsersRound size={21} aria-hidden="true" />
+                </button>
+              )}
+            </header>
+            <ScrollArea
+              className="messages"
+              viewportRef={messagesRef}
+              role="log"
+              aria-label={`Messages in ${selected.name}`}
+              aria-live="polite"
+              onFocus={messageNavigation.onFocus}
+              onBlur={messageNavigation.onBlur}
+              onKeyDownCapture={(event) => {
+                if (
+                  event.altKey ||
+                  event.ctrlKey ||
+                  event.metaKey ||
+                  !(event.target instanceof HTMLElement) ||
+                  !event.currentTarget.contains(event.target)
+                )
+                  return;
+                if (event.key === "Tab") {
+                  const message =
+                    event.target.closest<HTMLElement>("[data-message]");
+                  const stop =
+                    message?.querySelector<HTMLElement>("[data-nav-id]");
+                  if (stop && event.target !== stop) stop.focus();
+                  return;
+                }
+                if (!event.shiftKey) messageNavigation.onKeyDownCapture(event);
+              }}
+            >
+              {normalizedMessageQuery ? (
+                <p className="search-results">
+                  {visibleMessages.length === 0
+                    ? "No messages found."
+                    : `${visibleMessages.length} ${visibleMessages.length === 1 ? "message" : "messages"} found`}
+                </p>
+              ) : (
+                <div className="conversation-intro">
+                  {selected.kind === "person" ? (
+                    personActions(selected.name, <Avatar chat={selected} />, {
+                      tabIndex: -1,
+                    })
+                  ) : (
+                    <Avatar chat={selected} />
+                  )}
+                  <h3>{selected.name}</h3>
+                  {selected.kind === "room" ? (
+                    <p>A place for good conversations</p>
+                  ) : (
+                    <p className="intro-detail">
+                      {selected.contact
+                        ? `${selected.contact.initiator === "you" ? "You" : selected.name} requested contact · ${selected.contact.when}`
+                        : chatReadOnly || declinedRequest
+                          ? "You haven't exchanged messages."
+                          : needsIntroduction
+                            ? "Send a message request. You can chat after they accept."
+                            : `Say hello to ${selected.name.split(" ")[0]}.`}
+                    </p>
+                  )}
+                  {selected.kind === "person" && selected.contact && (
+                    <blockquote className="intro-request">
+                      {selected.contact.message}
+                    </blockquote>
+                  )}
+                </div>
+              )}
+              {!normalizedMessageQuery &&
+                events.map((event, index) =>
+                  event.afterMessage === 0 ? (
+                    <ConversationEvent
+                      key={index}
+                      event={event}
+                      name={selected.name}
+                    />
+                  ) : null,
+                )}
+              {visibleMessages.map((message, index) => {
+                const previous = visibleMessages[index - 1];
+                const next = visibleMessages[index + 1];
+                const originalIndex = selected.messages.indexOf(message);
+                const messageKey = messageKeys[index];
+                const messageReactions = reactions[messageKey] ?? [];
+                const personName =
+                  selected.kind === "person"
+                    ? selected.name
+                    : (chats.find(
+                        (chat) =>
+                          chat.kind === "person" &&
+                          chat.name.split(" ")[0] === message.author,
+                      )?.name ?? message.author);
+                const reported = reportedPeople.includes(personName);
+                const continues =
+                  previous?.author === message.author &&
+                  previous.own === message.own &&
+                  !message.time &&
+                  (normalizedMessageQuery ||
+                    !events.some(
+                      (event) => event.afterMessage === originalIndex,
+                    ));
+                const followedBySame =
+                  next?.author === message.author &&
+                  next.own === message.own &&
+                  !next.time &&
+                  (normalizedMessageQuery ||
+                    !events.some(
+                      (event) => event.afterMessage === originalIndex + 1,
+                    ));
+                return (
+                  <Fragment key={messageKey}>
+                    <div
+                      className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
+                      data-message
+                      onKeyDown={onPrototypeMessageKey}
+                    >
+                      {message.time && (
+                        <div className="timestamp">{message.time}</div>
+                      )}
+                      <div
+                        className={`message-line ${message.own ? "own" : ""}`}
+                      >
+                        {!message.own &&
+                          (followedBySame ? (
+                            <span
+                              className="message-avatar avatar-placeholder"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            personActions(
+                              personName,
+                              <span
+                                className={`message-avatar ${selected.kind === "person" ? selected.color : ""}`}
+                                aria-hidden="true"
+                              >
+                                <img
+                                  src={personAvatar(message.author)}
+                                  alt=""
+                                />
+                              </span>,
+                              {
+                                sourceRoom:
+                                  selected.kind === "room"
+                                    ? selected.name
+                                    : undefined,
+                                tabIndex: -1,
+                              },
+                            )
+                          ))}
+                        <div className="message-content">
+                          {!message.own &&
+                            selected.kind === "room" &&
+                            !continues && (
+                              <span className="sender-name">
+                                {message.author}
+                              </span>
+                            )}
+                          <div
+                            className="message-interaction"
+                            onPointerEnter={fitMessageActions}
+                            onFocus={fitMessageActions}
+                          >
+                            {selected.kind === "room" && !message.own ? (
+                              <button
+                                type="button"
+                                className="bubble room-message"
+                                data-nav-id={messageKey}
+                                tabIndex={
+                                  messageNavigation.stopId === messageKey
+                                    ? 0
+                                    : -1
+                                }
+                                aria-label={`Open private chat with ${personName}: ${message.text}`}
+                                aria-describedby={`sent-at-${messageKey}`}
+                                onClick={() => openPersonChat(personName)}
+                              >
+                                {message.text}
+                              </button>
+                            ) : (
+                              <div
+                                className="bubble"
+                                data-nav-id={messageKey}
+                                tabIndex={
+                                  messageNavigation.stopId === messageKey
+                                    ? 0
+                                    : -1
+                                }
+                                aria-describedby={`sent-at-${messageKey}`}
+                                onClick={(event) => event.currentTarget.focus()}
+                              >
+                                {message.text}
+                              </div>
+                            )}
+                            <div
+                              className={`message-actions ${chatReadOnly && !message.own ? "read-only-actions" : ""}`}
+                            >
+                              <span
+                                className="message-action-time"
+                                id={`sent-at-${messageKey}`}
+                              >
+                                {message.sentAt}
+                              </span>
+                              {!message.own && (
+                                <div
+                                  className="message-action-controls"
+                                  data-bar
+                                  role="group"
+                                  aria-label={
+                                    chatReadOnly
+                                      ? "Message actions"
+                                      : "Message reactions and actions"
+                                  }
+                                >
+                                  {!chatReadOnly && (
+                                    <>
+                                      {["👍", "❤️", "😆", "😮"].map((emoji) => (
+                                        <button
+                                          key={emoji}
+                                          type="button"
+                                          tabIndex={-1}
+                                          aria-label={`React with ${emoji}`}
+                                          aria-pressed={messageReactions.includes(
+                                            emoji,
+                                          )}
+                                          onClick={() =>
+                                            toggleReaction(messageKey, emoji)
+                                          }
+                                        >
+                                          {emoji}
+                                        </button>
+                                      ))}
+                                      <Popover>
+                                        <PopoverButton
+                                          aria-label="Choose another reaction"
+                                          tabIndex={-1}
+                                        >
+                                          <SmilePlus
+                                            size={18}
+                                            aria-hidden="true"
+                                          />
+                                        </PopoverButton>
+                                        <PopoverPanel
+                                          anchor="top start"
+                                          className="dropdown-panel reaction-picker"
+                                          role="dialog"
+                                          aria-label="Choose a reaction"
+                                        >
+                                          {({ close }) => (
+                                            <>
+                                              {emojiOptions.map(
+                                                ([emoji, name]) => (
+                                                  <button
+                                                    key={name}
+                                                    type="button"
+                                                    aria-label={`React with ${name}`}
+                                                    aria-pressed={messageReactions.includes(
+                                                      emoji,
+                                                    )}
+                                                    onClick={() => {
+                                                      toggleReaction(
+                                                        messageKey,
+                                                        emoji,
+                                                      );
+                                                      close();
+                                                    }}
+                                                  >
+                                                    {emoji}
+                                                  </button>
+                                                ),
+                                              )}
+                                            </>
+                                          )}
+                                        </PopoverPanel>
+                                      </Popover>
+                                    </>
+                                  )}
+                                  <button
+                                    type="button"
+                                    tabIndex={-1}
+                                    disabled={reported}
+                                    aria-label="Report message"
+                                    title={
+                                      reported
+                                        ? "A report is already active for this person"
+                                        : "Report message"
+                                    }
+                                    onClick={() =>
+                                      setReportDraft({
+                                        personName,
+                                        scope: "message",
+                                        messageText: message.text,
+                                        sourceRoom:
+                                          selected.kind === "room"
+                                            ? selected.name
+                                            : undefined,
+                                      })
+                                    }
+                                  >
+                                    <Flag size={18} aria-hidden="true" />
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          {!message.own && messageReactions.length > 0 && (
+                            <div
+                              className="message-reactions"
+                              aria-label="Your reactions"
+                            >
+                              {messageReactions.map((emoji) => (
+                                <button
+                                  key={emoji}
+                                  type="button"
+                                  data-chip
+                                  tabIndex={-1}
+                                  disabled={chatReadOnly}
+                                  aria-label={
+                                    chatReadOnly
+                                      ? `${emoji} reaction`
+                                      : `Remove ${emoji} reaction`
+                                  }
+                                  onClick={() =>
+                                    toggleReaction(messageKey, emoji)
+                                  }
+                                >
+                                  {emoji}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                    {!normalizedMessageQuery &&
+                      events.map((event, eventIndex) =>
+                        event.afterMessage === originalIndex + 1 ? (
+                          <ConversationEvent
+                            key={eventIndex}
+                            event={event}
+                            name={selected.name}
+                          />
+                        ) : null,
+                      )}
+                  </Fragment>
+                );
+              })}
+            </ScrollArea>
+            {chatReadOnly ? (
+              <div className="read-only-notice" role="status">
+                {(chatReported || chatBlocked) && (
+                  <div>
+                    <p>
+                      {chatReported
+                        ? `You reported and blocked ${selected.name}.`
+                        : `You blocked ${selected.name}.`}
+                    </p>
+                    <button
+                      type="button"
+                      className="contact-status-action"
+                      onClick={() =>
+                        chatReported
+                          ? setReportName(selected.name)
+                          : changeBlocked(selected.name, false)
+                      }
+                    >
+                      {chatReported ? "View report" : "Unblock"}
+                    </button>
+                  </div>
+                )}
+                {blockedByPerson && (
+                  <p>{selected.name} blocked you. Only they can unblock you.</p>
+                )}
+                <p>Messages and reactions are unavailable.</p>
+              </div>
+            ) : pendingRequest ? (
+              <div className="request-notice" role="status">
+                {selected.contact?.initiator === "them" ? (
+                  <>
+                    <p>Accept this request to start chatting.</p>
+                    <div className="request-actions">
+                      <button
+                        type="button"
+                        onClick={() => respondToRequest(true)}
+                      >
+                        Accept
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => respondToRequest(false)}
+                      >
+                        Decline
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <p>Request sent. Awaiting a response from {selected.name}.</p>
+                )}
+              </div>
+            ) : declinedRequest ? (
+              <div className="request-notice" role="status">
+                <p>You declined this request.</p>
+                <div className="request-actions">
+                  <button type="button" onClick={() => respondToRequest(true)}>
+                    Allow messages
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <form className="composer" onSubmit={sendMessage}>
+                <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
+                <label className="sr-only" htmlFor="message">
+                  Message {selected.name}
                 </label>
                 <input
-                  id="message-search"
-                  ref={messageSearchRef}
-                  value={messageQuery}
-                  onChange={(event) => setMessageQuery(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape") closeMessageSearch();
-                  }}
-                  placeholder="Search in chat"
+                  id="message"
+                  ref={composerRef}
+                  value={drafts[selectedId] ?? ""}
+                  onChange={(event) =>
+                    setDrafts((current) => ({
+                      ...current,
+                      [selectedId]: event.target.value,
+                    }))
+                  }
+                  placeholder={
+                    needsIntroduction
+                      ? "Say hello or mention a shared interest..."
+                      : "Write a message..."
+                  }
                   autoComplete="off"
                 />
                 <button
-                  type="button"
-                  className="clear-search"
-                  onClick={closeMessageSearch}
-                  aria-label="Close message search"
+                  type="submit"
+                  className="send-button"
+                  disabled={!(drafts[selectedId] ?? "").trim()}
+                  aria-label={
+                    needsIntroduction ? "Send message request" : "Send message"
+                  }
                 >
-                  <X size={18} />
+                  <Send size={20} />
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                ref={messageSearchButtonRef}
-                className="icon-button"
-                onClick={() => setShowMessageSearch(true)}
-                aria-label="Search in chat"
-                aria-expanded={false}
-              >
-                <Search size={21} />
-              </button>
+              </form>
             )}
-            {selected.kind === "room" && !membersOpen && (
-              <button
-                type="button"
-                ref={membersToggleRef}
-                className="icon-button"
-                onPointerDown={(event) => {
-                  if (showMessageSearch && !messageQuery.trim()) {
-                    event.preventDefault();
-                  }
-                }}
-                onClick={() => {
-                  if (showMessageSearch && !messageQuery.trim()) {
-                    setShowMessageSearch(false);
-                  }
-                  focusMembersAfterToggle.current = true;
-                  setMembersOpen(true);
-                }}
-                aria-label="Expand room members"
-                aria-controls="room-members-sidebar"
-                aria-expanded={false}
-              >
-                <UsersRound size={21} aria-hidden="true" />
-              </button>
-            )}
-          </header>
-          <ScrollArea
-            className="messages"
-            viewportRef={messagesRef}
-            role="log"
-            aria-label={`Messages in ${selected.name}`}
-            aria-live="polite"
-            onFocus={messageNavigation.onFocus}
-            onBlur={messageNavigation.onBlur}
-            onKeyDownCapture={(event) => {
-              if (
-                event.altKey ||
-                event.ctrlKey ||
-                event.metaKey ||
-                !(event.target instanceof HTMLElement) ||
-                !event.currentTarget.contains(event.target)
-              )
-                return;
-              if (event.key === "Tab") {
-                const message =
-                  event.target.closest<HTMLElement>("[data-message]");
-                const stop =
-                  message?.querySelector<HTMLElement>("[data-nav-id]");
-                if (stop && event.target !== stop) stop.focus();
-                return;
-              }
-              if (!event.shiftKey) messageNavigation.onKeyDownCapture(event);
-            }}
-          >
-            {normalizedMessageQuery ? (
-              <p className="search-results">
-                {visibleMessages.length === 0
-                  ? "No messages found."
-                  : `${visibleMessages.length} ${visibleMessages.length === 1 ? "message" : "messages"} found`}
-              </p>
-            ) : (
-              <div className="conversation-intro">
-                {selected.kind === "person" ? (
-                  personActions(selected.name, <Avatar chat={selected} />, {
-                    tabIndex: -1,
-                  })
-                ) : (
-                  <Avatar chat={selected} />
-                )}
-                <h3>{selected.name}</h3>
-                {selected.kind === "room" ? (
-                  <p>A place for good conversations</p>
-                ) : (
-                  <p className="intro-detail">
-                    {selected.contact
-                      ? `${selected.contact.initiator === "you" ? "You" : selected.name} requested contact · ${selected.contact.when}`
-                      : chatReadOnly || declinedRequest
-                        ? "You haven't exchanged messages."
-                        : needsIntroduction
-                          ? "Send a message request. You can chat after they accept."
-                          : `Say hello to ${selected.name.split(" ")[0]}.`}
-                  </p>
-                )}
-                {selected.kind === "person" && selected.contact && (
-                  <blockquote className="intro-request">
-                    {selected.contact.message}
-                  </blockquote>
-                )}
-              </div>
-            )}
-            {!normalizedMessageQuery &&
-              events.map((event, index) =>
-                event.afterMessage === 0 ? (
-                  <ConversationEvent
-                    key={index}
-                    event={event}
-                    name={selected.name}
-                  />
-                ) : null,
-              )}
-            {visibleMessages.map((message, index) => {
-              const previous = visibleMessages[index - 1];
-              const next = visibleMessages[index + 1];
-              const originalIndex = selected.messages.indexOf(message);
-              const messageKey = messageKeys[index];
-              const messageReactions = reactions[messageKey] ?? [];
-              const personName =
-                selected.kind === "person"
-                  ? selected.name
-                  : (chats.find(
-                      (chat) =>
-                        chat.kind === "person" &&
-                        chat.name.split(" ")[0] === message.author,
-                    )?.name ?? message.author);
-              const reported = reportedPeople.includes(personName);
-              const continues =
-                previous?.author === message.author &&
-                previous.own === message.own &&
-                !message.time &&
-                (normalizedMessageQuery ||
-                  !events.some(
-                    (event) => event.afterMessage === originalIndex,
-                  ));
-              const followedBySame =
-                next?.author === message.author &&
-                next.own === message.own &&
-                !next.time &&
-                (normalizedMessageQuery ||
-                  !events.some(
-                    (event) => event.afterMessage === originalIndex + 1,
-                  ));
-              return (
-                <Fragment key={messageKey}>
-                  <div
-                    className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
-                    data-message
-                    onKeyDown={onPrototypeMessageKey}
-                  >
-                    {message.time && (
-                      <div className="timestamp">{message.time}</div>
-                    )}
-                    <div className={`message-line ${message.own ? "own" : ""}`}>
-                      {!message.own &&
-                        (followedBySame ? (
-                          <span
-                            className="message-avatar avatar-placeholder"
-                            aria-hidden="true"
-                          />
-                        ) : (
-                          personActions(
-                            personName,
-                            <span
-                              className={`message-avatar ${selected.kind === "person" ? selected.color : ""}`}
-                              aria-hidden="true"
-                            >
-                              <img src={personAvatar(message.author)} alt="" />
-                            </span>,
-                            {
-                              sourceRoom:
-                                selected.kind === "room"
-                                  ? selected.name
-                                  : undefined,
-                              tabIndex: -1,
-                            },
-                          )
-                        ))}
-                      <div className="message-content">
-                        {!message.own &&
-                          selected.kind === "room" &&
-                          !continues && (
-                            <span className="sender-name">
-                              {message.author}
-                            </span>
-                          )}
-                        <div
-                          className="message-interaction"
-                          onPointerEnter={fitMessageActions}
-                          onFocus={fitMessageActions}
-                        >
-                          {selected.kind === "room" && !message.own ? (
-                            <button
-                              type="button"
-                              className="bubble room-message"
-                              data-nav-id={messageKey}
-                              tabIndex={
-                                messageNavigation.stopId === messageKey ? 0 : -1
-                              }
-                              aria-label={`Open private chat with ${personName}: ${message.text}`}
-                              aria-describedby={`sent-at-${messageKey}`}
-                              onClick={() => openPersonChat(personName)}
-                            >
-                              {message.text}
-                            </button>
-                          ) : (
-                            <div
-                              className="bubble"
-                              data-nav-id={messageKey}
-                              tabIndex={
-                                messageNavigation.stopId === messageKey ? 0 : -1
-                              }
-                              aria-describedby={`sent-at-${messageKey}`}
-                              onClick={(event) => event.currentTarget.focus()}
-                            >
-                              {message.text}
-                            </div>
-                          )}
-                          <div
-                            className={`message-actions ${chatReadOnly && !message.own ? "read-only-actions" : ""}`}
-                          >
-                            <span
-                              className="message-action-time"
-                              id={`sent-at-${messageKey}`}
-                            >
-                              {message.sentAt}
-                            </span>
-                            {!message.own && (
-                              <div
-                                className="message-action-controls"
-                                data-bar
-                                role="group"
-                                aria-label={
-                                  chatReadOnly
-                                    ? "Message actions"
-                                    : "Message reactions and actions"
-                                }
-                              >
-                                {!chatReadOnly && (
-                                  <>
-                                    {["👍", "❤️", "😆", "😮"].map((emoji) => (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        tabIndex={-1}
-                                        aria-label={`React with ${emoji}`}
-                                        aria-pressed={messageReactions.includes(
-                                          emoji,
-                                        )}
-                                        onClick={() =>
-                                          toggleReaction(messageKey, emoji)
-                                        }
-                                      >
-                                        {emoji}
-                                      </button>
-                                    ))}
-                                    <Popover>
-                                      <PopoverButton
-                                        aria-label="Choose another reaction"
-                                        tabIndex={-1}
-                                      >
-                                        <SmilePlus
-                                          size={18}
-                                          aria-hidden="true"
-                                        />
-                                      </PopoverButton>
-                                      <PopoverPanel
-                                        anchor="top start"
-                                        className="dropdown-panel reaction-picker"
-                                        role="dialog"
-                                        aria-label="Choose a reaction"
-                                      >
-                                        {({ close }) => (
-                                          <>
-                                            {emojiOptions.map(
-                                              ([emoji, name]) => (
-                                                <button
-                                                  key={name}
-                                                  type="button"
-                                                  aria-label={`React with ${name}`}
-                                                  aria-pressed={messageReactions.includes(
-                                                    emoji,
-                                                  )}
-                                                  onClick={() => {
-                                                    toggleReaction(
-                                                      messageKey,
-                                                      emoji,
-                                                    );
-                                                    close();
-                                                  }}
-                                                >
-                                                  {emoji}
-                                                </button>
-                                              ),
-                                            )}
-                                          </>
-                                        )}
-                                      </PopoverPanel>
-                                    </Popover>
-                                  </>
-                                )}
-                                <button
-                                  type="button"
-                                  tabIndex={-1}
-                                  disabled={reported}
-                                  aria-label="Report message"
-                                  title={
-                                    reported
-                                      ? "A report is already active for this person"
-                                      : "Report message"
-                                  }
-                                  onClick={() =>
-                                    setReportDraft({
-                                      personName,
-                                      scope: "message",
-                                      messageText: message.text,
-                                      sourceRoom:
-                                        selected.kind === "room"
-                                          ? selected.name
-                                          : undefined,
-                                    })
-                                  }
-                                >
-                                  <Flag size={18} aria-hidden="true" />
-                                </button>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                        {!message.own && messageReactions.length > 0 && (
-                          <div
-                            className="message-reactions"
-                            aria-label="Your reactions"
-                          >
-                            {messageReactions.map((emoji) => (
-                              <button
-                                key={emoji}
-                                type="button"
-                                data-chip
-                                tabIndex={-1}
-                                disabled={chatReadOnly}
-                                aria-label={
-                                  chatReadOnly
-                                    ? `${emoji} reaction`
-                                    : `Remove ${emoji} reaction`
-                                }
-                                onClick={() =>
-                                  toggleReaction(messageKey, emoji)
-                                }
-                              >
-                                {emoji}
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                  {!normalizedMessageQuery &&
-                    events.map((event, eventIndex) =>
-                      event.afterMessage === originalIndex + 1 ? (
-                        <ConversationEvent
-                          key={eventIndex}
-                          event={event}
-                          name={selected.name}
-                        />
-                      ) : null,
-                    )}
-                </Fragment>
-              );
-            })}
-          </ScrollArea>
-          {chatReadOnly ? (
-            <div className="read-only-notice" role="status">
-              {(chatReported || chatBlocked) && (
-                <div>
-                  <p>
-                    {chatReported
-                      ? `You reported and blocked ${selected.name}.`
-                      : `You blocked ${selected.name}.`}
-                  </p>
-                  <button
-                    type="button"
-                    className="contact-status-action"
-                    onClick={() =>
-                      chatReported
-                        ? setReportName(selected.name)
-                        : changeBlocked(selected.name, false)
-                    }
-                  >
-                    {chatReported ? "View report" : "Unblock"}
-                  </button>
-                </div>
-              )}
-              {blockedByPerson && (
-                <p>{selected.name} blocked you. Only they can unblock you.</p>
-              )}
-              <p>Messages and reactions are unavailable.</p>
-            </div>
-          ) : pendingRequest ? (
-            <div className="request-notice" role="status">
-              {selected.contact?.initiator === "them" ? (
-                <>
-                  <p>Accept this request to start chatting.</p>
-                  <div className="request-actions">
-                    <button
-                      type="button"
-                      onClick={() => respondToRequest(true)}
-                    >
-                      Accept
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => respondToRequest(false)}
-                    >
-                      Decline
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <p>Request sent. Awaiting a response from {selected.name}.</p>
-              )}
-            </div>
-          ) : declinedRequest ? (
-            <div className="request-notice" role="status">
-              <p>You declined this request.</p>
-              <div className="request-actions">
-                <button type="button" onClick={() => respondToRequest(true)}>
-                  Allow messages
-                </button>
-              </div>
-            </div>
-          ) : (
-            <form className="composer" onSubmit={sendMessage}>
-              <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
-              <label className="sr-only" htmlFor="message">
-                Message {selected.name}
-              </label>
-              <input
-                id="message"
-                ref={composerRef}
-                value={drafts[selectedId] ?? ""}
-                onChange={(event) =>
-                  setDrafts((current) => ({
-                    ...current,
-                    [selectedId]: event.target.value,
-                  }))
-                }
-                placeholder={
-                  needsIntroduction
-                    ? "Say hello or mention a shared interest..."
-                    : "Write a message..."
-                }
-                autoComplete="off"
-              />
-              <button
-                type="submit"
-                className="send-button"
-                disabled={!(drafts[selectedId] ?? "").trim()}
-                aria-label={
-                  needsIntroduction ? "Send message request" : "Send message"
-                }
-              >
-                <Send size={20} />
-              </button>
-            </form>
-          )}
-        </section>
-        {selected.kind === "room" && membersOpen && (
+          </section>
+        )}
+        {!showRooms && selected.kind === "room" && membersOpen && (
           <aside
             id="room-members-sidebar"
             className="sidebar room-sidebar"
