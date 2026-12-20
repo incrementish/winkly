@@ -171,8 +171,8 @@ const discoverRooms: DiscoverRoom[] = [
       ...danishRegions,
     ].map(({ id, name }, index) => ({
       id: `${category.toLowerCase()}-${id}`,
-      name: `${category} · ${name}`,
-      description: `A place for ${category.toLowerCase()} to chat.`,
+      name: `${category} seeking ${category.toLowerCase()} · ${name}`,
+      description: `For ${category.toLowerCase()} seeking ${category.toLowerCase()}.`,
       category,
       color: genderIndex === 0 ? "blue" : "peach",
       people: [38, 34, 28, 21, 15, 42, 24, 19, 26, 17][index],
@@ -183,7 +183,7 @@ const discoverRooms: DiscoverRoom[] = [
   {
     id: "trans-men",
     name: "Trans · Men",
-    listName: "Trans men & those interested",
+    listName: "Trans men",
     description: "For trans men and people interested in meeting them.",
     category: "Trans & non-binary",
     color: "blue",
@@ -193,7 +193,7 @@ const discoverRooms: DiscoverRoom[] = [
   {
     id: "trans-women",
     name: "Trans · Women",
-    listName: "Trans women & those interested",
+    listName: "Trans women",
     description: "For trans women and people interested in meeting them.",
     category: "Trans & non-binary",
     color: "peach",
@@ -203,7 +203,7 @@ const discoverRooms: DiscoverRoom[] = [
   {
     id: "non-binary",
     name: "Non-binary",
-    listName: "Non-binary & those interested",
+    listName: "Non-binary",
     description: "For non-binary people and people interested in meeting them.",
     category: "Trans & non-binary",
     color: "lavender",
@@ -213,7 +213,7 @@ const discoverRooms: DiscoverRoom[] = [
   {
     id: "trans-dating",
     name: "Trans · Dating",
-    listName: "Trans & non-binary dating",
+    listName: "Dating",
     description:
       "For trans and non-binary people and those interested in dating them.",
     category: "Trans & non-binary",
@@ -495,37 +495,49 @@ const roomSections: {
     icon: UsersRound,
   },
   {
-    category: "Dating",
-    title: "Dating",
-    description: "Dating, flirting, and relationships.",
-    icon: Heart,
-  },
-  {
     category: "Naughty",
     title: "Naughty",
     description: "Sex, fantasies, and more.",
     icon: Flame,
   },
   {
+    category: "Dating",
+    title: "Dating",
+    description: "Dating, flirting, and relationships.",
+    icon: Heart,
+  },
+  {
     category: "Trans & non-binary",
     title: "Trans & non-binary",
     description:
-      "For trans and non-binary people and those interested in meeting them.",
+      "For trans and non-binary people and anyone interested in meeting them.",
     icon: NonBinary,
   },
   {
     category: "Men",
-    title: "Men",
+    title: "Men seeking men",
     description: "Ages and regions.",
     icon: Mars,
   },
   {
     category: "Women",
-    title: "Women",
+    title: "Women seeking women",
     description: "Ages and regions.",
     icon: Venus,
   },
 ];
+
+function roomListName(room: DiscoverRoom, sectionTitle: string) {
+  const prefix =
+    room.category === "Trans & non-binary" ? "Trans" : sectionTitle;
+  return room.listName ?? room.name.replace(`${prefix} · `, "");
+}
+
+function roomFullName(room: DiscoverRoom) {
+  const section = roomSections.find((item) => item.category === room.category);
+  if (!section) throw new Error(`Unknown room category: ${room.category}`);
+  return `${section.title} · ${roomListName(room, section.title)}`;
+}
 
 type MemberCategory = RoomMember["gender"] | "Moderators";
 const memberCategoryIcons: Record<MemberCategory, LucideIcon> = {
@@ -698,7 +710,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
 const initialChats: Chat[] = [
   {
     id: "lounge",
-    name: "Lounge",
+    name: "Casual · Lounge",
     kind: "room",
     initials: "TL",
     color: "lavender",
@@ -829,13 +841,13 @@ const initialChats: Chat[] = [
         kind: "blocked",
         sentAt: "Today at 10:35",
         afterMessage: 2,
-        sourceRoom: "Lounge",
+        sourceRoom: "Casual · Lounge",
       },
     ],
   },
   {
     id: "creative",
-    name: "Creative",
+    name: "Casual · Creative",
     kind: "room",
     initials: "CC",
     color: "gold",
@@ -933,7 +945,7 @@ const initialChats: Chat[] = [
       {
         kind: "message-reported",
         messageText: "I'd like to share mine too.",
-        sourceRoom: "Creative",
+        sourceRoom: "Casual · Creative",
         sentAt: "Today at 12:16",
         afterMessage: 1,
       },
@@ -1620,7 +1632,7 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
 function newRoomChat(room: DiscoverRoom): Chat {
   return {
     id: room.id,
-    name: room.name,
+    name: roomFullName(room),
     kind: "room",
     initials: room.name.slice(0, 2).toUpperCase(),
     color: room.color,
@@ -1888,6 +1900,8 @@ function App() {
     selected.kind === "person" &&
     !selected.contact &&
     selected.contactState !== "accepted";
+  const [selectedRoomCategory, selectedRoomTitle] =
+    selected.kind === "room" ? selected.name.split(" · ", 2) : [];
   const members =
     selected.kind === "room"
       ? (roomMembers[selected.id] ?? roomMembers.lounge).filter(
@@ -2871,14 +2885,12 @@ function App() {
                           aria-label={title}
                         >
                           <div className="rooms-section-heading">
-                            <div>
-                              <h2>
-                                <Icon size={20} aria-hidden="true" />
-                                {title}
-                              </h2>
-                              <p>{description}</p>
-                            </div>
+                            <h2>
+                              <Icon size={20} aria-hidden="true" />
+                              {title}
+                            </h2>
                             <span>{rooms.length} rooms</span>
+                            <p>{description}</p>
                           </div>
                           {roomGroups.map(
                             (group, index) =>
@@ -2903,16 +2915,10 @@ function App() {
                                           <Hash size={17} aria-hidden="true" />
                                           <span className="room-list-name">
                                             <span aria-hidden="true">
-                                              {room.listName ??
-                                                room.name.replace(
-                                                  `${category === "Trans & non-binary" ? "Trans" : category} · `,
-                                                  "",
-                                                )}
+                                              {roomListName(room, title)}
                                             </span>
                                             <span className="sr-only">
-                                              {room.listName
-                                                ? `${room.name}, ${room.listName}`
-                                                : room.name}
+                                              {roomFullName(room)}
                                             </span>
                                             {favoriteRooms.includes(
                                               room.id,
@@ -3004,8 +3010,23 @@ function App() {
                 <Avatar chat={selected} small />
               )}
               <div className="header-name">
-                <h2>{selected.name}</h2>
+                <h2
+                  className={
+                    selected.kind === "room"
+                      ? "room-header-category"
+                      : undefined
+                  }
+                >
+                  {selected.kind === "room"
+                    ? selectedRoomCategory
+                    : selected.name}
+                </h2>
                 <p className="chat-status">
+                  {selected.kind === "room" && (
+                    <span className="room-header-title">
+                      {selectedRoomTitle}
+                    </span>
+                  )}
                   {(selected.kind === "person"
                     ? favorites.includes(selected.name)
                     : favoriteRooms.includes(selected.id)) && <FavoriteTag />}

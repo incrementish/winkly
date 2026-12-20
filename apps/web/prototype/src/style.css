@@ -710,10 +710,10 @@ h1 {
   background: #414245;
 }
 .rooms-section-heading {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
-  justify-content: space-between;
-  gap: 16px;
+  column-gap: 16px;
   padding: 20px;
   border-bottom: 1px solid #55565a;
 }
@@ -725,9 +725,11 @@ h1 {
   letter-spacing: -0.02em;
 }
 .rooms-section-heading h2 svg {
+  flex-shrink: 0;
   color: #c7b9ef;
 }
 .rooms-section-heading p {
+  grid-column: 1 / -1;
   margin-top: 7px;
   color: #b9babe;
   font-size: 13px;
@@ -811,6 +813,15 @@ h1 {
 .header-name h2 {
   font-size: 15px;
 }
+.header-name .room-header-category,
+.room-header-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-header-title {
+  min-width: 0;
+}
 .header-name p {
   margin-top: 4px;
   color: #adaeb3;
@@ -823,6 +834,7 @@ h1 {
 }
 .chat-status > [role="img"] {
   display: inline-flex;
+  flex-shrink: 0;
 }
 .chat-status-separator {
   width: 1px;
