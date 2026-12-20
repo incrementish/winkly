@@ -17,6 +17,10 @@ import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
 import { OverlayScrollbars } from "overlayscrollbars";
+import RangeSlider, {
+  type ReactRangeSliderInputRef,
+} from "react-range-slider-input";
+import "react-range-slider-input/dist/style.css";
 import {
   CloseButton,
   Dialog,
@@ -1091,6 +1095,81 @@ function FavoriteTag() {
   );
 }
 
+function AgeFilter({
+  value,
+  onChange,
+}: {
+  value: [number, number];
+  onChange: (value: [number, number]) => void;
+}) {
+  const sliderRef = useRef<ReactRangeSliderInputRef>(null);
+
+  useLayoutEffect(() => {
+    const slider = sliderRef.current;
+    if (!slider) return;
+    slider.thumb.lower.setAttribute("aria-valuemax", String(value[1]));
+    slider.thumb.upper.setAttribute("aria-valuemin", String(value[0] + 2));
+    slider.thumb.upper.setAttribute("aria-valuemax", "80");
+    slider.thumb.upper.setAttribute("aria-valuenow", String(value[1] + 2));
+    slider.thumb.upper.setAttribute("aria-valuetext", String(value[1] + 2));
+  }, [value]);
+
+  return (
+    <div
+      className="age-filters"
+      onKeyDownCapture={(event) => {
+        if (!(event.target instanceof HTMLElement)) return;
+        const lower = event.target.hasAttribute("data-lower");
+        const upper = event.target.hasAttribute("data-upper");
+        if (!lower && !upper) return;
+        const direction =
+          event.key === "ArrowRight" || event.key === "ArrowUp"
+            ? 1
+            : event.key === "ArrowLeft" || event.key === "ArrowDown"
+              ? -1
+              : 0;
+        if (!direction && event.key !== "Home" && event.key !== "End") return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (lower) {
+          const next =
+            event.key === "Home"
+              ? 18
+              : event.key === "End"
+                ? value[1]
+                : value[0] + direction;
+          onChange([Math.max(18, Math.min(value[1], next)), value[1]]);
+        } else {
+          const next =
+            event.key === "Home"
+              ? value[0]
+              : event.key === "End"
+                ? 78
+                : value[1] + direction;
+          onChange([value[0], Math.max(value[0], Math.min(78, next))]);
+        }
+      }}
+    >
+      <div className="age-filter-label">
+        <span>Age</span>
+        <span>
+          {value[0]}–{value[1] + 2}
+        </span>
+      </div>
+      <RangeSlider
+        ref={sliderRef}
+        min={18}
+        max={78}
+        step={1}
+        value={value}
+        ariaLabel={["Minimum age", "Maximum age"]}
+        rangeSlideDisabled
+        onInput={onChange}
+      />
+    </div>
+  );
+}
+
 function SafetyTags({
   blocked,
   reported,
@@ -1221,8 +1300,8 @@ function App() {
   const [membersOpen, setMembersOpen] = useState(false);
   const [selectedMemberCategories, setSelectedMemberCategories] =
     useState<MemberCategory[]>(allMemberCategories);
-  const [minimumAge, setMinimumAge] = useState("");
-  const [maximumAge, setMaximumAge] = useState("");
+  // The upper slider value is offset by two years to keep the range separated.
+  const [ageRange, setAgeRange] = useState<[number, number]>([18, 78]);
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
@@ -1363,6 +1442,7 @@ function App() {
     selected.kind === "room"
       ? (roomMembers[selected.id] ?? []).filter(
           (member) =>
+            !member.own &&
             !blockedPeople.includes(member.name) &&
             !reportedPeople.includes(member.name),
         )
@@ -1372,8 +1452,8 @@ function App() {
       selectedMemberCategories.includes(
         member.moderator ? "Moderators" : member.gender,
       ) &&
-      (!minimumAge || member.age >= Number(minimumAge)) &&
-      (!maximumAge || member.age <= Number(maximumAge)),
+      member.age >= ageRange[0] &&
+      member.age <= ageRange[1] + 2,
   );
   const memberStopName = visibleMembers.some(
     (member) => member.name === focusedMemberName,
@@ -2039,7 +2119,7 @@ function App() {
                 >
                   <button
                     type="button"
-                    className={`chat-row ${selectedId === chat.id ? "selected" : ""}`}
+                    className={`chat-row ${selectedId === chat.id ? "selected" : ""} ${chat.unread ? "unread" : ""}`}
                     tabIndex={chat.id === chatStopId ? 0 : -1}
                     onClick={() => openChat(chat.id)}
                   >
@@ -2051,6 +2131,7 @@ function App() {
                     {chat.kind === "person" && (
                       <span className="sr-only">{chat.status}</span>
                     )}
+                    {chat.unread && <span className="sr-only">Unread</span>}
                     <Avatar chat={chat} />
                     <span className="row-copy">
                       <span className="row-top">
@@ -2085,9 +2166,6 @@ function App() {
                       </span>
                       <span className="row-bottom">
                         <span>{chat.preview}</span>
-                        {chat.unread && (
-                          <span className="unread-dot" aria-label="Unread" />
-                        )}
                       </span>
                     </span>
                   </button>
@@ -2853,30 +2931,7 @@ function App() {
                       })}
                     </div>
                   </fieldset>
-                  <div className="age-filters">
-                    <label>
-                      Min age
-                      <input
-                        type="number"
-                        min="18"
-                        max="120"
-                        placeholder="18"
-                        value={minimumAge}
-                        onChange={(event) => setMinimumAge(event.target.value)}
-                      />
-                    </label>
-                    <label>
-                      Max age
-                      <input
-                        type="number"
-                        min="18"
-                        max="120"
-                        placeholder="Any"
-                        value={maximumAge}
-                        onChange={(event) => setMaximumAge(event.target.value)}
-                      />
-                    </label>
-                  </div>
+                  <AgeFilter value={ageRange} onChange={setAgeRange} />
                 </div>
               }
             >
@@ -2916,16 +2971,11 @@ function App() {
                     >
                       <button
                         type="button"
-                        className={`chat-row member-row ${member.moderator ? "moderator-row" : ""} ${member.own ? "own-member-row" : ""}`}
+                        className={`chat-row member-row ${member.moderator ? "moderator-row" : ""}`}
                         tabIndex={member.name === memberStopName ? 0 : -1}
                         onClick={(event) => {
-                          if (member.own) {
-                            setProfileName(member.name);
-                          } else {
-                            focusChatAfterMemberOpen.current =
-                              event.detail === 0;
-                            openPersonChat(member.name);
-                          }
+                          focusChatAfterMemberOpen.current = event.detail === 0;
+                          openPersonChat(member.name);
                         }}
                       >
                         <span className="sr-only">{status}</span>
@@ -2946,9 +2996,6 @@ function App() {
                                 <FavoriteTag />
                               )}
                             </span>
-                            {member.own && (
-                              <span className="own-member-badge">You</span>
-                            )}
                           </span>
                           <span className="row-bottom">
                             <span className="member-category-label">
@@ -2960,17 +3007,16 @@ function App() {
                           </span>
                         </span>
                       </button>
-                      {!member.own &&
-                        personActions(
-                          member.name,
-                          <MoreHorizontal size={20} aria-hidden="true" />,
-                          {
-                            listButton: true,
-                            sourceRoom: selected.name,
-                            tabIndex: -1,
-                            sourceMember: true,
-                          },
-                        )}
+                      {personActions(
+                        member.name,
+                        <MoreHorizontal size={20} aria-hidden="true" />,
+                        {
+                          listButton: true,
+                          sourceRoom: selected.name,
+                          tabIndex: -1,
+                          sourceMember: true,
+                        },
+                      )}
                     </div>
                   );
                 })}
