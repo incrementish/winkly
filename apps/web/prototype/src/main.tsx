@@ -1205,7 +1205,7 @@ function SidebarContent({
   controls,
   children,
 }: {
-  controls: ReactNode;
+  controls?: ReactNode;
   children: ReactNode;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1233,9 +1233,11 @@ function SidebarContent({
         className={`sidebar-scroll ${compact ? "compact" : ""}`}
         enabled={compact}
       >
-        <div ref={controlsRef} className="sidebar-controls">
-          {controls}
-        </div>
+        {controls && (
+          <div ref={controlsRef} className="sidebar-controls">
+            {controls}
+          </div>
+        )}
         <ScrollArea className="chat-list" enabled={!compact}>
           {children}
         </ScrollArea>
@@ -2934,6 +2936,21 @@ function App() {
           <SidebarContent
             controls={
               <>
+                <button
+                  type="button"
+                  className={`browse-rooms-button ${showRooms ? "active" : ""}`}
+                  aria-current={showRooms ? "page" : undefined}
+                  onClick={() => {
+                    navigatePrototype("/rooms");
+                    setShowRooms(true);
+                    setMobileChat(true);
+                    setMembersOpen(false);
+                  }}
+                >
+                  <Compass size={19} aria-hidden="true" />
+                  <span>Rooms</span>
+                  <ArrowRight size={17} aria-hidden="true" />
+                </button>
                 <label className="search">
                   <Search size={18} aria-hidden="true" />
                   <span className="sr-only">Search chats</span>
@@ -2953,21 +2970,6 @@ function App() {
                     </button>
                   )}
                 </label>
-                <button
-                  type="button"
-                  className={`browse-rooms-button ${showRooms ? "active" : ""}`}
-                  aria-current={showRooms ? "page" : undefined}
-                  onClick={() => {
-                    navigatePrototype("/rooms");
-                    setShowRooms(true);
-                    setMobileChat(true);
-                    setMembersOpen(false);
-                  }}
-                >
-                  <Compass size={19} aria-hidden="true" />
-                  <span>Explore rooms</span>
-                  <ArrowRight size={17} aria-hidden="true" />
-                </button>
                 <nav
                   className="filters"
                   role="toolbar"
@@ -3181,23 +3183,20 @@ function App() {
                 className="conversation rooms-overview"
                 aria-label="Explore rooms"
               >
-                <header className="rooms-overview-header">
-                  <button
-                    type="button"
-                    className="icon-button back-button"
-                    aria-label="Back to chats"
-                    onClick={() => {
-                      navigatePrototype("/chats");
-                      setMobileChat(false);
-                      setSidebarCollapsed(false);
-                    }}
-                  >
-                    <ArrowLeft size={22} />
-                  </button>
-                  <span>Explore rooms</span>
-                </header>
                 <ScrollArea className="rooms-overview-scroll">
                   <div className="rooms-overview-content">
+                    <button
+                      type="button"
+                      className="icon-button back-button rooms-back-button"
+                      aria-label="Back to chats"
+                      onClick={() => {
+                        navigatePrototype("/chats");
+                        setMobileChat(false);
+                        setSidebarCollapsed(false);
+                      }}
+                    >
+                      <ArrowLeft size={22} />
+                    </button>
                     <div className="rooms-hero">
                       <span className="rooms-hero-icon">
                         <DK width={22} aria-hidden="true" /> Find your people in
@@ -3947,123 +3946,118 @@ function App() {
                     data-room-theme={chatRoomTheme(selected)}
                   >
                     <h2>People</h2>
-                  </div>
-                  <SidebarContent
-                    controls={
-                      membersOpen && (
-                        <Popover className="member-filter-control">
-                          <PopoverButton className="member-filter-button">
-                            <SlidersHorizontal size={16} aria-hidden="true" />
-                            Filters
-                            {(selectedMemberCategories.length !==
-                              allMemberCategories.length ||
-                              ageRange[0] !== 18 ||
-                              ageRange[1] !== 78) && (
-                              <span className="filter-active">
-                                <span className="sr-only"> active</span>
-                              </span>
-                            )}
-                          </PopoverButton>
-                          <PopoverPanel
-                            anchor="bottom end"
-                            className="dropdown-panel member-filter-panel"
-                          >
-                            <div className="member-filters">
-                              <fieldset className="member-categories">
-                                <legend>Show people</legend>
-                                <div
-                                  ref={memberCategoryKeys.ref}
-                                  className="member-category-choices"
-                                  role="toolbar"
-                                  aria-label="Show people"
-                                  onFocus={memberCategoryKeys.onFocus}
-                                  onKeyDown={(event) => {
-                                    if (
-                                      !event.altKey &&
-                                      !event.ctrlKey &&
-                                      !event.metaKey &&
-                                      !event.shiftKey
-                                    ) {
-                                      memberCategoryKeys.onKeyDown(event);
+                    {membersOpen && (
+                      <Popover className="member-filter-control">
+                        <PopoverButton className="member-filter-button">
+                          <SlidersHorizontal size={16} aria-hidden="true" />
+                          Filters
+                          {(selectedMemberCategories.length !==
+                            allMemberCategories.length ||
+                            ageRange[0] !== 18 ||
+                            ageRange[1] !== 78) && (
+                            <span className="filter-active">
+                              <span className="sr-only"> active</span>
+                            </span>
+                          )}
+                        </PopoverButton>
+                        <PopoverPanel
+                          anchor="bottom end"
+                          className="dropdown-panel member-filter-panel"
+                        >
+                          <div className="member-filters">
+                            <fieldset className="member-categories">
+                              <legend>Show people</legend>
+                              <div
+                                ref={memberCategoryKeys.ref}
+                                className="member-category-choices"
+                                role="toolbar"
+                                aria-label="Show people"
+                                onFocus={memberCategoryKeys.onFocus}
+                                onKeyDown={(event) => {
+                                  if (
+                                    !event.altKey &&
+                                    !event.ctrlKey &&
+                                    !event.metaKey &&
+                                    !event.shiftKey
+                                  ) {
+                                    memberCategoryKeys.onKeyDown(event);
+                                  }
+                                }}
+                              >
+                                <label>
+                                  <input
+                                    type="checkbox"
+                                    data-grid-item
+                                    checked={
+                                      selectedMemberCategories.length ===
+                                      allMemberCategories.length
                                     }
-                                  }}
-                                >
-                                  <label>
-                                    <input
-                                      type="checkbox"
-                                      data-grid-item
-                                      checked={
-                                        selectedMemberCategories.length ===
-                                        allMemberCategories.length
+                                    ref={(input) => {
+                                      if (input) {
+                                        input.indeterminate =
+                                          selectedMemberCategories.length > 0 &&
+                                          selectedMemberCategories.length <
+                                            allMemberCategories.length;
                                       }
-                                      ref={(input) => {
-                                        if (input) {
-                                          input.indeterminate =
-                                            selectedMemberCategories.length >
-                                              0 &&
-                                            selectedMemberCategories.length <
-                                              allMemberCategories.length;
+                                    }}
+                                    onChange={(event) =>
+                                      setSelectedMemberCategories(
+                                        event.target.checked
+                                          ? allMemberCategories
+                                          : [],
+                                      )
+                                    }
+                                  />
+                                  <UsersRound size={16} aria-hidden="true" />
+                                  All
+                                </label>
+                                {allMemberCategories.map((name) => {
+                                  const Icon = memberCategoryIcons[name];
+                                  return (
+                                    <label key={name}>
+                                      <input
+                                        type="checkbox"
+                                        data-grid-item
+                                        checked={selectedMemberCategories.includes(
+                                          name,
+                                        )}
+                                        onChange={(event) => {
+                                          const checked = event.target.checked;
+                                          setSelectedMemberCategories(
+                                            (current) =>
+                                              checked
+                                                ? [...current, name]
+                                                : current.filter(
+                                                    (value) => value !== name,
+                                                  ),
+                                          );
+                                        }}
+                                      />
+                                      <Icon
+                                        className={
+                                          name === "Moderators"
+                                            ? "moderator-badge"
+                                            : undefined
                                         }
-                                      }}
-                                      onChange={(event) =>
-                                        setSelectedMemberCategories(
-                                          event.target.checked
-                                            ? allMemberCategories
-                                            : [],
-                                        )
-                                      }
-                                    />
-                                    <UsersRound size={16} aria-hidden="true" />
-                                    All
-                                  </label>
-                                  {allMemberCategories.map((name) => {
-                                    const Icon = memberCategoryIcons[name];
-                                    return (
-                                      <label key={name}>
-                                        <input
-                                          type="checkbox"
-                                          data-grid-item
-                                          checked={selectedMemberCategories.includes(
-                                            name,
-                                          )}
-                                          onChange={(event) => {
-                                            const checked =
-                                              event.target.checked;
-                                            setSelectedMemberCategories(
-                                              (current) =>
-                                                checked
-                                                  ? [...current, name]
-                                                  : current.filter(
-                                                      (value) => value !== name,
-                                                    ),
-                                            );
-                                          }}
-                                        />
-                                        <Icon
-                                          className={
-                                            name === "Moderators"
-                                              ? "moderator-badge"
-                                              : undefined
-                                          }
-                                          size={16}
-                                          aria-hidden="true"
-                                        />
-                                        {name}
-                                      </label>
-                                    );
-                                  })}
-                                </div>
-                              </fieldset>
-                              <AgeFilter
-                                value={ageRange}
-                                onChange={setAgeRange}
-                              />
-                            </div>
-                          </PopoverPanel>
-                        </Popover>
-                      )
-                    }
-                  >
+                                        size={16}
+                                        aria-hidden="true"
+                                      />
+                                      {name}
+                                    </label>
+                                  );
+                                })}
+                              </div>
+                            </fieldset>
+                            <AgeFilter
+                              value={ageRange}
+                              onChange={setAgeRange}
+                            />
+                          </div>
+                        </PopoverPanel>
+                      </Popover>
+                    )}
+                  </div>
+                  <SidebarContent>
                     <div
                       ref={memberListRef}
                       role="group"

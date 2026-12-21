@@ -236,7 +236,7 @@ h1 {
   align-items: center;
   gap: 12px;
   width: calc(100% - 32px);
-  margin: 12px 16px 0;
+  margin: 0 16px 16px;
   padding: 12px;
   border: 0;
   border-radius: 10px;
@@ -617,7 +617,6 @@ h1 {
 .member-filter-control {
   display: flex;
   justify-content: flex-end;
-  padding: 0 18px 10px;
 }
 .member-filter-button {
   display: inline-flex;
@@ -768,16 +767,6 @@ h1 {
   background: #38393b;
   border-radius: 10px;
   overflow: hidden;
-}
-.rooms-overview-header {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 72px;
-  padding: 12px 24px;
-  border-bottom: 1px solid #454649;
-  font-size: 15px;
-  font-weight: 700;
 }
 .rooms-overview-scroll {
   overflow-y: auto;
@@ -1890,6 +1879,7 @@ h1 {
   }
   .room-sidebar .sidebar-heading {
     min-height: 60px;
+    padding-right: 60px;
   }
   .desktop-current {
     display: none;
@@ -1924,9 +1914,8 @@ h1 {
   .conversation-header[data-room-theme] {
     padding-right: 63px;
   }
-  .rooms-overview-header {
-    min-height: 64px;
-    padding: 10px 14px;
+  .rooms-back-button {
+    margin-bottom: 12px;
   }
   .rooms-overview-content {
     padding: 20px 16px 28px;
