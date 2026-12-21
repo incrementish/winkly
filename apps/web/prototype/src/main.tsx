@@ -539,11 +539,15 @@ const roomThemes: Record<DiscoverRoom["category"], string> = {
   Women: "women",
 };
 
+function roomForChat(id: string) {
+  const room = discoverRooms.find((item) => item.id === id);
+  if (!room) throw new Error(`Unknown room: ${id}`);
+  return room;
+}
+
 function chatRoomTheme(chat: Chat) {
   if (chat.kind !== "room") return undefined;
-  const room = discoverRooms.find((item) => item.id === chat.id);
-  if (!room) throw new Error(`Unknown room: ${chat.id}`);
-  return roomThemes[room.category];
+  return roomThemes[roomForChat(chat.id).category];
 }
 
 function roomListName(room: DiscoverRoom, sectionTitle: string) {
@@ -591,6 +595,13 @@ const roomMembers: Record<string, RoomMember[]> = {
       gender: "Woman",
       age: 28,
       color: "peach",
+    },
+    {
+      id: "r7m4t2k9",
+      name: "Maya Jensen",
+      gender: "Woman",
+      age: 33,
+      color: "mint",
     },
     {
       id: "b6p3r8j1",
@@ -680,7 +691,7 @@ type PersonProfile = {
 };
 
 const personProfiles: Partial<Record<string, PersonProfile>> = {
-  "Alex Morgan": {
+  n7q2f6d4: {
     country: "Denmark",
     languages: ["Danish", "English"],
     hobbies: ["Music", "Coffee", "Travel"],
@@ -689,7 +700,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Flirting", "Cuddling"],
     about: "Just here to chat.",
   },
-  "Maya Jensen": {
+  "4g8m2x9c": {
     country: "Denmark",
     languages: ["Danish", "English"],
     hobbies: ["Coffee", "Walking", "Photography"],
@@ -698,7 +709,16 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Kissing", "Sensual touch", "Cuddling"],
     about: "Always up for a good conversation and a walk outdoors.",
   },
-  "Sam Rivera": {
+  r7m4t2k9: {
+    country: "Denmark",
+    languages: ["Danish", "English"],
+    hobbies: ["Music", "Cooking", "Travel"],
+    openTo: ["Chat", "Friendship"],
+    interestedIn: ["Everyone"],
+    sexualInterests: ["Flirting", "Cuddling"],
+    about: "Enjoys good food and meeting new people.",
+  },
+  b6p3r8j1: {
     country: "Spain",
     languages: ["Spanish", "English"],
     hobbies: ["Music", "Cooking", "Travel"],
@@ -707,7 +727,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Flirting", "Sensual touch", "Roleplay"],
     about: "Enjoys trying new recipes and making weekend plans.",
   },
-  "Avery Taylor": {
+  p9w2k7f4: {
     country: "Canada",
     languages: ["English", "French"],
     hobbies: ["Art", "Books", "Gaming"],
@@ -716,7 +736,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Kissing", "Cuddling", "Roleplay"],
     about: "Curious about creative ideas and the people behind them.",
   },
-  "Morgan Lee": {
+  x4j5n8q2: {
     country: "United Kingdom",
     languages: ["English"],
     hobbies: ["Community", "Gardening", "Music"],
@@ -725,7 +745,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Cuddling", "Sensual touch"],
     about: "Enjoys helping people feel welcome and sharing ideas.",
   },
-  Jules: {
+  k3v6a9d2: {
     country: "France",
     languages: ["French", "English"],
     hobbies: ["Design", "Art", "Film"],
@@ -734,7 +754,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Flirting", "Roleplay", "Bondage"],
     about: "Loves exploring new ideas and creative projects.",
   },
-  "Nora Hansen": {
+  h2c7z5m8: {
     country: "Norway",
     languages: ["Norwegian", "English"],
     hobbies: ["Crafts", "Nature", "Reading"],
@@ -743,7 +763,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Kissing", "Cuddling", "Sensual touch"],
     about: "Usually working on a creative project or planning a hike.",
   },
-  "Leo Park": {
+  y5t9b3s6: {
     age: 32,
     gender: "Man",
     country: "South Korea",
@@ -754,7 +774,7 @@ const personProfiles: Partial<Record<string, PersonProfile>> = {
     sexualInterests: ["Flirting", "Kissing", "Sensual touch"],
     about: "Enjoys discovering new places and sharing recommendations.",
   },
-  "Jamie Lee": {
+  e8r4p6w1: {
     age: 30,
     gender: "Non-binary",
     country: "Australia",
@@ -783,6 +803,12 @@ const initialChats: Chat[] = [
         authorId: "4g8m2x9c",
         text: "Hey everyone! How is your day going?",
         time: "Today at 10:24",
+        sentAt: "Today at 10:24",
+      },
+      {
+        author: "Maya",
+        authorId: "r7m4t2k9",
+        text: "Hi! Going well, thanks for asking.",
         sentAt: "Today at 10:24",
       },
       {
@@ -1383,8 +1409,12 @@ function onPrototypeMessageKey(event: KeyboardEvent<HTMLDivElement>) {
 const avatarStyle = new Style(lorelei);
 const avatarImages = new Map<string, string>();
 
-function personAvatar(name: string) {
-  const seed = name.split(" ")[0];
+function personAvatar(name: string, id?: string) {
+  const person = prototypePeople.find((item) => item.id === id);
+  const firstWithName =
+    person && prototypePeople.find((item) => item.name === person.name);
+  const seed =
+    id && person && firstWithName?.id !== id ? id : name.split(" ")[0];
   let image = avatarImages.get(seed);
   if (!image) {
     image = new DiceBearAvatar(avatarStyle, { seed, size: 96 }).toDataUri();
@@ -1693,7 +1723,7 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
       {chat.kind === "room" ? (
         <Hash size={small ? 15 : 21} />
       ) : (
-        <img src={personAvatar(chat.name)} alt="" />
+        <img src={personAvatar(chat.name, chat.id)} alt="" />
       )}
       {chat.kind === "person" && (
         <span className={`status-dot ${statusColor(chat.status)}`} />
@@ -1756,13 +1786,22 @@ const prototypePeople = (() => {
   return [...people.values()];
 })();
 
-function personByName(name: string) {
-  const matches = prototypePeople.filter((person) => person.name === name);
-  if (matches.length !== 1) {
-    console.error(`Cannot identify prototype user: ${name}`);
-    return undefined;
-  }
-  return matches[0];
+function personById(id: string) {
+  const person =
+    prototypePeople.find((item) => item.id === id) ??
+    roomMembers.lounge.find((member) => member.own && member.id === id);
+  if (!person) throw new Error(`Unknown prototype user: ${id}`);
+  return person;
+}
+
+function personLabel(id: string, name?: string) {
+  const person = personById(id);
+  const label = name ?? person.name;
+  return prototypePeople.some(
+    (item) => item.id !== id && item.name === person.name,
+  )
+    ? `${label} (${id})`
+    : label;
 }
 
 type PrototypeRoute =
@@ -1930,9 +1969,7 @@ function App() {
   const [filter, setFilter] = useState<Filter>("All");
   const [focusedFilter, setFocusedFilter] = useState<Filter | null>(null);
   const [focusedChatId, setFocusedChatId] = useState<string | null>(null);
-  const [focusedMemberName, setFocusedMemberName] = useState<string | null>(
-    null,
-  );
+  const [focusedMemberId, setFocusedMemberId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mobileChat, setMobileChat] = useState(initialRoute.view !== "chats");
@@ -1947,23 +1984,23 @@ function App() {
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
-  const [favorites, setFavorites] = useState<string[]>(["Maya Jensen"]);
+  const [favorites, setFavorites] = useState<string[]>(["4g8m2x9c"]);
   const [favoriteRooms, setFavoriteRooms] = useState<string[]>([]);
   const [favoriteOrder, setFavoriteOrder] = useState<string[]>([
-    "person:Maya Jensen",
+    "person:4g8m2x9c",
   ]);
   const [mutedChats, setMutedChats] = useState<string[]>([]);
   const [removedChats, setRemovedChats] = useState<string[]>([]);
-  const [blockedPeople, setBlockedPeople] = useState<string[]>(["Sam Rivera"]);
+  const [blockedPeople, setBlockedPeople] = useState<string[]>(["b6p3r8j1"]);
   const [reports, setReports] = useState<Record<string, MockReport>>({
-    "Jamie Lee": { scope: "person" },
+    e8r4p6w1: { scope: "person" },
   });
   const reportedPeople = Object.keys(reports);
-  const [profileName, setProfileName] = useState<string | null>(null);
-  const [reportName, setReportName] = useState<string | null>(null);
+  const [profileId, setProfileId] = useState<string | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
   const [reportDraft, setReportDraft] = useState<
     | ({
-        personName: string;
+        personId: string;
         sourceChatId?: string;
         sourceMember?: boolean;
       } & MockReport)
@@ -1981,12 +2018,15 @@ function App() {
   const memberCategoryKeys = useGridNavigation();
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
-  const profile = profileName ? personProfiles[profileName] : undefined;
+  const selectedLabel =
+    selected.kind === "person" ? personLabel(selected.id) : selected.name;
+  const profile = profileId ? personProfiles[profileId] : undefined;
+  const profileName = profileId ? personById(profileId).name : null;
   const CountryFlag = profile ? countryFlags[profile.country] : undefined;
-  const profileMember = profileName
+  const profileMember = profileId
     ? Object.values(roomMembers)
         .flat()
-        .find((member) => member.name === profileName)
+        .find((member) => member.id === profileId)
     : undefined;
   const profileAge = profileMember?.age ?? profile?.age;
   const profileGender = profileMember?.gender ?? profile?.gender;
@@ -1994,7 +2034,7 @@ function App() {
     ? memberCategoryIcons[profileGender]
     : undefined;
   const profileStatus = chats.find(
-    (chat) => chat.kind === "person" && chat.name === profileName,
+    (chat) => chat.kind === "person" && chat.id === profileId,
   )?.status;
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -2136,9 +2176,9 @@ function App() {
   const messageNavigation = useRowNavigation(messageKeys);
   const events = selected.kind === "person" ? (selected.events ?? []) : [];
   const chatReported =
-    selected.kind === "person" && reportedPeople.includes(selected.name);
+    selected.kind === "person" && reportedPeople.includes(selected.id);
   const chatBlocked =
-    selected.kind === "person" && blockedPeople.includes(selected.name);
+    selected.kind === "person" && blockedPeople.includes(selected.id);
   const blockedByPerson =
     selected.kind === "person" &&
     events
@@ -2163,23 +2203,27 @@ function App() {
       ? (roomMembers[selected.id] ?? roomMembers.lounge).filter(
           (member) =>
             !member.own &&
-            !blockedPeople.includes(member.name) &&
-            !reportedPeople.includes(member.name),
+            !blockedPeople.includes(member.id) &&
+            !reportedPeople.includes(member.id),
         )
       : [];
-  const visibleMembers = members.filter(
-    (member) =>
-      selectedMemberCategories.includes(
-        member.moderator ? "Moderators" : member.gender,
-      ) &&
-      member.age >= ageRange[0] &&
-      member.age <= ageRange[1] + 2,
-  );
-  const memberStopName = visibleMembers.some(
-    (member) => member.name === focusedMemberName,
+  const visibleMembers = members
+    .filter(
+      (member) =>
+        selectedMemberCategories.includes(
+          member.moderator ? "Moderators" : member.gender,
+        ) &&
+        member.age >= ageRange[0] &&
+        member.age <= ageRange[1] + 2,
+    )
+    .sort((a, b) =>
+      a.name.localeCompare(b.name, "da", { sensitivity: "base" }),
+    );
+  const memberStopId = visibleMembers.some(
+    (member) => member.id === focusedMemberId,
   )
-    ? focusedMemberName
-    : visibleMembers[0]?.name;
+    ? focusedMemberId
+    : visibleMembers[0]?.id;
   const favoriteUnjoinedRooms =
     filter === "All" || filter === "Favorites"
       ? discoverRooms
@@ -2192,11 +2236,11 @@ function App() {
       : [];
   function isFavorite(chat: Chat) {
     return chat.kind === "person"
-      ? favorites.includes(chat.name)
+      ? favorites.includes(chat.id)
       : favoriteRooms.includes(chat.id);
   }
   function favoriteKey(chat: Chat) {
-    return chat.kind === "person" ? `person:${chat.name}` : `room:${chat.id}`;
+    return chat.kind === "person" ? `person:${chat.id}` : `room:${chat.id}`;
   }
   function chatSection(chat: Chat) {
     return isFavorite(chat)
@@ -2209,8 +2253,7 @@ function App() {
     .filter((chat) => {
       const blocked =
         chat.kind === "person" &&
-        (blockedPeople.includes(chat.name) ||
-          reportedPeople.includes(chat.name));
+        (blockedPeople.includes(chat.id) || reportedPeople.includes(chat.id));
       const matchesFilter =
         filter === "Blocked & reported"
           ? blocked
@@ -2372,21 +2415,15 @@ function App() {
     );
   }
 
-  function removeFavoritePerson(name: string) {
-    setFavorites((current) => current.filter((item) => item !== name));
+  function removeFavoritePerson(id: string) {
+    setFavorites((current) => current.filter((item) => item !== id));
     setFavoriteOrder((current) =>
-      current.filter((item) => item !== `person:${name}`),
+      current.filter((item) => item !== `person:${id}`),
     );
   }
 
-  function openPersonChat(personName: string, personId?: string) {
-    const person = personId
-      ? prototypePeople.find((item) => item.id === personId)
-      : personByName(personName);
-    if (!person) {
-      console.error(`Unknown prototype user: ${personId ?? personName}`);
-      return;
-    }
+  function openPersonChat(personId: string) {
+    const person = personById(personId);
     setMembersOpen(false);
     const existing = chats.find(
       (chat) => chat.kind === "person" && chat.id === person.id,
@@ -2434,14 +2471,13 @@ function App() {
   }
 
   function appendChatEvent(
-    personName: string,
+    personId: string,
     kind: ChatEvent["kind"],
     messageText?: string,
     sourceRoom?: string,
   ) {
     const sentAt = currentTimestamp();
-    const person = personByName(personName);
-    if (!person) return;
+    const person = personById(personId);
     setChats((current) => {
       const event = { kind, sentAt, messageText, sourceRoom };
       if (
@@ -2450,7 +2486,7 @@ function App() {
         return [
           ...current,
           {
-            ...newPersonChat(personName, person.id),
+            ...newPersonChat(person.name, person.id),
             events: [{ ...event, afterMessage: 0 }],
           },
         ];
@@ -2494,14 +2530,12 @@ function App() {
     });
   }
 
-  function restoreMemberFocusAfterRemoval(personName: string) {
+  function restoreMemberFocusAfterRemoval(personId: string) {
     const rows = Array.from(
       memberListRef.current?.querySelectorAll<HTMLElement>(".chat-list-item") ??
         [],
     );
-    const index = rows.findIndex(
-      (row) => row.dataset.memberName === personName,
-    );
+    const index = rows.findIndex((row) => row.dataset.memberId === personId);
     if (index < 0) return;
     const row = rows[index];
     const next = rows[index + 1]?.querySelector<HTMLElement>(".chat-row");
@@ -2516,23 +2550,23 @@ function App() {
   }
 
   function changeBlocked(
-    personName: string,
+    personId: string,
     blocked: boolean,
     sourceRoom?: string,
   ) {
     appendChatEvent(
-      personName,
+      personId,
       blocked ? "blocked" : "unblocked",
       undefined,
       sourceRoom,
     );
     setBlockedPeople((current) =>
       blocked
-        ? [...current, personName]
-        : current.filter((name) => name !== personName),
+        ? [...current, personId]
+        : current.filter((id) => id !== personId),
     );
     if (blocked) {
-      removeFavoritePerson(personName);
+      removeFavoritePerson(personId);
     }
   }
 
@@ -2578,7 +2612,7 @@ function App() {
   }
 
   function personActions(
-    personName: string,
+    personId: string,
     content: ReactNode,
     options?: {
       sourceRoom?: string;
@@ -2588,21 +2622,22 @@ function App() {
       sourceMember?: boolean;
     },
   ) {
-    const reported = reportedPeople.includes(personName);
-    const blocked = blockedPeople.includes(personName) || reported;
-    const favorite = favorites.includes(personName);
+    const person = personById(personId);
+    const reported = reportedPeople.includes(personId);
+    const blocked = blockedPeople.includes(personId) || reported;
+    const favorite = favorites.includes(personId);
     const sourceRoom = options?.sourceRoom;
 
     return (
       <ActionMenu
-        name={personName}
+        name={personLabel(personId)}
         content={content}
         listButton={options?.listButton}
         alignEnd={options?.listButton && Boolean(sourceRoom)}
         tabIndex={options?.tabIndex}
       >
         <MenuItem>
-          <button type="button" onClick={() => setProfileName(personName)}>
+          <button type="button" onClick={() => setProfileId(personId)}>
             View profile
           </button>
         </MenuItem>
@@ -2620,25 +2655,23 @@ function App() {
                   restoreChatFocusAfterRemoval(options.chatId);
                 }
                 if (!favorite) {
-                  const person = personByName(personName);
-                  if (!person) return;
                   setChats((current) =>
                     current.some(
                       (chat) => chat.kind === "person" && chat.id === person.id,
                     )
                       ? current
-                      : [...current, newPersonChat(personName, person.id)],
+                      : [...current, newPersonChat(person.name, person.id)],
                   );
                 }
                 setFavorites((current) =>
                   favorite
-                    ? current.filter((name) => name !== personName)
-                    : [...current, personName],
+                    ? current.filter((id) => id !== personId)
+                    : [...current, personId],
                 );
                 setFavoriteOrder((current) =>
                   favorite
-                    ? current.filter((item) => item !== `person:${personName}`)
-                    : [...current, `person:${personName}`],
+                    ? current.filter((item) => item !== `person:${personId}`)
+                    : [...current, `person:${personId}`],
                 );
               }}
             >
@@ -2650,7 +2683,7 @@ function App() {
         {options?.chatId && removeChatAction(options.chatId)}
         {reported ? (
           <MenuItem>
-            <button type="button" onClick={() => setReportName(personName)}>
+            <button type="button" onClick={() => setReportId(personId)}>
               View report
             </button>
           </MenuItem>
@@ -2664,9 +2697,9 @@ function App() {
                     restoreChatFocusAfterRemoval(options.chatId);
                   }
                   if (options?.sourceMember) {
-                    restoreMemberFocusAfterRemoval(personName);
+                    restoreMemberFocusAfterRemoval(personId);
                   }
-                  changeBlocked(personName, !blocked, sourceRoom);
+                  changeBlocked(personId, !blocked, sourceRoom);
                 }}
               >
                 {blocked ? "Unblock" : "Block"}
@@ -2677,7 +2710,7 @@ function App() {
                 type="button"
                 onClick={() =>
                   setReportDraft({
-                    personName,
+                    personId,
                     scope: "person",
                     sourceRoom,
                     sourceChatId: options?.chatId,
@@ -2864,10 +2897,7 @@ function App() {
               className="dropdown-panel message-menu profile-menu"
             >
               <MenuItem>
-                <button
-                  type="button"
-                  onClick={() => setProfileName("Alex Morgan")}
-                >
+                <button type="button" onClick={() => setProfileId("n7q2f6d4")}>
                   <UserRound size={18} aria-hidden="true" />
                   Your profile
                 </button>
@@ -3024,9 +3054,13 @@ function App() {
                       <span className="row-copy">
                         <span className="row-top">
                           <span className="row-name">
-                            <strong>{chat.name}</strong>
+                            <strong>
+                              {chat.kind === "person"
+                                ? personLabel(chat.id)
+                                : chat.name}
+                            </strong>
                             {(chat.kind === "person"
-                              ? favorites.includes(chat.name)
+                              ? favorites.includes(chat.id)
                               : favoriteRooms.includes(chat.id)) && (
                               <FavoriteTag />
                             )}
@@ -3043,10 +3077,10 @@ function App() {
                             {chat.kind === "person" && (
                               <SafetyTags
                                 blocked={
-                                  blockedPeople.includes(chat.name) ||
-                                  reportedPeople.includes(chat.name)
+                                  blockedPeople.includes(chat.id) ||
+                                  reportedPeople.includes(chat.id)
                                 }
-                                reported={reportedPeople.includes(chat.name)}
+                                reported={reportedPeople.includes(chat.id)}
                               />
                             )}
                           </span>
@@ -3059,6 +3093,9 @@ function App() {
                         </span>
                         <span className="row-bottom">
                           <span>
+                            {chat.kind === "room" && (
+                              <>{roomForChat(chat.id).people} here · </>
+                            )}
                             {chat.kind === "room"
                               ? chat.activityAt !== undefined
                                 ? `You wrote ${relativeTime(chat.activityAt, now)}`
@@ -3077,7 +3114,7 @@ function App() {
                     </button>
                     {chat.kind === "person" ? (
                       personActions(
-                        chat.name,
+                        chat.id,
                         <MoreHorizontal size={20} aria-hidden="true" />,
                         { listButton: true, chatId: chat.id, tabIndex: -1 },
                       )
@@ -3270,7 +3307,7 @@ function App() {
               <section
                 ref={conversationRef}
                 className="conversation"
-                aria-label={`Conversation with ${selected.name}`}
+                aria-label={`Conversation with ${selectedLabel}`}
               >
                 <header
                   className={`conversation-header ${showMessageSearch ? "searching" : ""}`}
@@ -3292,10 +3329,7 @@ function App() {
                     <ArrowLeft size={22} />
                   </button>
                   {selected.kind === "person" ? (
-                    personActions(
-                      selected.name,
-                      <Avatar chat={selected} small />,
-                    )
+                    personActions(selected.id, <Avatar chat={selected} small />)
                   ) : (
                     <Avatar chat={selected} small />
                   )}
@@ -3309,7 +3343,7 @@ function App() {
                     >
                       {selected.kind === "room"
                         ? selectedRoomCategory
-                        : selected.name}
+                        : selectedLabel}
                     </h2>
                     <p className="chat-status">
                       {selected.kind === "room" && (
@@ -3318,7 +3352,7 @@ function App() {
                         </span>
                       )}
                       {(selected.kind === "person"
-                        ? favorites.includes(selected.name)
+                        ? favorites.includes(selected.id)
                         : favoriteRooms.includes(selected.id)) && (
                         <FavoriteTag />
                       )}
@@ -3379,7 +3413,7 @@ function App() {
                     >
                       <Search size={18} aria-hidden="true" />
                       <label className="sr-only" htmlFor="message-search">
-                        Search in {selected.name}
+                        Search in {selectedLabel}
                       </label>
                       <input
                         id="message-search"
@@ -3440,7 +3474,7 @@ function App() {
                   className="messages"
                   viewportRef={messagesRef}
                   role="log"
-                  aria-label={`Messages in ${selected.name}`}
+                  aria-label={`Messages in ${selectedLabel}`}
                   aria-live="polite"
                   onFocus={messageNavigation.onFocus}
                   onBlur={messageNavigation.onBlur}
@@ -3474,23 +3508,19 @@ function App() {
                   ) : (
                     <div className="conversation-intro">
                       {selected.kind === "person" ? (
-                        personActions(
-                          selected.name,
-                          <Avatar chat={selected} />,
-                          {
-                            tabIndex: -1,
-                          },
-                        )
+                        personActions(selected.id, <Avatar chat={selected} />, {
+                          tabIndex: -1,
+                        })
                       ) : (
                         <Avatar chat={selected} />
                       )}
-                      <h3>{selected.name}</h3>
+                      <h3>{selectedLabel}</h3>
                       {selected.kind === "room" ? (
                         <p>A place for good conversations</p>
                       ) : (
                         <p className="intro-detail">
                           {selected.contact
-                            ? `${selected.contact.initiator === "you" ? "You" : selected.name} requested contact · ${selected.contact.when}`
+                            ? `${selected.contact.initiator === "you" ? "You" : selectedLabel} requested contact · ${selected.contact.when}`
                             : chatReadOnly || declinedRequest
                               ? "You haven't exchanged messages."
                               : needsIntroduction
@@ -3511,7 +3541,7 @@ function App() {
                         <ConversationEvent
                           key={index}
                           event={event}
-                          name={selected.name}
+                          name={selectedLabel}
                         />
                       ) : null,
                     )}
@@ -3521,13 +3551,14 @@ function App() {
                     const originalIndex = selected.messages.indexOf(message);
                     const messageKey = messageKeys[index];
                     const messageReactions = reactions[messageKey] ?? [];
-                    const personName =
+                    const personId =
                       selected.kind === "person"
-                        ? selected.name
-                        : (prototypePeople.find(
-                            (person) => person.id === message.authorId,
-                          )?.name ?? message.author);
-                    const reported = reportedPeople.includes(personName);
+                        ? selected.id
+                        : (message.authorId ?? "");
+                    const personName = personId
+                      ? personLabel(personId)
+                      : message.author;
+                    const reported = reportedPeople.includes(personId);
                     const continues =
                       previous?.author === message.author &&
                       previous.authorId === message.authorId &&
@@ -3567,13 +3598,16 @@ function App() {
                                 />
                               ) : (
                                 personActions(
-                                  personName,
+                                  personId,
                                   <span
                                     className={`message-avatar ${selected.kind === "person" ? selected.color : ""}`}
                                     aria-hidden="true"
                                   >
                                     <img
-                                      src={personAvatar(message.author)}
+                                      src={personAvatar(
+                                        message.author,
+                                        personId,
+                                      )}
                                       alt=""
                                     />
                                   </span>,
@@ -3591,7 +3625,9 @@ function App() {
                                 selected.kind === "room" &&
                                 !continues && (
                                   <span className="sender-name">
-                                    {message.author}
+                                    {personId
+                                      ? personLabel(personId, message.author)
+                                      : message.author}
                                   </span>
                                 )}
                               <div
@@ -3611,12 +3647,7 @@ function App() {
                                     }
                                     aria-label={`Open private chat with ${personName}: ${message.text}`}
                                     aria-describedby={`sent-at-${messageKey}`}
-                                    onClick={() =>
-                                      openPersonChat(
-                                        personName,
-                                        message.authorId,
-                                      )
-                                    }
+                                    onClick={() => openPersonChat(personId)}
                                   >
                                     {message.text}
                                   </button>
@@ -3737,7 +3768,7 @@ function App() {
                                         }
                                         onClick={() =>
                                           setReportDraft({
-                                            personName,
+                                            personId,
                                             scope: "message",
                                             messageText: message.text,
                                             sourceRoom:
@@ -3788,7 +3819,7 @@ function App() {
                               <ConversationEvent
                                 key={eventIndex}
                                 event={event}
-                                name={selected.name}
+                                name={selectedLabel}
                               />
                             ) : null,
                           )}
@@ -3802,16 +3833,16 @@ function App() {
                       <div>
                         <p>
                           {chatReported
-                            ? `You reported and blocked ${selected.name}.`
-                            : `You blocked ${selected.name}.`}
+                            ? `You reported and blocked ${selectedLabel}.`
+                            : `You blocked ${selectedLabel}.`}
                         </p>
                         <button
                           type="button"
                           className="contact-status-action"
                           onClick={() =>
                             chatReported
-                              ? setReportName(selected.name)
-                              : changeBlocked(selected.name, false)
+                              ? setReportId(selected.id)
+                              : changeBlocked(selected.id, false)
                           }
                         >
                           {chatReported ? "View report" : "Unblock"}
@@ -3820,7 +3851,7 @@ function App() {
                     )}
                     {blockedByPerson && (
                       <p>
-                        {selected.name} blocked you. Only they can unblock you.
+                        {selectedLabel} blocked you. Only they can unblock you.
                       </p>
                     )}
                     <p>Messages and reactions are unavailable.</p>
@@ -3847,7 +3878,7 @@ function App() {
                       </>
                     ) : (
                       <p>
-                        Request sent. Awaiting a response from {selected.name}.
+                        Request sent. Awaiting a response from {selectedLabel}.
                       </p>
                     )}
                   </div>
@@ -3867,7 +3898,7 @@ function App() {
                   <form className="composer" onSubmit={sendMessage}>
                     <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
                     <label className="sr-only" htmlFor="message">
-                      Message {selected.name}
+                      Message {selectedLabel}
                     </label>
                     <input
                       id="message"
@@ -4039,16 +4070,16 @@ function App() {
                       aria-label="Room member list"
                       onFocus={(event) => {
                         if (!(event.target instanceof HTMLElement)) return;
-                        const name =
+                        const id =
                           event.target.closest<HTMLElement>(".chat-list-item")
-                            ?.dataset.memberName;
-                        if (name) setFocusedMemberName(name);
+                            ?.dataset.memberId;
+                        if (id) setFocusedMemberId(id);
                       }}
                       onBlur={(event) => {
                         if (
                           !event.currentTarget.contains(event.relatedTarget)
                         ) {
-                          setFocusedMemberName(null);
+                          setFocusedMemberId(null);
                         }
                       }}
                       onKeyDownCapture={onListKey}
@@ -4061,23 +4092,22 @@ function App() {
                         const status =
                           chats.find(
                             (chat) =>
-                              chat.kind === "person" &&
-                              chat.name === member.name,
+                              chat.kind === "person" && chat.id === member.id,
                           )?.status ?? "Active now";
                         return (
                           <div
                             className="chat-list-item"
                             key={member.id}
-                            data-member-name={member.name}
+                            data-member-id={member.id}
                           >
                             <button
                               type="button"
                               className={`chat-row member-row ${member.moderator ? "moderator-row" : ""}`}
-                              tabIndex={member.name === memberStopName ? 0 : -1}
+                              tabIndex={member.id === memberStopId ? 0 : -1}
                               onClick={(event) => {
                                 focusChatAfterMemberOpen.current =
                                   event.detail === 0;
-                                openPersonChat(member.name, member.id);
+                                openPersonChat(member.id);
                               }}
                             >
                               <span className="sr-only">{status}</span>
@@ -4085,7 +4115,10 @@ function App() {
                                 className={`avatar ${member.moderator ? "moderator-avatar" : member.color}`}
                                 aria-hidden="true"
                               >
-                                <img src={personAvatar(member.name)} alt="" />
+                                <img
+                                  src={personAvatar(member.name, member.id)}
+                                  alt=""
+                                />
                                 <span
                                   className={`status-dot ${statusColor(status)}`}
                                 />
@@ -4093,8 +4126,8 @@ function App() {
                               <span className="row-copy">
                                 <span className="row-top">
                                   <span className="row-name">
-                                    <strong>{member.name}</strong>
-                                    {favorites.includes(member.name) && (
+                                    <strong>{personLabel(member.id)}</strong>
+                                    {favorites.includes(member.id) && (
                                       <FavoriteTag />
                                     )}
                                   </span>
@@ -4111,7 +4144,7 @@ function App() {
                               </span>
                             </button>
                             {personActions(
-                              member.name,
+                              member.id,
                               <MoreHorizontal size={20} aria-hidden="true" />,
                               {
                                 listButton: true,
@@ -4187,8 +4220,8 @@ function App() {
         </div>
       </main>
       <Dialog
-        open={profileName !== null}
-        onClose={() => setProfileName(null)}
+        open={profileId !== null}
+        onClose={() => setProfileId(null)}
         className="profile-dialog"
       >
         <DialogBackdrop className="profile-backdrop" />
@@ -4202,7 +4235,7 @@ function App() {
                 <span className="profile-avatar">
                   <img
                     className="profile-picture"
-                    src={personAvatar(profileName)}
+                    src={personAvatar(profileName, profileId ?? undefined)}
                     alt=""
                   />
                   {profileStatus && (
@@ -4214,7 +4247,7 @@ function App() {
                 </span>
               )}
               <div className="profile-identity-text">
-                <DialogTitle>{profileName}</DialogTitle>
+                <DialogTitle>{profileId && personLabel(profileId)}</DialogTitle>
                 {profileStatus && (
                   <p className="profile-status">{profileStatus}</p>
                 )}
@@ -4292,8 +4325,8 @@ function App() {
         </DialogScrollArea>
       </Dialog>
       <Dialog
-        open={reportName !== null}
-        onClose={() => setReportName(null)}
+        open={reportId !== null}
+        onClose={() => setReportId(null)}
         className="profile-dialog"
       >
         <DialogBackdrop className="profile-backdrop" />
@@ -4302,24 +4335,26 @@ function App() {
             <CloseButton className="dialog-close" aria-label="Close">
               <X size={20} aria-hidden="true" />
             </CloseButton>
-            <DialogTitle>Report about {reportName}</DialogTitle>
+            <DialogTitle>
+              Report about {reportId && personLabel(reportId)}
+            </DialogTitle>
             <p>
-              {reportName && reports[reportName]?.scope === "message"
+              {reportId && reports[reportId]?.scope === "message"
                 ? "You reported a message."
                 : "You reported this person."}{" "}
               Withdrawing the report will also unblock them.
             </p>
-            {reportName && reports[reportName]?.sourceRoom && (
+            {reportId && reports[reportId]?.sourceRoom && (
               <div className="report-detail">
                 <span className="report-detail-label">General chat</span>
-                <span>{reports[reportName].sourceRoom}</span>
+                <span>{reports[reportId].sourceRoom}</span>
               </div>
             )}
-            {reportName && reports[reportName]?.messageText && (
+            {reportId && reports[reportId]?.messageText && (
               <div className="report-detail">
                 <h3 className="report-detail-label">Reported message</h3>
                 <blockquote className="report-quote">
-                  {reports[reportName].messageText}
+                  {reports[reportId].messageText}
                 </blockquote>
               </div>
             )}
@@ -4327,11 +4362,11 @@ function App() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!reportName) return;
-                  const report = reports[reportName];
+                  if (!reportId) return;
+                  const report = reports[reportId];
                   if (!report) return;
                   appendChatEvent(
-                    reportName,
+                    reportId,
                     report.scope === "person"
                       ? "person-report-withdrawn"
                       : "message-report-withdrawn",
@@ -4339,13 +4374,13 @@ function App() {
                   );
                   setReports((current) => {
                     const next = { ...current };
-                    delete next[reportName];
+                    delete next[reportId];
                     return next;
                   });
                   setBlockedPeople((current) =>
-                    current.filter((name) => name !== reportName),
+                    current.filter((id) => id !== reportId),
                   );
-                  setReportName(null);
+                  setReportId(null);
                 }}
               >
                 Withdraw and unblock
@@ -4370,7 +4405,10 @@ function App() {
                 ? "Report message"
                 : "Report person"}
             </DialogTitle>
-            <p>Reporting {reportDraft?.personName} will also block them.</p>
+            <p>
+              Reporting {reportDraft && personLabel(reportDraft.personId)} will
+              also block them.
+            </p>
             {reportDraft?.sourceRoom && (
               <div className="report-detail">
                 <span className="report-detail-label">General chat</span>
@@ -4391,7 +4429,7 @@ function App() {
                 onClick={(event) => {
                   if (!reportDraft) return;
                   const {
-                    personName,
+                    personId,
                     scope,
                     messageText,
                     sourceRoom,
@@ -4402,19 +4440,19 @@ function App() {
                     restoreChatFocusAfterRemoval(sourceChatId);
                   }
                   if (sourceMember) {
-                    restoreMemberFocusAfterRemoval(personName);
+                    restoreMemberFocusAfterRemoval(personId);
                   }
                   appendChatEvent(
-                    personName,
+                    personId,
                     scope === "person" ? "person-reported" : "message-reported",
                     messageText,
                     sourceRoom,
                   );
                   setReports((current) => ({
                     ...current,
-                    [personName]: { scope, messageText, sourceRoom },
+                    [personId]: { scope, messageText, sourceRoom },
                   }));
-                  removeFavoritePerson(personName);
+                  removeFavoritePerson(personId);
                   setReportDraft(null);
                 }}
               >
