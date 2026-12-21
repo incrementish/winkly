@@ -249,8 +249,8 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "dating-lounge",
-    name: "Dating",
-    description: "Meet people and chat.",
+    name: "Singles",
+    description: "Meet other singles and chat.",
     category: "Dating",
     color: "peach",
     people: 68,
@@ -267,12 +267,12 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "first-dates",
-    name: "First Dates",
-    description: "Talk about first dates.",
+    name: "Casual Dating",
+    description: "Meet people for casual dating.",
     category: "Dating",
     color: "blue",
     people: 29,
-    starter: "Coffee date or dinner date?",
+    starter: "What do you enjoy doing when you meet someone new?",
   },
   {
     id: "casual-connections",
@@ -340,12 +340,12 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "relationships",
-    name: "Relationships",
-    description: "Talk about relationships.",
+    name: "Serious Dating",
+    description: "Meet people looking for a relationship.",
     category: "Dating",
     color: "mint",
     people: 31,
-    starter: "What's one thing that makes communication easier for you?",
+    starter: "What do you value most in a relationship?",
   },
   {
     id: "creative",
@@ -421,8 +421,8 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "dating-over-30",
-    name: "Dating 30+",
-    description: "Dating and chat for adults over 30.",
+    name: "30+",
+    description: "Dating and chat for adults 30 and over.",
     category: "Dating",
     color: "blue",
     people: 28,
@@ -430,8 +430,8 @@ const discoverRooms: DiscoverRoom[] = [
   },
   {
     id: "dating-over-50",
-    name: "Dating 50+",
-    description: "Dating and chat for adults over 50.",
+    name: "50+",
+    description: "Dating and chat for adults 50 and over.",
     category: "Dating",
     color: "gold",
     people: 22,
@@ -497,16 +497,16 @@ const roomSections: {
     icon: UsersRound,
   },
   {
-    category: "Naughty",
-    title: "Naughty",
-    description: "Sex, fantasies, and more.",
-    icon: Flame,
-  },
-  {
     category: "Dating",
     title: "Dating",
     description: "Dating, flirting, and relationships.",
     icon: Heart,
+  },
+  {
+    category: "Naughty",
+    title: "Naughty",
+    description: "Sex, fantasies, and more.",
+    icon: Flame,
   },
   {
     category: "Men",
