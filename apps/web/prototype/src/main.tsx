@@ -81,6 +81,7 @@ import "./style.css";
 
 type Message = {
   author: string;
+  authorId?: string;
   text: string;
   own?: boolean;
   time?: string;
@@ -132,6 +133,7 @@ type Chat = {
 };
 
 type RoomMember = {
+  id: string;
   name: string;
   gender: "Woman" | "Man" | "Non-binary" | "Other";
   age: number;
@@ -248,7 +250,7 @@ const discoverRooms: DiscoverRoom[] = [
     starter: "",
   },
   {
-    id: "dating-lounge",
+    id: "singles",
     name: "Singles",
     description: "Meet other singles and chat.",
     category: "Dating",
@@ -266,7 +268,7 @@ const discoverRooms: DiscoverRoom[] = [
     starter: "What's the best conversation starter you've heard?",
   },
   {
-    id: "first-dates",
+    id: "casual-dating",
     name: "Casual Dating",
     description: "Meet people for casual dating.",
     category: "Dating",
@@ -339,7 +341,7 @@ const discoverRooms: DiscoverRoom[] = [
     starter: "What helps you talk openly about boundaries?",
   },
   {
-    id: "relationships",
+    id: "serious-dating",
     name: "Serious Dating",
     description: "Meet people looking for a relationship.",
     category: "Dating",
@@ -576,16 +578,36 @@ const allMemberCategories: MemberCategory[] = [
 const roomMembers: Record<string, RoomMember[]> = {
   lounge: [
     {
+      id: "n7q2f6d4",
       name: "Alex Morgan",
       gender: "Non-binary",
       age: 29,
       color: "lavender",
       own: true,
     },
-    { name: "Maya Jensen", gender: "Woman", age: 28, color: "peach" },
-    { name: "Sam Rivera", gender: "Man", age: 34, color: "mint" },
-    { name: "Avery Taylor", gender: "Other", age: 25, color: "blue" },
     {
+      id: "4g8m2x9c",
+      name: "Maya Jensen",
+      gender: "Woman",
+      age: 28,
+      color: "peach",
+    },
+    {
+      id: "b6p3r8j1",
+      name: "Sam Rivera",
+      gender: "Man",
+      age: 34,
+      color: "mint",
+    },
+    {
+      id: "p9w2k7f4",
+      name: "Avery Taylor",
+      gender: "Other",
+      age: 25,
+      color: "blue",
+    },
+    {
+      id: "x4j5n8q2",
       name: "Morgan Lee",
       gender: "Other",
       age: 41,
@@ -595,16 +617,36 @@ const roomMembers: Record<string, RoomMember[]> = {
   ],
   creative: [
     {
+      id: "n7q2f6d4",
       name: "Alex Morgan",
       gender: "Non-binary",
       age: 29,
       color: "lavender",
       own: true,
     },
-    { name: "Jules", gender: "Non-binary", age: 31, color: "mint" },
-    { name: "Avery Taylor", gender: "Other", age: 25, color: "lavender" },
-    { name: "Nora Hansen", gender: "Woman", age: 37, color: "peach" },
     {
+      id: "k3v6a9d2",
+      name: "Jules",
+      gender: "Non-binary",
+      age: 31,
+      color: "mint",
+    },
+    {
+      id: "p9w2k7f4",
+      name: "Avery Taylor",
+      gender: "Other",
+      age: 25,
+      color: "lavender",
+    },
+    {
+      id: "h2c7z5m8",
+      name: "Nora Hansen",
+      gender: "Woman",
+      age: 37,
+      color: "peach",
+    },
+    {
+      id: "x4j5n8q2",
       name: "Morgan Lee",
       gender: "Other",
       age: 41,
@@ -738,6 +780,7 @@ const initialChats: Chat[] = [
     messages: [
       {
         author: "Maya",
+        authorId: "4g8m2x9c",
         text: "Hey everyone! How is your day going?",
         time: "Today at 10:24",
         sentAt: "Today at 10:24",
@@ -750,11 +793,13 @@ const initialChats: Chat[] = [
       },
       {
         author: "Sam",
+        authorId: "b6p3r8j1",
         text: "Same here. Anyone doing anything fun this weekend?",
         sentAt: "Today at 10:26",
       },
       {
         author: "Maya",
+        authorId: "4g8m2x9c",
         text: "Thinking about going for a walk if the weather stays nice.",
         sentAt: "Today at 10:30",
       },
@@ -767,13 +812,14 @@ const initialChats: Chat[] = [
       },
       {
         author: "Sam",
+        authorId: "b6p3r8j1",
         text: "Count me in! It's been too long since we all caught up.",
         sentAt: "Today at 10:33",
       },
     ],
   },
   {
-    id: "maya",
+    id: "4g8m2x9c",
     name: "Maya Jensen",
     kind: "person",
     initials: "MJ",
@@ -826,7 +872,7 @@ const initialChats: Chat[] = [
     ],
   },
   {
-    id: "sam",
+    id: "b6p3r8j1",
     name: "Sam Rivera",
     kind: "person",
     initials: "SR",
@@ -875,6 +921,7 @@ const initialChats: Chat[] = [
     messages: [
       {
         author: "Jules",
+        authorId: "k3v6a9d2",
         text: "What is everyone working on this week?",
         time: "Today at 8:15",
         sentAt: "Today at 8:15",
@@ -885,21 +932,28 @@ const initialChats: Chat[] = [
         own: true,
         sentAt: "Today at 8:17",
       },
-      { author: "Jules", text: "Love this idea", sentAt: "Today at 8:18" },
+      {
+        author: "Jules",
+        authorId: "k3v6a9d2",
+        text: "Love this idea",
+        sentAt: "Today at 8:18",
+      },
       {
         author: "Avery",
+        authorId: "p9w2k7f4",
         text: "I'm looking forward to seeing everyone's ideas.",
         sentAt: "Today at 8:18",
       },
       {
         author: "Nora",
+        authorId: "h2c7z5m8",
         text: "I'd like to share mine too.",
         sentAt: "Today at 8:19",
       },
     ],
   },
   {
-    id: "leo",
+    id: "y5t9b3s6",
     name: "Leo Park",
     kind: "person",
     initials: "LP",
@@ -926,7 +980,7 @@ const initialChats: Chat[] = [
     ],
   },
   {
-    id: "nora",
+    id: "h2c7z5m8",
     name: "Nora Hansen",
     kind: "person",
     initials: "NH",
@@ -976,7 +1030,7 @@ const initialChats: Chat[] = [
     ],
   },
   {
-    id: "jamie",
+    id: "e8r4p6w1",
     name: "Jamie Lee",
     kind: "person",
     initials: "JL",
@@ -1043,7 +1097,7 @@ const initialChats: Chat[] = [
     ],
   },
   {
-    id: "jules",
+    id: "k3v6a9d2",
     name: "Jules",
     kind: "person",
     initials: "JU",
@@ -1062,7 +1116,7 @@ const initialChats: Chat[] = [
     messages: [],
   },
   {
-    id: "avery",
+    id: "p9w2k7f4",
     name: "Avery Taylor",
     kind: "person",
     initials: "AT",
@@ -1659,7 +1713,13 @@ function newRoomChat(room: DiscoverRoom): Chat {
     preview: `Maya: ${room.starter}`,
     time: "Now",
     messages: [
-      { author: "Maya", text: room.starter, time: "Today", sentAt: "Today" },
+      {
+        author: "Maya",
+        authorId: "4g8m2x9c",
+        text: room.starter,
+        time: "Today",
+        sentAt: "Today",
+      },
     ],
   };
 }
@@ -1676,6 +1736,82 @@ function newPersonChat(name: string, id: string): Chat {
     time: "Now",
     messages: [],
   };
+}
+
+const prototypePeople = (() => {
+  const people = new Map<string, { id: string; name: string }>();
+  const entries = [
+    ...initialChats.filter((chat) => chat.kind === "person"),
+    ...Object.values(roomMembers)
+      .flat()
+      .filter((member) => !member.own),
+  ];
+  for (const { id, name } of entries) {
+    const existing = people.get(id);
+    if (existing && existing.name !== name) {
+      throw new Error(`Duplicate prototype user ID: ${id}`);
+    }
+    people.set(id, { id, name });
+  }
+  return [...people.values()];
+})();
+
+function personByName(name: string) {
+  const matches = prototypePeople.filter((person) => person.name === name);
+  if (matches.length !== 1) {
+    console.error(`Cannot identify prototype user: ${name}`);
+    return undefined;
+  }
+  return matches[0];
+}
+
+type PrototypeRoute =
+  | { view: "rooms" }
+  | { view: "chats" }
+  | { view: "room"; id: string; people: boolean }
+  | { view: "person"; id: string };
+
+function readPrototypeRoute(): PrototypeRoute {
+  const path = window.location.pathname;
+  if (path === "/" || path === "/rooms") return { view: "rooms" };
+  if (path === "/chats") return { view: "chats" };
+
+  const parts = path.split("/");
+  if (parts[1] === "rooms" && (parts.length === 3 || parts.length === 4)) {
+    const room = discoverRooms.find(
+      (item) => encodeURIComponent(item.id) === parts[2],
+    );
+    if (room && (parts.length === 3 || parts[3] === "people")) {
+      return { view: "room", id: room.id, people: parts.length === 4 };
+    }
+  }
+  if (parts[1] === "messages" && parts.length === 3) {
+    const person = prototypePeople.find(
+      (item) => encodeURIComponent(item.id) === parts[2],
+    );
+    if (person) return { view: "person", id: person.id };
+    const legacyMatches = prototypePeople.filter(
+      (item) => encodeURIComponent(item.name) === parts[2],
+    );
+    if (legacyMatches.length === 1) {
+      return { view: "person", id: legacyMatches[0].id };
+    }
+  }
+  console.warn(`Unknown prototype URL: ${path}`);
+  return { view: "rooms" };
+}
+
+function roomPath(id: string, people = false) {
+  return `/rooms/${encodeURIComponent(id)}${people ? "/people" : ""}`;
+}
+
+function personPath(id: string) {
+  return `/messages/${encodeURIComponent(id)}`;
+}
+
+function navigatePrototype(path: string) {
+  if (window.location.pathname !== path)
+    window.history.pushState(null, "", path);
 }
 
 function currentTimestamp() {
@@ -1740,27 +1876,57 @@ function ConversationEvent({
 
 function App() {
   const [now, setNow] = useState(() => Date.now());
+  const [initialRoute] = useState(readPrototypeRoute);
   const [chats, setChats] = useState<Chat[]>(() => {
     const minutesAgo: Record<string, number> = {
       lounge: 2,
       creative: 180,
-      maya: 12,
-      sam: 60,
-      leo: 1440,
-      nora: 120,
-      jamie: 1440,
-      jules: 1,
+      "4g8m2x9c": 12,
+      b6p3r8j1: 60,
+      y5t9b3s6: 1440,
+      h2c7z5m8: 120,
+      e8r4p6w1: 1440,
+      k3v6a9d2: 1,
     };
-    return initialChats.map((chat) => ({
+    const initial: Chat[] = initialChats.map((chat) => ({
       ...chat,
+      unread:
+        initialRoute.view === "person" && chat.id === initialRoute.id
+          ? false
+          : chat.unread,
       activityAt:
         minutesAgo[chat.id] === undefined
           ? undefined
           : now - minutesAgo[chat.id] * 60_000,
     }));
+    if (
+      initialRoute.view === "room" &&
+      !initial.some((chat) => chat.id === initialRoute.id)
+    ) {
+      const room = discoverRooms.find((item) => item.id === initialRoute.id);
+      if (room) initial.push(newRoomChat(room));
+    }
+    if (
+      initialRoute.view === "person" &&
+      !initial.some(
+        (chat) => chat.kind === "person" && chat.id === initialRoute.id,
+      )
+    ) {
+      const person = prototypePeople.find(
+        (item) => item.id === initialRoute.id,
+      );
+      if (person) initial.push(newPersonChat(person.name, person.id));
+    }
+    return initial;
   });
-  const [selectedId, setSelectedId] = useState("lounge");
-  const [showRooms, setShowRooms] = useState(true);
+  const [selectedId, setSelectedId] = useState(() => {
+    if (initialRoute.view === "room") return initialRoute.id;
+    if (initialRoute.view === "person") return initialRoute.id;
+    return "lounge";
+  });
+  const [showRooms, setShowRooms] = useState(
+    initialRoute.view === "rooms" || initialRoute.view === "chats",
+  );
   const [filter, setFilter] = useState<Filter>("All");
   const [focusedFilter, setFocusedFilter] = useState<Filter | null>(null);
   const [focusedChatId, setFocusedChatId] = useState<string | null>(null);
@@ -1769,9 +1935,11 @@ function App() {
   );
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [mobileChat, setMobileChat] = useState(true);
+  const [mobileChat, setMobileChat] = useState(initialRoute.view !== "chats");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [membersOpen, setMembersOpen] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(
+    initialRoute.view === "room" && initialRoute.people,
+  );
   const [selectedMemberCategories, setSelectedMemberCategories] =
     useState<MemberCategory[]>(allMemberCategories);
   // The upper slider value is offset by two years to keep the range separated.
@@ -1832,6 +2000,69 @@ function App() {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
+  useEffect(() => {
+    if (initialRoute.view === "person") {
+      const path = personPath(initialRoute.id);
+      if (window.location.pathname !== path) {
+        window.history.replaceState(null, "", path);
+      }
+    }
+  }, [initialRoute]);
+  useEffect(() => {
+    function onPopState() {
+      const route = readPrototypeRoute();
+      if (
+        route.view === "person" &&
+        window.location.pathname !== personPath(route.id)
+      ) {
+        window.history.replaceState(null, "", personPath(route.id));
+      }
+      setMobileChat(route.view !== "chats");
+      setShowMessageSearch(false);
+      setMessageQuery("");
+      if (route.view === "chats") {
+        setSidebarCollapsed(false);
+        setMembersOpen(false);
+        return;
+      }
+      if (route.view === "rooms") {
+        setShowRooms(true);
+        setMembersOpen(false);
+        return;
+      }
+      let chat =
+        route.view === "room"
+          ? chats.find((item) => item.kind === "room" && item.id === route.id)
+          : chats.find(
+              (item) => item.kind === "person" && item.id === route.id,
+            );
+      if (!chat) {
+        if (route.view === "room") {
+          const room = discoverRooms.find((item) => item.id === route.id);
+          if (!room) return;
+          chat = newRoomChat(room);
+        } else {
+          const person = prototypePeople.find((item) => item.id === route.id);
+          if (!person) return;
+          chat = newPersonChat(person.name, person.id);
+        }
+        const newChat = chat;
+        setChats((current) => [...current, newChat]);
+      } else if (chat.unread) {
+        const chatId = chat.id;
+        setChats((current) =>
+          current.map((item) =>
+            item.id === chatId ? { ...item, unread: false } : item,
+          ),
+        );
+      }
+      setSelectedId(chat.id);
+      setShowRooms(false);
+      setMembersOpen(route.view === "room" && route.people);
+    }
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [chats]);
   useEffect(() => {
     const tablet = window.matchMedia(
       "(min-width: 701px) and (max-width: 950px)",
@@ -2096,7 +2327,17 @@ function App() {
     }
   }
 
-  function openChat(id: string) {
+  function openChat(id: string, newChat?: Chat) {
+    const chat = chats.find((item) => item.id === id) ?? newChat;
+    if (!chat) {
+      console.error(`Unknown chat: ${id}`);
+      return;
+    }
+    navigatePrototype(
+      chat.kind === "room"
+        ? roomPath(chat.id, membersOpen)
+        : personPath(chat.id),
+    );
     setSelectedId(id);
     setShowRooms(false);
     setMobileChat(true);
@@ -2110,10 +2351,11 @@ function App() {
   }
 
   function openRoom(room: DiscoverRoom) {
+    const newChat = newRoomChat(room);
     if (!chats.some((chat) => chat.id === room.id)) {
-      setChats((current) => [...current, newRoomChat(room)]);
+      setChats((current) => [...current, newChat]);
     }
-    openChat(room.id);
+    openChat(room.id, newChat);
   }
 
   function toggleFavoriteRoom(id: string) {
@@ -2137,18 +2379,25 @@ function App() {
     );
   }
 
-  function openPersonChat(personName: string) {
+  function openPersonChat(personName: string, personId?: string) {
+    const person = personId
+      ? prototypePeople.find((item) => item.id === personId)
+      : personByName(personName);
+    if (!person) {
+      console.error(`Unknown prototype user: ${personId ?? personName}`);
+      return;
+    }
     setMembersOpen(false);
     const existing = chats.find(
-      (chat) => chat.kind === "person" && chat.name === personName,
+      (chat) => chat.kind === "person" && chat.id === person.id,
     );
     if (existing) {
       openChat(existing.id);
       return;
     }
-    const id = `person-${crypto.randomUUID()}`;
-    setChats((current) => [...current, newPersonChat(personName, id)]);
-    openChat(id);
+    const chat = newPersonChat(person.name, person.id);
+    setChats((current) => [...current, chat]);
+    openChat(person.id, chat);
   }
 
   function respondToRequest(accept: boolean) {
@@ -2191,24 +2440,23 @@ function App() {
     sourceRoom?: string,
   ) {
     const sentAt = currentTimestamp();
-    const newChatId = `person-${crypto.randomUUID()}`;
+    const person = personByName(personName);
+    if (!person) return;
     setChats((current) => {
       const event = { kind, sentAt, messageText, sourceRoom };
       if (
-        !current.some(
-          (chat) => chat.kind === "person" && chat.name === personName,
-        )
+        !current.some((chat) => chat.kind === "person" && chat.id === person.id)
       ) {
         return [
           ...current,
           {
-            ...newPersonChat(personName, newChatId),
+            ...newPersonChat(personName, person.id),
             events: [{ ...event, afterMessage: 0 }],
           },
         ];
       }
       return current.map((chat) =>
-        chat.kind === "person" && chat.name === personName
+        chat.kind === "person" && chat.id === person.id
           ? {
               ...chat,
               events: [
@@ -2372,14 +2620,14 @@ function App() {
                   restoreChatFocusAfterRemoval(options.chatId);
                 }
                 if (!favorite) {
-                  const id = `person-${crypto.randomUUID()}`;
+                  const person = personByName(personName);
+                  if (!person) return;
                   setChats((current) =>
                     current.some(
-                      (chat) =>
-                        chat.kind === "person" && chat.name === personName,
+                      (chat) => chat.kind === "person" && chat.id === person.id,
                     )
                       ? current
-                      : [...current, newPersonChat(personName, id)],
+                      : [...current, newPersonChat(personName, person.id)],
                   );
                 }
                 setFavorites((current) =>
@@ -2549,6 +2797,9 @@ function App() {
                   .matches
               ) {
                 setMembersOpen(false);
+                if (!showRooms && selected.kind === "room") {
+                  navigatePrototype(roomPath(selected.id));
+                }
               }
               setSidebarCollapsed((collapsed) => !collapsed);
             }}
@@ -2559,10 +2810,31 @@ function App() {
               <PanelLeftClose size={21} aria-hidden="true" />
             )}
           </button>
-          <div className="brand-mark" aria-label="Winkly">
-            <MessagesSquare size={24} aria-hidden="true" />
-          </div>
-          <span className="brand-name">Winkly</span>
+          <a
+            href="/"
+            className="brand-link"
+            aria-label="Winkly home"
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              event.preventDefault();
+              navigatePrototype("/");
+              setShowRooms(true);
+              setMobileChat(true);
+              setMembersOpen(false);
+            }}
+          >
+            <span className="brand-mark">
+              <MessagesSquare size={24} aria-hidden="true" />
+            </span>
+            <span className="brand-name">Winkly</span>
+          </a>
         </div>
         <div className="header-group">
           <Popover className="header-popover">
@@ -2656,6 +2928,7 @@ function App() {
                   className={`browse-rooms-button ${showRooms ? "active" : ""}`}
                   aria-current={showRooms ? "page" : undefined}
                   onClick={() => {
+                    navigatePrototype("/rooms");
                     setShowRooms(true);
                     setMobileChat(true);
                     setMembersOpen(false);
@@ -2877,6 +3150,7 @@ function App() {
                     className="icon-button back-button"
                     aria-label="Back to chats"
                     onClick={() => {
+                      navigatePrototype("/chats");
                       setMobileChat(false);
                       setSidebarCollapsed(false);
                     }}
@@ -3006,6 +3280,7 @@ function App() {
                     type="button"
                     className="icon-button back-button"
                     onClick={() => {
+                      navigatePrototype("/chats");
                       setMobileChat(false);
                       setSidebarCollapsed(false);
                       setShowMessageSearch(false);
@@ -3249,14 +3524,13 @@ function App() {
                     const personName =
                       selected.kind === "person"
                         ? selected.name
-                        : (chats.find(
-                            (chat) =>
-                              chat.kind === "person" &&
-                              chat.name.split(" ")[0] === message.author,
+                        : (prototypePeople.find(
+                            (person) => person.id === message.authorId,
                           )?.name ?? message.author);
                     const reported = reportedPeople.includes(personName);
                     const continues =
                       previous?.author === message.author &&
+                      previous.authorId === message.authorId &&
                       previous.own === message.own &&
                       !message.time &&
                       (normalizedMessageQuery ||
@@ -3265,6 +3539,7 @@ function App() {
                         ));
                     const followedBySame =
                       next?.author === message.author &&
+                      next.authorId === message.authorId &&
                       next.own === message.own &&
                       !next.time &&
                       (normalizedMessageQuery ||
@@ -3336,7 +3611,12 @@ function App() {
                                     }
                                     aria-label={`Open private chat with ${personName}: ${message.text}`}
                                     aria-describedby={`sent-at-${messageKey}`}
-                                    onClick={() => openPersonChat(personName)}
+                                    onClick={() =>
+                                      openPersonChat(
+                                        personName,
+                                        message.authorId,
+                                      )
+                                    }
                                   >
                                     {message.text}
                                   </button>
@@ -3787,7 +4067,7 @@ function App() {
                         return (
                           <div
                             className="chat-list-item"
-                            key={member.name}
+                            key={member.id}
                             data-member-name={member.name}
                           >
                             <button
@@ -3797,7 +4077,7 @@ function App() {
                               onClick={(event) => {
                                 focusChatAfterMemberOpen.current =
                                   event.detail === 0;
-                                openPersonChat(member.name);
+                                openPersonChat(member.name, member.id);
                               }}
                             >
                               <span className="sr-only">{status}</span>
@@ -3875,6 +4155,7 @@ function App() {
                   ) {
                     setSidebarCollapsed(true);
                   }
+                  navigatePrototype(roomPath(selected.id, !membersOpen));
                   setMembersOpen((open) => !open);
                   event.currentTarget.focus();
                 }}

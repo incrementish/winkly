@@ -74,6 +74,22 @@ input:not([type="checkbox"]):focus {
   align-items: center;
   gap: 9px;
 }
+.brand-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 10px;
+  border-radius: 20px;
+  color: inherit;
+  text-decoration: none;
+}
+.brand-link:hover {
+  background: #4b4c50;
+}
+.brand-link:focus-visible {
+  outline: 2px solid #9a8bff;
+  outline-offset: 2px;
+}
 .brand-name {
   font-size: 16px;
   font-weight: 700;
