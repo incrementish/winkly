@@ -799,13 +799,6 @@ h1 {
   color: #aaaab3;
   font-size: 13px;
 }
-.legal-page .legal-preview {
-  padding: 14px 16px;
-  border: 1px solid #6c608c;
-  border-radius: 10px;
-  background: #49425e;
-  font-size: 13px;
-}
 .legal-page a {
   color: #c6bbff;
   text-underline-offset: 3px;
@@ -1450,6 +1443,108 @@ h1 {
   width: min(400px, calc(100vw - 32px));
   overflow-wrap: anywhere;
 }
+.profile-panel.auth-panel {
+  width: min(420px, calc(100vw - 32px));
+  text-align: left;
+}
+.auth-panel h2 {
+  margin: 0;
+  padding-right: 40px;
+}
+.auth-providers {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+.auth-provider-icon {
+  width: 22px;
+  height: 22px;
+}
+.auth-panel .auth-providers button {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 8px;
+  background: #45464a;
+  font-size: 12px;
+}
+.auth-panel button:hover {
+  filter: brightness(1.15);
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: #b9babe;
+  font-size: 13px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: #5a5a60;
+}
+.auth-form {
+  display: grid;
+  gap: 16px;
+}
+.auth-form label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.auth-form input:not([type="checkbox"]) {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #626368;
+  border-radius: 8px;
+  background: #303234;
+  color: #fff;
+}
+.auth-form input:not([type="checkbox"]):focus {
+  border-color: #a899ed;
+}
+.auth-form .auth-terms {
+  display: flex;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.auth-terms input {
+  margin-top: 4px;
+  accent-color: #a899ed;
+}
+.auth-panel .auth-submit {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #7655ce;
+  padding: 12px;
+}
+.auth-switch {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 13px;
+  color: #b9babe;
+}
+.auth-panel .auth-switch button,
+.auth-panel .auth-terms button {
+  padding: 0;
+  background: transparent;
+  color: #c6bbff;
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.auth-panel .auth-error {
+  margin: 0;
+  color: #ffb4b4;
+}
 .profile-identity {
   display: flex;
   align-items: center;
@@ -1873,9 +1968,6 @@ h1 {
   .room-sidebar-frame {
     display: contents;
   }
-  .chats-toggle {
-    display: none;
-  }
   .sidebar,
   .conversation {
     grid-area: 1 / 1;
@@ -1956,9 +2048,6 @@ h1 {
   }
   .conversation-header[data-room-theme] {
     padding-right: 63px;
-  }
-  .rooms-back-button {
-    margin-bottom: 12px;
   }
   .rooms-overview-content,
   .legal-page-content {

@@ -22,12 +22,22 @@ the Docker engine. The Docker Desktop CLI must be available; on Linux, start the
 setup still requires Docker to be running before `npm run setup`.
 
 For the standalone, visual-only chat prototype, run `npm run dev:prototype` and open
-http://localhost:5174. It uses mock data and needs no backend; changes disappear on reload. Its source is in
+http://localhost:5174. It uses mock data and needs no backend; chat changes disappear on reload. Its source is in
 [`apps/web/prototype`](apps/web/prototype). Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
 Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
 available from the grid-icon menu in the header, using local sample legal text without backend requests.
+Use the header's Chats toggle to show or hide the sidebar on desktop and mobile.
 The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
+Choose Log out in the profile menu to preview the logged-out layout without the Chats sidebar or account controls.
+The header's Sign in button opens mock Login, Google, Facebook and Sign up flows; completing one restores the
+signed-in layout. Use made-up credentials only. No authentication requests are made. Session storage remembers
+logged-out, guest and member status and display names across reloads in the same tab; passwords are never stored.
+Logged-out room clicks open a Join room dialog instead of entering the room. Enter a display name to join as a guest,
+or use any mock sign-in/sign-up option to enter the selected room as a member.
+The header's Sign in dialog also offers guest entry with just a display name, without selecting a room first.
+Guests can choose Claim account in the profile menu to add local login details or connect Google/Facebook,
+keeping their display name and current chat in the simulation.
 
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,

@@ -55,6 +55,7 @@ import {
   Hash,
   Heart,
   ImagePlus,
+  LogIn,
   LogOut,
   Mars,
   MessagesSquare,
@@ -82,6 +83,7 @@ import { onMessageKey } from "../../src/messageKeys";
 import { useRowNavigation } from "../../src/rowNavigation";
 import { withContact, type LegalPageName } from "../../src/legal";
 import { en as legalText } from "../../../admin/src/seed/legal/en";
+import { providerIcon } from "../../src/components/ProviderIcons";
 import "./style.css";
 
 type Message = {
@@ -1296,6 +1298,230 @@ function DialogScrollArea({ children }: { children: ReactNode }) {
   );
 }
 
+function PrototypeSignIn({
+  onClose,
+  onSignIn,
+  onLegal,
+  room,
+  claimName,
+}: {
+  onClose: () => void;
+  onSignIn: (guestName?: string) => void;
+  onLegal: (page: LegalPageName) => void;
+  room?: DiscoverRoom | null;
+  claimName?: string | null;
+}) {
+  const [view, setView] = useState<"options" | "login" | "signup">("options");
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  function changeView(next: typeof view) {
+    setView(next);
+    setPassword("");
+    setConfirmation("");
+    setError("");
+  }
+  return (
+    <Dialog open onClose={onClose} className="profile-dialog">
+      <DialogBackdrop className="profile-backdrop" />
+      <DialogScrollArea>
+        <DialogPanel className="profile-panel auth-panel">
+          <CloseButton className="dialog-close" aria-label="Close">
+            <X size={20} aria-hidden="true" />
+          </CloseButton>
+          <DialogTitle>
+            {claimName
+              ? "Claim account"
+              : view === "signup"
+                ? "Create an account"
+                : view === "login"
+                  ? "Sign in"
+                  : room
+                    ? "Join room"
+                    : "Sign in"}
+          </DialogTitle>
+          {claimName && (
+            <p>
+              Keep your guest identity, {claimName}, by adding a local login or
+              connecting a provider.
+            </p>
+          )}
+          {room && <p className="auth-room-name">{room.name}</p>}
+          <div className="auth-providers">
+            {view === "options" && (
+              <button
+                type="button"
+                onClick={() => changeView(claimName ? "signup" : "login")}
+              >
+                <LogIn size={22} aria-hidden="true" />
+                {claimName ? "Local login" : "Login"}
+              </button>
+            )}
+            {(["google", "facebook"] as const).map((provider) => {
+              const Icon = providerIcon(provider);
+              const name = provider === "google" ? "Google" : "Facebook";
+              return (
+                <button
+                  key={provider}
+                  type="button"
+                  aria-label={`${claimName ? "Connect" : "Continue with"} ${name}`}
+                  onClick={() => onSignIn()}
+                >
+                  <Icon className="auth-provider-icon" aria-hidden="true" />
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+          {!claimName && view === "options" && (
+            <>
+              <div className="auth-divider">or join anonymously</div>
+              <form
+                className="auth-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const name = displayName.trim();
+                  if (!name) {
+                    setError("Enter a display name.");
+                    return;
+                  }
+                  onSignIn(name);
+                }}
+              >
+                <label>
+                  Display name
+                  <input
+                    autoComplete="off"
+                    required
+                    value={displayName}
+                    onChange={(event) => {
+                      setDisplayName(event.target.value);
+                      setError("");
+                    }}
+                  />
+                </label>
+                {error && (
+                  <p className="auth-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <button className="auth-submit" type="submit">
+                  <UserRound size={18} aria-hidden="true" />
+                  Join as guest
+                </button>
+              </form>
+            </>
+          )}
+          {view !== "options" && (
+            <>
+              <div className="auth-divider">or</div>
+              <form
+                className="auth-form"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  if (view === "signup" && password !== confirmation) {
+                    setError("Passwords do not match.");
+                    return;
+                  }
+                  onSignIn();
+                }}
+              >
+                <label>
+                  {view === "signup" ? "Username" : "Username or email"}
+                  <input name="username" autoComplete="off" required />
+                </label>
+                <label>
+                  Password
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    required
+                    value={password}
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      setError("");
+                    }}
+                  />
+                </label>
+                {view === "signup" && (
+                  <>
+                    <label>
+                      Confirm password
+                      <input
+                        type="password"
+                        autoComplete="new-password"
+                        required
+                        value={confirmation}
+                        onChange={(event) => {
+                          setConfirmation(event.target.value);
+                          setError("");
+                        }}
+                      />
+                    </label>
+                    <label className="auth-terms">
+                      <input type="checkbox" required />
+                      <span>
+                        I am 18 or older and accept the{" "}
+                        <button type="button" onClick={() => onLegal("terms")}>
+                          Terms of use
+                        </button>{" "}
+                        and{" "}
+                        <button
+                          type="button"
+                          onClick={() => onLegal("privacy")}
+                        >
+                          Privacy policy
+                        </button>
+                        .
+                      </span>
+                    </label>
+                  </>
+                )}
+                {error && (
+                  <p className="auth-error" role="alert">
+                    {error}
+                  </p>
+                )}
+                <button className="auth-submit" type="submit">
+                  <LogIn size={18} aria-hidden="true" />
+                  {claimName
+                    ? "Claim account"
+                    : view === "signup"
+                      ? "Create account"
+                      : "Sign in"}
+                </button>
+              </form>
+            </>
+          )}
+          {!claimName && (
+            <div className="auth-switch">
+              {view !== "options" && (
+                <div>
+                  <button type="button" onClick={() => changeView("options")}>
+                    Join as guest instead
+                  </button>
+                </div>
+              )}
+              {view === "signup"
+                ? "Already have an account?"
+                : "Don't have an account?"}{" "}
+              <button
+                type="button"
+                onClick={() =>
+                  changeView(view === "signup" ? "login" : "signup")
+                }
+              >
+                {view === "signup" ? "Sign in" : "Sign up"}
+              </button>
+            </div>
+          )}
+        </DialogPanel>
+      </DialogScrollArea>
+    </Dialog>
+  );
+}
+
 function SiteLinksMenu({
   onNavigate,
 }: {
@@ -2010,9 +2236,99 @@ function ConversationEvent({
   );
 }
 
+type PrototypeSession = {
+  signedIn: boolean;
+  guestName: string | null;
+  accountDisplayName: string;
+};
+
+const sessionKey = "winkly-prototype-session";
+
+function readSession(): PrototypeSession {
+  const loggedOut: PrototypeSession = {
+    signedIn: false,
+    guestName: null,
+    accountDisplayName: "Alex",
+  };
+  try {
+    const stored = sessionStorage.getItem(sessionKey);
+    if (stored === null) return { ...loggedOut, signedIn: true };
+    const value: unknown = JSON.parse(stored);
+    if (
+      typeof value === "object" &&
+      value !== null &&
+      "signedIn" in value &&
+      typeof value.signedIn === "boolean" &&
+      "guestName" in value &&
+      (value.guestName === null ||
+        (typeof value.guestName === "string" &&
+          value.guestName.trim() !== "")) &&
+      (value.signedIn || value.guestName === null) &&
+      "accountDisplayName" in value &&
+      typeof value.accountDisplayName === "string" &&
+      value.accountDisplayName.trim() !== ""
+    ) {
+      return {
+        signedIn: value.signedIn,
+        guestName: value.guestName,
+        accountDisplayName: value.accountDisplayName,
+      };
+    }
+    console.error("Invalid saved chat session; restoring logged-out view.");
+  } catch (error) {
+    if (!(error instanceof SyntaxError) && !(error instanceof DOMException))
+      throw error;
+    console.error(
+      "Unable to restore chat session; restoring logged-out view.",
+      error,
+    );
+  }
+  return loggedOut;
+}
+
 function App() {
+  const [initialSession] = useState(readSession);
+  const [signedIn, setSignedIn] = useState(initialSession.signedIn);
+  const [guestName, setGuestName] = useState(initialSession.guestName);
+  const [accountDisplayName, setAccountDisplayName] = useState(
+    initialSession.accountDisplayName,
+  );
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(
+        sessionKey,
+        JSON.stringify({ signedIn, guestName, accountDisplayName }),
+      );
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error;
+      console.error(
+        "Unable to save chat session; sign-in status will not survive reload.",
+        error,
+      );
+    }
+  }, [signedIn, guestName, accountDisplayName]);
+  const [requestedRoute] = useState(readPrototypeRoute);
+  const [initialRoute] = useState<PrototypeRoute>(() =>
+    !initialSession.signedIn && requestedRoute.view !== "legal"
+      ? { view: "rooms" }
+      : requestedRoute,
+  );
+  const [pendingRoom, setPendingRoom] = useState<DiscoverRoom | null>(() =>
+    !initialSession.signedIn && requestedRoute.view === "room"
+      ? (discoverRooms.find((room) => room.id === requestedRoute.id) ?? null)
+      : null,
+  );
+  const [signInOpen, setSignInOpen] = useState(pendingRoom !== null);
+  useEffect(() => {
+    if (
+      !initialSession.signedIn &&
+      requestedRoute.view !== "legal" &&
+      requestedRoute.view !== "rooms"
+    ) {
+      window.history.replaceState(null, "", "/rooms");
+    }
+  }, [initialSession.signedIn, requestedRoute]);
   const [now, setNow] = useState(() => Date.now());
-  const [initialRoute] = useState(readPrototypeRoute);
   const [chats, setChats] = useState<Chat[]>(() => {
     const minutesAgo: Record<string, number> = {
       lounge: 2,
@@ -2074,6 +2390,16 @@ function App() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [mobileChat, setMobileChat] = useState(initialRoute.view !== "chats");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileViewport, setMobileViewport] = useState(
+    () => window.matchMedia("(max-width: 700px)").matches,
+  );
+  const sidebarHidden = mobileViewport ? mobileChat : sidebarCollapsed;
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 700px)");
+    const update = () => setMobileViewport(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const [membersOpen, setMembersOpen] = useState(
     initialRoute.view === "room" && initialRoute.people,
   );
@@ -2126,7 +2452,12 @@ function App() {
   const selectedLabel =
     selected.kind === "person" ? personLabel(selected.id) : selected.name;
   const profile = profileId ? personProfiles[profileId] : undefined;
-  const profileName = profileId ? personById(profileId).name : null;
+  const profileName =
+    profileId === "n7q2f6d4"
+      ? accountDisplayName
+      : profileId
+        ? personById(profileId).name
+        : null;
   const CountryFlag = profile ? countryFlags[profile.country] : undefined;
   const profileMember = profileId
     ? Object.values(roomMembers)
@@ -2156,6 +2487,20 @@ function App() {
   useEffect(() => {
     function onPopState() {
       const route = readPrototypeRoute();
+      if (!signedIn && (route.view === "room" || route.view === "person")) {
+        window.history.replaceState(null, "", "/rooms");
+        setShowRooms(true);
+        setLegalPage(null);
+        setMobileChat(true);
+        setMembersOpen(false);
+        if (route.view === "room") {
+          setPendingRoom(
+            discoverRooms.find((room) => room.id === route.id) ?? null,
+          );
+          setSignInOpen(true);
+        }
+        return;
+      }
       if (
         route.view === "person" &&
         window.location.pathname !== personPath(route.id)
@@ -2208,7 +2553,7 @@ function App() {
     }
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [chats]);
+  }, [chats, signedIn]);
   useEffect(() => {
     const tablet = window.matchMedia(
       "(min-width: 701px) and (max-width: 950px)",
@@ -2503,6 +2848,15 @@ function App() {
   }
 
   function openRoom(room: DiscoverRoom) {
+    if (!signedIn) {
+      setPendingRoom(room);
+      setSignInOpen(true);
+      return;
+    }
+    enterRoom(room);
+  }
+
+  function enterRoom(room: DiscoverRoom) {
     const newChat = newRoomChat(room);
     if (!chats.some((chat) => chat.id === room.id)) {
       setChats((current) => [...current, newChat]);
@@ -2974,33 +3328,52 @@ function App() {
     <div className="app-shell">
       <header className="site-header" role="banner" aria-label="Winkly">
         <div className="header-group">
-          <button
-            type="button"
-            className="header-control chats-toggle"
-            aria-label={sidebarCollapsed ? "Expand chats" : "Collapse chats"}
-            aria-controls="chat-sidebar"
-            aria-expanded={!sidebarCollapsed}
-            onClick={() => {
-              if (
-                sidebarCollapsed &&
-                membersOpen &&
-                window.matchMedia("(min-width: 701px) and (max-width: 950px)")
-                  .matches
-              ) {
-                setMembersOpen(false);
-                if (!showRooms && selected.kind === "room") {
-                  navigatePrototype(roomPath(selected.id));
+          {signedIn && (
+            <button
+              type="button"
+              className="header-control chats-toggle"
+              aria-label={sidebarHidden ? "Expand chats" : "Collapse chats"}
+              aria-controls="chat-sidebar"
+              aria-expanded={!sidebarHidden}
+              onClick={() => {
+                if (mobileViewport) {
+                  navigatePrototype(
+                    mobileChat
+                      ? "/chats"
+                      : legalPage
+                        ? `/${legalPage}`
+                        : showRooms
+                          ? "/rooms"
+                          : selected.kind === "room"
+                            ? roomPath(selected.id)
+                            : personPath(selected.id),
+                  );
+                  setMobileChat(!mobileChat);
+                  setSidebarCollapsed(false);
+                  setMembersOpen(false);
+                  return;
                 }
-              }
-              setSidebarCollapsed((collapsed) => !collapsed);
-            }}
-          >
-            {sidebarCollapsed ? (
-              <PanelLeftOpen size={21} aria-hidden="true" />
-            ) : (
-              <PanelLeftClose size={21} aria-hidden="true" />
-            )}
-          </button>
+                if (
+                  sidebarCollapsed &&
+                  membersOpen &&
+                  window.matchMedia("(min-width: 701px) and (max-width: 950px)")
+                    .matches
+                ) {
+                  setMembersOpen(false);
+                  if (!showRooms && selected.kind === "room") {
+                    navigatePrototype(roomPath(selected.id));
+                  }
+                }
+                setSidebarCollapsed((collapsed) => !collapsed);
+              }}
+            >
+              {sidebarHidden ? (
+                <PanelLeftOpen size={21} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={21} aria-hidden="true" />
+              )}
+            </button>
+          )}
           <a
             href="/"
             className="brand-link"
@@ -3030,294 +3403,331 @@ function App() {
         </div>
         <div className="header-group">
           <SiteLinksMenu onNavigate={openLegalPage} />
-          <Popover className="header-popover">
-            <PopoverButton
+          {signedIn ? (
+            <>
+              <Popover className="header-popover">
+                <PopoverButton
+                  className="header-control"
+                  aria-label="Notifications"
+                >
+                  <Bell size={21} />
+                </PopoverButton>
+                <PopoverPanel
+                  anchor="bottom end"
+                  className="dropdown-panel header-panel"
+                >
+                  <h2>Notifications</h2>
+                  <p>No notifications yet.</p>
+                </PopoverPanel>
+              </Popover>
+              <Menu>
+                <MenuButton
+                  className="header-control header-profile"
+                  aria-label="Profile"
+                >
+                  {(guestName ?? accountDisplayName).slice(0, 1).toUpperCase()}
+                </MenuButton>
+                <MenuItems
+                  as={ScrollArea}
+                  anchor="bottom end"
+                  className="dropdown-panel message-menu profile-menu"
+                >
+                  <MenuItem>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        guestName
+                          ? setSignInOpen(true)
+                          : setProfileId("n7q2f6d4")
+                      }
+                    >
+                      {guestName ? (
+                        <LogIn size={18} aria-hidden="true" />
+                      ) : (
+                        <UserRound size={18} aria-hidden="true" />
+                      )}
+                      {guestName ? "Claim account" : "Your profile"}
+                    </button>
+                  </MenuItem>
+                  <MenuItem>
+                    <button type="button">
+                      <Settings size={18} aria-hidden="true" />
+                      Settings
+                    </button>
+                  </MenuItem>
+                  <MenuItem>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSignedIn(false);
+                        setGuestName(null);
+                        setPendingRoom(null);
+                        setSidebarCollapsed(false);
+                        setProfileId(null);
+                        openRooms();
+                      }}
+                    >
+                      <LogOut size={18} aria-hidden="true" />
+                      Log out
+                    </button>
+                  </MenuItem>
+                </MenuItems>
+              </Menu>
+            </>
+          ) : (
+            <button
+              type="button"
               className="header-control"
-              aria-label="Notifications"
+              aria-label="Sign in"
+              onClick={() => setSignInOpen(true)}
             >
-              <Bell size={21} />
-            </PopoverButton>
-            <PopoverPanel
-              anchor="bottom end"
-              className="dropdown-panel header-panel"
-            >
-              <h2>Notifications</h2>
-              <p>No notifications yet.</p>
-            </PopoverPanel>
-          </Popover>
-          <Menu>
-            <MenuButton
-              className="header-control header-profile"
-              aria-label="Profile"
-            >
-              A
-            </MenuButton>
-            <MenuItems
-              as={ScrollArea}
-              anchor="bottom end"
-              className="dropdown-panel message-menu profile-menu"
-            >
-              <MenuItem>
-                <button type="button" onClick={() => setProfileId("n7q2f6d4")}>
-                  <UserRound size={18} aria-hidden="true" />
-                  Your profile
-                </button>
-              </MenuItem>
-              <MenuItem>
-                <button type="button">
-                  <Settings size={18} aria-hidden="true" />
-                  Settings
-                </button>
-              </MenuItem>
-              <MenuItem>
-                <button type="button">
-                  <LogOut size={18} aria-hidden="true" />
-                  Log out
-                </button>
-              </MenuItem>
-            </MenuItems>
-          </Menu>
+              <LogIn size={21} aria-hidden="true" />
+            </button>
+          )}
         </div>
       </header>
       <main
-        className={`app ${mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
+        className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
       >
-        <aside
-          id="chat-sidebar"
-          className="sidebar"
-          aria-label="Chats"
-          aria-hidden={sidebarCollapsed}
-          inert={sidebarCollapsed}
-        >
-          <div className="sidebar-heading">
-            <h1>Chats</h1>
-            <button
-              type="button"
-              className={`browse-rooms-button ${showRooms && !legalPage ? "active" : ""}`}
-              aria-current={showRooms && !legalPage ? "page" : undefined}
-              onClick={openRooms}
-            >
-              <Compass size={16} aria-hidden="true" />
-              Rooms
-            </button>
-          </div>
-          <SidebarContent
-            controls={
-              <>
-                <label className="search">
-                  <Search size={18} aria-hidden="true" />
-                  <span className="sr-only">Search chats</span>
-                  <input
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder="Search chats"
-                  />
-                  {query && (
-                    <button
-                      type="button"
-                      className="clear-search"
-                      onClick={() => setQuery("")}
-                      aria-label="Clear search"
-                    >
-                      <X size={15} />
-                    </button>
-                  )}
-                </label>
-                <nav
-                  className="filters"
-                  role="toolbar"
-                  aria-label="Filter chats"
-                  onKeyDown={onFilterKey}
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) {
-                      setFocusedFilter(null);
-                    }
-                  }}
-                >
-                  {filters.map((item) => (
-                    <button
-                      type="button"
-                      key={item}
-                      className={filter === item ? "active" : ""}
-                      aria-pressed={filter === item}
-                      tabIndex={item === (focusedFilter ?? filter) ? 0 : -1}
-                      onFocus={() => setFocusedFilter(item)}
-                      onClick={() => setFilter(item)}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </nav>
-              </>
-            }
+        {signedIn && (
+          <aside
+            id="chat-sidebar"
+            className="sidebar"
+            aria-label="Chats"
+            aria-hidden={sidebarHidden}
+            inert={sidebarHidden}
           >
-            <div
-              ref={chatListRef}
-              role="group"
-              aria-label="Chat list"
-              onFocus={(event) => {
-                if (!(event.target instanceof HTMLElement)) return;
-                const id =
-                  event.target.closest<HTMLElement>(".chat-list-item")?.dataset
-                    .chatId;
-                if (id) setFocusedChatId(id);
-              }}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                  setFocusedChatId(null);
-                }
-              }}
-              onKeyDownCapture={onListKey}
-            >
-              {visibleChats.map((chat, index) => (
-                <Fragment key={chat.id}>
-                  {filter === "All" &&
-                    (index === 0 ||
-                      chatSection(visibleChats[index - 1]) !==
-                        chatSection(chat)) && (
-                      <h2 className="chat-section-heading">
-                        {chatSection(chat)}
-                      </h2>
-                    )}
-                  <div className="chat-list-item" data-chat-id={chat.id}>
-                    <button
-                      type="button"
-                      className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && chat.unread && !notificationsOff(chat.id) ? "unread" : ""}`}
-                      tabIndex={chat.id === chatStopId ? 0 : -1}
-                      onClick={() => {
-                        const room = favoriteUnjoinedRooms.some(
-                          (item) => item.id === chat.id,
-                        )
-                          ? discoverRooms.find((item) => item.id === chat.id)
-                          : undefined;
-                        if (room) openRoom(room);
-                        else openChat(chat.id);
-                      }}
-                    >
-                      {!showRooms && selectedId === chat.id && (
-                        <span className="sr-only desktop-current">
-                          Current chat
-                        </span>
-                      )}
-                      {chat.kind === "person" && (
-                        <span className="sr-only">{chat.status}</span>
-                      )}
-                      {chat.kind === "person" && chat.unread && (
-                        <span className="sr-only">Unread</span>
-                      )}
-                      <Avatar chat={chat} />
-                      <span className="row-copy">
-                        <span className="row-top">
-                          <span className="row-name">
-                            <strong>
-                              {chat.kind === "person"
-                                ? personLabel(chat.id)
-                                : chat.name}
-                            </strong>
-                          </span>
-                          {chat.kind === "person" &&
-                            chat.activityAt !== undefined && (
-                              <span className="row-time">
-                                {relativeTime(chat.activityAt, now)}
-                              </span>
-                            )}
-                        </span>
-                        <span className="row-bottom">
-                          <span>
-                            {chat.kind === "room" && (
-                              <>{roomForChat(chat.id).people} here · </>
-                            )}
-                            {chat.kind === "room"
-                              ? chat.activityAt !== undefined
-                                ? `You wrote ${relativeTime(chat.activityAt, now)}`
-                                : favoriteUnjoinedRooms.some(
-                                      (room) => room.id === chat.id,
-                                    )
-                                  ? "Not visited yet"
-                                  : "Visited"
-                              : chat.preview}
-                          </span>
-                          <span className="row-badges">
-                            {(chat.kind === "person"
-                              ? favorites.includes(chat.id)
-                              : favoriteRooms.includes(chat.id)) && (
-                              <FavoriteTag />
-                            )}
-                            {notificationsOff(chat.id) && <MutedTag />}
-                            {chat.kind === "person" && (
-                              <SafetyTags
-                                blocked={
-                                  blockedPeople.includes(chat.id) ||
-                                  reportedPeople.includes(chat.id)
-                                }
-                                reported={reportedPeople.includes(chat.id)}
-                              />
-                            )}
-                          </span>
-                        </span>
-                      </span>
-                    </button>
-                    {chat.kind === "person" ? (
-                      personActions(
-                        chat.id,
-                        <MoreHorizontal size={20} aria-hidden="true" />,
-                        { listButton: true, chatId: chat.id, tabIndex: -1 },
-                      )
-                    ) : (
-                      <ActionMenu
-                        name={chat.name}
-                        content={
-                          <MoreHorizontal size={20} aria-hidden="true" />
-                        }
-                        listButton
-                        tabIndex={-1}
-                      >
-                        <MenuItem>
-                          <button
-                            type="button"
-                            onClick={(event) => {
-                              if (
-                                event.detail === 0 &&
-                                (filter === "Favorites" || filter === "All") &&
-                                favoriteRooms.includes(chat.id)
-                              ) {
-                                restoreChatFocusAfterRemoval(chat.id);
-                              }
-                              toggleFavoriteRoom(chat.id);
-                            }}
-                          >
-                            {favoriteRooms.includes(chat.id)
-                              ? "Remove favorite"
-                              : "Add favorite"}
-                          </button>
-                        </MenuItem>
-                        {!favoriteUnjoinedRooms.some(
-                          (room) => room.id === chat.id,
-                        ) && (
-                          <>
-                            {notificationAction(chat.id)}
-                            {removeChatAction(chat.id)}
-                          </>
-                        )}
-                      </ActionMenu>
-                    )}
-                  </div>
-                </Fragment>
-              ))}
-              {visibleChats.length === 0 && (
-                <p className="empty-list">
-                  {query.trim()
-                    ? "No chats found."
-                    : filter === "Favorites"
-                      ? "No favorites yet."
-                      : filter === "Blocked & reported"
-                        ? "No blocked or reported people."
-                        : "No chats found."}
-                </p>
-              )}
+            <div className="sidebar-heading">
+              <h1>Chats</h1>
+              <button
+                type="button"
+                className={`browse-rooms-button ${showRooms && !legalPage ? "active" : ""}`}
+                aria-current={showRooms && !legalPage ? "page" : undefined}
+                onClick={openRooms}
+              >
+                <Compass size={16} aria-hidden="true" />
+                Rooms
+              </button>
             </div>
-          </SidebarContent>
-        </aside>
+            <SidebarContent
+              controls={
+                <>
+                  <label className="search">
+                    <Search size={18} aria-hidden="true" />
+                    <span className="sr-only">Search chats</span>
+                    <input
+                      value={query}
+                      onChange={(event) => setQuery(event.target.value)}
+                      placeholder="Search chats"
+                    />
+                    {query && (
+                      <button
+                        type="button"
+                        className="clear-search"
+                        onClick={() => setQuery("")}
+                        aria-label="Clear search"
+                      >
+                        <X size={15} />
+                      </button>
+                    )}
+                  </label>
+                  <nav
+                    className="filters"
+                    role="toolbar"
+                    aria-label="Filter chats"
+                    onKeyDown={onFilterKey}
+                    onBlur={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget)) {
+                        setFocusedFilter(null);
+                      }
+                    }}
+                  >
+                    {filters.map((item) => (
+                      <button
+                        type="button"
+                        key={item}
+                        className={filter === item ? "active" : ""}
+                        aria-pressed={filter === item}
+                        tabIndex={item === (focusedFilter ?? filter) ? 0 : -1}
+                        onFocus={() => setFocusedFilter(item)}
+                        onClick={() => setFilter(item)}
+                      >
+                        {item}
+                      </button>
+                    ))}
+                  </nav>
+                </>
+              }
+            >
+              <div
+                ref={chatListRef}
+                role="group"
+                aria-label="Chat list"
+                onFocus={(event) => {
+                  if (!(event.target instanceof HTMLElement)) return;
+                  const id =
+                    event.target.closest<HTMLElement>(".chat-list-item")
+                      ?.dataset.chatId;
+                  if (id) setFocusedChatId(id);
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setFocusedChatId(null);
+                  }
+                }}
+                onKeyDownCapture={onListKey}
+              >
+                {visibleChats.map((chat, index) => (
+                  <Fragment key={chat.id}>
+                    {filter === "All" &&
+                      (index === 0 ||
+                        chatSection(visibleChats[index - 1]) !==
+                          chatSection(chat)) && (
+                        <h2 className="chat-section-heading">
+                          {chatSection(chat)}
+                        </h2>
+                      )}
+                    <div className="chat-list-item" data-chat-id={chat.id}>
+                      <button
+                        type="button"
+                        className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && chat.unread && !notificationsOff(chat.id) ? "unread" : ""}`}
+                        tabIndex={chat.id === chatStopId ? 0 : -1}
+                        onClick={() => {
+                          const room = favoriteUnjoinedRooms.some(
+                            (item) => item.id === chat.id,
+                          )
+                            ? discoverRooms.find((item) => item.id === chat.id)
+                            : undefined;
+                          if (room) openRoom(room);
+                          else openChat(chat.id);
+                        }}
+                      >
+                        {!showRooms && selectedId === chat.id && (
+                          <span className="sr-only desktop-current">
+                            Current chat
+                          </span>
+                        )}
+                        {chat.kind === "person" && (
+                          <span className="sr-only">{chat.status}</span>
+                        )}
+                        {chat.kind === "person" && chat.unread && (
+                          <span className="sr-only">Unread</span>
+                        )}
+                        <Avatar chat={chat} />
+                        <span className="row-copy">
+                          <span className="row-top">
+                            <span className="row-name">
+                              <strong>
+                                {chat.kind === "person"
+                                  ? personLabel(chat.id)
+                                  : chat.name}
+                              </strong>
+                            </span>
+                            {chat.kind === "person" &&
+                              chat.activityAt !== undefined && (
+                                <span className="row-time">
+                                  {relativeTime(chat.activityAt, now)}
+                                </span>
+                              )}
+                          </span>
+                          <span className="row-bottom">
+                            <span>
+                              {chat.kind === "room" && (
+                                <>{roomForChat(chat.id).people} here · </>
+                              )}
+                              {chat.kind === "room"
+                                ? chat.activityAt !== undefined
+                                  ? `You wrote ${relativeTime(chat.activityAt, now)}`
+                                  : favoriteUnjoinedRooms.some(
+                                        (room) => room.id === chat.id,
+                                      )
+                                    ? "Not visited yet"
+                                    : "Visited"
+                                : chat.preview}
+                            </span>
+                            <span className="row-badges">
+                              {(chat.kind === "person"
+                                ? favorites.includes(chat.id)
+                                : favoriteRooms.includes(chat.id)) && (
+                                <FavoriteTag />
+                              )}
+                              {notificationsOff(chat.id) && <MutedTag />}
+                              {chat.kind === "person" && (
+                                <SafetyTags
+                                  blocked={
+                                    blockedPeople.includes(chat.id) ||
+                                    reportedPeople.includes(chat.id)
+                                  }
+                                  reported={reportedPeople.includes(chat.id)}
+                                />
+                              )}
+                            </span>
+                          </span>
+                        </span>
+                      </button>
+                      {chat.kind === "person" ? (
+                        personActions(
+                          chat.id,
+                          <MoreHorizontal size={20} aria-hidden="true" />,
+                          { listButton: true, chatId: chat.id, tabIndex: -1 },
+                        )
+                      ) : (
+                        <ActionMenu
+                          name={chat.name}
+                          content={
+                            <MoreHorizontal size={20} aria-hidden="true" />
+                          }
+                          listButton
+                          tabIndex={-1}
+                        >
+                          <MenuItem>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                if (
+                                  event.detail === 0 &&
+                                  (filter === "Favorites" ||
+                                    filter === "All") &&
+                                  favoriteRooms.includes(chat.id)
+                                ) {
+                                  restoreChatFocusAfterRemoval(chat.id);
+                                }
+                                toggleFavoriteRoom(chat.id);
+                              }}
+                            >
+                              {favoriteRooms.includes(chat.id)
+                                ? "Remove favorite"
+                                : "Add favorite"}
+                            </button>
+                          </MenuItem>
+                          {!favoriteUnjoinedRooms.some(
+                            (room) => room.id === chat.id,
+                          ) && (
+                            <>
+                              {notificationAction(chat.id)}
+                              {removeChatAction(chat.id)}
+                            </>
+                          )}
+                        </ActionMenu>
+                      )}
+                    </div>
+                  </Fragment>
+                ))}
+                {visibleChats.length === 0 && (
+                  <p className="empty-list">
+                    {query.trim()
+                      ? "No chats found."
+                      : filter === "Favorites"
+                        ? "No favorites yet."
+                        : filter === "Blocked & reported"
+                          ? "No blocked or reported people."
+                          : "No chats found."}
+                  </p>
+                )}
+              </div>
+            </SidebarContent>
+          </aside>
+        )}
 
         <div className="center-column">
           <div className="conversation-layout">
@@ -3331,11 +3741,6 @@ function App() {
                     <article>
                       <h1>{legalText[legalPage].title}</h1>
                       <p className="legal-version">{legalText.updated}</p>
-                      <p className="legal-preview">
-                        Prototype preview using the real app's sample legal
-                        text. No services are connected. Contact links use an
-                        example address.
-                      </p>
                       {legalText[legalPage].sections.map((section, index) => (
                         <section key={section.heading}>
                           <h2>
@@ -3378,18 +3783,6 @@ function App() {
               >
                 <ScrollArea className="rooms-overview-scroll">
                   <div className="rooms-overview-content">
-                    <button
-                      type="button"
-                      className="icon-button back-button rooms-back-button"
-                      aria-label="Back to chats"
-                      onClick={() => {
-                        navigatePrototype("/chats");
-                        setMobileChat(false);
-                        setSidebarCollapsed(false);
-                      }}
-                    >
-                      <ArrowLeft size={22} />
-                    </button>
                     <div className="rooms-hero">
                       <span className="rooms-hero-icon">
                         <DK width={22} aria-hidden="true" /> Find your people in
@@ -3518,6 +3911,10 @@ function App() {
                           undefined,
                           returnToRoom.people,
                         );
+                        return;
+                      }
+                      if (!signedIn) {
+                        openRooms();
                         return;
                       }
                       navigatePrototype("/chats");
@@ -4440,6 +4837,31 @@ function App() {
           </div>
         </div>
       </main>
+      {signInOpen && (
+        <PrototypeSignIn
+          claimName={guestName}
+          room={pendingRoom}
+          onClose={() => {
+            setSignInOpen(false);
+            setPendingRoom(null);
+          }}
+          onSignIn={(name) => {
+            setSignedIn(true);
+            if (guestName && !name) setAccountDisplayName(guestName);
+            else if (!name) setAccountDisplayName("Alex");
+            setGuestName(name ?? null);
+            setSidebarCollapsed(false);
+            setSignInOpen(false);
+            if (pendingRoom) enterRoom(pendingRoom);
+            setPendingRoom(null);
+          }}
+          onLegal={(page) => {
+            setSignInOpen(false);
+            setPendingRoom(null);
+            openLegalPage(page);
+          }}
+        />
+      )}
       <Dialog
         open={profileId !== null}
         onClose={() => setProfileId(null)}
@@ -4468,7 +4890,10 @@ function App() {
                 </span>
               )}
               <div className="profile-identity-text">
-                <DialogTitle>{profileId && personLabel(profileId)}</DialogTitle>
+                <DialogTitle>
+                  {profileId &&
+                    personLabel(profileId, profileName ?? undefined)}
+                </DialogTitle>
                 {profileStatus && (
                   <p className="profile-status">{profileStatus}</p>
                 )}
