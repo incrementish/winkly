@@ -710,10 +710,6 @@ h1 {
   background: #414245;
 }
 .rooms-section-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 16px;
   padding: 20px;
   border-bottom: 1px solid #55565a;
 }
@@ -729,17 +725,10 @@ h1 {
   color: #c7b9ef;
 }
 .rooms-section-heading p {
-  grid-column: 1 / -1;
   margin-top: 7px;
   color: #b9babe;
   font-size: 13px;
   line-height: 1.4;
-}
-.rooms-section-heading > span {
-  padding-top: 3px;
-  color: #b9babe;
-  font-size: 13px;
-  white-space: nowrap;
 }
 .rooms-list {
   padding: 6px;

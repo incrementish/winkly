@@ -2889,7 +2889,6 @@ function App() {
                               <Icon size={20} aria-hidden="true" />
                               {title}
                             </h2>
-                            <span>{rooms.length} rooms</span>
                             <p>{description}</p>
                           </div>
                           {roomGroups.map(
