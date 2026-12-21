@@ -2325,7 +2325,9 @@ function App() {
       requestedRoute.view !== "legal" &&
       requestedRoute.view !== "rooms"
     ) {
-      window.history.replaceState(null, "", "/rooms");
+      window.history.replaceState(null, "", "/");
+    } else if (window.location.pathname === "/rooms") {
+      window.history.replaceState(null, "", "/");
     }
   }, [initialSession.signedIn, requestedRoute]);
   const [now, setNow] = useState(() => Date.now());
@@ -2488,7 +2490,7 @@ function App() {
     function onPopState() {
       const route = readPrototypeRoute();
       if (!signedIn && (route.view === "room" || route.view === "person")) {
-        window.history.replaceState(null, "", "/rooms");
+        window.history.replaceState(null, "", "/");
         setShowRooms(true);
         setLegalPage(null);
         setMobileChat(true);
@@ -2517,6 +2519,9 @@ function App() {
         return;
       }
       if (route.view === "rooms" || route.view === "legal") {
+        if (window.location.pathname === "/rooms") {
+          window.history.replaceState(null, "", "/");
+        }
         setShowRooms(true);
         setMembersOpen(false);
         return;
@@ -2865,7 +2870,7 @@ function App() {
   }
 
   function openRooms() {
-    navigatePrototype("/rooms");
+    navigatePrototype("/");
     setLegalPage(null);
     setShowRooms(true);
     setMobileChat(true);
@@ -3343,7 +3348,7 @@ function App() {
                       : legalPage
                         ? `/${legalPage}`
                         : showRooms
-                          ? "/rooms"
+                          ? "/"
                           : selected.kind === "room"
                             ? roomPath(selected.id)
                             : personPath(selected.id),
@@ -3782,18 +3787,31 @@ function App() {
                 aria-label="Explore rooms"
               >
                 <ScrollArea className="rooms-overview-scroll">
-                  <div className="rooms-overview-content">
-                    <div className="rooms-hero">
-                      <span className="rooms-hero-icon">
-                        <DK width={22} aria-hidden="true" /> Find your people in
-                        Denmark
-                      </span>
-                      <h1>Good conversations start here.</h1>
-                      <p>
-                        Meet people across Denmark, find your community, and
-                        join a conversation that feels right for you.
-                      </p>
+                  <div className="rooms-hero">
+                    <div className="rooms-hero-content">
+                      <div>
+                        <h1>Good conversations start with a hello</h1>
+                        <p>Pick a room to start chatting. No account needed</p>
+                      </div>
+                      <div className="rooms-hero-art" aria-hidden="true">
+                        {roomSections.map(({ category, icon: Icon }) => {
+                          return (
+                            <span
+                              key={category}
+                              className="rooms-decor-icon"
+                              data-room-theme={roomThemes[category]}
+                            >
+                              <Icon size={20} />
+                            </span>
+                          );
+                        })}
+                        <div className="rooms-hero-brand">
+                          <MessagesSquare size={48} />
+                        </div>
+                      </div>
                     </div>
+                  </div>
+                  <div className="rooms-overview-content">
                     <div className="rooms-groups">
                       {roomSections.map(
                         ({ category, title, description, icon: Icon }) => {

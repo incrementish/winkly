@@ -27,6 +27,9 @@ http://localhost:5174. It uses mock data and needs no backend; chat changes disa
 conversation; notifications and profile are visual placeholders.
 Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
 available from the grid-icon menu in the header, using local sample legal text without backend requests.
+Room discovery uses `/`; the old `/rooms` URL redirects there. Individual room URLs remain `/rooms/<room-id>`.
+Its full-width dark hero includes floating room icons on desktop, with reduced-motion support.
+Room section headings and descriptions target WCAG AAA text contrast (7:1); category icons target AA non-text contrast (3:1).
 Use the header's Chats toggle to show or hide the sidebar on desktop and mobile.
 The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
 Choose Log out in the profile menu to preview the logged-out layout without the Chats sidebar or account controls.
