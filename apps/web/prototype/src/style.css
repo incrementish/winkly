@@ -379,6 +379,42 @@ h1 {
 .chat-row.unread:hover {
   background: #fbbf2440;
 }
+[data-room-theme="casual"] {
+  --room-accent: #d0d2d7;
+  --room-avatar: #626770;
+  --room-tint: #a7acb521;
+  --room-border: #777b83;
+}
+[data-room-theme="naughty"] {
+  --room-accent: #ffa3a3;
+  --room-avatar: #a63d3d;
+  --room-tint: #e84c4c2b;
+  --room-border: #a65c5c;
+}
+[data-room-theme="dating"] {
+  --room-accent: #9ce5d8;
+  --room-avatar: #327f75;
+  --room-tint: #4ab6a529;
+  --room-border: #578b84;
+}
+[data-room-theme="trans"] {
+  --room-accent: #d5b9ff;
+  --room-avatar: #7956a8;
+  --room-tint: #a57be52b;
+  --room-border: #8971a8;
+}
+[data-room-theme="men"] {
+  --room-accent: #a7cfff;
+  --room-avatar: #4677aa;
+  --room-tint: #6ca9ea29;
+  --room-border: #6386a9;
+}
+[data-room-theme="women"] {
+  --room-accent: #ffa8e6;
+  --room-avatar: #a34a91;
+  --room-tint: #df75c932;
+  --room-border: #a66b99;
+}
 @media (prefers-reduced-motion: no-preference) {
   .chat-row.unread {
     animation: unread-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
@@ -440,6 +476,9 @@ h1 {
 }
 .blue {
   background: linear-gradient(140deg, #91bde6, #5d7da9);
+}
+.avatar[data-room-theme] {
+  background: var(--room-avatar);
 }
 .status-dot {
   position: absolute;
@@ -705,9 +744,10 @@ h1 {
 }
 .rooms-section {
   overflow: hidden;
-  border: 1px solid #55565a;
+  border: 1px solid var(--room-border);
   border-radius: 14px;
-  background: #414245;
+  background:
+    linear-gradient(180deg, var(--room-tint), transparent 160px), #414245;
 }
 .rooms-section-heading {
   padding: 20px;
@@ -722,7 +762,7 @@ h1 {
 }
 .rooms-section-heading h2 svg {
   flex-shrink: 0;
-  color: #c7b9ef;
+  color: var(--room-accent);
 }
 .rooms-section-heading p {
   margin-top: 7px;
@@ -757,7 +797,7 @@ h1 {
 }
 .room-list-row > svg {
   flex: 0 0 auto;
-  color: #b7a9e3;
+  color: var(--room-accent);
 }
 .room-list-name {
   display: flex;
@@ -794,6 +834,13 @@ h1 {
   padding: 12px 19px;
   border-bottom: 1px solid #454649;
   box-shadow: 0 2px 6px #0000000a;
+}
+.conversation-header[data-room-theme] {
+  border-bottom-color: var(--room-border);
+  background: linear-gradient(90deg, var(--room-tint), transparent 70%);
+}
+.conversation-header[data-room-theme] .room-header-category {
+  color: var(--room-accent);
 }
 .header-name {
   flex: 1;

@@ -527,6 +527,22 @@ const roomSections: {
   },
 ];
 
+const roomThemes: Record<DiscoverRoom["category"], string> = {
+  Casual: "casual",
+  Naughty: "naughty",
+  Dating: "dating",
+  "Trans & non-binary": "trans",
+  Men: "men",
+  Women: "women",
+};
+
+function chatRoomTheme(chat: Chat) {
+  if (chat.kind !== "room") return undefined;
+  const room = discoverRooms.find((item) => item.id === chat.id);
+  if (!room) throw new Error(`Unknown room: ${chat.id}`);
+  return roomThemes[room.category];
+}
+
 function roomListName(room: DiscoverRoom, sectionTitle: string) {
   const prefix =
     room.category === "Trans & non-binary" ? "Trans" : sectionTitle;
@@ -1615,6 +1631,7 @@ function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
   return (
     <span
       className={`avatar ${chat.color} ${small ? "avatar-small" : ""}`}
+      data-room-theme={chatRoomTheme(chat)}
       aria-hidden="true"
     >
       {chat.kind === "room" ? (
@@ -2883,6 +2900,7 @@ function App() {
                           className="rooms-section"
                           key={category}
                           aria-label={title}
+                          data-room-theme={roomThemes[category]}
                         >
                           <div className="rooms-section-heading">
                             <h2>
@@ -2964,6 +2982,7 @@ function App() {
           >
             <header
               className={`conversation-header ${showMessageSearch ? "searching" : ""}`}
+              data-room-theme={chatRoomTheme(selected)}
             >
               <button
                 type="button"
