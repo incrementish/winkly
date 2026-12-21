@@ -122,6 +122,44 @@ input:not([type="checkbox"]):focus {
   background: #71708b;
   font-weight: 750;
 }
+.header-auth-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: auto;
+  padding: 0 12px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.header-sign-up {
+  background: #4a4664;
+}
+@media (max-width: 480px) {
+  .signed-out .site-header {
+    padding-inline: 12px;
+  }
+  .signed-out .header-group {
+    gap: 6px;
+  }
+  .signed-out .brand-name {
+    display: none;
+  }
+  .signed-out .brand-link {
+    padding-right: 0;
+  }
+  .header-auth-button {
+    gap: 6px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .header-auth-button svg {
+    width: 18px;
+    height: 18px;
+  }
+}
 .header-popover {
   position: static;
 }
@@ -1628,10 +1666,21 @@ h1 {
   padding: 12px;
 }
 .auth-switch {
+  display: grid;
+  gap: 16px;
   margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid #ffffff14;
   text-align: center;
   font-size: 13px;
   color: #b9babe;
+}
+.auth-switch-account {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 6px;
 }
 .auth-panel .auth-switch button,
 .auth-panel .auth-terms button {
@@ -1645,6 +1694,15 @@ h1 {
 .auth-panel .auth-error {
   margin: 0;
   color: #ffb4b4;
+}
+.auth-panel .auth-switch .auth-guest-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: transparent;
+  color: #c6bbff;
+  text-decoration: underline;
 }
 .profile-identity {
   display: flex;

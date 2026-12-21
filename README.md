@@ -39,6 +39,7 @@ logged-out, guest and member status and display names across reloads in the same
 Logged-out room clicks open a Join room dialog instead of entering the room. Enter a display name to join as a guest,
 or use any mock sign-in/sign-up option to enter the selected room as a member.
 The header's Sign in dialog also offers guest entry with just a display name, without selecting a room first.
+Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the registration form directly.
 Guests can choose Claim account in the profile menu to add local login details or connect Google/Facebook,
 keeping their display name and current chat in the simulation.
 

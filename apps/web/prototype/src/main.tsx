@@ -73,6 +73,7 @@ import {
   SmilePlus,
   Star,
   UserRound,
+  UserRoundPlus,
   UsersRound,
   Venus,
   X,
@@ -1304,14 +1305,16 @@ function PrototypeSignIn({
   onLegal,
   room,
   claimName,
+  initialView = "options",
 }: {
   onClose: () => void;
   onSignIn: (guestName?: string) => void;
   onLegal: (page: LegalPageName) => void;
   room?: DiscoverRoom | null;
   claimName?: string | null;
+  initialView?: "options" | "signup";
 }) {
-  const [view, setView] = useState<"options" | "login" | "signup">("options");
+  const [view, setView] = useState<"options" | "login" | "signup">(initialView);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
@@ -1341,6 +1344,12 @@ function PrototypeSignIn({
                     ? "Join room"
                     : "Sign in"}
           </DialogTitle>
+          {view === "signup" && !claimName && (
+            <p>
+              Create your account with Google, Facebook, or a username and
+              password.
+            </p>
+          )}
           {claimName && (
             <p>
               Keep your guest identity, {claimName}, by adding a local login or
@@ -1415,7 +1424,9 @@ function PrototypeSignIn({
           )}
           {view !== "options" && (
             <>
-              <div className="auth-divider">or</div>
+              <div className="auth-divider">
+                {view === "signup" ? "or use a username and password" : "or"}
+              </div>
               <form
                 className="auth-form"
                 onSubmit={(event) => {
@@ -1484,7 +1495,11 @@ function PrototypeSignIn({
                   </p>
                 )}
                 <button className="auth-submit" type="submit">
-                  <LogIn size={18} aria-hidden="true" />
+                  {view === "signup" ? (
+                    <UserRoundPlus size={18} aria-hidden="true" />
+                  ) : (
+                    <LogIn size={18} aria-hidden="true" />
+                  )}
                   {claimName
                     ? "Claim account"
                     : view === "signup"
@@ -1496,24 +1511,30 @@ function PrototypeSignIn({
           )}
           {!claimName && (
             <div className="auth-switch">
-              {view !== "options" && (
-                <div>
-                  <button type="button" onClick={() => changeView("options")}>
-                    Join as guest instead
+              {view === "signup" ? (
+                <div className="auth-switch-account">
+                  <span>Already have an account?</span>
+                  <button type="button" onClick={() => changeView("login")}>
+                    Sign in
+                  </button>
+                </div>
+              ) : (
+                <div className="auth-switch-account">
+                  <span>Don't have an account?</span>
+                  <button type="button" onClick={() => changeView("signup")}>
+                    Sign up
                   </button>
                 </div>
               )}
-              {view === "signup"
-                ? "Already have an account?"
-                : "Don't have an account?"}{" "}
-              <button
-                type="button"
-                onClick={() =>
-                  changeView(view === "signup" ? "login" : "signup")
-                }
-              >
-                {view === "signup" ? "Sign in" : "Sign up"}
-              </button>
+              {view !== "options" && (
+                <button
+                  type="button"
+                  className="auth-guest-option"
+                  onClick={() => changeView("options")}
+                >
+                  Continue without an account
+                </button>
+              )}
             </div>
           )}
         </DialogPanel>
@@ -2318,7 +2339,9 @@ function App() {
       ? (discoverRooms.find((room) => room.id === requestedRoute.id) ?? null)
       : null,
   );
-  const [signInOpen, setSignInOpen] = useState(pendingRoom !== null);
+  const [signInOpen, setSignInOpen] = useState<false | "options" | "signup">(
+    pendingRoom !== null ? "options" : false,
+  );
   useEffect(() => {
     if (
       !initialSession.signedIn &&
@@ -2499,7 +2522,7 @@ function App() {
           setPendingRoom(
             discoverRooms.find((room) => room.id === route.id) ?? null,
           );
-          setSignInOpen(true);
+          setSignInOpen("options");
         }
         return;
       }
@@ -2855,7 +2878,7 @@ function App() {
   function openRoom(room: DiscoverRoom) {
     if (!signedIn) {
       setPendingRoom(room);
-      setSignInOpen(true);
+      setSignInOpen("options");
       return;
     }
     enterRoom(room);
@@ -3330,7 +3353,7 @@ function App() {
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${signedIn ? "" : "signed-out"}`}>
       <header className="site-header" role="banner" aria-label="Winkly">
         <div className="header-group">
           {signedIn && (
@@ -3442,7 +3465,7 @@ function App() {
                       type="button"
                       onClick={() =>
                         guestName
-                          ? setSignInOpen(true)
+                          ? setSignInOpen("options")
                           : setProfileId("n7q2f6d4")
                       }
                     >
@@ -3480,14 +3503,24 @@ function App() {
               </Menu>
             </>
           ) : (
-            <button
-              type="button"
-              className="header-control"
-              aria-label="Sign in"
-              onClick={() => setSignInOpen(true)}
-            >
-              <LogIn size={21} aria-hidden="true" />
-            </button>
+            <>
+              <button
+                type="button"
+                className="header-control header-auth-button header-sign-up"
+                onClick={() => setSignInOpen("signup")}
+              >
+                <UserRoundPlus size={20} aria-hidden="true" />
+                Sign up
+              </button>
+              <button
+                type="button"
+                className="header-control header-auth-button"
+                onClick={() => setSignInOpen("options")}
+              >
+                <LogIn size={20} aria-hidden="true" />
+                Sign in
+              </button>
+            </>
           )}
         </div>
       </header>
@@ -4857,6 +4890,7 @@ function App() {
       </main>
       {signInOpen && (
         <PrototypeSignIn
+          initialView={signInOpen}
           claimName={guestName}
           room={pendingRoom}
           onClose={() => {
