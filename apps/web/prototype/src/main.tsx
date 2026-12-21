@@ -49,6 +49,7 @@ import {
   Bell,
   BellOff,
   Compass,
+  FileText,
   Flame,
   Flag,
   Hash,
@@ -79,6 +80,8 @@ import {
 import { neighbour, reveal, useGridNavigation } from "../../src/gridNavigation";
 import { onMessageKey } from "../../src/messageKeys";
 import { useRowNavigation } from "../../src/rowNavigation";
+import { withContact, type LegalPageName } from "../../src/legal";
+import { en as legalText } from "../../../admin/src/seed/legal/en";
 import "./style.css";
 
 type Message = {
@@ -1293,6 +1296,69 @@ function DialogScrollArea({ children }: { children: ReactNode }) {
   );
 }
 
+function SiteLinksMenu({
+  onNavigate,
+}: {
+  onNavigate: (page: LegalPageName) => void;
+}) {
+  return (
+    <Menu>
+      <MenuButton className="header-control" aria-label="Site links">
+        <svg
+          width="21"
+          height="21"
+          viewBox="0 0 24 24"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          {[5, 12, 19].flatMap((cx) =>
+            [5, 12, 19].map((cy) => (
+              <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.3" />
+            )),
+          )}
+        </svg>
+      </MenuButton>
+      <MenuItems
+        as={ScrollArea}
+        anchor="bottom end"
+        className="dropdown-panel message-menu profile-menu"
+      >
+        {(
+          [
+            { page: "terms", Icon: FileText },
+            { page: "privacy", Icon: ShieldCheck },
+          ] as const
+        ).map(({ page, Icon }) => (
+          <MenuItem key={page}>
+            {({ close }) => (
+              <a
+                href={`/${page}`}
+                onClick={(event) => {
+                  if (
+                    event.button !== 0 ||
+                    event.metaKey ||
+                    event.ctrlKey ||
+                    event.shiftKey ||
+                    event.altKey
+                  ) {
+                    return;
+                  }
+                  event.preventDefault();
+                  close();
+                  onNavigate(page);
+                }}
+              >
+                <Icon size={18} aria-hidden="true" />
+                {legalText[page].title}
+              </a>
+            )}
+          </MenuItem>
+        ))}
+      </MenuItems>
+    </Menu>
+  );
+}
+
 function MenuPointerDismissal({
   open,
   buttonRef,
@@ -1834,6 +1900,7 @@ function personLabel(id: string, name?: string) {
 type PrototypeRoute =
   | { view: "rooms" }
   | { view: "chats" }
+  | { view: "legal"; page: LegalPageName }
   | { view: "room"; id: string; people: boolean }
   | { view: "person"; id: string };
 
@@ -1841,6 +1908,9 @@ function readPrototypeRoute(): PrototypeRoute {
   const path = window.location.pathname;
   if (path === "/" || path === "/rooms") return { view: "rooms" };
   if (path === "/chats") return { view: "chats" };
+  if (path === "/terms" || path === "/privacy") {
+    return { view: "legal", page: path === "/terms" ? "terms" : "privacy" };
+  }
 
   const parts = path.split("/");
   if (parts[1] === "rooms" && (parts.length === 3 || parts.length === 4)) {
@@ -1991,7 +2061,10 @@ function App() {
     return "lounge";
   });
   const [showRooms, setShowRooms] = useState(
-    initialRoute.view === "rooms" || initialRoute.view === "chats",
+    initialRoute.view !== "room" && initialRoute.view !== "person",
+  );
+  const [legalPage, setLegalPage] = useState<LegalPageName | null>(
+    initialRoute.view === "legal" ? initialRoute.page : null,
   );
   const [filter, setFilter] = useState<Filter>("All");
   const [focusedFilter, setFocusedFilter] = useState<Filter | null>(null);
@@ -2090,6 +2163,7 @@ function App() {
         window.history.replaceState(null, "", personPath(route.id));
       }
       setMobileChat(route.view !== "chats");
+      setLegalPage(route.view === "legal" ? route.page : null);
       setShowMessageSearch(false);
       setMessageQuery("");
       if (route.view === "chats") {
@@ -2097,7 +2171,7 @@ function App() {
         setMembersOpen(false);
         return;
       }
-      if (route.view === "rooms") {
+      if (route.view === "rooms" || route.view === "legal") {
         setShowRooms(true);
         setMembersOpen(false);
         return;
@@ -2414,6 +2488,7 @@ function App() {
         : personPath(chat.id),
     );
     setSelectedId(id);
+    setLegalPage(null);
     setReturnToRoom(null);
     if (chat.kind === "room") setMembersOpen(roomPeople);
     setShowRooms(false);
@@ -2433,6 +2508,22 @@ function App() {
       setChats((current) => [...current, newChat]);
     }
     openChat(room.id, newChat);
+  }
+
+  function openRooms() {
+    navigatePrototype("/rooms");
+    setLegalPage(null);
+    setShowRooms(true);
+    setMobileChat(true);
+    setMembersOpen(false);
+  }
+
+  function openLegalPage(page: LegalPageName) {
+    navigatePrototype(`/${page}`);
+    setLegalPage(page);
+    setShowRooms(true);
+    setMobileChat(true);
+    setMembersOpen(false);
   }
 
   function toggleFavoriteRoom(id: string) {
@@ -2925,6 +3016,7 @@ function App() {
                 return;
               event.preventDefault();
               navigatePrototype("/");
+              setLegalPage(null);
               setShowRooms(true);
               setMobileChat(true);
               setMembersOpen(false);
@@ -2937,6 +3029,17 @@ function App() {
           </a>
         </div>
         <div className="header-group">
+          <button
+            type="button"
+            className={`browse-rooms-button ${showRooms && !legalPage ? "active" : ""}`}
+            aria-label="Rooms"
+            aria-current={showRooms && !legalPage ? "page" : undefined}
+            onClick={openRooms}
+          >
+            <Compass size={19} aria-hidden="true" />
+            <span>Rooms</span>
+          </button>
+          <SiteLinksMenu onNavigate={openLegalPage} />
           <Popover className="header-popover">
             <PopoverButton
               className="header-control"
@@ -3002,21 +3105,6 @@ function App() {
           <SidebarContent
             controls={
               <>
-                <button
-                  type="button"
-                  className={`browse-rooms-button ${showRooms ? "active" : ""}`}
-                  aria-current={showRooms ? "page" : undefined}
-                  onClick={() => {
-                    navigatePrototype("/rooms");
-                    setShowRooms(true);
-                    setMobileChat(true);
-                    setMembersOpen(false);
-                  }}
-                >
-                  <Compass size={19} aria-hidden="true" />
-                  <span>Rooms</span>
-                  <ArrowRight size={17} aria-hidden="true" />
-                </button>
                 <label className="search">
                   <Search size={18} aria-hidden="true" />
                   <span className="sr-only">Search chats</span>
@@ -3234,7 +3322,57 @@ function App() {
 
         <div className="center-column">
           <div className="conversation-layout">
-            {showRooms ? (
+            {legalPage ? (
+              <section
+                className="conversation legal-page"
+                aria-label={legalText[legalPage].title}
+              >
+                <ScrollArea key={legalPage} className="rooms-overview-scroll">
+                  <div className="legal-page-content">
+                    <article>
+                      <h1>{legalText[legalPage].title}</h1>
+                      <p className="legal-version">{legalText.updated}</p>
+                      <p className="legal-preview">
+                        Prototype preview using the real app's sample legal
+                        text. No services are connected. Contact links use an
+                        example address.
+                      </p>
+                      {legalText[legalPage].sections.map((section, index) => (
+                        <section key={section.heading}>
+                          <h2>
+                            {index + 1}. {section.heading}
+                          </h2>
+                          {section.paragraphs?.map((text) => (
+                            <p key={text}>
+                              {withContact(text, "support@example.com").map(
+                                (piece, i) =>
+                                  "contact" in piece ? (
+                                    <a
+                                      key={i}
+                                      href="mailto:support@example.com"
+                                    >
+                                      {piece.contact}
+                                    </a>
+                                  ) : (
+                                    piece.text
+                                  ),
+                              )}
+                            </p>
+                          ))}
+                          {section.items && (
+                            <ul>
+                              {section.items.map((item) => (
+                                <li key={item}>{item}</li>
+                              ))}
+                            </ul>
+                          )}
+                        </section>
+                      ))}
+                    </article>
+                  </div>
+                </ScrollArea>
+              </section>
+            ) : showRooms ? (
               <section
                 className="conversation rooms-overview"
                 aria-label="Explore rooms"
