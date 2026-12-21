@@ -3029,16 +3029,6 @@ function App() {
           </a>
         </div>
         <div className="header-group">
-          <button
-            type="button"
-            className={`browse-rooms-button ${showRooms && !legalPage ? "active" : ""}`}
-            aria-label="Rooms"
-            aria-current={showRooms && !legalPage ? "page" : undefined}
-            onClick={openRooms}
-          >
-            <Compass size={19} aria-hidden="true" />
-            <span>Rooms</span>
-          </button>
           <SiteLinksMenu onNavigate={openLegalPage} />
           <Popover className="header-popover">
             <PopoverButton
@@ -3101,6 +3091,15 @@ function App() {
         >
           <div className="sidebar-heading">
             <h1>Chats</h1>
+            <button
+              type="button"
+              className={`browse-rooms-button ${showRooms && !legalPage ? "active" : ""}`}
+              aria-current={showRooms && !legalPage ? "page" : undefined}
+              onClick={openRooms}
+            >
+              <Compass size={16} aria-hidden="true" />
+              Rooms
+            </button>
           </div>
           <SidebarContent
             controls={

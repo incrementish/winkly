@@ -25,7 +25,7 @@ For the standalone, visual-only chat prototype, run `npm run dev:prototype` and 
 http://localhost:5174. It uses mock data and needs no backend; changes disappear on reload. Its source is in
 [`apps/web/prototype`](apps/web/prototype). Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
-Rooms navigation lives beside the notification bell. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
+Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
 available from the grid-icon menu in the header, using local sample legal text without backend requests.
 The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
 

@@ -233,23 +233,6 @@ h1 {
   font-size: 24px;
   letter-spacing: -0.04em;
 }
-.browse-rooms-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 20px;
-  background: transparent;
-  color: #e2ddff;
-  font-size: 14px;
-  font-weight: 650;
-}
-.browse-rooms-button:hover,
-.browse-rooms-button.active {
-  background: #4a4664;
-}
 .search {
   display: flex;
   align-items: center;
@@ -621,7 +604,8 @@ h1 {
   display: flex;
   justify-content: flex-end;
 }
-.member-filter-button {
+.member-filter-button,
+.browse-rooms-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -634,8 +618,13 @@ h1 {
   font-weight: 600;
 }
 .member-filter-button:hover,
-.member-filter-button[data-open] {
+.member-filter-button[data-open],
+.browse-rooms-button:hover {
   background: #505154;
+}
+.browse-rooms-button.active {
+  background: #4a4664;
+  color: #e2ddff;
 }
 .filter-active {
   width: 7px;
@@ -1865,16 +1854,6 @@ h1 {
   .room-sidebar-frame > .room-sidebar,
   .members-toggle {
     transition: none;
-  }
-}
-@media (max-width: 360px) {
-  .browse-rooms-button {
-    justify-content: center;
-    width: 40px;
-    padding: 0;
-  }
-  .browse-rooms-button span {
-    display: none;
   }
 }
 @media (max-width: 700px) {
