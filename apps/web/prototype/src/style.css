@@ -220,6 +220,7 @@ input:not([type="checkbox"]):focus {
   justify-content: space-between;
   align-items: center;
   background: #303234;
+  border-bottom: 1px solid #ffffff0d;
 }
 h1,
 h2,
@@ -402,7 +403,7 @@ h1 {
     :has(:focus-visible),
     :has(.chat-list-actions[data-open])
   )
-  .row-time {
+  :is(.row-time, .row-badges) {
   opacity: 0;
 }
 @media (hover: none), (max-width: 700px) {
@@ -412,6 +413,10 @@ h1 {
   }
   .chat-list-item:has(.chat-list-actions) .row-time {
     opacity: 0;
+  }
+  .chat-list-item:has(.chat-list-actions) .row-badges {
+    margin-right: 46px;
+    opacity: 1;
   }
 }
 .chat-row:hover {
@@ -429,13 +434,6 @@ h1 {
 }
 .chat-row.unread:hover {
   background: #55503c;
-}
-.unread-dot {
-  flex: 0 0 auto;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #fbbf24;
 }
 [data-room-theme="casual"] {
   --room-accent: #d0d2d7;
@@ -599,6 +597,15 @@ h1 {
   margin-top: 5px;
   color: #b9babe;
   font-size: 12px;
+}
+.row-badges {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+}
+.row-badges:empty {
+  display: none;
 }
 .row-bottom > span:first-child {
   overflow: hidden;
@@ -983,6 +990,9 @@ h1 {
 .back-button {
   display: none;
 }
+.back-button.room-back-button {
+  display: grid;
+}
 .message-search {
   display: flex;
   align-items: center;
@@ -1156,7 +1166,9 @@ h1 {
   min-width: 0;
 }
 .sender-name {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   color: #b2b2b6;
   margin: 0 0 5px 5px;
   font-size: 11px;
@@ -1238,7 +1250,7 @@ h1 {
   content: "";
 }
 .message-interaction:hover .message-actions,
-.message-group:focus-within .message-actions,
+.message-interaction:focus-within .message-actions,
 .message-interaction:has(.message-actions [data-open]) .message-actions {
   visibility: visible;
 }

@@ -1,6 +1,8 @@
 import {
   Fragment,
   StrictMode,
+  forwardRef,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -1165,16 +1167,25 @@ const filters: Filter[] = [
   "Blocked & reported",
 ];
 
-function ScrollArea({
-  viewportRef,
-  enabled = true,
-  children,
-  ...props
-}: HTMLAttributes<HTMLDivElement> & {
-  viewportRef?: RefObject<HTMLElement | null>;
-  enabled?: boolean;
-}) {
+const ScrollArea = forwardRef<
+  HTMLDivElement,
+  HTMLAttributes<HTMLDivElement> & {
+    viewportRef?: RefObject<HTMLElement | null>;
+    enabled?: boolean;
+  }
+>(function ScrollArea(
+  { viewportRef, enabled = true, children, ...props },
+  forwardedRef,
+) {
   const ref = useRef<HTMLDivElement>(null);
+  const setRef = useCallback(
+    (element: HTMLDivElement | null) => {
+      ref.current = element;
+      if (typeof forwardedRef === "function") forwardedRef(element);
+      else if (forwardedRef) forwardedRef.current = element;
+    },
+    [forwardedRef],
+  );
 
   useLayoutEffect(() => {
     if (!enabled || !ref.current) return;
@@ -1195,11 +1206,11 @@ function ScrollArea({
   }, [enabled, viewportRef]);
 
   return (
-    <div ref={ref} {...props}>
+    <div ref={setRef} {...props}>
       <div className="scroll-content">{children}</div>
     </div>
   );
-}
+});
 
 function SidebarContent({
   controls,
@@ -1365,6 +1376,7 @@ function ActionMenu({
             {content}
           </MenuButton>
           <MenuItems
+            as={ScrollArea}
             ref={itemsRef}
             anchor={alignEnd ? "bottom end" : "bottom start"}
             className="dropdown-panel message-menu"
@@ -1603,6 +1615,19 @@ function FavoriteTag() {
       title="Favorite"
     >
       <Star size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
+function MutedTag() {
+  return (
+    <span
+      className="muted-tag"
+      role="img"
+      aria-label="Notifications off"
+      title="Notifications off"
+    >
+      <BellOff size={14} aria-hidden="true" />
     </span>
   );
 }
@@ -1979,6 +2004,11 @@ function App() {
   const [membersOpen, setMembersOpen] = useState(
     initialRoute.view === "room" && initialRoute.people,
   );
+  const [returnToRoom, setReturnToRoom] = useState<{
+    personId: string;
+    roomId: string;
+    people: boolean;
+  } | null>(null);
   const [selectedMemberCategories, setSelectedMemberCategories] =
     useState<MemberCategory[]>(allMemberCategories);
   // The upper slider value is offset by two years to keep the range separated.
@@ -1994,8 +2024,8 @@ function App() {
   const [mutedChats, setMutedChats] = useState<string[]>([]);
   const [removedChats, setRemovedChats] = useState<string[]>([]);
   const [blockedPeople, setBlockedPeople] = useState<string[]>(["b6p3r8j1"]);
-  const [reports, setReports] = useState<Record<string, MockReport>>({
-    e8r4p6w1: { scope: "person" },
+  const [reports, setReports] = useState<Record<string, MockReport[]>>({
+    e8r4p6w1: [{ scope: "person" }],
   });
   const reportedPeople = Object.keys(reports);
   const [profileId, setProfileId] = useState<string | null>(null);
@@ -2372,7 +2402,7 @@ function App() {
     }
   }
 
-  function openChat(id: string, newChat?: Chat) {
+  function openChat(id: string, newChat?: Chat, roomPeople = membersOpen) {
     const chat = chats.find((item) => item.id === id) ?? newChat;
     if (!chat) {
       console.error(`Unknown chat: ${id}`);
@@ -2380,10 +2410,12 @@ function App() {
     }
     navigatePrototype(
       chat.kind === "room"
-        ? roomPath(chat.id, membersOpen)
+        ? roomPath(chat.id, roomPeople)
         : personPath(chat.id),
     );
     setSelectedId(id);
+    setReturnToRoom(null);
+    if (chat.kind === "room") setMembersOpen(roomPeople);
     setShowRooms(false);
     setMobileChat(true);
     setShowMessageSearch(false);
@@ -2426,17 +2458,23 @@ function App() {
 
   function openPersonChat(personId: string) {
     const person = personById(personId);
+    const origin =
+      selected.kind === "room"
+        ? { personId, roomId: selected.id, people: membersOpen }
+        : null;
     setMembersOpen(false);
     const existing = chats.find(
       (chat) => chat.kind === "person" && chat.id === person.id,
     );
     if (existing) {
       openChat(existing.id);
+      setReturnToRoom(origin);
       return;
     }
     const chat = newPersonChat(person.name, person.id);
     setChats((current) => [...current, chat]);
     openChat(person.id, chat);
+    setReturnToRoom(origin);
   }
 
   function respondToRequest(accept: boolean) {
@@ -2573,6 +2611,14 @@ function App() {
   }
 
   function removeChatAction(chatId: string) {
+    if (
+      favorites.includes(chatId) ||
+      favoriteRooms.includes(chatId) ||
+      blockedPeople.includes(chatId) ||
+      reportedPeople.includes(chatId)
+    ) {
+      return null;
+    }
     return (
       <MenuItem>
         <button
@@ -2592,7 +2638,18 @@ function App() {
     );
   }
 
+  function notificationsOff(chatId: string) {
+    return (
+      mutedChats.includes(chatId) ||
+      blockedPeople.includes(chatId) ||
+      reportedPeople.includes(chatId)
+    );
+  }
+
   function notificationAction(chatId: string) {
+    if (blockedPeople.includes(chatId) || reportedPeople.includes(chatId)) {
+      return null;
+    }
     return (
       <MenuItem>
         <button
@@ -2605,7 +2662,7 @@ function App() {
             )
           }
         >
-          {mutedChats.includes(chatId)
+          {notificationsOff(chatId)
             ? "Turn on notifications"
             : "Turn off notifications"}
         </button>
@@ -2622,6 +2679,8 @@ function App() {
       chatId?: string;
       tabIndex?: number;
       sourceMember?: boolean;
+      buttonClassName?: string;
+      alignEnd?: boolean;
     },
   ) {
     const person = personById(personId);
@@ -2629,14 +2688,20 @@ function App() {
     const blocked = blockedPeople.includes(personId) || reported;
     const favorite = favorites.includes(personId);
     const sourceRoom = options?.sourceRoom;
+    const hasChat = chats.some(
+      (chat) => chat.kind === "person" && chat.id === personId,
+    );
 
     return (
       <ActionMenu
         name={personLabel(personId)}
         content={content}
         listButton={options?.listButton}
-        alignEnd={options?.listButton && Boolean(sourceRoom)}
+        alignEnd={
+          options?.alignEnd ?? (options?.listButton && Boolean(sourceRoom))
+        }
         tabIndex={options?.tabIndex}
+        buttonClassName={options?.buttonClassName}
       >
         <MenuItem>
           <button type="button" onClick={() => setProfileId(personId)}>
@@ -2681,8 +2746,8 @@ function App() {
             </button>
           </MenuItem>
         )}
-        {options?.chatId && notificationAction(options.chatId)}
-        {options?.chatId && removeChatAction(options.chatId)}
+        {notificationAction(personId)}
+        {hasChat && removeChatAction(personId)}
         {reported ? (
           <MenuItem>
             <button type="button" onClick={() => setReportId(personId)}>
@@ -2895,6 +2960,7 @@ function App() {
               A
             </MenuButton>
             <MenuItems
+              as={ScrollArea}
               anchor="bottom end"
               className="dropdown-panel message-menu profile-menu"
             >
@@ -3029,7 +3095,7 @@ function App() {
                   <div className="chat-list-item" data-chat-id={chat.id}>
                     <button
                       type="button"
-                      className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && chat.unread ? "unread" : ""}`}
+                      className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && chat.unread && !notificationsOff(chat.id) ? "unread" : ""}`}
                       tabIndex={chat.id === chatStopId ? 0 : -1}
                       onClick={() => {
                         const room = favoriteUnjoinedRooms.some(
@@ -3061,30 +3127,6 @@ function App() {
                                 ? personLabel(chat.id)
                                 : chat.name}
                             </strong>
-                            {(chat.kind === "person"
-                              ? favorites.includes(chat.id)
-                              : favoriteRooms.includes(chat.id)) && (
-                              <FavoriteTag />
-                            )}
-                            {mutedChats.includes(chat.id) && (
-                              <span
-                                className="muted-tag"
-                                role="img"
-                                aria-label="Notifications off"
-                                title="Notifications off"
-                              >
-                                <BellOff size={14} aria-hidden="true" />
-                              </span>
-                            )}
-                            {chat.kind === "person" && (
-                              <SafetyTags
-                                blocked={
-                                  blockedPeople.includes(chat.id) ||
-                                  reportedPeople.includes(chat.id)
-                                }
-                                reported={reportedPeople.includes(chat.id)}
-                              />
-                            )}
                           </span>
                           {chat.kind === "person" &&
                             chat.activityAt !== undefined && (
@@ -3108,11 +3150,25 @@ function App() {
                                   : "Visited"
                               : chat.preview}
                           </span>
+                          <span className="row-badges">
+                            {(chat.kind === "person"
+                              ? favorites.includes(chat.id)
+                              : favoriteRooms.includes(chat.id)) && (
+                              <FavoriteTag />
+                            )}
+                            {notificationsOff(chat.id) && <MutedTag />}
+                            {chat.kind === "person" && (
+                              <SafetyTags
+                                blocked={
+                                  blockedPeople.includes(chat.id) ||
+                                  reportedPeople.includes(chat.id)
+                                }
+                                reported={reportedPeople.includes(chat.id)}
+                              />
+                            )}
+                          </span>
                         </span>
                       </span>
-                      {chat.kind === "person" && chat.unread && (
-                        <span className="unread-dot" aria-hidden="true" />
-                      )}
                     </button>
                     {chat.kind === "person" ? (
                       personActions(
@@ -3314,8 +3370,19 @@ function App() {
                 >
                   <button
                     type="button"
-                    className="icon-button back-button"
+                    className={`icon-button back-button ${selected.kind === "person" && returnToRoom?.personId === selected.id ? "room-back-button" : ""}`}
                     onClick={() => {
+                      if (
+                        selected.kind === "person" &&
+                        returnToRoom?.personId === selected.id
+                      ) {
+                        openChat(
+                          returnToRoom.roomId,
+                          undefined,
+                          returnToRoom.people,
+                        );
+                        return;
+                      }
                       navigatePrototype("/chats");
                       setMobileChat(false);
                       setSidebarCollapsed(false);
@@ -3323,7 +3390,12 @@ function App() {
                       setMessageQuery("");
                       setMembersOpen(false);
                     }}
-                    aria-label="Back to chats"
+                    aria-label={
+                      selected.kind === "person" &&
+                      returnToRoom?.personId === selected.id
+                        ? "Back to room"
+                        : "Back to chats"
+                    }
                   >
                     <ArrowLeft size={22} />
                   </button>
@@ -3358,17 +3430,17 @@ function App() {
                       <span
                         role="img"
                         aria-label={
-                          mutedChats.includes(selected.id)
+                          notificationsOff(selected.id)
                             ? "Notifications off"
                             : "Notifications on"
                         }
                         title={
-                          mutedChats.includes(selected.id)
+                          notificationsOff(selected.id)
                             ? "Notifications off"
                             : "Notifications on"
                         }
                       >
-                        {mutedChats.includes(selected.id) ? (
+                        {notificationsOff(selected.id) ? (
                           <BellOff size={14} aria-hidden="true" />
                         ) : (
                           <Bell size={14} aria-hidden="true" />
@@ -3448,7 +3520,17 @@ function App() {
                       <Search size={21} />
                     </button>
                   )}
-                  {selected.kind === "room" && (
+                  {selected.kind === "person" ? (
+                    personActions(
+                      selected.id,
+                      <MoreHorizontal size={21} aria-hidden="true" />,
+                      {
+                        chatId: selected.id,
+                        buttonClassName: "icon-button",
+                        alignEnd: true,
+                      },
+                    )
+                  ) : (
                     <ActionMenu
                       name={selected.name}
                       content={<MoreHorizontal size={21} aria-hidden="true" />}
@@ -3558,6 +3640,8 @@ function App() {
                       ? personLabel(personId)
                       : message.author;
                     const reported = reportedPeople.includes(personId);
+                    const senderBlocked =
+                      blockedPeople.includes(personId) || reported;
                     const continues =
                       previous?.author === message.author &&
                       previous.authorId === message.authorId &&
@@ -3627,6 +3711,14 @@ function App() {
                                     {personId
                                       ? personLabel(personId, message.author)
                                       : message.author}
+                                    {favorites.includes(personId) && (
+                                      <FavoriteTag />
+                                    )}
+                                    {notificationsOff(personId) && <MutedTag />}
+                                    <SafetyTags
+                                      blocked={senderBlocked}
+                                      reported={reported}
+                                    />
                                   </span>
                                 )}
                               <div
@@ -3668,7 +3760,7 @@ function App() {
                                   </div>
                                 )}
                                 <div
-                                  className={`message-actions ${chatReadOnly && !message.own ? "read-only-actions" : ""}`}
+                                  className={`message-actions ${(chatReadOnly || senderBlocked) && !message.own ? "read-only-actions" : ""}`}
                                 >
                                   <span
                                     className="message-action-time"
@@ -3682,12 +3774,12 @@ function App() {
                                       data-bar
                                       role="group"
                                       aria-label={
-                                        chatReadOnly
+                                        chatReadOnly || senderBlocked
                                           ? "Message actions"
                                           : "Message reactions and actions"
                                       }
                                     >
-                                      {!chatReadOnly && (
+                                      {!chatReadOnly && !senderBlocked && (
                                         <>
                                           {["👍", "❤️", "😆", "😮"].map(
                                             (emoji) => (
@@ -3758,13 +3850,8 @@ function App() {
                                       <button
                                         type="button"
                                         tabIndex={-1}
-                                        disabled={reported}
                                         aria-label="Report message"
-                                        title={
-                                          reported
-                                            ? "A report is already active for this person"
-                                            : "Report message"
-                                        }
+                                        title="Report message"
                                         onClick={() =>
                                           setReportDraft({
                                             personId,
@@ -3794,9 +3881,9 @@ function App() {
                                       type="button"
                                       data-chip
                                       tabIndex={-1}
-                                      disabled={chatReadOnly}
+                                      disabled={chatReadOnly || senderBlocked}
                                       aria-label={
-                                        chatReadOnly
+                                        chatReadOnly || senderBlocked
                                           ? `${emoji} reaction`
                                           : `Remove ${emoji} reaction`
                                       }
@@ -4124,6 +4211,9 @@ function App() {
                                     {favorites.includes(member.id) && (
                                       <FavoriteTag />
                                     )}
+                                    {notificationsOff(member.id) && (
+                                      <MutedTag />
+                                    )}
                                   </span>
                                 </span>
                                 <span className="row-bottom">
@@ -4333,39 +4423,51 @@ function App() {
               Report about {reportId && personLabel(reportId)}
             </DialogTitle>
             <p>
-              {reportId && reports[reportId]?.scope === "message"
-                ? "You reported a message."
-                : "You reported this person."}{" "}
-              Withdrawing the report will also unblock them.
+              {reportId && reports[reportId]?.length > 1
+                ? `You submitted ${reports[reportId].length} reports.`
+                : reportId && reports[reportId]?.[0]?.scope === "message"
+                  ? "You reported a message."
+                  : "You reported this person."}{" "}
+              Withdrawing will also unblock them.
             </p>
-            {reportId && reports[reportId]?.sourceRoom && (
-              <div className="report-detail">
-                <span className="report-detail-label">General chat</span>
-                <span>{reports[reportId].sourceRoom}</span>
-              </div>
-            )}
-            {reportId && reports[reportId]?.messageText && (
-              <div className="report-detail">
-                <h3 className="report-detail-label">Reported message</h3>
-                <blockquote className="report-quote">
-                  {reports[reportId].messageText}
-                </blockquote>
-              </div>
-            )}
+            {reportId &&
+              reports[reportId]?.map((report, index) => (
+                <div key={index} className="report-detail">
+                  {report.scope === "person" && (
+                    <h3 className="report-detail-label">Reported person</h3>
+                  )}
+                  {report.sourceRoom && (
+                    <>
+                      <span className="report-detail-label">General chat</span>
+                      <span>{report.sourceRoom}</span>
+                    </>
+                  )}
+                  {report.messageText && (
+                    <>
+                      <h3 className="report-detail-label">Reported message</h3>
+                      <blockquote className="report-quote">
+                        {report.messageText}
+                      </blockquote>
+                    </>
+                  )}
+                </div>
+              ))}
             <div className="report-buttons">
               <button
                 type="button"
                 onClick={() => {
                   if (!reportId) return;
-                  const report = reports[reportId];
-                  if (!report) return;
-                  appendChatEvent(
-                    reportId,
-                    report.scope === "person"
-                      ? "person-report-withdrawn"
-                      : "message-report-withdrawn",
-                    report.messageText,
-                  );
+                  const personReports = reports[reportId];
+                  if (!personReports) return;
+                  for (const report of personReports) {
+                    appendChatEvent(
+                      reportId,
+                      report.scope === "person"
+                        ? "person-report-withdrawn"
+                        : "message-report-withdrawn",
+                      report.messageText,
+                    );
+                  }
                   setReports((current) => {
                     const next = { ...current };
                     delete next[reportId];
@@ -4377,7 +4479,9 @@ function App() {
                   setReportId(null);
                 }}
               >
-                Withdraw and unblock
+                {reportId && reports[reportId]?.length > 1
+                  ? "Withdraw reports and unblock"
+                  : "Withdraw and unblock"}
               </button>
             </div>
           </DialogPanel>
@@ -4444,7 +4548,10 @@ function App() {
                   );
                   setReports((current) => ({
                     ...current,
-                    [personId]: { scope, messageText, sourceRoom },
+                    [personId]: [
+                      ...(current[personId] ?? []),
+                      { scope, messageText, sourceRoom },
+                    ],
                   }));
                   removeFavoritePerson(personId);
                   setReportDraft(null);
