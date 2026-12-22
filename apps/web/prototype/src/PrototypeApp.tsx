@@ -7,7 +7,6 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
-  type RefObject,
   type SyntheticEvent,
 } from "react";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
@@ -107,6 +106,10 @@ import {
   ClearSearchButton,
   SearchField,
 } from "./components/ui/SearchField/SearchField";
+import {
+  ActionMenu,
+  menuPanelClassName,
+} from "./components/ui/ActionMenu/ActionMenu";
 import {
   browserNavigation,
   type PrototypeNavigation,
@@ -1613,7 +1616,7 @@ function SiteLinksMenu({
       <MenuItems
         as={ScrollArea}
         anchor="bottom end"
-        className="dropdown-panel message-menu profile-menu"
+        className={`${menuPanelClassName} profile-menu`}
       >
         {(
           [
@@ -1647,102 +1650,6 @@ function SiteLinksMenu({
           </MenuItem>
         ))}
       </MenuItems>
-    </Menu>
-  );
-}
-
-function MenuPointerDismissal({
-  open,
-  buttonRef,
-  itemsRef,
-}: {
-  open: boolean;
-  buttonRef: RefObject<HTMLButtonElement | null>;
-  itemsRef: RefObject<HTMLDivElement | null>;
-}) {
-  useEffect(() => {
-    if (!open) return;
-    let startedOutside = false;
-    function onPointerDown(event: PointerEvent) {
-      const target = event.target;
-      startedOutside =
-        target instanceof Node &&
-        !buttonRef.current?.contains(target) &&
-        !itemsRef.current?.contains(target);
-    }
-    function onPointerUp() {
-      if (!startedOutside) return;
-      startedOutside = false;
-      const button = buttonRef.current;
-      // Headless UI also restores focus when clicking a non-focusable target.
-      requestAnimationFrame(() => {
-        if (
-          button?.getAttribute("aria-expanded") === "false" &&
-          button.ownerDocument.activeElement === button
-        ) {
-          button.blur();
-        }
-      });
-    }
-    document.addEventListener("pointerdown", onPointerDown, true);
-    document.addEventListener("pointerup", onPointerUp, true);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("pointerup", onPointerUp, true);
-    };
-  }, [open, buttonRef, itemsRef]);
-  return null;
-}
-
-function ActionMenu({
-  name,
-  content,
-  listButton,
-  alignEnd,
-  tabIndex,
-  buttonClassName,
-  children,
-}: {
-  name: string;
-  content: ReactNode;
-  listButton?: boolean;
-  alignEnd?: boolean;
-  tabIndex?: number;
-  buttonClassName?: string;
-  children: ReactNode;
-}) {
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const itemsRef = useRef<HTMLDivElement>(null);
-  return (
-    <Menu>
-      {({ open }) => (
-        <>
-          <MenuPointerDismissal
-            open={open}
-            buttonRef={buttonRef}
-            itemsRef={itemsRef}
-          />
-          <MenuButton
-            ref={buttonRef}
-            className={
-              buttonClassName ??
-              (listButton ? "chat-list-actions" : "person-avatar-button")
-            }
-            tabIndex={tabIndex}
-            aria-label={`Actions for ${name}`}
-          >
-            {content}
-          </MenuButton>
-          <MenuItems
-            as={ScrollArea}
-            ref={itemsRef}
-            anchor={alignEnd ? "bottom end" : "bottom start"}
-            className="dropdown-panel message-menu"
-          >
-            {children}
-          </MenuItems>
-        </>
-      )}
     </Menu>
   );
 }
@@ -3575,7 +3482,7 @@ export function PrototypeApp({
                 <MenuItems
                   as={ScrollArea}
                   anchor="bottom end"
-                  className="dropdown-panel message-menu profile-menu"
+                  className={`${menuPanelClassName} profile-menu`}
                 >
                   <MenuItem>
                     <button
