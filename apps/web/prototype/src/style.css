@@ -882,40 +882,6 @@ h1 {
   grid-auto-rows: 1fr;
   gap: 16px;
 }
-.rooms-section {
-  overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--room-accent) 55%, #414245);
-  border-top: 3px solid var(--room-accent);
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--room-accent) 6%, #38393b);
-}
-.rooms-section-heading {
-  padding: 20px;
-  border-bottom: 1px solid var(--room-border);
-  background: linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--room-accent) 24%, #252628),
-    color-mix(in srgb, var(--room-accent) 14%, #252628)
-  );
-}
-.rooms-section-heading h2 {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: #fff;
-  font-size: 18px;
-  letter-spacing: -0.02em;
-}
-.rooms-section-heading h2 svg {
-  flex-shrink: 0;
-  color: var(--room-accent);
-}
-.rooms-section-heading p {
-  margin-top: 7px;
-  color: #f3f3f4;
-  font-size: 14px;
-  line-height: 1.6;
-}
 .rooms-list {
   padding: 6px;
 }

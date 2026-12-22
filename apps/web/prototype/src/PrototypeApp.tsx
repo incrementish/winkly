@@ -93,6 +93,7 @@ import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
 import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
+import { RoomSection } from "./components/rooms/RoomSection/RoomSection";
 import { NotificationGroup } from "./components/notifications/NotificationGroup/NotificationGroup";
 import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
 import {
@@ -3943,19 +3944,13 @@ export function PrototypeApp({
                             rooms.filter((room) => room.isRegion),
                           ];
                           return (
-                            <section
-                              className="rooms-section"
+                            <RoomSection
                               key={category}
-                              aria-label={title}
-                              data-room-theme={roomThemes[category]}
+                              title={title}
+                              description={description}
+                              theme={roomThemes[category]}
+                              icon={<Icon size={20} aria-hidden="true" />}
                             >
-                              <div className="rooms-section-heading">
-                                <h2>
-                                  <Icon size={20} aria-hidden="true" />
-                                  {title}
-                                </h2>
-                                <p>{description}</p>
-                              </div>
                               {roomGroups.map(
                                 (group, index) =>
                                   group.length > 0 && (
@@ -3987,7 +3982,7 @@ export function PrototypeApp({
                                     </Fragment>
                                   ),
                               )}
-                            </section>
+                            </RoomSection>
                           );
                         },
                       )}
