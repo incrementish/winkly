@@ -821,12 +821,6 @@ h1 {
   font-size: 13px;
   text-align: center;
 }
-.messages {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 22px 24px;
-}
 .messages .scroll-content {
   display: flex;
   flex-direction: column;

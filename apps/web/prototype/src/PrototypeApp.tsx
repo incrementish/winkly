@@ -46,6 +46,7 @@ import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
 import type { ChatFilter as Filter } from "./components/chat/ChatFilters/ChatFilters";
 import { MessageActions } from "./components/chat/MessageActions/MessageActions";
 import { MessageRow } from "./components/chat/MessageRow/MessageRow";
+import { MessageList } from "./components/chat/MessageList/MessageList";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
 import { LegalPage } from "./components/layout/LegalPage/LegalPage";
@@ -62,7 +63,6 @@ import {
 import { ConversationIntro } from "./components/chat/ConversationIntro/ConversationIntro";
 import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
 import { AppShell } from "./components/layout/AppShell/AppShell";
-import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { SiteHeader } from "./components/layout/SiteHeader/SiteHeader";
 import {
@@ -3372,12 +3372,9 @@ export function PrototypeApp({
                     )
                   }
                 />
-                <ScrollArea
-                  className="messages"
+                <MessageList
+                  name={selectedLabel}
                   viewportRef={messagesRef}
-                  role="log"
-                  aria-label={`Messages in ${selectedLabel}`}
-                  aria-live="polite"
                   onFocus={messageNavigation.onFocus}
                   onBlur={messageNavigation.onBlur}
                   onKeyDownCapture={(event) => {
@@ -3659,7 +3656,7 @@ export function PrototypeApp({
                         onLoad={() => loadHistory("newer")}
                       />
                     )}
-                </ScrollArea>
+                </MessageList>
                 {!normalizedMessageQuery &&
                   selected.kind === "room" &&
                   historyEnd < selected.messages.length && (
