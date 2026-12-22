@@ -269,12 +269,6 @@ input:not([type="checkbox"]):focus {
   margin: 10px;
   border: 1px solid #494a4d;
 }
-.room-sidebar-frame {
-  flex: 0 0 0;
-  min-width: 0;
-  overflow: hidden;
-  transition: flex-basis 240ms ease;
-}
 .show-room-members .room-sidebar-frame {
   flex-basis: 340px;
 }

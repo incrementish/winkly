@@ -50,6 +50,7 @@ import {
 } from "./components/chat/ChatFilters/ChatFilters";
 import { MessageActions } from "./components/chat/MessageActions/MessageActions";
 import { MessageRow } from "./components/chat/MessageRow/MessageRow";
+import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -3825,125 +3826,104 @@ export function PrototypeApp({
               </section>
             )}
             {!showRooms && selected.kind === "room" && (
-              <div className="room-sidebar-frame">
-                <aside
-                  id="room-members-sidebar"
-                  className="sidebar room-sidebar"
-                  aria-label="Room members"
-                  aria-hidden={!membersOpen}
-                  inert={!membersOpen}
+              <RoomMembersSidebar
+                open={membersOpen}
+                theme={chatRoomTheme(selected)}
+                filters={
+                  <MemberFilters
+                    selectedCategories={selectedMemberCategories}
+                    onCategoriesChange={setSelectedMemberCategories}
+                    ageRange={ageRange}
+                    onAgeRangeChange={setAgeRange}
+                  />
+                }
+              >
+                <div
+                  ref={memberListRef}
+                  role="group"
+                  aria-label="Room member list"
+                  onFocus={(event) => {
+                    if (!(event.target instanceof HTMLElement)) return;
+                    const id =
+                      event.target.closest<HTMLElement>(".chat-list-item")
+                        ?.dataset.memberId;
+                    if (id) setFocusedMemberId(id);
+                  }}
+                  onBlur={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget)) {
+                      setFocusedMemberId(null);
+                    }
+                  }}
+                  onKeyDownCapture={onListKey}
                 >
-                  <div
-                    className="sidebar-heading"
-                    data-room-theme={chatRoomTheme(selected)}
-                  >
-                    <h2>People</h2>
-                    {membersOpen && (
-                      <MemberFilters
-                        selectedCategories={selectedMemberCategories}
-                        onCategoriesChange={setSelectedMemberCategories}
-                        ageRange={ageRange}
-                        onAgeRangeChange={setAgeRange}
-                      />
-                    )}
-                  </div>
-                  <SidebarContent>
-                    <div
-                      ref={memberListRef}
-                      role="group"
-                      aria-label="Room member list"
-                      onFocus={(event) => {
-                        if (!(event.target instanceof HTMLElement)) return;
-                        const id =
-                          event.target.closest<HTMLElement>(".chat-list-item")
-                            ?.dataset.memberId;
-                        if (id) setFocusedMemberId(id);
-                      }}
-                      onBlur={(event) => {
-                        if (
-                          !event.currentTarget.contains(event.relatedTarget)
-                        ) {
-                          setFocusedMemberId(null);
-                        }
-                      }}
-                      onKeyDownCapture={onListKey}
-                    >
-                      {visibleMembers.map((member) => {
-                        const Icon =
-                          memberCategoryIcons[
-                            member.moderator ? "Moderators" : member.gender
-                          ];
-                        const status =
-                          chats.find(
-                            (chat) =>
-                              chat.kind === "person" && chat.id === member.id,
-                          )?.status ?? "Active now";
-                        return (
-                          <SidebarListItem
-                            key={member.id}
-                            id={member.id}
-                            kind="member"
-                            moderator={member.moderator}
-                            name={personLabelAmong(member, visibleMembers)}
-                            status={status}
-                            tabIndex={member.id === memberStopId ? 0 : -1}
-                            avatar={
-                              <Avatar
-                                kind="person"
-                                color={
-                                  member.moderator
-                                    ? "moderator-avatar"
-                                    : member.color
-                                }
-                                src={personAvatar(member.name, member.id)}
-                                presence={statusColor(status)}
-                              />
+                  {visibleMembers.map((member) => {
+                    const Icon =
+                      memberCategoryIcons[
+                        member.moderator ? "Moderators" : member.gender
+                      ];
+                    const status =
+                      chats.find(
+                        (chat) =>
+                          chat.kind === "person" && chat.id === member.id,
+                      )?.status ?? "Active now";
+                    return (
+                      <SidebarListItem
+                        key={member.id}
+                        id={member.id}
+                        kind="member"
+                        moderator={member.moderator}
+                        name={personLabelAmong(member, visibleMembers)}
+                        status={status}
+                        tabIndex={member.id === memberStopId ? 0 : -1}
+                        avatar={
+                          <Avatar
+                            kind="person"
+                            color={
+                              member.moderator
+                                ? "moderator-avatar"
+                                : member.color
                             }
-                            nameBadges={
-                              <>
-                                {favorites.includes(member.id) && (
-                                  <FavoriteTag />
-                                )}
-                                {notificationsOff(member.id) && <MutedTag />}
-                              </>
-                            }
-                            summary={
-                              <span className="member-category-label">
-                                <Icon size={15} aria-hidden="true" />
-                                {member.moderator
-                                  ? "Moderator"
-                                  : member.gender}{" "}
-                                · {member.age}
-                              </span>
-                            }
-                            onOpen={(event) => {
-                              focusChatAfterMemberOpen.current =
-                                event.detail === 0;
-                              openPersonChat(member.id);
-                            }}
-                            actions={personActions(
-                              member.id,
-                              <MoreHorizontal size={20} aria-hidden="true" />,
-                              {
-                                listButton: true,
-                                sourceRoom: selected.name,
-                                tabIndex: -1,
-                                sourceMember: true,
-                                name: personLabelAmong(member, visibleMembers),
-                              },
-                            )}
+                            src={personAvatar(member.name, member.id)}
+                            presence={statusColor(status)}
                           />
-                        );
-                      })}
-                      {visibleMembers.length === 0 && (
-                        <p className="empty-list">
-                          No people match these filters.
-                        </p>
-                      )}
-                    </div>
-                  </SidebarContent>
-                </aside>
-              </div>
+                        }
+                        nameBadges={
+                          <>
+                            {favorites.includes(member.id) && <FavoriteTag />}
+                            {notificationsOff(member.id) && <MutedTag />}
+                          </>
+                        }
+                        summary={
+                          <span className="member-category-label">
+                            <Icon size={15} aria-hidden="true" />
+                            {member.moderator
+                              ? "Moderator"
+                              : member.gender} · {member.age}
+                          </span>
+                        }
+                        onOpen={(event) => {
+                          focusChatAfterMemberOpen.current = event.detail === 0;
+                          openPersonChat(member.id);
+                        }}
+                        actions={personActions(
+                          member.id,
+                          <MoreHorizontal size={20} aria-hidden="true" />,
+                          {
+                            listButton: true,
+                            sourceRoom: selected.name,
+                            tabIndex: -1,
+                            sourceMember: true,
+                            name: personLabelAmong(member, visibleMembers),
+                          },
+                        )}
+                      />
+                    );
+                  })}
+                  {visibleMembers.length === 0 && (
+                    <p className="empty-list">No people match these filters.</p>
+                  )}
+                </div>
+              </RoomMembersSidebar>
             )}
             {!showRooms && selected.kind === "room" && (
               <button

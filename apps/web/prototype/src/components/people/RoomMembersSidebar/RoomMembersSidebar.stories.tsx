@@ -1,0 +1,122 @@
+import { useState } from "react";
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { SidebarListItem } from "../../layout/SidebarListItem/SidebarListItem";
+import {
+  allMemberCategories,
+  MemberFilters,
+  memberCategoryIcons,
+  type MemberCategory,
+} from "../MemberFilters/MemberFilters";
+import { RoomMembersSidebar } from "./RoomMembersSidebar";
+
+const members: {
+  id: string;
+  name: string;
+  category: MemberCategory;
+  age: number;
+}[] = [
+  { id: "maya", name: "Maya Jensen", category: "Woman", age: 28 },
+  { id: "avery", name: "Avery Taylor", category: "Other", age: 25 },
+  { id: "morgan", name: "Morgan Lee", category: "Moderators", age: 41 },
+];
+
+function SidebarExample({
+  initiallyOpen,
+  initiallyEmpty,
+}: {
+  initiallyOpen: boolean;
+  initiallyEmpty: boolean;
+}) {
+  const [open, setOpen] = useState(initiallyOpen);
+  const [categories, setCategories] = useState<MemberCategory[]>(
+    initiallyEmpty ? [] : allMemberCategories,
+  );
+  const [age, setAge] = useState<[number, number]>([18, 78]);
+  const visible = members.filter(
+    (member) =>
+      categories.includes(member.category) &&
+      member.age >= age[0] &&
+      member.age <= age[1],
+  );
+  return (
+    <div>
+      <button
+        type="button"
+        aria-controls="room-members-sidebar"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        Toggle room members
+      </button>
+      <div
+        className={`conversation-layout show-chat h-[500px] ${open ? "show-room-members" : ""}`}
+      >
+        <RoomMembersSidebar
+          open={open}
+          theme="casual"
+          filters={
+            <MemberFilters
+              selectedCategories={categories}
+              onCategoriesChange={setCategories}
+              ageRange={age}
+              onAgeRangeChange={setAge}
+            />
+          }
+        >
+          <div role="group" aria-label="Room member list">
+            {visible.map((member) => {
+              const Icon = memberCategoryIcons[member.category];
+              return (
+                <SidebarListItem
+                  key={member.id}
+                  id={member.id}
+                  kind="member"
+                  name={member.name}
+                  status="Active now"
+                  moderator={member.category === "Moderators"}
+                  avatar={
+                    <span className="message-avatar" aria-hidden="true">
+                      {member.name[0]}
+                    </span>
+                  }
+                  summary={
+                    <span className="member-category-label">
+                      <Icon size={15} aria-hidden="true" />
+                      {member.category === "Moderators"
+                        ? "Moderator"
+                        : member.category}{" "}
+                      · {member.age}
+                    </span>
+                  }
+                  onOpen={() => {}}
+                />
+              );
+            })}
+            {visible.length === 0 && (
+              <p className="empty-list">No people match these filters.</p>
+            )}
+          </div>
+        </RoomMembersSidebar>
+      </div>
+    </div>
+  );
+}
+
+const meta = {
+  title: "People/Room members sidebar",
+  component: SidebarExample,
+  parameters: { layout: "fullscreen" },
+  args: { initiallyOpen: true, initiallyEmpty: false },
+  render: (args) => (
+    <SidebarExample
+      key={`${args.initiallyOpen}-${args.initiallyEmpty}`}
+      {...args}
+    />
+  ),
+} satisfies Meta<typeof SidebarExample>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const Open: Story = {};
+export const Empty: Story = { args: { initiallyEmpty: true } };
+export const Closed: Story = { args: { initiallyOpen: false } };
