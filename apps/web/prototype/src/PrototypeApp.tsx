@@ -103,6 +103,10 @@ import {
   SafetyTags,
 } from "./components/people/PersonTags/PersonTags";
 import {
+  ClearSearchButton,
+  SearchField,
+} from "./components/ui/SearchField/SearchField";
+import {
   browserNavigation,
   type PrototypeNavigation,
 } from "./prototypeNavigation";
@@ -3796,25 +3800,11 @@ export function PrototypeApp({
             <SidebarContent
               controls={
                 <>
-                  <label className="search">
-                    <Search size={18} aria-hidden="true" />
-                    <span className="sr-only">Search chats</span>
-                    <input
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                      placeholder="Search chats"
-                    />
-                    {query && (
-                      <button
-                        type="button"
-                        className="clear-search"
-                        onClick={() => setQuery("")}
-                        aria-label="Clear search"
-                      >
-                        <X size={15} />
-                      </button>
-                    )}
-                  </label>
+                  <SearchField
+                    label="Search chats"
+                    value={query}
+                    onChange={setQuery}
+                  />
                   <ChatFilters value={filter} onChange={setFilter} />
                 </>
               }
@@ -4320,14 +4310,11 @@ export function PrototypeApp({
                         placeholder="Search in chat"
                         autoComplete="off"
                       />
-                      <button
-                        type="button"
-                        className="clear-search"
+                      <ClearSearchButton
+                        label="Close message search"
                         onClick={closeMessageSearch}
-                        aria-label="Close message search"
-                      >
-                        <X size={18} />
-                      </button>
+                        iconSize={18}
+                      />
                     </div>
                   ) : (
                     <button

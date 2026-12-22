@@ -469,37 +469,6 @@ h1 {
   font-size: 24px;
   letter-spacing: -0.04em;
 }
-.search {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 16px;
-  padding: 0 12px;
-  height: 39px;
-  color: #b6b7bb;
-  background: #45474a;
-  border-radius: 22px;
-}
-.search input {
-  flex: 1;
-  width: 0;
-  border: 0;
-  outline: 0;
-  color: #f6f6f7;
-  background: transparent;
-  font-size: 14px;
-}
-.search input::placeholder {
-  color: #babbbf;
-}
-.clear-search {
-  display: grid;
-  place-items: center;
-  background: none;
-  border: 0;
-  padding: 2px;
-  color: #d3d3d5;
-}
 .sidebar-content {
   flex: 1;
   min-height: 0;
