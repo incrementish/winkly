@@ -97,6 +97,14 @@ import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { providerIcon } from "../../src/components/ProviderIcons";
 import "./style.css";
 
+type ReplyTarget = {
+  messageId: string;
+  author: string;
+  avatarName: string;
+  authorId?: string;
+  text: string;
+};
+
 type Message = {
   id?: string;
   author: string;
@@ -105,6 +113,7 @@ type Message = {
   own?: boolean;
   time?: string;
   sentAt: string;
+  replyTo?: ReplyTarget;
 };
 
 type ChatEvent = {
@@ -1013,6 +1022,15 @@ const initialChats: Chat[] = [
           author: own ? "Alex" : index % 2 === 0 ? "Avery" : "Jules",
           authorId: own ? undefined : index % 2 === 0 ? "p9w2k7f4" : "k3v6a9d2",
           own,
+          replyTo:
+            index === 299
+              ? {
+                  messageId: "creative-history-298",
+                  author: "Alex",
+                  avatarName: "Alex",
+                  text: "Here is the chat layout I've been working on.",
+                }
+              : undefined,
           text:
             index === 199
               ? "@Alex Morgan, could you share the chat layout you were working on?"
@@ -2249,7 +2267,26 @@ function MessageText({ text }: { text: string }) {
   );
 }
 
-function chatNotifications(chat: Chat): ChatNotification[] {
+function ReplyQuote({ reply }: { reply: ReplyTarget }) {
+  return (
+    <span className="message-quote">
+      <span className="message-avatar message-quote-avatar" aria-hidden="true">
+        <img src={personAvatar(reply.avatarName, reply.authorId)} alt="" />
+      </span>
+      <span className="message-quote-copy">
+        <span className="message-quote-author">
+          <span className="sr-only">Replying to </span>
+          {reply.author}
+        </span>
+        <span className="message-quote-text">
+          <MessageText text={reply.text} />
+        </span>
+      </span>
+    </span>
+  );
+}
+
+function initialChatNotifications(chat: Chat): ChatNotification[] {
   if (chat.kind === "room") return chat.notifications ?? [];
   const count = chat.unreadCount ?? 0;
   if (count === 0) return [];
@@ -2274,6 +2311,7 @@ function chatNotifications(chat: Chat): ChatNotification[] {
         kind: "request",
         label: "Contact request",
         when: chat.contact.sentAt,
+        messageId: "contact-request",
       },
     ];
   }
@@ -2501,21 +2539,27 @@ function App() {
       e8r4p6w1: 1440,
       k3v6a9d2: 1,
     };
-    const initial: Chat[] = initialChats.map((chat) => ({
-      ...chat,
-      messages: chat.messages.map((message, index) => ({
-        ...message,
-        id: message.id ?? `${chat.id}-${index}`,
-      })),
-      unreadCount:
-        initialRoute.view === "person" && chat.id === initialRoute.id
-          ? 0
-          : chat.unreadCount,
-      activityAt:
-        minutesAgo[chat.id] === undefined
-          ? undefined
-          : now - minutesAgo[chat.id] * 60_000,
-    }));
+    const initial: Chat[] = initialChats.map((chat) => {
+      const withIds: Chat = {
+        ...chat,
+        messages: chat.messages.map((message, index) => ({
+          ...message,
+          id: message.id ?? `${chat.id}-${index}`,
+        })),
+      };
+      return {
+        ...withIds,
+        notifications: initialChatNotifications(withIds),
+        unreadCount:
+          initialRoute.view === "person" && chat.id === initialRoute.id
+            ? 0
+            : chat.unreadCount,
+        activityAt:
+          minutesAgo[chat.id] === undefined
+            ? undefined
+            : now - minutesAgo[chat.id] * 60_000,
+      };
+    });
     if (
       initialRoute.view === "room" &&
       !initial.some((chat) => chat.id === initialRoute.id)
@@ -2553,6 +2597,9 @@ function App() {
   const [focusedMemberId, setFocusedMemberId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [replyDrafts, setReplyDrafts] = useState<
+    Record<string, ReplyTarget | undefined>
+  >({});
   const [mobileChat, setMobileChat] = useState(initialRoute.view !== "chats");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileViewport, setMobileViewport] = useState(
@@ -2621,6 +2668,7 @@ function App() {
   const composerRef = useRef<PrototypeMessageInputHandle>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
   const messageSearchButtonRef = useRef<HTMLButtonElement>(null);
+  const notificationButtonRef = useRef<HTMLButtonElement>(null);
   const membersToggleRef = useRef<HTMLButtonElement>(null);
   const focusChatAfterMemberOpen = useRef(false);
   const chatListRef = useRef<HTMLDivElement>(null);
@@ -2826,6 +2874,7 @@ function App() {
       : 0;
   const historyEnd = chatWindow?.end ?? selected.messages.length;
   const requestMessage: Message | undefined = selected.contact && {
+    id: "contact-request",
     author:
       selected.contact.initiator === "you"
         ? "Alex"
@@ -2843,6 +2892,83 @@ function App() {
         message.text.toLowerCase().includes(normalizedMessageQuery),
       )
     : selected.messages.slice(historyStart, historyEnd);
+  useEffect(() => {
+    if (
+      showRooms ||
+      legalPage ||
+      (mobileViewport && !mobileChat) ||
+      !selected.notifications?.length
+    ) {
+      return;
+    }
+    let observer: IntersectionObserver | undefined;
+    const frame = requestAnimationFrame(() => {
+      const viewport = messagesRef.current;
+      if (!viewport) return;
+      const targets = Array.from(
+        viewport.querySelectorAll<HTMLElement>("[data-message-id]"),
+      ).filter((element) =>
+        selected.notifications?.some(
+          (notification) =>
+            notification.messageId === element.dataset.messageId,
+        ),
+      );
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (document.visibilityState !== "visible") return;
+          const visibleIds = new Set(
+            entries
+              .filter(
+                (entry) =>
+                  entry.isIntersecting && entry.intersectionRatio >= 0.5,
+              )
+              .map((entry) => (entry.target as HTMLElement).dataset.messageId),
+          );
+          if (!visibleIds.size) return;
+          setChats((current) =>
+            current.map((chat) => {
+              if (chat.id !== selected.id || !chat.notifications) return chat;
+              const notifications = chat.notifications.filter(
+                (notification) => !visibleIds.has(notification.messageId),
+              );
+              return notifications.length === chat.notifications.length
+                ? chat
+                : { ...chat, notifications };
+            }),
+          );
+        },
+        { root: viewport, threshold: 0.5 },
+      );
+      targets.forEach((element) => observer?.observe(element));
+    });
+    const onVisibilityChange = () => {
+      if (document.visibilityState !== "visible" || !observer) return;
+      const viewport = messagesRef.current;
+      viewport
+        ?.querySelectorAll<HTMLElement>("[data-message-id]")
+        .forEach((element) => {
+          observer?.unobserve(element);
+          observer?.observe(element);
+        });
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [
+    selected.id,
+    selected.notifications,
+    selected.messages.length,
+    selected.contact,
+    showRooms,
+    legalPage,
+    mobileViewport,
+    mobileChat,
+    normalizedMessageQuery,
+    chatWindow,
+  ]);
   const messageKeys = visibleMessages.map((message) => {
     const index = selected.messages.indexOf(message);
     return `${selected.id}:${message.id ?? (index < 0 ? "request" : index)}`;
@@ -2924,7 +3050,7 @@ function App() {
         : "Rooms";
   }
   const notificationGroups = chats
-    .map((chat) => ({ chat, items: chatNotifications(chat) }))
+    .map((chat) => ({ chat, items: chat.notifications ?? [] }))
     .filter(
       ({ chat, items }) =>
         items.length > 0 &&
@@ -3094,20 +3220,10 @@ function App() {
       (message) => message.id === notification.messageId,
     );
     openChat(chat.id);
-    setChats((current) =>
-      current.map((item) =>
-        item.id === chat.id
-          ? {
-              ...item,
-              unreadCount: 0,
-              notifications: item.notifications?.filter(
-                (item) => item.id !== notification.id,
-              ),
-            }
-          : item,
-      ),
-    );
-    if (index >= 0 && notification.messageId) {
+    if (
+      (index >= 0 || notification.messageId === "contact-request") &&
+      notification.messageId
+    ) {
       const start =
         chat.kind === "room"
           ? Math.max(0, Math.min(index - 25, chat.messages.length - 50))
@@ -3126,6 +3242,22 @@ function App() {
         id: notification.messageId,
       };
     }
+  }
+
+  function dismissNotification(chatId: string, notificationId: string) {
+    notificationButtonRef.current?.focus();
+    setChats((current) =>
+      current.map((chat) =>
+        chat.id === chatId
+          ? {
+              ...chat,
+              notifications: chat.notifications?.filter(
+                (notification) => notification.id !== notificationId,
+              ),
+            }
+          : chat,
+      ),
+    );
   }
 
   function loadHistory(direction: "older" | "newer") {
@@ -3599,6 +3731,7 @@ function App() {
       text,
       own: true,
       sentAt,
+      replyTo: replyDrafts[selectedId],
     };
     setChats((current) =>
       current.map((chat): Chat => {
@@ -3641,6 +3774,7 @@ function App() {
       }),
     );
     setDrafts((current) => ({ ...current, [selectedId]: "" }));
+    setReplyDrafts((current) => ({ ...current, [selectedId]: undefined }));
   }
 
   return (
@@ -3726,6 +3860,7 @@ function App() {
             <>
               <Popover className="header-popover">
                 <PopoverButton
+                  ref={notificationButtonRef}
                   className="header-control notification-button"
                   aria-label="Notifications"
                   aria-describedby={
@@ -3771,60 +3906,79 @@ function App() {
                             );
                             return (
                               <li key={chat.id}>
-                                <button
-                                  type="button"
-                                  className="notification-chat"
-                                  aria-expanded={
-                                    expandable ? expanded : undefined
-                                  }
-                                  aria-controls={
-                                    expandable
-                                      ? `notification-group-${chat.id}`
-                                      : undefined
-                                  }
-                                  onClick={() => {
-                                    if (expandable) {
-                                      setExpandedNotifications((current) =>
-                                        expanded
-                                          ? current.filter(
-                                              (id) => id !== chat.id,
-                                            )
-                                          : [...current, chat.id],
-                                      );
-                                    } else {
-                                      openNotification(chat, items[0]);
-                                      close();
+                                <div className="notification-row">
+                                  <button
+                                    type="button"
+                                    className="notification-chat"
+                                    aria-expanded={
+                                      expandable ? expanded : undefined
                                     }
-                                  }}
-                                >
-                                  <Avatar chat={chat} small />
-                                  <span className="notification-chat-copy">
-                                    <span className="notification-chat-name">
-                                      {chat.kind === "person"
-                                        ? personLabel(chat.id)
-                                        : chat.name}
-                                    </span>
-                                    <span
-                                      className="notification-preview"
-                                      title={items[0].label}
-                                    >
-                                      {items[0].label}
-                                    </span>
-                                  </span>
-                                  <span
-                                    className="notification-count"
-                                    aria-label={`${items.length} unread ${items.length === 1 ? "notification" : "notifications"}`}
+                                    aria-controls={
+                                      expandable
+                                        ? `notification-group-${chat.id}`
+                                        : undefined
+                                    }
+                                    onClick={() => {
+                                      if (expandable) {
+                                        setExpandedNotifications((current) =>
+                                          expanded
+                                            ? current.filter(
+                                                (id) => id !== chat.id,
+                                              )
+                                            : [...current, chat.id],
+                                        );
+                                      } else {
+                                        openNotification(chat, items[0]);
+                                        close();
+                                      }
+                                    }}
                                   >
-                                    {items.length}
-                                  </span>
-                                  {expandable && (
-                                    <ChevronDown
-                                      size={16}
-                                      className="notification-expand"
-                                      aria-hidden="true"
-                                    />
+                                    <Avatar chat={chat} small />
+                                    <span className="notification-chat-copy">
+                                      <span className="notification-chat-name">
+                                        {chat.kind === "person"
+                                          ? personLabel(chat.id)
+                                          : chat.name}
+                                      </span>
+                                      <span
+                                        className="notification-preview"
+                                        title={items[0].label}
+                                      >
+                                        {items[0].label}
+                                      </span>
+                                    </span>
+                                    {expandable && (
+                                      <>
+                                        <span
+                                          className="notification-count"
+                                          aria-label={`${items.length} unread notifications`}
+                                        >
+                                          {items.length}
+                                        </span>
+                                        <ChevronDown
+                                          size={16}
+                                          className="notification-expand"
+                                          aria-hidden="true"
+                                        />
+                                      </>
+                                    )}
+                                  </button>
+                                  {!expandable && (
+                                    <button
+                                      type="button"
+                                      className="notification-dismiss"
+                                      aria-label={`Dismiss ${items[0].label} from ${chat.name}`}
+                                      onClick={() =>
+                                        dismissNotification(
+                                          chat.id,
+                                          items[0].id,
+                                        )
+                                      }
+                                    >
+                                      <X size={16} aria-hidden="true" />
+                                    </button>
                                   )}
-                                </button>
+                                </div>
                                 {expandable && (
                                   <ul
                                     id={`notification-group-${chat.id}`}
@@ -3834,8 +3988,19 @@ function App() {
                                     {items.map((notification) => {
                                       const Icon =
                                         notificationIcons[notification.kind];
+                                      const messageText =
+                                        notification.kind === "request"
+                                          ? chat.contact?.message
+                                          : chat.messages.find(
+                                              (message) =>
+                                                message.id ===
+                                                notification.messageId,
+                                            )?.text;
                                       return (
-                                        <li key={notification.id}>
+                                        <li
+                                          key={notification.id}
+                                          className="notification-row"
+                                        >
                                           <button
                                             type="button"
                                             className="notification-item"
@@ -3860,10 +4025,30 @@ function App() {
                                               <strong>
                                                 {notification.label}
                                               </strong>
+                                              {messageText && (
+                                                <span className="notification-message-preview">
+                                                  <MessageText
+                                                    text={messageText}
+                                                  />
+                                                </span>
+                                              )}
                                               <span className="notification-time">
                                                 {notification.when}
                                               </span>
                                             </span>
+                                          </button>
+                                          <button
+                                            type="button"
+                                            className="notification-dismiss"
+                                            aria-label={`Dismiss ${notification.label} from ${chat.name}, ${notification.when}`}
+                                            onClick={() =>
+                                              dismissNotification(
+                                                chat.id,
+                                                notification.id,
+                                              )
+                                            }
+                                          >
+                                            <X size={16} aria-hidden="true" />
                                           </button>
                                         </li>
                                       );
@@ -4645,7 +4830,10 @@ function App() {
                         </p>
                       )}
                       {selected.kind === "person" && selected.contact && (
-                        <blockquote className="intro-request">
+                        <blockquote
+                          className="intro-request"
+                          data-message-id="contact-request"
+                        >
                           {selected.contact.message}
                         </blockquote>
                       )}
@@ -4682,6 +4870,7 @@ function App() {
                     const previous = visibleMessages[index - 1];
                     const next = visibleMessages[index + 1];
                     const originalIndex = selected.messages.indexOf(message);
+                    const messageId = message.id;
                     const messageKey = messageKeys[index];
                     const messageReactions = reactions[messageKey] ?? [];
                     const personId =
@@ -4795,10 +4984,13 @@ function App() {
                                         ? 0
                                         : -1
                                     }
-                                    aria-label={`Open private chat with ${personName}: ${message.text}`}
+                                    aria-label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${message.replyTo.author}: ${message.replyTo.text}. ` : ""}${message.text}`}
                                     aria-describedby={`sent-at-${messageKey}`}
                                     onClick={() => openPersonChat(personId)}
                                   >
+                                    {message.replyTo && (
+                                      <ReplyQuote reply={message.replyTo} />
+                                    )}
                                     <MessageText text={message.text} />
                                   </button>
                                 ) : (
@@ -4815,6 +5007,9 @@ function App() {
                                       event.currentTarget.focus()
                                     }
                                   >
+                                    {message.replyTo && (
+                                      <ReplyQuote reply={message.replyTo} />
+                                    )}
                                     <MessageText text={message.text} />
                                   </div>
                                 )}
@@ -4904,6 +5099,36 @@ function App() {
                                               )}
                                             </PopoverPanel>
                                           </Popover>
+                                          {!pendingRequest &&
+                                            !declinedRequest &&
+                                            messageId && (
+                                              <button
+                                                type="button"
+                                                tabIndex={-1}
+                                                aria-label="Reply to message"
+                                                title="Reply to message"
+                                                onClick={() => {
+                                                  setReplyDrafts((current) => ({
+                                                    ...current,
+                                                    [selectedId]: {
+                                                      messageId,
+                                                      author: personName,
+                                                      avatarName:
+                                                        message.author,
+                                                      authorId:
+                                                        personId || undefined,
+                                                      text: message.text,
+                                                    },
+                                                  }));
+                                                  composerRef.current?.focus();
+                                                }}
+                                              >
+                                                <Reply
+                                                  size={18}
+                                                  aria-hidden="true"
+                                                />
+                                              </button>
+                                            )}
                                         </>
                                       )}
                                       <button
@@ -5067,56 +5292,81 @@ function App() {
                     </div>
                   </div>
                 ) : (
-                  <form className="composer" onSubmit={sendMessage}>
-                    <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
-                    <label
-                      id="message-label"
-                      className="sr-only"
-                      htmlFor="message"
-                    >
-                      Message {selectedLabel}
-                    </label>
-                    <PrototypeMessageInput
-                      key={`message-${selectedId}`}
-                      ref={composerRef}
-                      value={drafts[selectedId] ?? ""}
-                      onChange={(value) =>
-                        setDrafts((current) => ({
-                          ...current,
-                          [selectedId]: value,
-                        }))
-                      }
-                      placeholder={
-                        needsIntroduction
-                          ? "Say hello or mention a shared interest..."
-                          : "Write a message..."
-                      }
-                      people={
-                        selected.kind === "room"
-                          ? members
-                              .filter((person) => !person.own)
-                              .map((person): Partner => ({
-                                guestId: person.id,
-                                nickname: person.name,
-                                role: person.moderator ? "moderator" : "guest",
-                                avatar: "other",
-                              }))
-                          : []
-                      }
-                    />
-                    <button
-                      type="submit"
-                      className="send-button"
-                      disabled={!(drafts[selectedId] ?? "").trim()}
-                      aria-label={
-                        needsIntroduction
-                          ? "Send message request"
-                          : "Send message"
-                      }
-                    >
-                      <Send size={20} />
-                    </button>
-                  </form>
+                  <>
+                    {replyDrafts[selectedId] && (
+                      <div className="reply-composer">
+                        <ReplyQuote reply={replyDrafts[selectedId]} />
+                        <button
+                          type="button"
+                          aria-label="Cancel reply"
+                          onClick={() => {
+                            setReplyDrafts((current) => ({
+                              ...current,
+                              [selectedId]: undefined,
+                            }));
+                            composerRef.current?.focus();
+                          }}
+                        >
+                          <X size={18} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                    <form className="composer" onSubmit={sendMessage}>
+                      <AttachmentPicker
+                        key={selectedId}
+                        onEmoji={insertEmoji}
+                      />
+                      <label
+                        id="message-label"
+                        className="sr-only"
+                        htmlFor="message"
+                      >
+                        Message {selectedLabel}
+                      </label>
+                      <PrototypeMessageInput
+                        key={`message-${selectedId}`}
+                        ref={composerRef}
+                        value={drafts[selectedId] ?? ""}
+                        onChange={(value) =>
+                          setDrafts((current) => ({
+                            ...current,
+                            [selectedId]: value,
+                          }))
+                        }
+                        placeholder={
+                          needsIntroduction
+                            ? "Say hello or mention a shared interest..."
+                            : "Write a message..."
+                        }
+                        people={
+                          selected.kind === "room"
+                            ? members
+                                .filter((person) => !person.own)
+                                .map((person): Partner => ({
+                                  guestId: person.id,
+                                  nickname: person.name,
+                                  role: person.moderator
+                                    ? "moderator"
+                                    : "guest",
+                                  avatar: "other",
+                                }))
+                            : []
+                        }
+                      />
+                      <button
+                        type="submit"
+                        className="send-button"
+                        disabled={!(drafts[selectedId] ?? "").trim()}
+                        aria-label={
+                          needsIntroduction
+                            ? "Send message request"
+                            : "Send message"
+                        }
+                      >
+                        <Send size={20} />
+                      </button>
+                    </form>
+                  </>
                 )}
               </section>
             )}

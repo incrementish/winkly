@@ -209,10 +209,49 @@ input:not([type="checkbox"]):focus {
   color: inherit;
   text-align: left;
 }
-.notification-chat:hover,
-.notification-chat:focus-visible,
-.notification-item:hover,
-.notification-item:focus-visible {
+.notification-row {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-right: 10px;
+  border-radius: 8px;
+}
+.notification-row > .notification-chat,
+.notification-row > .notification-item {
+  flex: 1;
+  min-width: 0;
+}
+.notification-dismiss {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #d0d0d2;
+  opacity: 0;
+  pointer-events: none;
+}
+.notification-row:hover > .notification-dismiss,
+.notification-row:has(:focus-visible) > .notification-dismiss {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (hover: none), (max-width: 700px) {
+  .notification-dismiss {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+.notification-dismiss:hover,
+.notification-dismiss:focus-visible {
+  background: #73747a;
+}
+.notification-row:hover,
+.notification-row:has(> :focus-visible) {
   background: #55565a;
 }
 .notification-chat-copy {
@@ -235,8 +274,12 @@ input:not([type="checkbox"]):focus {
   color: #d0d0d2;
   font-size: 12px;
 }
+.notification-chat[aria-expanded] {
+  padding-right: 0;
+}
 .notification-expand {
   flex-shrink: 0;
+  width: 32px;
 }
 .notification-chat[aria-expanded="true"] .notification-expand {
   transform: rotate(180deg);
@@ -266,11 +309,19 @@ input:not([type="checkbox"]):focus {
 }
 .notification-item-copy {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
+  flex: 1;
   min-width: 0;
   font-size: 12px;
   line-height: 18px;
   overflow-wrap: anywhere;
+}
+.notification-message-preview {
+  overflow: hidden;
+  color: #d0d0d2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .notification-time {
   color: #c1bdc9;
@@ -1493,6 +1544,40 @@ h1 {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+.message-quote {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  min-width: 0;
+  gap: 8px;
+  margin-bottom: 6px;
+  padding: 7px 8px;
+  border: 1px solid #ffffff3d;
+  border-radius: 8px;
+  background: #0003;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+}
+.message-quote-avatar {
+  width: 28px;
+  height: 28px;
+}
+.message-quote-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 2px;
+}
+.message-quote-author,
+.message-quote-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.message-quote-author {
+  font-weight: 600;
+}
 .room-message {
   display: block;
   border: 0;
@@ -2047,6 +2132,36 @@ h1 {
 }
 .request-actions button:hover {
   background: #626368;
+}
+.reply-composer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 0;
+  border-top: 1px solid #454649;
+}
+.reply-composer .message-quote {
+  flex: 1;
+  margin: 0;
+}
+.reply-composer > button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #d0d0d2;
+}
+.reply-composer > button:hover,
+.reply-composer > button:focus-visible {
+  background: #55565a;
+}
+.reply-composer + .composer {
+  border-top: 0;
 }
 .composer {
   display: flex;

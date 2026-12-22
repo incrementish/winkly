@@ -27,6 +27,7 @@ import { isTouchScreen } from "../../src/touch";
 type Choice = { id: string; label: string };
 export type PrototypeMessageInputHandle = {
   insertEmoji: (emoji: string) => void;
+  focus: () => void;
 };
 
 function documentFor(text: string, people: Partner[]): JSONContent {
@@ -201,6 +202,9 @@ export const PrototypeMessageInput = forwardRef<
   useImperativeHandle(
     ref,
     () => ({
+      focus: () => {
+        editor?.commands.focus();
+      },
       insertEmoji: (emoji) => {
         editor?.commands.insertContent({ type: "text", text: emoji });
         if (window.matchMedia("(pointer: fine)").matches)
