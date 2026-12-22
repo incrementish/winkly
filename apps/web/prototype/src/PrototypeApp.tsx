@@ -91,6 +91,10 @@ import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { providerIcon } from "../../src/components/ProviderIcons";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
+import {
+  ConversationEvent,
+  type ConversationEventData,
+} from "./components/chat/ConversationEvent/ConversationEvent";
 import { AppShell } from "./components/layout/AppShell/AppShell";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
@@ -126,20 +130,8 @@ type Message = {
   receivedReactions?: { author: string; emoji: string }[];
 };
 
-type ChatEvent = {
-  kind:
-    | "blocked"
-    | "unblocked"
-    | "blocked-by"
-    | "unblocked-by"
-    | "person-reported"
-    | "message-reported"
-    | "person-report-withdrawn"
-    | "message-report-withdrawn";
-  sentAt: string;
+type ChatEvent = ConversationEventData & {
   afterMessage: number;
-  messageText?: string;
-  sourceRoom?: string;
 };
 
 type MockReport = {
@@ -2318,45 +2310,6 @@ function relativeTime(timestamp: number, now: number) {
   const days = Math.floor(hours / 24);
   if (days < 7) return `${days} d ago`;
   return new Date(timestamp).toLocaleDateString();
-}
-
-function ConversationEvent({
-  event,
-  name,
-}: {
-  event: ChatEvent;
-  name: string;
-}) {
-  const labels: Record<ChatEvent["kind"], string> = {
-    blocked: `You blocked ${name}.`,
-    unblocked: `You unblocked ${name}.`,
-    "blocked-by": `${name} blocked you.`,
-    "unblocked-by": `${name} unblocked you.`,
-    "person-reported": `You reported and blocked ${name}.`,
-    "message-reported": `You reported a message from ${name} and blocked them.`,
-    "person-report-withdrawn": `You withdrew your report about ${name} and unblocked them.`,
-    "message-report-withdrawn": `You withdrew your report about a message from ${name} and unblocked them.`,
-  };
-  const isReport = event.kind.includes("report");
-  return (
-    <div className="conversation-event">
-      {isReport ? (
-        <Flag size={15} aria-hidden="true" />
-      ) : (
-        <Ban size={15} aria-hidden="true" />
-      )}
-      <div>
-        <p>{labels[event.kind]}</p>
-        {event.sourceRoom && (
-          <p className="conversation-event-source">
-            From general chat: {event.sourceRoom}
-          </p>
-        )}
-        {event.messageText && <blockquote>{event.messageText}</blockquote>}
-        <span>{event.sentAt}</span>
-      </div>
-    </div>
-  );
 }
 
 type PrototypeSession = {

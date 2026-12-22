@@ -1332,34 +1332,6 @@ h1 {
   font-size: 11px;
   font-weight: 600;
 }
-.conversation-event {
-  display: flex;
-  align-self: center;
-  gap: 9px;
-  width: min(440px, 100%);
-  margin: 10px 0;
-  padding: 10px 12px;
-  border: 1px solid #5b5c61;
-  border-radius: 10px;
-  background: #414245;
-  color: #e2e2e5;
-  font-size: 13px;
-  line-height: 18px;
-}
-.conversation-event > svg {
-  flex: 0 0 auto;
-  margin-top: 2px;
-  color: #d6bd89;
-}
-.conversation-event p {
-  margin: 0;
-}
-.conversation-event .conversation-event-source {
-  margin-top: 4px;
-  color: #c1c2c5;
-  font-size: 12px;
-}
-.conversation-event blockquote,
 .report-quote {
   margin: 7px 0;
   padding-left: 9px;
@@ -1367,12 +1339,6 @@ h1 {
   color: #c1c2c5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-.conversation-event span {
-  display: block;
-  margin-top: 4px;
-  color: #aaaab0;
-  font-size: 11px;
 }
 .message-line {
   display: flex;
