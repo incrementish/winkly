@@ -25,7 +25,6 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { reveal } from "../../src/gridNavigation";
 import { onMessageKey } from "../../src/messageKeys";
 import type { Partner } from "../../src/chat/direct";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
@@ -62,6 +61,7 @@ import { ConversationIntro } from "./components/chat/ConversationIntro/Conversat
 import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
 import { AppShell } from "./components/layout/AppShell/AppShell";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
+import { SidebarList } from "./components/layout/SidebarList/SidebarList";
 import { SiteHeader } from "./components/layout/SiteHeader/SiteHeader";
 import {
   allMemberCategories,
@@ -2181,55 +2181,6 @@ export function PrototypeApp({
     : (visibleChats.find((chat) => chat.id === selectedId)?.id ??
       visibleChats[0]?.id);
 
-  function onListKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      !(event.target instanceof HTMLElement) ||
-      !event.currentTarget.contains(event.target)
-    )
-      return;
-    const row = event.target.closest<HTMLElement>(".chat-list-item");
-    if (!row) return;
-    if (event.key === "Tab") {
-      if (event.target.matches(".chat-list-actions")) {
-        row.querySelector<HTMLElement>(".chat-row")?.focus();
-      }
-      return;
-    }
-    if (event.shiftKey) return;
-    const rows = Array.from(
-      event.currentTarget.querySelectorAll<HTMLElement>(".chat-list-item"),
-    ).filter((item) => item.querySelector(".chat-row:not(:disabled)"));
-    const index = rows.indexOf(row);
-    if (index < 0) return;
-    let target: HTMLElement | null | undefined;
-    if (event.key === "ArrowRight") {
-      target = row.querySelector<HTMLElement>(".chat-list-actions");
-    } else if (event.key === "ArrowLeft") {
-      target = row.querySelector<HTMLElement>(".chat-row");
-    } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? rows.length - 1
-            : index + (event.key === "ArrowUp" ? -1 : 1);
-      target =
-        rows[
-          Math.max(0, Math.min(next, rows.length - 1))
-        ]?.querySelector<HTMLElement>(".chat-row");
-    } else {
-      return;
-    }
-    event.preventDefault();
-    if (target) {
-      target.focus();
-      reveal(target);
-    }
-  }
-
   function openChat(id: string, newChat?: Chat, roomPeople = membersOpen) {
     const chat = chats.find((item) => item.id === id) ?? newChat;
     if (!chat) {
@@ -2904,23 +2855,11 @@ export function PrototypeApp({
             filter={filter}
             onFilterChange={setFilter}
           >
-            <div
+            <SidebarList
               ref={chatListRef}
-              role="group"
-              aria-label="Chat list"
-              onFocus={(event) => {
-                if (!(event.target instanceof HTMLElement)) return;
-                const id =
-                  event.target.closest<HTMLElement>(".chat-list-item")?.dataset
-                    .chatId;
-                if (id) setFocusedChatId(id);
-              }}
-              onBlur={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                  setFocusedChatId(null);
-                }
-              }}
-              onKeyDownCapture={onListKey}
+              kind="chat"
+              label="Chat list"
+              onFocusedChange={setFocusedChatId}
             >
               {visibleChats.map((chat, index) => (
                 <Fragment key={chat.id}>
@@ -3068,7 +3007,7 @@ export function PrototypeApp({
                         : "No chats found."}
                 </p>
               )}
-            </div>
+            </SidebarList>
           </ChatSidebar>
         )}
 
@@ -3648,23 +3587,11 @@ export function PrototypeApp({
                   />
                 }
               >
-                <div
+                <SidebarList
                   ref={memberListRef}
-                  role="group"
-                  aria-label="Room member list"
-                  onFocus={(event) => {
-                    if (!(event.target instanceof HTMLElement)) return;
-                    const id =
-                      event.target.closest<HTMLElement>(".chat-list-item")
-                        ?.dataset.memberId;
-                    if (id) setFocusedMemberId(id);
-                  }}
-                  onBlur={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) {
-                      setFocusedMemberId(null);
-                    }
-                  }}
-                  onKeyDownCapture={onListKey}
+                  kind="member"
+                  label="Room member list"
+                  onFocusedChange={setFocusedMemberId}
                 >
                   {visibleMembers.map((member) => {
                     const Icon =
@@ -3732,7 +3659,7 @@ export function PrototypeApp({
                   {visibleMembers.length === 0 && (
                     <p className="empty-list">No people match these filters.</p>
                   )}
-                </div>
+                </SidebarList>
               </RoomMembersSidebar>
             )}
             {!showRooms && selected.kind === "room" && (
