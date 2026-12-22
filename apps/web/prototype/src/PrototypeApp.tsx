@@ -28,7 +28,6 @@ import {
 import { reveal } from "../../src/gridNavigation";
 import { onMessageKey } from "../../src/messageKeys";
 import type { Partner } from "../../src/chat/direct";
-import { splitMentions } from "../../src/chat/mentions";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
 import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
 import {
@@ -45,6 +44,7 @@ import type { ChatFilter as Filter } from "./components/chat/ChatFilters/ChatFil
 import { MessageActions } from "./components/chat/MessageActions/MessageActions";
 import { MessageRow } from "./components/chat/MessageRow/MessageRow";
 import { MessageList } from "./components/chat/MessageList/MessageList";
+import { MessageText } from "./components/chat/MessageText/MessageText";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
 import { LegalPage } from "./components/layout/LegalPage/LegalPage";
@@ -1395,29 +1395,11 @@ const mentionIdentities = [
   ...roomMembers.lounge.filter((person) => person.own),
 ].map((person) => ({ guestId: person.id, nickname: person.name }));
 
-function MessageText({
-  text,
-  people,
-}: {
-  text: string;
-  people?: { id: string; name: string }[];
-}) {
-  return splitMentions(text, mentionIdentities).map((piece, index) => {
-    if (typeof piece === "string") return piece;
-    const label = people
-      ? personLabelAmong(personById(piece.mention.guestId), people)
-      : personLabel(piece.mention.guestId);
-    return (
-      <span
-        key={index}
-        className="message-mention"
-        data-mention-id={piece.mention.guestId}
-        title={label}
-      >
-        @{label}
-      </span>
-    );
-  });
+function mentionLabelForPeople(
+  id: string,
+  people?: { id: string; name: string }[],
+) {
+  return people ? personLabelAmong(personById(id), people) : personLabel(id);
 }
 
 function replyAuthorLabel(
@@ -1441,7 +1423,11 @@ function ReplyQuote({
       avatarSrc={personAvatar(reply.avatarName, reply.authorId)}
       author={replyAuthorLabel(reply, people)}
     >
-      <MessageText text={reply.text} people={people} />
+      <MessageText
+        text={reply.text}
+        people={mentionIdentities}
+        labelForPerson={(id) => mentionLabelForPeople(id, people)}
+      />
     </MessageQuote>
   );
 }
@@ -2854,10 +2840,14 @@ export function PrototypeApp({
                         preview: messageText ? (
                           <MessageText
                             text={messageText}
-                            people={
-                              chat.kind === "room"
-                                ? (roomMembers[chat.id] ?? roomMembers.lounge)
-                                : undefined
+                            people={mentionIdentities}
+                            labelForPerson={(id) =>
+                              mentionLabelForPeople(
+                                id,
+                                chat.kind === "room"
+                                  ? (roomMembers[chat.id] ?? roomMembers.lounge)
+                                  : undefined,
+                              )
                             }
                           />
                         ) : undefined,
@@ -3489,7 +3479,10 @@ export function PrototypeApp({
                             )}
                             <MessageText
                               text={message.text}
-                              people={roomPeople}
+                              people={mentionIdentities}
+                              labelForPerson={(id) =>
+                                mentionLabelForPeople(id, roomPeople)
+                              }
                             />
                           </MessageBubble>
                           <MessageActions
