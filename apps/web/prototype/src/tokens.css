@@ -25,6 +25,7 @@
   --spacing-search-field: 39px;
   --spacing-reaction-button: 30px;
   --spacing-avatar: 46px;
+  --spacing-sidebar-action-copy: calc(100% - var(--spacing-avatar));
   --spacing-avatar-large: 72px;
   --spacing-status-indicator: 7px;
   --spacing-room-row: 43px;

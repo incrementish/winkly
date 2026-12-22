@@ -39,7 +39,7 @@ export function SidebarListItem({
 }: SidebarListItemProps) {
   return (
     <div
-      className="chat-list-item group/sidebar-row relative [&+.chat-list-item]:mt-0.5"
+      className="chat-list-item group/sidebar-row relative [&+.chat-list-item]:mt-0.5 [&:has(.chat-list-actions)_:is(.row-name,.row-bottom>span:first-child)]:max-w-sidebar-action-copy [&:has(.chat-list-actions):is(:hover,:has(:focus-visible),:has(.chat-list-actions[data-open]))_:is(.row-time,.row-badges)]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-time]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:mr-avatar touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:opacity-100"
       data-chat-id={kind === "chat" ? id : undefined}
       data-member-id={kind === "member" ? id : undefined}
     >
@@ -50,7 +50,9 @@ export function SidebarListItem({
         onClick={onOpen}
       >
         {selected && (
-          <span className="sr-only desktop-current">Current chat</span>
+          <span className="sr-only desktop-current chat-mobile:hidden">
+            Current chat
+          </span>
         )}
         {status && <span className="sr-only">{status}</span>}
         {unreadLabel && <span className="sr-only">{unreadLabel}</span>}
