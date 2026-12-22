@@ -1733,7 +1733,8 @@ h1 {
   margin-top: -8px;
   padding-right: 8px;
 }
-.message-reactions button {
+.message-reactions button,
+.message-reactions .received-reaction {
   display: grid;
   place-items: center;
   width: 24px;

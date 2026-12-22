@@ -114,6 +114,7 @@ type Message = {
   time?: string;
   sentAt: string;
   replyTo?: ReplyTarget;
+  receivedReactions?: { author: string; emoji: string }[];
 };
 
 type ChatEvent = {
@@ -1022,6 +1023,8 @@ const initialChats: Chat[] = [
           author: own ? "Alex" : index % 2 === 0 ? "Avery" : "Jules",
           authorId: own ? undefined : index % 2 === 0 ? "p9w2k7f4" : "k3v6a9d2",
           own,
+          receivedReactions:
+            index === 399 ? [{ author: "Avery", emoji: "❤️" }] : undefined,
           replyTo:
             index === 299
               ? {
@@ -5154,30 +5157,51 @@ function App() {
                                   )}
                                 </div>
                               </div>
-                              {!message.own && messageReactions.length > 0 && (
+                              {(message.receivedReactions?.length ||
+                                (!message.own &&
+                                  messageReactions.length > 0)) && (
                                 <div
                                   className="message-reactions"
-                                  aria-label="Your reactions"
+                                  role="group"
+                                  aria-label={
+                                    message.receivedReactions?.length
+                                      ? "Reactions"
+                                      : "Your reactions"
+                                  }
                                 >
-                                  {messageReactions.map((emoji) => (
-                                    <button
-                                      key={emoji}
-                                      type="button"
-                                      data-chip
-                                      tabIndex={-1}
-                                      disabled={chatReadOnly || senderBlocked}
-                                      aria-label={
-                                        chatReadOnly || senderBlocked
-                                          ? `${emoji} reaction`
-                                          : `Remove ${emoji} reaction`
-                                      }
-                                      onClick={() =>
-                                        toggleReaction(messageKey, emoji)
-                                      }
-                                    >
-                                      {emoji}
-                                    </button>
-                                  ))}
+                                  {message.receivedReactions?.map(
+                                    (reaction) => (
+                                      <span
+                                        key={`${reaction.author}:${reaction.emoji}`}
+                                        className="received-reaction"
+                                        role="img"
+                                        aria-label={`${reaction.author} reacted ${reaction.emoji}`}
+                                        title={`${reaction.author} reacted ${reaction.emoji}`}
+                                      >
+                                        {reaction.emoji}
+                                      </span>
+                                    ),
+                                  )}
+                                  {!message.own &&
+                                    messageReactions.map((emoji) => (
+                                      <button
+                                        key={emoji}
+                                        type="button"
+                                        data-chip
+                                        tabIndex={-1}
+                                        disabled={chatReadOnly || senderBlocked}
+                                        aria-label={
+                                          chatReadOnly || senderBlocked
+                                            ? `${emoji} reaction`
+                                            : `Remove ${emoji} reaction`
+                                        }
+                                        onClick={() =>
+                                          toggleReaction(messageKey, emoji)
+                                        }
+                                      >
+                                        {emoji}
+                                      </button>
+                                    ))}
                                 </div>
                               )}
                             </div>
