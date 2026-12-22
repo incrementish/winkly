@@ -1,4 +1,5 @@
 @custom-variant compact-header (@media (max-width: 480px));
+@custom-variant chat-mobile (@media (max-width: 700px));
 @custom-variant touch-or-chat {
   @media (hover: none), (max-width: 700px) {
     @slot;
@@ -94,6 +95,12 @@
   --color-surface-sidebar-preview: #242526;
   --color-surface-notification: #45464a;
   --color-surface-sidebar-hover: #3d3f42;
+  --color-surface-sidebar-selected: #414047;
+  --color-surface-sidebar-unread: #494638;
+  --color-surface-sidebar-unread-hover: #55503c;
+  --color-surface-sidebar-moderator: #294137;
+  --color-surface-sidebar-moderator-hover: #345043;
+  --color-text-sidebar-moderator: #a7e8ba;
   --color-surface-emoji-hover: #4a4b4e;
   --color-surface-dropzone: #292a2d;
   --color-surface-dropzone-hover: #36353d;

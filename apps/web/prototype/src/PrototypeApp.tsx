@@ -87,6 +87,7 @@ import {
 } from "./components/moderation/ReportDialog/ReportDialog";
 import { Avatar } from "./components/people/Avatar/Avatar";
 import { MessageAvatar } from "./components/people/Avatar/MessageAvatar";
+import { MemberCategoryLabel } from "./components/people/MemberCategoryLabel/MemberCategoryLabel";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import {
   FavoriteTag,
@@ -3631,12 +3632,12 @@ export function PrototypeApp({
                           </>
                         }
                         summary={
-                          <span className="member-category-label">
+                          <MemberCategoryLabel>
                             <Icon size={15} aria-hidden="true" />
                             {member.moderator
                               ? "Moderator"
                               : member.gender} · {member.age}
-                          </span>
+                          </MemberCategoryLabel>
                         }
                         onOpen={(event) => {
                           focusChatAfterMemberOpen.current = event.detail === 0;

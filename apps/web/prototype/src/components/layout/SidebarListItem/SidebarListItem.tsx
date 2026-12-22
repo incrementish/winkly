@@ -45,7 +45,7 @@ export function SidebarListItem({
     >
       <button
         type="button"
-        className={`chat-row flex w-full items-center gap-3 rounded-list-item border-0 bg-transparent p-2.5 text-left text-inherit hover:bg-surface-sidebar-hover focus-visible:-outline-offset-2 ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""}`}
+        className={`chat-row flex w-full items-center gap-3 rounded-list-item border-0 p-2.5 text-left text-inherit focus-visible:-outline-offset-2 ${highlighted ? "bg-surface-sidebar-unread hover:bg-surface-sidebar-unread-hover" : selected ? "bg-surface-sidebar-selected" : moderator ? "bg-surface-sidebar-moderator" : "bg-transparent"} ${!highlighted && moderator ? "hover:bg-surface-sidebar-moderator-hover" : !highlighted && !selected ? "hover:bg-surface-sidebar-hover" : ""} ${selected ? `${highlighted ? "" : "chat-mobile:bg-transparent"} chat-mobile:hover:bg-surface-sidebar-hover` : ""} ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row [&_strong]:text-text-sidebar-moderator [&_.member-category-label]:text-text-sidebar-moderator [&_.member-category-label_svg]:text-text-sidebar-moderator" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""}`}
         tabIndex={tabIndex}
         onClick={onOpen}
       >

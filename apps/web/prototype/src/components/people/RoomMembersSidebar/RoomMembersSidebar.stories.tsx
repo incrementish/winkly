@@ -13,6 +13,7 @@ import {
 } from "../MemberFilters/MemberFilters";
 import { RoomMembersSidebar } from "./RoomMembersSidebar";
 import { MessageAvatar } from "../Avatar/MessageAvatar";
+import { MemberCategoryLabel } from "../MemberCategoryLabel/MemberCategoryLabel";
 
 const members: {
   id: string;
@@ -90,13 +91,13 @@ function SidebarExample({
                   tabIndex={member.id === stopId ? 0 : -1}
                   avatar={<MessageAvatar>{member.name[0]}</MessageAvatar>}
                   summary={
-                    <span className="member-category-label">
+                    <MemberCategoryLabel>
                       <Icon size={15} aria-hidden="true" />
                       {member.category === "Moderators"
                         ? "Moderator"
                         : member.category}{" "}
                       · {member.age}
-                    </span>
+                    </MemberCategoryLabel>
                   }
                   onOpen={() => {}}
                 />
