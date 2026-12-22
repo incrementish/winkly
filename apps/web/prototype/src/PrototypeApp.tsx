@@ -82,6 +82,7 @@ import {
 import { ReactionPicker } from "./components/chat/ReactionPicker/ReactionPicker";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
+import { ConversationNotice } from "./components/chat/ConversationNotice/ConversationNotice";
 import {
   ConversationEvent,
   type ConversationEventData,
@@ -4563,72 +4564,34 @@ export function PrototypeApp({
                     </div>
                   )}
                 {chatReadOnly ? (
-                  <div className="read-only-notice" role="status">
-                    {(chatReported || chatBlocked) && (
-                      <div>
-                        <p>
-                          {chatReported
-                            ? `You reported and blocked ${selectedLabel}.`
-                            : `You blocked ${selectedLabel}.`}
-                        </p>
-                        <button
-                          type="button"
-                          className="contact-status-action"
-                          onClick={() =>
-                            chatReported
-                              ? setReportId(selected.id)
-                              : changeBlocked(selected.id, false)
-                          }
-                        >
-                          {chatReported ? "View report" : "Unblock"}
-                        </button>
-                      </div>
-                    )}
-                    {blockedByPerson && (
-                      <p>
-                        {selectedLabel} blocked you. Only they can unblock you.
-                      </p>
-                    )}
-                    <p>Messages and reactions are unavailable.</p>
-                  </div>
+                  <ConversationNotice
+                    kind="read-only"
+                    name={selectedLabel}
+                    blocked={chatBlocked}
+                    reported={chatReported}
+                    blockedByPerson={blockedByPerson}
+                    onAction={() =>
+                      chatReported
+                        ? setReportId(selected.id)
+                        : changeBlocked(selected.id, false)
+                    }
+                  />
                 ) : pendingRequest ? (
-                  <div className="request-notice" role="status">
-                    {selected.contact?.initiator === "them" ? (
-                      <>
-                        <p>Accept this request to start chatting.</p>
-                        <div className="request-actions">
-                          <button
-                            type="button"
-                            onClick={() => respondToRequest(true)}
-                          >
-                            Accept
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => respondToRequest(false)}
-                          >
-                            Decline
-                          </button>
-                        </div>
-                      </>
-                    ) : (
-                      <p>
-                        Request sent. Awaiting a response from {selectedLabel}.
-                      </p>
-                    )}
-                  </div>
+                  <ConversationNotice
+                    kind={
+                      selected.contact?.initiator === "them"
+                        ? "incoming"
+                        : "outgoing"
+                    }
+                    name={selectedLabel}
+                    onRespond={respondToRequest}
+                  />
                 ) : declinedRequest ? (
-                  <div className="request-notice" role="status">
-                    <p>You declined this request.</p>
-                    <div className="request-actions">
-                      <button
-                        type="button"
-                        onClick={() => respondToRequest(true)}
-                      >
-                        Allow messages
-                      </button>
-                    </div>
-                  </div>
+                  <ConversationNotice
+                    kind="declined"
+                    name={selectedLabel}
+                    onRespond={respondToRequest}
+                  />
                 ) : (
                   <>
                     {replyDrafts[selectedId] && (

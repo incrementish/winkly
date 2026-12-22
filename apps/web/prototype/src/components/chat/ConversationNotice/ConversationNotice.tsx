@@ -1,0 +1,93 @@
+type ConversationNoticeProps =
+  | {
+      kind: "read-only";
+      name: string;
+      blocked: boolean;
+      reported: boolean;
+      blockedByPerson: boolean;
+      onAction: () => void;
+    }
+  | {
+      kind: "incoming" | "outgoing" | "declined";
+      name: string;
+      onRespond: (accept: boolean) => void;
+    };
+
+const buttonClass =
+  "rounded-lg border-0 bg-[#505154] px-3 py-[7px] text-[#f3f3f4] hover:bg-[#626368]";
+
+export function ConversationNotice(props: ConversationNoticeProps) {
+  if (props.kind === "read-only") {
+    return (
+      <div
+        className="read-only-notice grid gap-1.5 border-0 border-t border-solid border-[#505154] bg-[#403c33] px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] text-[13px] text-[#e3dac6]"
+        role="status"
+      >
+        {(props.reported || props.blocked) && (
+          <div className="flex items-center justify-between gap-3">
+            <p>
+              {props.reported
+                ? `You reported and blocked ${props.name}.`
+                : `You blocked ${props.name}.`}
+            </p>
+            <button
+              type="button"
+              className={`${buttonClass} shrink-0`}
+              onClick={props.onAction}
+            >
+              {props.reported ? "View report" : "Unblock"}
+            </button>
+          </div>
+        )}
+        {props.blockedByPerson && (
+          <p>{props.name} blocked you. Only they can unblock you.</p>
+        )}
+        <p>Messages and reactions are unavailable.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="request-notice flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-[#454649] bg-[#3e3a4b] px-4 py-2.5 text-[13px] text-[#e2ddf0]"
+      role="status"
+    >
+      {props.kind === "incoming" ? (
+        <>
+          <p>Accept this request to start chatting.</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => props.onRespond(true)}
+            >
+              Accept
+            </button>
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => props.onRespond(false)}
+            >
+              Decline
+            </button>
+          </div>
+        </>
+      ) : props.kind === "declined" ? (
+        <>
+          <p>You declined this request.</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={buttonClass}
+              onClick={() => props.onRespond(true)}
+            >
+              Allow messages
+            </button>
+          </div>
+        </>
+      ) : (
+        <p>Request sent. Awaiting a response from {props.name}.</p>
+      )}
+    </div>
+  );
+}

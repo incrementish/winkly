@@ -981,18 +981,6 @@ h1 {
 .messages .scroll-content > * {
   flex-shrink: 0;
 }
-.contact-status-action {
-  margin-top: 12px;
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: #505154;
-  color: #f3f3f4;
-  font-size: 13px;
-}
-.contact-status-action:hover {
-  background: #626368;
-}
 .timestamp {
   padding: 17px 0;
   text-align: center;
@@ -1507,57 +1495,6 @@ h1 {
 }
 .report-buttons button:hover {
   filter: brightness(1.15);
-}
-.read-only-notice {
-  display: grid;
-  gap: 6px;
-  padding: 12px 16px max(14px, env(safe-area-inset-bottom));
-  border-top: 1px solid #505154;
-  background: #403c33;
-  color: #e3dac6;
-  font-size: 13px;
-}
-.read-only-notice > div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.read-only-notice p {
-  margin: 0;
-}
-.read-only-notice .contact-status-action {
-  flex: 0 0 auto;
-  margin: 0;
-}
-.request-notice {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 10px 16px;
-  border-top: 1px solid #454649;
-  background: #3e3a4b;
-  color: #e2ddf0;
-  font-size: 13px;
-}
-.request-notice p {
-  margin: 0;
-}
-.request-actions {
-  display: flex;
-  gap: 8px;
-}
-.request-actions button {
-  padding: 7px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: #505154;
-  color: #f3f3f4;
-}
-.request-actions button:hover {
-  background: #626368;
 }
 .reply-composer {
   display: flex;
