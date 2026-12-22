@@ -811,44 +811,10 @@ h1 {
   height: 6px;
   content: "";
 }
-.message-actions.read-only-actions {
-  flex-direction: row;
-  align-items: center;
-  padding: 3px 4px 3px 7px;
-}
-.message-actions::after {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  height: 6px;
-  content: "";
-}
 .message-interaction:hover .message-actions,
 .message-interaction:focus-within .message-actions,
 .message-interaction:has(.message-actions [data-open]) .message-actions {
   visibility: visible;
-}
-.message-actions button {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #e4e4e7;
-  font-size: 17px;
-}
-.message-actions button:hover:not(:disabled),
-.message-actions button[data-open],
-.message-actions button[aria-pressed="true"] {
-  background: var(--color-surface-selected);
-}
-.message-actions button:disabled {
-  color: #858589;
-  cursor: not-allowed;
 }
 .message-mention {
   border-radius: 4px;

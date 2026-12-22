@@ -1,5 +1,21 @@
+import type { ComponentProps } from "react";
 import { Flag, Reply } from "lucide-react";
 import { ReactionPicker } from "../ReactionPicker/ReactionPicker";
+
+function MessageActionButton({
+  children,
+  ...props
+}: Omit<ComponentProps<"button">, "className" | "type">) {
+  return (
+    <button
+      {...props}
+      type="button"
+      className="grid size-reaction-button place-items-center rounded-full border-0 bg-transparent p-0 text-reaction! text-text-reaction-icon hover:not-disabled:bg-surface-selected data-open:bg-surface-selected aria-pressed:bg-surface-selected disabled:cursor-not-allowed disabled:text-text-disabled"
+    >
+      {children}
+    </button>
+  );
+}
 
 export function MessageActions({
   time,
@@ -22,7 +38,7 @@ export function MessageActions({
 }) {
   return (
     <div
-      className={`message-actions absolute right-0 bottom-message-actions-offset z-3 flex w-max flex-col rounded-xl border border-solid border-border-default bg-surface-base p-inset-minimal shadow-message-actions invisible ${readOnly && !own ? "read-only-actions" : ""}`}
+      className={`message-actions invisible absolute right-0 bottom-message-actions-offset z-3 flex w-max rounded-xl border border-solid border-border-default bg-surface-base shadow-message-actions after:absolute after:inset-x-0 after:top-full after:h-1.5 ${readOnly && !own ? "flex-row items-center py-inset-minimal pr-1 pl-inline-compact" : "flex-col p-inset-minimal"}`}
     >
       <span
         className="message-action-time whitespace-nowrap px-inline-compact py-1 text-center text-micro text-text-secondary"
@@ -42,43 +58,40 @@ export function MessageActions({
           {!readOnly && (
             <>
               {["👍", "❤️", "😆", "😮"].map((emoji) => (
-                <button
+                <MessageActionButton
                   key={emoji}
-                  type="button"
                   tabIndex={-1}
                   aria-label={`React with ${emoji}`}
                   aria-pressed={reactions.includes(emoji)}
                   onClick={() => onToggleReaction(emoji)}
                 >
                   {emoji}
-                </button>
+                </MessageActionButton>
               ))}
               <ReactionPicker
                 selected={reactions}
                 onToggle={onToggleReaction}
               />
               {onReply && (
-                <button
-                  type="button"
+                <MessageActionButton
                   tabIndex={-1}
                   aria-label="Reply to message"
                   title="Reply to message"
                   onClick={onReply}
                 >
                   <Reply size={18} aria-hidden="true" />
-                </button>
+                </MessageActionButton>
               )}
             </>
           )}
-          <button
-            type="button"
+          <MessageActionButton
             tabIndex={-1}
             aria-label="Report message"
             title="Report message"
             onClick={onReport}
           >
             <Flag size={18} aria-hidden="true" />
-          </button>
+          </MessageActionButton>
         </div>
       )}
     </div>
