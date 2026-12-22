@@ -212,10 +212,6 @@ input:not([type="checkbox"]):focus {
   font-size: 11px;
   line-height: 16px;
 }
-.message-group[data-notification-target] .bubble {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 3px;
-}
 .app {
   flex: 1;
   min-height: 0;
@@ -695,15 +691,6 @@ h1 {
 .back-button.room-back-button {
   display: grid;
 }
-.continuation .message-line {
-  margin-top: 2px;
-}
-.message-line.own {
-  justify-content: flex-end;
-}
-.message-line:has(.message-reactions) > .person-avatar-button {
-  margin-bottom: 16px;
-}
 .message-avatar {
   width: 36px;
   height: 36px;
@@ -714,18 +701,6 @@ h1 {
 .message-quote-avatar {
   width: 28px;
   height: 28px;
-}
-.continuation .message-line:not(.own) .bubble {
-  border-top-left-radius: 6px;
-}
-.has-next .message-line:not(.own) .bubble {
-  border-bottom-left-radius: 6px;
-}
-.continuation .own .bubble {
-  border-top-right-radius: 6px;
-}
-.has-next .own .bubble {
-  border-bottom-right-radius: 6px;
 }
 .message-interaction:hover::after,
 .message-interaction:focus-within::after {

@@ -12,10 +12,12 @@ function MessageRowExample({
   own,
   grouped,
   initialReaction,
+  notificationTarget,
 }: {
   own: boolean;
   grouped: boolean;
   initialReaction: boolean;
+  notificationTarget: boolean;
 }) {
   const [reactions, setReactions] = useState(initialReaction ? ["👍"] : []);
   const [notice, setNotice] = useState("");
@@ -35,6 +37,7 @@ function MessageRowExample({
         own={own}
         continuation={continuation}
         hasNext={hasNext}
+        notificationTarget={notificationTarget && index === 0}
         avatar={
           <button
             className="person-avatar-button"
@@ -98,7 +101,12 @@ const meta = {
   title: "Chat/Message row",
   component: MessageRowExample,
   parameters: { layout: "fullscreen" },
-  args: { own: false, grouped: false, initialReaction: false },
+  args: {
+    own: false,
+    grouped: false,
+    initialReaction: false,
+    notificationTarget: false,
+  },
   render: (args) => (
     <MessageRowExample
       key={`${args.own}-${args.grouped}-${args.initialReaction}`}
@@ -113,3 +121,4 @@ export const Received: Story = {};
 export const Sent: Story = { args: { own: true } };
 export const Grouped: Story = { args: { grouped: true } };
 export const WithReaction: Story = { args: { initialReaction: true } };
+export const NotificationTarget: Story = { args: { notificationTarget: true } };
