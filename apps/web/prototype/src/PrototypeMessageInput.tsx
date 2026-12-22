@@ -1,0 +1,256 @@
+import { Extension, mergeAttributes, type JSONContent } from "@tiptap/core";
+import Document from "@tiptap/extension-document";
+import HardBreak from "@tiptap/extension-hard-break";
+import Mention from "@tiptap/extension-mention";
+import Paragraph from "@tiptap/extension-paragraph";
+import Text from "@tiptap/extension-text";
+import { UndoRedo } from "@tiptap/extensions";
+import { EditorContent, useEditor } from "@tiptap/react";
+import type { SuggestionProps } from "@tiptap/suggestion";
+import {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { Partner } from "../../src/chat/direct";
+import {
+  MAX_NAME_LENGTH,
+  mentionLabel,
+  splitMentions,
+  suggestMentions,
+} from "../../src/chat/mentions";
+import { isTouchScreen } from "../../src/touch";
+
+type Choice = { id: string; label: string };
+export type PrototypeMessageInputHandle = {
+  insertEmoji: (emoji: string) => void;
+};
+
+function documentFor(text: string, people: Partner[]): JSONContent {
+  return {
+    type: "doc",
+    content: [
+      {
+        type: "paragraph",
+        content: text.split("\n").flatMap((line, index) => [
+          ...(index > 0 ? [{ type: "hardBreak" }] : []),
+          ...splitMentions(line, people).map((piece): JSONContent =>
+            typeof piece === "string"
+              ? { type: "text", text: piece }
+              : {
+                  type: "mention",
+                  attrs: {
+                    id: piece.mention.guestId,
+                    label: mentionLabel(piece.mention, people),
+                  },
+                },
+          ),
+        ]),
+      },
+    ],
+  };
+}
+
+export const PrototypeMessageInput = forwardRef<
+  PrototypeMessageInputHandle,
+  {
+    value: string;
+    onChange: (value: string) => void;
+    placeholder: string;
+    people: Partner[];
+  }
+>(function PrototypeMessageInput(
+  { value, onChange, placeholder, people },
+  ref,
+) {
+  const [suggestion, setSuggestion] = useState<SuggestionProps<
+    Partner,
+    Choice
+  > | null>(null);
+  const [active, setActive] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const matches = suggestion ? suggestMentions(people, suggestion.query) : [];
+  const latest = useRef({ people, onChange, suggestion, active, matches });
+  useLayoutEffect(() => {
+    latest.current = { people, onChange, suggestion, active, matches };
+  });
+  const editor = useEditor({
+    immediatelyRender: false,
+    content: documentFor(value, people),
+    extensions: [
+      Document.extend({ content: "paragraph" }),
+      Paragraph,
+      Text,
+      HardBreak,
+      UndoRedo,
+      Extension.create({
+        name: "prototypeSend",
+        priority: 100.5,
+        addKeyboardShortcuts() {
+          return {
+            Enter: ({ editor }) => {
+              if (editor.view.composing) return false;
+              if (isTouchScreen()) return editor.commands.setHardBreak();
+              editor.view.dom.closest("form")?.requestSubmit();
+              return true;
+            },
+          };
+        },
+      }),
+      Mention.configure({
+        HTMLAttributes: { class: "message-mention" },
+        renderHTML: ({ options, node }) => [
+          "span",
+          mergeAttributes(options.HTMLAttributes, {
+            "data-mention-id": node.attrs.id,
+          }),
+          node.attrs.label.split("#")[0],
+        ],
+        renderText: ({ node }) => `@${node.attrs.label}`,
+        deleteTriggerWithBackspace: true,
+        suggestion: {
+          char: "@",
+          allowSpaces: true,
+          items: ({ query }) => suggestMentions(latest.current.people, query),
+          shouldShow: ({ query }) =>
+            query.length <= MAX_NAME_LENGTH &&
+            suggestMentions(latest.current.people, query).length > 0,
+          render: () => ({
+            onStart: (props) => {
+              setSuggestion(props);
+              setActive(0);
+            },
+            onUpdate: (props) => {
+              if (latest.current.suggestion?.query !== props.query)
+                setActive(0);
+              setSuggestion(props);
+            },
+            onExit: () => setSuggestion(null),
+            onKeyDown: ({ event }) => {
+              const {
+                suggestion: open,
+                matches: offered,
+                active: current,
+                people,
+              } = latest.current;
+              if (!open || !offered.length || event.isComposing) return false;
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                setActive(
+                  (Math.min(current, offered.length - 1) +
+                    step +
+                    offered.length) %
+                    offered.length,
+                );
+                return true;
+              }
+              if (
+                (event.key === "Enter" || event.key === "Tab") &&
+                !event.shiftKey
+              ) {
+                const person = offered[Math.min(current, offered.length - 1)];
+                open.command({
+                  id: person.guestId,
+                  label: mentionLabel(person, people),
+                });
+                return true;
+              }
+              return false;
+            },
+          }),
+        },
+      }),
+    ],
+    editorProps: {
+      attributes: {
+        id: "message",
+        role: "textbox",
+        "aria-multiline": "true",
+        "aria-labelledby": "message-label",
+        class: "prototype-message-editor",
+      },
+    },
+    onFocus: () => setFocused(true),
+    onBlur: () => setFocused(false),
+    onUpdate: ({ editor }) => latest.current.onChange(editor.getText()),
+  });
+  useEffect(() => {
+    if (editor && editor.getText() !== value) {
+      editor.commands.setContent(documentFor(value, people), {
+        emitUpdate: false,
+      });
+    }
+  }, [editor, value, people]);
+  const shown = focused && suggestion !== null && matches.length > 0;
+  const selected = Math.min(active, Math.max(0, matches.length - 1));
+  useEffect(() => {
+    if (!editor) return;
+    const box = editor.view.dom;
+    box.setAttribute("aria-placeholder", placeholder);
+    if (shown) {
+      box.setAttribute("aria-controls", "message-mentions");
+      box.setAttribute("aria-activedescendant", `message-mention-${selected}`);
+    } else {
+      box.removeAttribute("aria-controls");
+      box.removeAttribute("aria-activedescendant");
+    }
+  }, [editor, placeholder, shown, selected]);
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertEmoji: (emoji) => {
+        editor?.commands.insertContent({ type: "text", text: emoji });
+        if (window.matchMedia("(pointer: fine)").matches)
+          editor?.commands.focus();
+      },
+    }),
+    [editor],
+  );
+  return (
+    <div className="prototype-message-input">
+      {shown && (
+        <ul
+          id="message-mentions"
+          className="prototype-mention-list"
+          role="listbox"
+          aria-label="Mention a person"
+        >
+          {matches.map((person, index) => (
+            <li
+              key={person.guestId}
+              id={`message-mention-${index}`}
+              role="option"
+              aria-selected={index === selected}
+              onMouseDown={(event) => event.preventDefault()}
+              onMouseMove={() => setActive(index)}
+              onClick={() =>
+                suggestion.command({
+                  id: person.guestId,
+                  label: mentionLabel(person, people),
+                })
+              }
+            >
+              {person.nickname}
+              {people.some(
+                (other) =>
+                  other.guestId !== person.guestId &&
+                  other.nickname === person.nickname,
+              ) && (
+                <span className="mention-identity"> ({person.guestId})</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {!value && (
+        <span className="prototype-message-placeholder" aria-hidden="true">
+          {placeholder}
+        </span>
+      )}
+      <EditorContent editor={editor} />
+    </div>
+  );
+});

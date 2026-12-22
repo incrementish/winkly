@@ -45,9 +45,11 @@ import {
 import {
   ArrowLeft,
   ArrowRight,
+  AtSign,
   Ban,
   Bell,
   BellOff,
+  ChevronDown,
   Compass,
   FileText,
   Flame,
@@ -66,6 +68,7 @@ import {
   PanelLeftOpen,
   PanelRightClose,
   Plus,
+  Reply,
   Search,
   Send,
   Settings,
@@ -82,6 +85,12 @@ import {
 } from "lucide-react";
 import { neighbour, reveal, useGridNavigation } from "../../src/gridNavigation";
 import { onMessageKey } from "../../src/messageKeys";
+import type { Partner } from "../../src/chat/direct";
+import { splitMentions } from "../../src/chat/mentions";
+import {
+  PrototypeMessageInput,
+  type PrototypeMessageInputHandle,
+} from "./PrototypeMessageInput";
 import { useRowNavigation } from "../../src/rowNavigation";
 import { withContact, type LegalPageName } from "../../src/legal";
 import { en as legalText } from "../../../admin/src/seed/legal/en";
@@ -89,6 +98,7 @@ import { providerIcon } from "../../src/components/ProviderIcons";
 import "./style.css";
 
 type Message = {
+  id?: string;
   author: string;
   authorId?: string;
   text: string;
@@ -119,6 +129,22 @@ type MockReport = {
   sourceRoom?: string;
 };
 
+type ChatNotification = {
+  id: string;
+  kind: "message" | "mention" | "reply" | "reaction" | "request";
+  label: string;
+  when: string;
+  messageId?: string;
+};
+
+const notificationIcons: Record<ChatNotification["kind"], LucideIcon> = {
+  message: MessagesSquare,
+  mention: AtSign,
+  reply: Reply,
+  reaction: Heart,
+  request: UserRoundPlus,
+};
+
 type Chat = {
   id: string;
   name: string;
@@ -129,7 +155,8 @@ type Chat = {
   preview: string;
   time: string;
   activityAt?: number;
-  unread?: boolean;
+  unreadCount?: number;
+  notifications?: ChatNotification[];
   contact?: {
     initiator: "you" | "them";
     when: string;
@@ -862,7 +889,7 @@ const initialChats: Chat[] = [
     status: "Active now",
     preview: "Looking forward to it!",
     time: "12 min",
-    unread: true,
+    unreadCount: 2,
     contact: {
       initiator: "them",
       when: "2 days ago",
@@ -953,7 +980,62 @@ const initialChats: Chat[] = [
     status: "5 people here",
     preview: "Nora: I'd like to share mine too.",
     time: "3 h",
+    notifications: [
+      {
+        id: "creative-reaction",
+        kind: "reaction",
+        label: "Avery reacted ❤️ to your message",
+        when: "Today at 6:40",
+        messageId: "creative-history-399",
+      },
+      {
+        id: "creative-reply",
+        kind: "reply",
+        label: "Jules replied to you",
+        when: "Today at 4:59",
+        messageId: "creative-history-299",
+      },
+      {
+        id: "creative-mention",
+        kind: "mention",
+        label: "Jules mentioned you",
+        when: "Today at 3:19",
+        messageId: "creative-history-199",
+      },
+    ],
     messages: [
+      ...Array.from({ length: 495 }, (_, index): Message => {
+        const minute = String(index % 60).padStart(2, "0");
+        const sentAt = `Today at ${Math.floor(index / 60)}:${minute}`;
+        const own = index === 298 || index === 399;
+        return {
+          id: `creative-history-${index}`,
+          author: own ? "Alex" : index % 2 === 0 ? "Avery" : "Jules",
+          authorId: own ? undefined : index % 2 === 0 ? "p9w2k7f4" : "k3v6a9d2",
+          own,
+          text:
+            index === 199
+              ? "@Alex Morgan, could you share the chat layout you were working on?"
+              : index === 298
+                ? "Here is the chat layout I've been working on."
+                : index === 299
+                  ? "That layout looks great, @Alex Morgan! I like the simpler header."
+                  : index === 399
+                    ? "A slightly simpler version of the layout."
+                    : [
+                        "I've been sketching some ideas for a new project.",
+                        "What inspired the colors you chose?",
+                        "I like how that brings everything together.",
+                        "Taking a short break, then back to making things.",
+                        "Has anyone tried a different approach?",
+                      ][index % 5],
+          time:
+            index % 25 === 0 || index === 199 || index === 299 || index === 399
+              ? sentAt
+              : undefined,
+          sentAt,
+        };
+      }),
       {
         author: "Jules",
         authorId: "k3v6a9d2",
@@ -1140,7 +1222,7 @@ const initialChats: Chat[] = [
     status: "Active now",
     preview: "I'd love to hear more about your ideas!",
     time: "New",
-    unread: true,
+    unreadCount: 1,
     contact: {
       initiator: "them",
       when: "Today",
@@ -2145,6 +2227,59 @@ function personLabel(id: string, name?: string) {
     : label;
 }
 
+const mentionIdentities = [
+  ...prototypePeople,
+  ...roomMembers.lounge.filter((person) => person.own),
+].map((person) => ({ guestId: person.id, nickname: person.name }));
+
+function MessageText({ text }: { text: string }) {
+  return splitMentions(text, mentionIdentities).map((piece, index) =>
+    typeof piece === "string" ? (
+      piece
+    ) : (
+      <span
+        key={index}
+        className="message-mention"
+        data-mention-id={piece.mention.guestId}
+        title={personLabel(piece.mention.guestId)}
+      >
+        @{personLabel(piece.mention.guestId)}
+      </span>
+    ),
+  );
+}
+
+function chatNotifications(chat: Chat): ChatNotification[] {
+  if (chat.kind === "room") return chat.notifications ?? [];
+  const count = chat.unreadCount ?? 0;
+  if (count === 0) return [];
+  const messages = chat.messages
+    .filter((message) => !message.own)
+    .slice(-count);
+  if (messages.length > 0) {
+    return messages
+      .map((message, index): ChatNotification => ({
+        id: `message:${message.id ?? index}`,
+        kind: "message",
+        label: "New message",
+        when: message.sentAt,
+        messageId: message.id,
+      }))
+      .reverse();
+  }
+  if (chat.contact?.initiator === "them") {
+    return [
+      {
+        id: "contact-request",
+        kind: "request",
+        label: "Contact request",
+        when: chat.contact.sentAt,
+      },
+    ];
+  }
+  return [];
+}
+
 type PrototypeRoute =
   | { view: "rooms" }
   | { view: "chats" }
@@ -2368,10 +2503,14 @@ function App() {
     };
     const initial: Chat[] = initialChats.map((chat) => ({
       ...chat,
-      unread:
+      messages: chat.messages.map((message, index) => ({
+        ...message,
+        id: message.id ?? `${chat.id}-${index}`,
+      })),
+      unreadCount:
         initialRoute.view === "person" && chat.id === initialRoute.id
-          ? false
-          : chat.unread,
+          ? 0
+          : chat.unreadCount,
       activityAt:
         minutesAgo[chat.id] === undefined
           ? undefined
@@ -2440,6 +2579,17 @@ function App() {
   const [ageRange, setAgeRange] = useState<[number, number]>([18, 78]);
   const [showMessageSearch, setShowMessageSearch] = useState(false);
   const [messageQuery, setMessageQuery] = useState("");
+  const [messageWindow, setMessageWindow] = useState<{
+    chatId: string;
+    start: number;
+    end: number;
+    targetId?: string;
+  } | null>(null);
+  const historyScrollRef = useRef<
+    | { kind: "target"; id: string }
+    | { kind: "page"; top: number; height: number; prepend: boolean }
+    | null
+  >(null);
   const [reactions, setReactions] = useState<Record<string, string[]>>({});
   const [favorites, setFavorites] = useState<string[]>(["4g8m2x9c"]);
   const [favoriteRooms, setFavoriteRooms] = useState<string[]>([]);
@@ -2448,6 +2598,9 @@ function App() {
   ]);
   const [mutedChats, setMutedChats] = useState<string[]>([]);
   const [removedChats, setRemovedChats] = useState<string[]>([]);
+  const [expandedNotifications, setExpandedNotifications] = useState<string[]>(
+    [],
+  );
   const [blockedPeople, setBlockedPeople] = useState<string[]>(["b6p3r8j1"]);
   const [reports, setReports] = useState<Record<string, MockReport[]>>({
     e8r4p6w1: [{ scope: "person" }],
@@ -2465,7 +2618,7 @@ function App() {
   >(null);
   const messagesRef = useRef<HTMLElement>(null);
   const conversationRef = useRef<HTMLElement>(null);
-  const composerRef = useRef<HTMLInputElement>(null);
+  const composerRef = useRef<PrototypeMessageInputHandle>(null);
   const messageSearchRef = useRef<HTMLInputElement>(null);
   const messageSearchButtonRef = useRef<HTMLButtonElement>(null);
   const membersToggleRef = useRef<HTMLButtonElement>(null);
@@ -2537,6 +2690,7 @@ function App() {
       setLegalPage(route.view === "legal" ? route.page : null);
       setShowMessageSearch(false);
       setMessageQuery("");
+      setMessageWindow(null);
       if (route.view === "chats") {
         setSidebarCollapsed(false);
         setMembersOpen(false);
@@ -2568,11 +2722,11 @@ function App() {
         }
         const newChat = chat;
         setChats((current) => [...current, newChat]);
-      } else if (chat.unread) {
+      } else if (chat.unreadCount && chat.kind === "person") {
         const chatId = chat.id;
         setChats((current) =>
           current.map((item) =>
-            item.id === chatId ? { ...item, unread: false } : item,
+            item.id === chatId ? { ...item, unreadCount: 0 } : item,
           ),
         );
       }
@@ -2602,13 +2756,46 @@ function App() {
     return () => tablet.removeEventListener("change", update);
   }, [membersOpen, showRooms, selected.kind]);
   useLayoutEffect(() => {
+    if (showRooms || legalPage) return;
+    const request = historyScrollRef.current;
+    if (request?.kind !== "page") {
+      const frame = requestAnimationFrame(() => {
+        const container = messagesRef.current;
+        if (!container) return;
+        if (request?.kind === "target") {
+          const target = container.querySelector<HTMLElement>(
+            `[data-message-id="${request.id}"]`,
+          );
+          if (!target) {
+            console.error(`Notification message not rendered: ${request.id}`);
+            return;
+          }
+          container.scrollTop +=
+            target.getBoundingClientRect().top -
+            container.getBoundingClientRect().top -
+            (container.clientHeight - target.offsetHeight) / 2;
+        } else {
+          container.scrollTop = container.scrollHeight;
+        }
+        historyScrollRef.current = null;
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     const container = messagesRef.current;
-    if (container) container.scrollTop = container.scrollHeight;
+    if (!container) return;
+    historyScrollRef.current = null;
+    container.scrollTop =
+      request.top +
+      (request.prepend ? container.scrollHeight - request.height : 0);
+    return;
   }, [
     selectedId,
     selected.messages.length,
     selected.events?.length,
     mobileChat,
+    messageWindow,
+    showRooms,
+    legalPage,
   ]);
   useLayoutEffect(() => {
     if (showMessageSearch) messageSearchRef.current?.focus();
@@ -2631,6 +2818,13 @@ function App() {
     )?.focus();
   }, [selectedId, membersOpen]);
   const normalizedMessageQuery = messageQuery.trim().toLowerCase();
+  const chatWindow =
+    messageWindow?.chatId === selected.id ? messageWindow : null;
+  const historyStart =
+    selected.kind === "room"
+      ? (chatWindow?.start ?? Math.max(0, selected.messages.length - 50))
+      : 0;
+  const historyEnd = chatWindow?.end ?? selected.messages.length;
   const requestMessage: Message | undefined = selected.contact && {
     author:
       selected.contact.initiator === "you"
@@ -2648,10 +2842,10 @@ function App() {
       ].filter((message) =>
         message.text.toLowerCase().includes(normalizedMessageQuery),
       )
-    : selected.messages;
+    : selected.messages.slice(historyStart, historyEnd);
   const messageKeys = visibleMessages.map((message) => {
     const index = selected.messages.indexOf(message);
-    return `${selected.id}:${index < 0 ? "request" : index}`;
+    return `${selected.id}:${message.id ?? (index < 0 ? "request" : index)}`;
   });
   const messageNavigation = useRowNavigation(messageKeys);
   const events = selected.kind === "person" ? (selected.events ?? []) : [];
@@ -2729,6 +2923,19 @@ function App() {
         ? "Messages"
         : "Rooms";
   }
+  const notificationGroups = chats
+    .map((chat) => ({ chat, items: chatNotifications(chat) }))
+    .filter(
+      ({ chat, items }) =>
+        items.length > 0 &&
+        !notificationsOff(chat.id) &&
+        (!removedChats.includes(chat.id) || isFavorite(chat)),
+    )
+    .sort((a, b) => (b.chat.activityAt ?? 0) - (a.chat.activityAt ?? 0));
+  const notificationCount = notificationGroups.reduce(
+    (total, group) => total + group.items.length,
+    0,
+  );
   const visibleChats = [...chats, ...favoriteUnjoinedRooms]
     .filter((chat) => {
       const blocked =
@@ -2740,7 +2947,9 @@ function App() {
           : !blocked &&
             ((filter === "All" &&
               (!removedChats.includes(chat.id) || isFavorite(chat))) ||
-              (filter === "Unread" && chat.kind === "person" && chat.unread) ||
+              (filter === "Unread" &&
+                chat.kind === "person" &&
+                (chat.unreadCount ?? 0) > 0) ||
               (filter === "Rooms" && chat.kind === "room") ||
               (filter === "People" && chat.kind === "person") ||
               (filter === "Favorites" && isFavorite(chat)));
@@ -2869,11 +3078,75 @@ function App() {
     setMobileChat(true);
     setShowMessageSearch(false);
     setMessageQuery("");
+    setMessageWindow(null);
+    historyScrollRef.current = null;
     setChats((current) =>
       current.map((chat) =>
-        chat.id === id ? { ...chat, unread: false } : chat,
+        chat.id === id && chat.kind === "person"
+          ? { ...chat, unreadCount: 0 }
+          : chat,
       ),
     );
+  }
+
+  function openNotification(chat: Chat, notification: ChatNotification) {
+    const index = chat.messages.findIndex(
+      (message) => message.id === notification.messageId,
+    );
+    openChat(chat.id);
+    setChats((current) =>
+      current.map((item) =>
+        item.id === chat.id
+          ? {
+              ...item,
+              unreadCount: 0,
+              notifications: item.notifications?.filter(
+                (item) => item.id !== notification.id,
+              ),
+            }
+          : item,
+      ),
+    );
+    if (index >= 0 && notification.messageId) {
+      const start =
+        chat.kind === "room"
+          ? Math.max(0, Math.min(index - 25, chat.messages.length - 50))
+          : 0;
+      setMessageWindow({
+        chatId: chat.id,
+        start,
+        end:
+          chat.kind === "room"
+            ? Math.min(chat.messages.length, start + 50)
+            : chat.messages.length,
+        targetId: notification.messageId,
+      });
+      historyScrollRef.current = {
+        kind: "target",
+        id: notification.messageId,
+      };
+    }
+  }
+
+  function loadHistory(direction: "older" | "newer") {
+    const viewport = messagesRef.current;
+    if (!viewport) return;
+    historyScrollRef.current = {
+      kind: "page",
+      top: viewport.scrollTop,
+      height: viewport.scrollHeight,
+      prepend: direction === "older",
+    };
+    setMessageWindow({
+      chatId: selected.id,
+      start:
+        direction === "older" ? Math.max(0, historyStart - 50) : historyStart,
+      end:
+        direction === "newer"
+          ? Math.min(selected.messages.length, historyEnd + 50)
+          : historyEnd,
+      targetId: chatWindow?.targetId,
+    });
   }
 
   function openRoom(room: DiscoverRoom) {
@@ -3185,6 +3458,7 @@ function App() {
       >
         <MenuItem>
           <button type="button" onClick={() => setProfileId(personId)}>
+            <UserRound size={18} aria-hidden="true" />
             View profile
           </button>
         </MenuItem>
@@ -3303,20 +3577,7 @@ function App() {
   }
 
   function insertEmoji(emoji: string) {
-    const input = composerRef.current;
-    const draft = drafts[selectedId] ?? "";
-    const start = input?.selectionStart ?? draft.length;
-    const end = input?.selectionEnd ?? start;
-    setDrafts((current) => ({
-      ...current,
-      [selectedId]: draft.slice(0, start) + emoji + draft.slice(end),
-    }));
-    if (window.matchMedia("(pointer: fine)").matches) {
-      requestAnimationFrame(() => {
-        input?.focus();
-        input?.setSelectionRange(start + emoji.length, start + emoji.length);
-      });
-    }
+    composerRef.current?.insertEmoji(emoji);
   }
 
   function sendMessage(event: FormEvent<HTMLFormElement>) {
@@ -3331,43 +3592,53 @@ function App() {
     setNow(activityAt);
     setShowMessageSearch(false);
     setMessageQuery("");
+    setMessageWindow(null);
+    const newMessage: Message = {
+      id: crypto.randomUUID(),
+      author: "Alex",
+      text,
+      own: true,
+      sentAt,
+    };
     setChats((current) =>
-      current.map((chat): Chat =>
-        chat.id === selectedId
-          ? {
-              ...chat,
-              contact:
-                chat.kind === "person" &&
-                !chat.contact &&
-                chat.contactState !== "accepted"
-                  ? {
-                      initiator: "you",
-                      when: "Just now",
-                      message: text,
-                      sentAt,
-                    }
-                  : chat.contact,
-              contactState:
-                chat.kind === "person" &&
-                !chat.contact &&
-                chat.contactState !== "accepted"
-                  ? "pending"
-                  : chat.contactState,
-              preview: `You: ${text}`,
-              time: "Now",
-              activityAt,
-              messages:
-                chat.kind === "person" &&
-                !chat.contact &&
-                chat.contactState !== "accepted"
-                  ? chat.messages
-                  : [
-                      ...chat.messages,
-                      { author: "Alex", text, own: true, sentAt },
-                    ],
-            }
-          : chat,
-      ),
+      current.map((chat): Chat => {
+        if (chat.id !== selectedId) return chat;
+        const messages =
+          chat.kind === "room"
+            ? [...chat.messages, newMessage].slice(-500)
+            : !chat.contact && chat.contactState !== "accepted"
+              ? chat.messages
+              : [...chat.messages, newMessage];
+        return {
+          ...chat,
+          notifications: chat.notifications?.filter(
+            (notification) =>
+              !notification.messageId ||
+              messages.some((message) => message.id === notification.messageId),
+          ),
+          contact:
+            chat.kind === "person" &&
+            !chat.contact &&
+            chat.contactState !== "accepted"
+              ? {
+                  initiator: "you",
+                  when: "Just now",
+                  message: text,
+                  sentAt,
+                }
+              : chat.contact,
+          contactState:
+            chat.kind === "person" &&
+            !chat.contact &&
+            chat.contactState !== "accepted"
+              ? "pending"
+              : chat.contactState,
+          preview: `You: ${text}`,
+          time: "Now",
+          activityAt,
+          messages,
+        };
+      }),
     );
     setDrafts((current) => ({ ...current, [selectedId]: "" }));
   }
@@ -3455,17 +3726,157 @@ function App() {
             <>
               <Popover className="header-popover">
                 <PopoverButton
-                  className="header-control"
+                  className="header-control notification-button"
                   aria-label="Notifications"
+                  aria-describedby={
+                    notificationCount > 0 ? "notification-total" : undefined
+                  }
                 >
-                  <Bell size={21} />
+                  <Bell
+                    size={21}
+                    fill={notificationCount > 0 ? "currentColor" : "none"}
+                  />
+                  {notificationCount > 0 && (
+                    <span
+                      id="notification-total"
+                      className="notification-count notification-badge"
+                    >
+                      {notificationCount > 10 ? "10+" : notificationCount}
+                      <span className="sr-only">
+                        {" "}
+                        unread{" "}
+                        {notificationCount === 1
+                          ? "notification"
+                          : "notifications"}
+                      </span>
+                    </span>
+                  )}
                 </PopoverButton>
                 <PopoverPanel
+                  as={ScrollArea}
                   anchor="bottom end"
                   className="dropdown-panel header-panel"
                 >
-                  <h2>Notifications</h2>
-                  <p>No notifications yet.</p>
+                  {({ close }) => (
+                    <>
+                      <h2>Notifications</h2>
+                      {notificationGroups.length === 0 ? (
+                        <p>No notifications yet.</p>
+                      ) : (
+                        <ul className="notification-list">
+                          {notificationGroups.map(({ chat, items }) => {
+                            const expandable = items.length > 1;
+                            const expanded = expandedNotifications.includes(
+                              chat.id,
+                            );
+                            return (
+                              <li key={chat.id}>
+                                <button
+                                  type="button"
+                                  className="notification-chat"
+                                  aria-expanded={
+                                    expandable ? expanded : undefined
+                                  }
+                                  aria-controls={
+                                    expandable
+                                      ? `notification-group-${chat.id}`
+                                      : undefined
+                                  }
+                                  onClick={() => {
+                                    if (expandable) {
+                                      setExpandedNotifications((current) =>
+                                        expanded
+                                          ? current.filter(
+                                              (id) => id !== chat.id,
+                                            )
+                                          : [...current, chat.id],
+                                      );
+                                    } else {
+                                      openNotification(chat, items[0]);
+                                      close();
+                                    }
+                                  }}
+                                >
+                                  <Avatar chat={chat} small />
+                                  <span className="notification-chat-copy">
+                                    <span className="notification-chat-name">
+                                      {chat.kind === "person"
+                                        ? personLabel(chat.id)
+                                        : chat.name}
+                                    </span>
+                                    <span
+                                      className="notification-preview"
+                                      title={items[0].label}
+                                    >
+                                      {items[0].label}
+                                    </span>
+                                  </span>
+                                  <span
+                                    className="notification-count"
+                                    aria-label={`${items.length} unread ${items.length === 1 ? "notification" : "notifications"}`}
+                                  >
+                                    {items.length}
+                                  </span>
+                                  {expandable && (
+                                    <ChevronDown
+                                      size={16}
+                                      className="notification-expand"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                </button>
+                                {expandable && (
+                                  <ul
+                                    id={`notification-group-${chat.id}`}
+                                    className="notification-details"
+                                    hidden={!expanded}
+                                  >
+                                    {items.map((notification) => {
+                                      const Icon =
+                                        notificationIcons[notification.kind];
+                                      return (
+                                        <li key={notification.id}>
+                                          <button
+                                            type="button"
+                                            className="notification-item"
+                                            onClick={() => {
+                                              openNotification(
+                                                chat,
+                                                notification,
+                                              );
+                                              close();
+                                            }}
+                                          >
+                                            <Icon
+                                              size={18}
+                                              aria-hidden="true"
+                                              fill={
+                                                notification.kind === "reaction"
+                                                  ? "currentColor"
+                                                  : "none"
+                                              }
+                                            />
+                                            <span className="notification-item-copy">
+                                              <strong>
+                                                {notification.label}
+                                              </strong>
+                                              <span className="notification-time">
+                                                {notification.when}
+                                              </span>
+                                            </span>
+                                          </button>
+                                        </li>
+                                      );
+                                    })}
+                                  </ul>
+                                )}
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </>
+                  )}
                 </PopoverPanel>
               </Popover>
               <Menu>
@@ -3648,7 +4059,7 @@ function App() {
                     <div className="chat-list-item" data-chat-id={chat.id}>
                       <button
                         type="button"
-                        className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && chat.unread && !notificationsOff(chat.id) ? "unread" : ""}`}
+                        className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && (chat.unreadCount ?? 0) > 0 && !notificationsOff(chat.id) ? "unread" : ""}`}
                         tabIndex={chat.id === chatStopId ? 0 : -1}
                         onClick={() => {
                           const room = favoriteUnjoinedRooms.some(
@@ -3668,9 +4079,10 @@ function App() {
                         {chat.kind === "person" && (
                           <span className="sr-only">{chat.status}</span>
                         )}
-                        {chat.kind === "person" && chat.unread && (
-                          <span className="sr-only">Unread</span>
-                        )}
+                        {chat.kind === "person" &&
+                          (chat.unreadCount ?? 0) > 0 && (
+                            <span className="sr-only">Unread</span>
+                          )}
                         <Avatar chat={chat} />
                         <span className="row-copy">
                           <span className="row-top">
@@ -4239,6 +4651,23 @@ function App() {
                       )}
                     </div>
                   )}
+                  {!normalizedMessageQuery && selected.kind === "room" && (
+                    <div className="history-controls">
+                      <p>Rooms keep the latest 500 messages.</p>
+                      {historyStart > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => loadHistory("older")}
+                        >
+                          Load {Math.min(50, historyStart)} older messages
+                        </button>
+                      ) : (
+                        <p>
+                          You've reached the beginning of available history.
+                        </p>
+                      )}
+                    </div>
+                  )}
                   {!normalizedMessageQuery &&
                     events.map((event, index) =>
                       event.afterMessage === 0 ? (
@@ -4288,6 +4717,13 @@ function App() {
                         <div
                           className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
                           data-message
+                          data-message-id={message.id}
+                          data-notification-target={
+                            chatWindow?.targetId === message.id &&
+                            message.id !== undefined
+                              ? true
+                              : undefined
+                          }
                           onKeyDown={onPrototypeMessageKey}
                         >
                           {message.time && (
@@ -4363,7 +4799,7 @@ function App() {
                                     aria-describedby={`sent-at-${messageKey}`}
                                     onClick={() => openPersonChat(personId)}
                                   >
-                                    {message.text}
+                                    <MessageText text={message.text} />
                                   </button>
                                 ) : (
                                   <div
@@ -4379,7 +4815,7 @@ function App() {
                                       event.currentTarget.focus()
                                     }
                                   >
-                                    {message.text}
+                                    <MessageText text={message.text} />
                                   </div>
                                 )}
                                 <div
@@ -4535,7 +4971,34 @@ function App() {
                       </Fragment>
                     );
                   })}
+                  {!normalizedMessageQuery &&
+                    selected.kind === "room" &&
+                    historyEnd < selected.messages.length && (
+                      <div className="history-controls">
+                        <button
+                          type="button"
+                          onClick={() => loadHistory("newer")}
+                        >
+                          Load{" "}
+                          {Math.min(50, selected.messages.length - historyEnd)}{" "}
+                          newer messages
+                        </button>
+                      </div>
+                    )}
                 </ScrollArea>
+                {!normalizedMessageQuery &&
+                  selected.kind === "room" &&
+                  historyEnd < selected.messages.length && (
+                    <div className="history-jump">
+                      <span>Viewing older messages</span>
+                      <button
+                        type="button"
+                        onClick={() => setMessageWindow(null)}
+                      >
+                        Jump to latest
+                      </button>
+                    </div>
+                  )}
                 {chatReadOnly ? (
                   <div className="read-only-notice" role="status">
                     {(chatReported || chatBlocked) && (
@@ -4606,17 +5069,21 @@ function App() {
                 ) : (
                   <form className="composer" onSubmit={sendMessage}>
                     <AttachmentPicker key={selectedId} onEmoji={insertEmoji} />
-                    <label className="sr-only" htmlFor="message">
+                    <label
+                      id="message-label"
+                      className="sr-only"
+                      htmlFor="message"
+                    >
                       Message {selectedLabel}
                     </label>
-                    <input
-                      id="message"
+                    <PrototypeMessageInput
+                      key={`message-${selectedId}`}
                       ref={composerRef}
                       value={drafts[selectedId] ?? ""}
-                      onChange={(event) =>
+                      onChange={(value) =>
                         setDrafts((current) => ({
                           ...current,
-                          [selectedId]: event.target.value,
+                          [selectedId]: value,
                         }))
                       }
                       placeholder={
@@ -4624,7 +5091,18 @@ function App() {
                           ? "Say hello or mention a shared interest..."
                           : "Write a message..."
                       }
-                      autoComplete="off"
+                      people={
+                        selected.kind === "room"
+                          ? members
+                              .filter((person) => !person.own)
+                              .map((person): Partner => ({
+                                guestId: person.id,
+                                nickname: person.name,
+                                role: person.moderator ? "moderator" : "guest",
+                                avatar: "other",
+                              }))
+                          : []
+                      }
                     />
                     <button
                       type="submit"

@@ -43,6 +43,11 @@ Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the r
 Guests can choose Claim account in the profile menu to add local login details or connect Google/Facebook,
 keeping their display name and current chat in the simulation.
 Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
+The notification panel groups unread mock activity by chat, excluding muted and removed chats. Groups with multiple items expand to show activity labels, icons and timestamps for messages, contact requests, mentions, replies and reactions, without message text. Opening a private chat clears its unread messages; room notifications clear individually when followed and expire with their target messages. Blocking and reporting do not create notifications.
+The header bell is filled and displays the total unread notification count (capped at `10+` above ten) when notifications are available; otherwise it is outlined without a badge.
+Creative includes older-notification examples: open Notifications, expand Casual · Creative, then choose the mention, reply or reaction to jump to its highlighted message. The mention is 300 messages back.
+Room history keeps up to 500 local messages and initially renders the latest 50. Notification jumps render 50 around their target; older/newer buttons add up to 50 at a time without moving the reader's position, and Jump to latest returns to the newest 50. This simulates pagination locally, with no server requests.
+The prototype composer uses the same Tiptap mention extension and name-resolution helpers as the real chat. In rooms, type `@` to choose someone with the mouse or arrow keys and Enter/Tab; selected mentions are colored tokens while composing and remain highlighted in sent messages. Duplicate names retain their separate identities. No notification or message requests are sent.
 
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,
