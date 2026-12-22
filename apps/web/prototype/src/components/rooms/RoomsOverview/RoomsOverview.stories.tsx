@@ -5,6 +5,8 @@ import { RoomListItem } from "../RoomListItem/RoomListItem";
 import { RoomSection } from "../RoomSection/RoomSection";
 import { RoomsHero } from "../RoomsHero/RoomsHero";
 import { RoomsOverview } from "./RoomsOverview";
+import { AppLayout } from "../../layout/AppShell/AppShell";
+import { ConversationLayout } from "../../layout/Conversation/Conversation";
 
 const sections = [
   {
@@ -38,41 +40,45 @@ function RoomsOverviewExample() {
   return (
     <>
       {selected && <p role="status">Selected {selected}</p>}
-      <div className="app show-chat h-175">
-        <div className="conversation-layout">
-          <RoomsOverview
-            hero={
-              <RoomsHero
-                icons={sections.map(({ theme, icon }) => ({
-                  id: theme,
-                  theme,
-                  icon,
-                }))}
-              />
-            }
-          >
-            {sections.map(({ title, theme, icon: Icon, room, people }) => (
-              <RoomSection
-                key={theme}
-                title={title}
-                theme={theme}
-                description="Meet people and start a conversation."
-                icon={<Icon size={20} aria-hidden="true" />}
-              >
-                <div className="p-1.5">
-                  <RoomListItem
-                    name={room}
-                    fullName={`${title} · ${room}`}
-                    description="A place for good conversations"
-                    people={people}
-                    onOpen={() => setSelected(`${title} · ${room}`)}
+      <AppLayout>
+        <div className="show-chat h-175">
+          <ConversationLayout>
+            <div>
+              <RoomsOverview
+                hero={
+                  <RoomsHero
+                    icons={sections.map(({ theme, icon }) => ({
+                      id: theme,
+                      theme,
+                      icon,
+                    }))}
                   />
-                </div>
-              </RoomSection>
-            ))}
-          </RoomsOverview>
+                }
+              >
+                {sections.map(({ title, theme, icon: Icon, room, people }) => (
+                  <RoomSection
+                    key={theme}
+                    title={title}
+                    theme={theme}
+                    description="Meet people and start a conversation."
+                    icon={<Icon size={20} aria-hidden="true" />}
+                  >
+                    <div className="p-1.5">
+                      <RoomListItem
+                        name={room}
+                        fullName={`${title} · ${room}`}
+                        description="A place for good conversations"
+                        people={people}
+                        onOpen={() => setSelected(`${title} · ${room}`)}
+                      />
+                    </div>
+                  </RoomSection>
+                ))}
+              </RoomsOverview>
+            </div>
+          </ConversationLayout>
         </div>
-      </div>
+      </AppLayout>
     </>
   );
 }

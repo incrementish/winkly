@@ -16,12 +16,12 @@ export function RoomMembersSidebar({
 }) {
   return (
     <div
-      className={`room-sidebar-frame min-w-0 flex-none overflow-hidden transition-sidebar duration-240 ease-sidebar motion-reduce:transition-none ${open ? "basis-sidebar" : "basis-0"}`}
+      className={`room-sidebar-frame min-w-0 flex-none overflow-hidden transition-sidebar duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:contents ${open ? "basis-sidebar" : "basis-0"}`}
     >
       <Sidebar>
         <aside
           id="room-members-sidebar"
-          className={`room-sidebar h-full transition-transform duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:translate-x-0 chat-mobile:transition-none ${open ? "translate-x-0" : "translate-x-full"}`}
+          className={`room-sidebar h-full transition-transform duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:hidden chat-mobile:translate-x-0 chat-mobile:transition-none chat-mobile:[.show-chat.show-room-members_&]:flex ${open ? "translate-x-0" : "translate-x-full"}`}
           aria-label="Room members"
           aria-hidden={!open}
           inert={!open}

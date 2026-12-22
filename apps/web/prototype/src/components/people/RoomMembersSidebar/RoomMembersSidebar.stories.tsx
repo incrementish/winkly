@@ -14,6 +14,7 @@ import {
 import { RoomMembersSidebar } from "./RoomMembersSidebar";
 import { MessageAvatar } from "../Avatar/MessageAvatar";
 import { MemberCategoryLabel } from "../MemberCategoryLabel/MemberCategoryLabel";
+import { ConversationLayout } from "../../layout/Conversation/Conversation";
 
 const members: {
   id: string;
@@ -58,59 +59,59 @@ function SidebarExample({
       >
         Toggle room members
       </button>
-      <div
-        className={`conversation-layout show-chat h-125 ${open ? "show-room-members" : ""}`}
-      >
-        <RoomMembersSidebar
-          open={open}
-          theme="casual"
-          filters={
-            <MemberFilters
-              selectedCategories={categories}
-              onCategoriesChange={setCategories}
-              ageRange={age}
-              onAgeRangeChange={setAge}
-            />
-          }
-        >
-          <SidebarList
-            kind="member"
-            label="Room member list"
-            onFocusedChange={setFocused}
+      <ConversationLayout>
+        <div className={`show-chat h-125 ${open ? "show-room-members" : ""}`}>
+          <RoomMembersSidebar
+            open={open}
+            theme="casual"
+            filters={
+              <MemberFilters
+                selectedCategories={categories}
+                onCategoriesChange={setCategories}
+                ageRange={age}
+                onAgeRangeChange={setAge}
+              />
+            }
           >
-            {visible.map((member) => {
-              const Icon = memberCategoryIcons[member.category];
-              return (
-                <SidebarListItem
-                  key={member.id}
-                  id={member.id}
-                  kind="member"
-                  name={member.name}
-                  status="Active now"
-                  moderator={member.category === "Moderators"}
-                  tabIndex={member.id === stopId ? 0 : -1}
-                  avatar={<MessageAvatar>{member.name[0]}</MessageAvatar>}
-                  summary={
-                    <MemberCategoryLabel>
-                      <Icon size={15} aria-hidden="true" />
-                      {member.category === "Moderators"
-                        ? "Moderator"
-                        : member.category}{" "}
-                      · {member.age}
-                    </MemberCategoryLabel>
-                  }
-                  onOpen={() => {}}
-                />
-              );
-            })}
-            {visible.length === 0 && (
-              <SidebarListEmpty>
-                No people match these filters.
-              </SidebarListEmpty>
-            )}
-          </SidebarList>
-        </RoomMembersSidebar>
-      </div>
+            <SidebarList
+              kind="member"
+              label="Room member list"
+              onFocusedChange={setFocused}
+            >
+              {visible.map((member) => {
+                const Icon = memberCategoryIcons[member.category];
+                return (
+                  <SidebarListItem
+                    key={member.id}
+                    id={member.id}
+                    kind="member"
+                    name={member.name}
+                    status="Active now"
+                    moderator={member.category === "Moderators"}
+                    tabIndex={member.id === stopId ? 0 : -1}
+                    avatar={<MessageAvatar>{member.name[0]}</MessageAvatar>}
+                    summary={
+                      <MemberCategoryLabel>
+                        <Icon size={15} aria-hidden="true" />
+                        {member.category === "Moderators"
+                          ? "Moderator"
+                          : member.category}{" "}
+                        · {member.age}
+                      </MemberCategoryLabel>
+                    }
+                    onOpen={() => {}}
+                  />
+                );
+              })}
+              {visible.length === 0 && (
+                <SidebarListEmpty>
+                  No people match these filters.
+                </SidebarListEmpty>
+              )}
+            </SidebarList>
+          </RoomMembersSidebar>
+        </div>
+      </ConversationLayout>
     </div>
   );
 }

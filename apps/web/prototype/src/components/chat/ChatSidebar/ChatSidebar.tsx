@@ -29,7 +29,7 @@ export function ChatSidebar({
     <Sidebar>
       <aside
         id="chat-sidebar"
-        className={`transition-sidebar-margin duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:ml-0 ${hidden ? "-ml-sidebar" : ""}`}
+        className={`transition-sidebar-margin duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:ml-0 chat-mobile:[.show-chat_&]:hidden chat-mobile:[.sidebar-collapsed:not(.show-chat)_&]:flex ${hidden ? "-ml-sidebar" : ""}`}
         aria-label="Chats"
         aria-hidden={hidden}
         inert={hidden}

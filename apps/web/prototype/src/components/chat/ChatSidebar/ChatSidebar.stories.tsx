@@ -9,6 +9,7 @@ import { Avatar } from "../../people/Avatar/Avatar";
 import { FavoriteTag } from "../../people/PersonTags/PersonTags";
 import type { ChatFilter } from "../ChatFilters/ChatFilters";
 import { ChatSidebar } from "./ChatSidebar";
+import { AppLayout } from "../../layout/AppShell/AppShell";
 
 const portrait =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b3a5cc'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f8f3ff'/%3E%3Cpath d='M5 30c1-8 21-8 22 0' fill='%23f8f3ff'/%3E%3C/svg%3E";
@@ -74,57 +75,59 @@ function ChatSidebarExample({
       >
         Toggle chats
       </button>
-      <div className={`app h-137.5 ${hidden ? "sidebar-collapsed" : ""}`}>
-        <ChatSidebar
-          hidden={hidden}
-          roomsSelected={roomsSelected}
-          onBrowseRooms={() => setRoomsSelected(true)}
-          query={query}
-          onQueryChange={setQuery}
-          filter={filter}
-          onFilterChange={setFilter}
-        >
-          <SidebarList
-            kind="chat"
-            label="Chat list"
-            onFocusedChange={setFocused}
+      <AppLayout>
+        <div className={`h-137.5 ${hidden ? "sidebar-collapsed" : ""}`}>
+          <ChatSidebar
+            hidden={hidden}
+            roomsSelected={roomsSelected}
+            onBrowseRooms={() => setRoomsSelected(true)}
+            query={query}
+            onQueryChange={setQuery}
+            filter={filter}
+            onFilterChange={setFilter}
           >
-            {visible.map((chat) => (
-              <SidebarListItem
-                key={chat.id}
-                id={chat.id}
-                name={chat.name}
-                avatar={
-                  chat.room ? (
-                    <Avatar kind="room" color="lavender" theme="casual" />
-                  ) : (
-                    <Avatar
-                      kind="person"
-                      color="peach"
-                      src={portrait}
-                      presence="online"
-                    />
-                  )
-                }
-                status={chat.room ? undefined : "Active now"}
-                summary={chat.summary}
-                highlighted={chat.unread}
-                unreadLabel={chat.unread ? "Unread" : undefined}
-                selected={!roomsSelected && selected === chat.id}
-                tabIndex={chat.id === stopId ? 0 : -1}
-                badges={chat.favorite ? <FavoriteTag /> : undefined}
-                onOpen={() => {
-                  setSelected(chat.id);
-                  setRoomsSelected(false);
-                }}
-              />
-            ))}
-            {visible.length === 0 && (
-              <SidebarListEmpty>No chats found.</SidebarListEmpty>
-            )}
-          </SidebarList>
-        </ChatSidebar>
-      </div>
+            <SidebarList
+              kind="chat"
+              label="Chat list"
+              onFocusedChange={setFocused}
+            >
+              {visible.map((chat) => (
+                <SidebarListItem
+                  key={chat.id}
+                  id={chat.id}
+                  name={chat.name}
+                  avatar={
+                    chat.room ? (
+                      <Avatar kind="room" color="lavender" theme="casual" />
+                    ) : (
+                      <Avatar
+                        kind="person"
+                        color="peach"
+                        src={portrait}
+                        presence="online"
+                      />
+                    )
+                  }
+                  status={chat.room ? undefined : "Active now"}
+                  summary={chat.summary}
+                  highlighted={chat.unread}
+                  unreadLabel={chat.unread ? "Unread" : undefined}
+                  selected={!roomsSelected && selected === chat.id}
+                  tabIndex={chat.id === stopId ? 0 : -1}
+                  badges={chat.favorite ? <FavoriteTag /> : undefined}
+                  onOpen={() => {
+                    setSelected(chat.id);
+                    setRoomsSelected(false);
+                  }}
+                />
+              ))}
+              {visible.length === 0 && (
+                <SidebarListEmpty>No chats found.</SidebarListEmpty>
+              )}
+            </SidebarList>
+          </ChatSidebar>
+        </div>
+      </AppLayout>
     </div>
   );
 }

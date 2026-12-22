@@ -10,7 +10,7 @@ export function RoomsOverview({
   children: ReactNode;
 }) {
   return (
-    <Conversation>
+    <Conversation flat>
       <section className="rooms-overview" aria-label="Explore rooms">
         <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto">
           {hero}

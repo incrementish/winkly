@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { en } from "../../../../../../admin/src/seed/legal/en";
 import { LegalPage } from "./LegalPage";
+import { AppLayout } from "../AppShell/AppShell";
+import { ConversationLayout } from "../Conversation/Conversation";
 
 const meta = {
   title: "Layout/Legal page",
@@ -13,11 +15,15 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="app show-chat h-175">
-        <div className="conversation-layout">
-          <Story />
+      <AppLayout>
+        <div className="show-chat h-175">
+          <ConversationLayout>
+            <div>
+              <Story />
+            </div>
+          </ConversationLayout>
         </div>
-      </div>
+      </AppLayout>
     ),
   ],
 } satisfies Meta<typeof LegalPage>;

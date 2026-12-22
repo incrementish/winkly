@@ -62,7 +62,7 @@ import {
 } from "./components/chat/ConversationEvent/ConversationEvent";
 import { ConversationIntro } from "./components/chat/ConversationIntro/ConversationIntro";
 import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
-import { AppShell } from "./components/layout/AppShell/AppShell";
+import { AppLayout, AppShell } from "./components/layout/AppShell/AppShell";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import {
   SidebarList,
@@ -89,7 +89,10 @@ import { Avatar } from "./components/people/Avatar/Avatar";
 import { MessageAvatar } from "./components/people/Avatar/MessageAvatar";
 import { MemberCategoryLabel } from "./components/people/MemberCategoryLabel/MemberCategoryLabel";
 import { IconButton } from "./components/ui/IconButton/IconButton";
-import { Conversation } from "./components/layout/Conversation/Conversation";
+import {
+  Conversation,
+  ConversationLayout,
+} from "./components/layout/Conversation/Conversation";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import {
   FavoriteTag,
@@ -2852,879 +2855,913 @@ export function PrototypeApp({
           onSignUp={() => setSignInOpen("signup")}
         />
       </SiteHeader>
-      <main
-        className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
-      >
-        {signedIn && (
-          <ChatSidebar
-            hidden={sidebarHidden}
-            roomsSelected={showRooms && !legalPage}
-            onBrowseRooms={openRooms}
-            query={query}
-            onQueryChange={setQuery}
-            filter={filter}
-            onFilterChange={setFilter}
-          >
-            <SidebarList
-              ref={chatListRef}
-              kind="chat"
-              label="Chat list"
-              onFocusedChange={setFocusedChatId}
+      <AppLayout>
+        <main
+          className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
+        >
+          {signedIn && (
+            <ChatSidebar
+              hidden={sidebarHidden}
+              roomsSelected={showRooms && !legalPage}
+              onBrowseRooms={openRooms}
+              query={query}
+              onQueryChange={setQuery}
+              filter={filter}
+              onFilterChange={setFilter}
             >
-              {visibleChats.map((chat, index) => (
-                <Fragment key={chat.id}>
-                  {filter === "All" &&
-                    (index === 0 ||
-                      chatSection(visibleChats[index - 1]) !==
-                        chatSection(chat)) && (
-                      <h2 className="px-2.5 pt-3.5 pb-1.5 text-label font-bold text-text-muted">
-                        {chatSection(chat)}
-                      </h2>
-                    )}
-                  <SidebarListItem
-                    id={chat.id}
-                    name={
-                      chat.kind === "person"
-                        ? personLabelAmong(chat, visibleChatPeople)
-                        : chat.name
-                    }
-                    avatar={<ChatAvatar chat={chat} />}
-                    status={chat.kind === "person" ? chat.status : undefined}
-                    time={
-                      chat.kind === "person" && chat.activityAt !== undefined
-                        ? relativeTime(chat.activityAt, now)
-                        : undefined
-                    }
-                    summary={
-                      chat.kind === "room" ? (
-                        <>
-                          {roomForChat(chat.id).people} here ·{" "}
-                          {chat.activityAt !== undefined
-                            ? `You wrote ${relativeTime(chat.activityAt, now)}`
-                            : favoriteUnjoinedRooms.some(
-                                  (room) => room.id === chat.id,
-                                )
-                              ? "Not visited yet"
-                              : "Visited"}
-                        </>
-                      ) : (
-                        chat.preview
-                      )
-                    }
-                    selected={!showRooms && selectedId === chat.id}
-                    highlighted={
-                      (chat.kind === "person" &&
-                        (chat.unreadCount ?? 0) > 0 &&
-                        !notificationsOff(chat.id)) ||
-                      hasUnreadRoomNotification(chat)
-                    }
-                    unreadLabel={
-                      chat.kind === "person" && (chat.unreadCount ?? 0) > 0
-                        ? "Unread"
-                        : hasUnreadRoomNotification(chat)
-                          ? "Unread notification"
+              <SidebarList
+                ref={chatListRef}
+                kind="chat"
+                label="Chat list"
+                onFocusedChange={setFocusedChatId}
+              >
+                {visibleChats.map((chat, index) => (
+                  <Fragment key={chat.id}>
+                    {filter === "All" &&
+                      (index === 0 ||
+                        chatSection(visibleChats[index - 1]) !==
+                          chatSection(chat)) && (
+                        <h2 className="px-2.5 pt-3.5 pb-1.5 text-label font-bold text-text-muted">
+                          {chatSection(chat)}
+                        </h2>
+                      )}
+                    <SidebarListItem
+                      id={chat.id}
+                      name={
+                        chat.kind === "person"
+                          ? personLabelAmong(chat, visibleChatPeople)
+                          : chat.name
+                      }
+                      avatar={<ChatAvatar chat={chat} />}
+                      status={chat.kind === "person" ? chat.status : undefined}
+                      time={
+                        chat.kind === "person" && chat.activityAt !== undefined
+                          ? relativeTime(chat.activityAt, now)
                           : undefined
-                    }
-                    tabIndex={chat.id === chatStopId ? 0 : -1}
-                    badges={
-                      <>
-                        {(chat.kind === "person"
-                          ? favorites.includes(chat.id)
-                          : favoriteRooms.includes(chat.id)) && <FavoriteTag />}
-                        {notificationsOff(chat.id) && <MutedTag />}
-                        {chat.kind === "person" && (
-                          <SafetyTags
-                            blocked={
+                      }
+                      summary={
+                        chat.kind === "room" ? (
+                          <>
+                            {roomForChat(chat.id).people} here ·{" "}
+                            {chat.activityAt !== undefined
+                              ? `You wrote ${relativeTime(chat.activityAt, now)}`
+                              : favoriteUnjoinedRooms.some(
+                                    (room) => room.id === chat.id,
+                                  )
+                                ? "Not visited yet"
+                                : "Visited"}
+                          </>
+                        ) : (
+                          chat.preview
+                        )
+                      }
+                      selected={!showRooms && selectedId === chat.id}
+                      highlighted={
+                        (chat.kind === "person" &&
+                          (chat.unreadCount ?? 0) > 0 &&
+                          !notificationsOff(chat.id)) ||
+                        hasUnreadRoomNotification(chat)
+                      }
+                      unreadLabel={
+                        chat.kind === "person" && (chat.unreadCount ?? 0) > 0
+                          ? "Unread"
+                          : hasUnreadRoomNotification(chat)
+                            ? "Unread notification"
+                            : undefined
+                      }
+                      tabIndex={chat.id === chatStopId ? 0 : -1}
+                      badges={
+                        <>
+                          {(chat.kind === "person"
+                            ? favorites.includes(chat.id)
+                            : favoriteRooms.includes(chat.id)) && (
+                            <FavoriteTag />
+                          )}
+                          {notificationsOff(chat.id) && <MutedTag />}
+                          {chat.kind === "person" && (
+                            <SafetyTags
+                              blocked={
+                                blockedPeople.includes(chat.id) ||
+                                reportedPeople.includes(chat.id)
+                              }
+                              reported={reportedPeople.includes(chat.id)}
+                            />
+                          )}
+                        </>
+                      }
+                      onOpen={() => {
+                        const room = favoriteUnjoinedRooms.some(
+                          (item) => item.id === chat.id,
+                        )
+                          ? discoverRooms.find((item) => item.id === chat.id)
+                          : undefined;
+                        if (room) openRoom(room);
+                        else openChat(chat.id);
+                      }}
+                      actions={
+                        chat.kind === "person" ? (
+                          personActions(
+                            chat.id,
+                            <MoreHorizontal size={20} aria-hidden="true" />,
+                            {
+                              listButton: true,
+                              chatId: chat.id,
+                              tabIndex: -1,
+                              name: personLabelAmong(chat, visibleChatPeople),
+                            },
+                          )
+                        ) : (
+                          <RoomActionMenu
+                            name={chat.name}
+                            content={
+                              <MoreHorizontal size={20} aria-hidden="true" />
+                            }
+                            listButton
+                            tabIndex={-1}
+                            favorite={favoriteRooms.includes(chat.id)}
+                            notificationsOff={notificationsOff(chat.id)}
+                            onFavorite={(event) => {
+                              if (
+                                event.detail === 0 &&
+                                (filter === "Favorites" || filter === "All") &&
+                                favoriteRooms.includes(chat.id)
+                              ) {
+                                restoreChatFocusAfterRemoval(chat.id);
+                              }
+                              toggleFavoriteRoom(chat.id);
+                            }}
+                            onToggleNotifications={
+                              favoriteUnjoinedRooms.some(
+                                (room) => room.id === chat.id,
+                              ) ||
                               blockedPeople.includes(chat.id) ||
                               reportedPeople.includes(chat.id)
+                                ? undefined
+                                : () => toggleNotifications(chat.id)
                             }
-                            reported={reportedPeople.includes(chat.id)}
+                            onRemove={
+                              favoriteUnjoinedRooms.some(
+                                (room) => room.id === chat.id,
+                              )
+                                ? undefined
+                                : removeChatHandler(chat.id)
+                            }
                           />
-                        )}
-                      </>
-                    }
-                    onOpen={() => {
-                      const room = favoriteUnjoinedRooms.some(
-                        (item) => item.id === chat.id,
-                      )
-                        ? discoverRooms.find((item) => item.id === chat.id)
-                        : undefined;
-                      if (room) openRoom(room);
-                      else openChat(chat.id);
-                    }}
-                    actions={
-                      chat.kind === "person" ? (
-                        personActions(
-                          chat.id,
-                          <MoreHorizontal size={20} aria-hidden="true" />,
-                          {
-                            listButton: true,
-                            chatId: chat.id,
-                            tabIndex: -1,
-                            name: personLabelAmong(chat, visibleChatPeople),
-                          },
                         )
-                      ) : (
-                        <RoomActionMenu
-                          name={chat.name}
-                          content={
-                            <MoreHorizontal size={20} aria-hidden="true" />
-                          }
-                          listButton
-                          tabIndex={-1}
-                          favorite={favoriteRooms.includes(chat.id)}
-                          notificationsOff={notificationsOff(chat.id)}
-                          onFavorite={(event) => {
-                            if (
-                              event.detail === 0 &&
-                              (filter === "Favorites" || filter === "All") &&
-                              favoriteRooms.includes(chat.id)
-                            ) {
-                              restoreChatFocusAfterRemoval(chat.id);
-                            }
-                            toggleFavoriteRoom(chat.id);
-                          }}
-                          onToggleNotifications={
-                            favoriteUnjoinedRooms.some(
-                              (room) => room.id === chat.id,
-                            ) ||
-                            blockedPeople.includes(chat.id) ||
-                            reportedPeople.includes(chat.id)
-                              ? undefined
-                              : () => toggleNotifications(chat.id)
-                          }
-                          onRemove={
-                            favoriteUnjoinedRooms.some(
-                              (room) => room.id === chat.id,
-                            )
-                              ? undefined
-                              : removeChatHandler(chat.id)
-                          }
-                        />
-                      )
-                    }
-                  />
-                </Fragment>
-              ))}
-              {visibleChats.length === 0 && (
-                <SidebarListEmpty>
-                  {query.trim()
-                    ? "No chats found."
-                    : filter === "Favorites"
-                      ? "No favorites yet."
-                      : filter === "Blocked & reported"
-                        ? "No blocked or reported people."
-                        : "No chats found."}
-                </SidebarListEmpty>
-              )}
-            </SidebarList>
-          </ChatSidebar>
-        )}
-
-        <div className="center-column">
-          <div className="conversation-layout">
-            {legalPage ? (
-              <LegalPage
-                key={legalPage}
-                document={legalText[legalPage]}
-                updated={legalText.updated}
-                contactEmail="support@example.com"
-              />
-            ) : showRooms ? (
-              <RoomsOverview
-                hero={
-                  <RoomsHero
-                    icons={roomSections.map(({ category, icon }) => ({
-                      id: category,
-                      theme: roomThemes[category],
-                      icon,
-                    }))}
-                  />
-                }
-              >
-                {roomSections.map(
-                  ({ category, title, description, icon: Icon }) => {
-                    const rooms = discoverRooms.filter(
-                      (room) => room.category === category,
-                    );
-                    const roomGroups = [
-                      rooms.filter((room) => !room.isRegion),
-                      rooms.filter((room) => room.isRegion),
-                    ];
-                    return (
-                      <RoomSection
-                        key={category}
-                        title={title}
-                        description={description}
-                        theme={roomThemes[category]}
-                        icon={<Icon size={20} aria-hidden="true" />}
-                      >
-                        {roomGroups.map(
-                          (group, index) =>
-                            group.length > 0 && (
-                              <Fragment key={index}>
-                                {index === 1 && (
-                                  <hr className="mx-section-inset my-0 border-0 border-t border-solid border-border-list-divider" />
-                                )}
-                                <div className="p-1.5">
-                                  {group.map((room) => {
-                                    const joined = chats.some(
-                                      (chat) => chat.id === room.id,
-                                    );
-                                    return (
-                                      <RoomListItem
-                                        key={room.id}
-                                        name={roomListName(room, title)}
-                                        fullName={roomFullName(room)}
-                                        description={room.description}
-                                        people={room.people}
-                                        joined={joined}
-                                        favorite={favoriteRooms.includes(
-                                          room.id,
-                                        )}
-                                        onOpen={() => openRoom(room)}
-                                      />
-                                    );
-                                  })}
-                                </div>
-                              </Fragment>
-                            ),
-                        )}
-                      </RoomSection>
-                    );
-                  },
+                      }
+                    />
+                  </Fragment>
+                ))}
+                {visibleChats.length === 0 && (
+                  <SidebarListEmpty>
+                    {query.trim()
+                      ? "No chats found."
+                      : filter === "Favorites"
+                        ? "No favorites yet."
+                        : filter === "Blocked & reported"
+                          ? "No blocked or reported people."
+                          : "No chats found."}
+                  </SidebarListEmpty>
                 )}
-              </RoomsOverview>
-            ) : (
-              <Conversation>
-                <section
-                  ref={conversationRef}
-                  aria-label={`Conversation with ${selectedLabel}`}
-                >
-                  <ConversationHeader
-                    title={
-                      selected.kind === "room"
-                        ? selectedRoomCategory
-                        : selectedLabel
-                    }
-                    roomTitle={
-                      selected.kind === "room" ? selectedRoomTitle : undefined
-                    }
-                    roomTheme={chatRoomTheme(selected)}
-                    personStatus={
-                      selected.kind === "person" ? selected.status : undefined
-                    }
-                    favorite={
-                      selected.kind === "person"
-                        ? favorites.includes(selected.id)
-                        : favoriteRooms.includes(selected.id)
-                    }
-                    muted={notificationsOff(selected.id)}
-                    blocked={chatBlocked || chatReported}
-                    reported={chatReported}
-                    searching={showMessageSearch}
-                    backToRoom={
-                      selected.kind === "person" &&
-                      returnToRoom?.personId === selected.id
-                    }
-                    onBack={() => {
-                      if (
-                        selected.kind === "person" &&
-                        returnToRoom?.personId === selected.id
-                      ) {
-                        openChat(
-                          returnToRoom.roomId,
-                          undefined,
-                          returnToRoom.people,
-                        );
-                        return;
-                      }
-                      if (!signedIn) {
-                        openRooms();
-                        return;
-                      }
-                      navigation.push("/chats");
-                      setMobileChat(false);
-                      setSidebarCollapsed(false);
-                      setShowMessageSearch(false);
-                      setMessageQuery("");
-                      setMembersOpen(false);
-                    }}
-                    avatar={
-                      selected.kind === "person" ? (
-                        personActions(
-                          selected.id,
-                          <ChatAvatar chat={selected} small />,
-                        )
-                      ) : (
-                        <ChatAvatar chat={selected} small />
-                      )
-                    }
-                    search={
-                      <MessageSearch
-                        open={showMessageSearch}
-                        name={selectedLabel}
-                        value={messageQuery}
-                        onChange={setMessageQuery}
-                        onOpen={() => setShowMessageSearch(true)}
-                        onClose={closeMessageSearch}
-                        onDismissEmpty={() => {
-                          setShowMessageSearch(false);
-                          setMessageQuery("");
-                        }}
-                        inputRef={messageSearchRef}
-                        buttonRef={messageSearchButtonRef}
+              </SidebarList>
+            </ChatSidebar>
+          )}
+
+          <div className="center-column flex min-h-0 min-w-0 flex-1 flex-col chat-mobile:contents">
+            <ConversationLayout>
+              <div>
+                {legalPage ? (
+                  <LegalPage
+                    key={legalPage}
+                    document={legalText[legalPage]}
+                    updated={legalText.updated}
+                    contactEmail="support@example.com"
+                  />
+                ) : showRooms ? (
+                  <RoomsOverview
+                    hero={
+                      <RoomsHero
+                        icons={roomSections.map(({ category, icon }) => ({
+                          id: category,
+                          theme: roomThemes[category],
+                          icon,
+                        }))}
                       />
                     }
-                    actions={
-                      selected.kind === "person" ? (
-                        personActions(
-                          selected.id,
-                          <MoreHorizontal size={21} aria-hidden="true" />,
-                          {
-                            chatId: selected.id,
-                            iconButton: true,
-                            alignEnd: true,
-                          },
-                        )
-                      ) : (
-                        <RoomActionMenu
-                          name={selected.name}
-                          content={
-                            <MoreHorizontal size={21} aria-hidden="true" />
-                          }
-                          iconButton
-                          alignEnd
-                          favorite={favoriteRooms.includes(selected.id)}
-                          notificationsOff={notificationsOff(selected.id)}
-                          onFavorite={() => toggleFavoriteRoom(selected.id)}
-                          onToggleNotifications={
-                            blockedPeople.includes(selected.id) ||
-                            reportedPeople.includes(selected.id)
-                              ? undefined
-                              : () => toggleNotifications(selected.id)
-                          }
-                        />
-                      )
-                    }
-                  />
-                  <MessageList
-                    name={selectedLabel}
-                    viewportRef={messagesRef}
-                    onFocus={messageNavigation.onFocus}
-                    onBlur={messageNavigation.onBlur}
-                    onKeyDownCapture={(event) => {
-                      if (
-                        event.altKey ||
-                        event.ctrlKey ||
-                        event.metaKey ||
-                        !(event.target instanceof HTMLElement) ||
-                        !event.currentTarget.contains(event.target)
-                      )
-                        return;
-                      if (event.key === "Tab") {
-                        const message =
-                          event.target.closest<HTMLElement>("[data-message]");
-                        const stop =
-                          message?.querySelector<HTMLElement>("[data-nav-id]");
-                        if (stop && event.target !== stop) stop.focus();
-                        return;
-                      }
-                      if (!event.shiftKey)
-                        messageNavigation.onKeyDownCapture(event);
-                    }}
                   >
-                    {normalizedMessageQuery ? (
-                      <MessageSearchResults count={visibleMessages.length} />
-                    ) : (
-                      <ConversationIntro
+                    {roomSections.map(
+                      ({ category, title, description, icon: Icon }) => {
+                        const rooms = discoverRooms.filter(
+                          (room) => room.category === category,
+                        );
+                        const roomGroups = [
+                          rooms.filter((room) => !room.isRegion),
+                          rooms.filter((room) => room.isRegion),
+                        ];
+                        return (
+                          <RoomSection
+                            key={category}
+                            title={title}
+                            description={description}
+                            theme={roomThemes[category]}
+                            icon={<Icon size={20} aria-hidden="true" />}
+                          >
+                            {roomGroups.map(
+                              (group, index) =>
+                                group.length > 0 && (
+                                  <Fragment key={index}>
+                                    {index === 1 && (
+                                      <hr className="mx-section-inset my-0 border-0 border-t border-solid border-border-list-divider" />
+                                    )}
+                                    <div className="p-1.5">
+                                      {group.map((room) => {
+                                        const joined = chats.some(
+                                          (chat) => chat.id === room.id,
+                                        );
+                                        return (
+                                          <RoomListItem
+                                            key={room.id}
+                                            name={roomListName(room, title)}
+                                            fullName={roomFullName(room)}
+                                            description={room.description}
+                                            people={room.people}
+                                            joined={joined}
+                                            favorite={favoriteRooms.includes(
+                                              room.id,
+                                            )}
+                                            onOpen={() => openRoom(room)}
+                                          />
+                                        );
+                                      })}
+                                    </div>
+                                  </Fragment>
+                                ),
+                            )}
+                          </RoomSection>
+                        );
+                      },
+                    )}
+                  </RoomsOverview>
+                ) : (
+                  <Conversation>
+                    <section
+                      ref={conversationRef}
+                      aria-label={`Conversation with ${selectedLabel}`}
+                    >
+                      <ConversationHeader
+                        title={
+                          selected.kind === "room"
+                            ? selectedRoomCategory
+                            : selectedLabel
+                        }
+                        roomTitle={
+                          selected.kind === "room"
+                            ? selectedRoomTitle
+                            : undefined
+                        }
+                        roomTheme={chatRoomTheme(selected)}
+                        personStatus={
+                          selected.kind === "person"
+                            ? selected.status
+                            : undefined
+                        }
+                        favorite={
+                          selected.kind === "person"
+                            ? favorites.includes(selected.id)
+                            : favoriteRooms.includes(selected.id)
+                        }
+                        muted={notificationsOff(selected.id)}
+                        blocked={chatBlocked || chatReported}
+                        reported={chatReported}
+                        searching={showMessageSearch}
+                        backToRoom={
+                          selected.kind === "person" &&
+                          returnToRoom?.personId === selected.id
+                        }
+                        onBack={() => {
+                          if (
+                            selected.kind === "person" &&
+                            returnToRoom?.personId === selected.id
+                          ) {
+                            openChat(
+                              returnToRoom.roomId,
+                              undefined,
+                              returnToRoom.people,
+                            );
+                            return;
+                          }
+                          if (!signedIn) {
+                            openRooms();
+                            return;
+                          }
+                          navigation.push("/chats");
+                          setMobileChat(false);
+                          setSidebarCollapsed(false);
+                          setShowMessageSearch(false);
+                          setMessageQuery("");
+                          setMembersOpen(false);
+                        }}
                         avatar={
                           selected.kind === "person" ? (
                             personActions(
                               selected.id,
-                              <ChatAvatar chat={selected} />,
-                              { tabIndex: -1 },
+                              <ChatAvatar chat={selected} small />,
                             )
                           ) : (
-                            <ChatAvatar chat={selected} />
+                            <ChatAvatar chat={selected} small />
                           )
                         }
-                        name={selectedLabel}
-                        description={
-                          selected.kind === "room"
-                            ? "A place for good conversations"
-                            : selected.contact
-                              ? `${selected.contact.initiator === "you" ? "You" : selectedLabel} requested contact · ${selected.contact.when}`
-                              : chatReadOnly || declinedRequest
-                                ? "You haven't exchanged messages."
-                                : needsIntroduction
-                                  ? "Send a message request. You can chat after they accept."
-                                  : `Say hello to ${selected.name.split(" ")[0]}.`
+                        search={
+                          <MessageSearch
+                            open={showMessageSearch}
+                            name={selectedLabel}
+                            value={messageQuery}
+                            onChange={setMessageQuery}
+                            onOpen={() => setShowMessageSearch(true)}
+                            onClose={closeMessageSearch}
+                            onDismissEmpty={() => {
+                              setShowMessageSearch(false);
+                              setMessageQuery("");
+                            }}
+                            inputRef={messageSearchRef}
+                            buttonRef={messageSearchButtonRef}
+                          />
                         }
-                        detail={selected.kind === "person"}
-                        requestMessage={
-                          selected.kind === "person"
-                            ? selected.contact?.message
-                            : undefined
+                        actions={
+                          selected.kind === "person" ? (
+                            personActions(
+                              selected.id,
+                              <MoreHorizontal size={21} aria-hidden="true" />,
+                              {
+                                chatId: selected.id,
+                                iconButton: true,
+                                alignEnd: true,
+                              },
+                            )
+                          ) : (
+                            <RoomActionMenu
+                              name={selected.name}
+                              content={
+                                <MoreHorizontal size={21} aria-hidden="true" />
+                              }
+                              iconButton
+                              alignEnd
+                              favorite={favoriteRooms.includes(selected.id)}
+                              notificationsOff={notificationsOff(selected.id)}
+                              onFavorite={() => toggleFavoriteRoom(selected.id)}
+                              onToggleNotifications={
+                                blockedPeople.includes(selected.id) ||
+                                reportedPeople.includes(selected.id)
+                                  ? undefined
+                                  : () => toggleNotifications(selected.id)
+                              }
+                            />
+                          )
                         }
                       />
-                    )}
-                    {!normalizedMessageQuery &&
-                      selected.kind === "room" &&
-                      (historyStart > 0 ? (
-                        <HistoryControls
-                          direction="older"
-                          remaining={historyStart}
-                          onLoad={() => loadHistory("older")}
-                        />
-                      ) : (
-                        <HistoryControls direction="beginning" />
-                      ))}
-                    {!normalizedMessageQuery &&
-                      events.map((event, index) =>
-                        event.afterMessage === 0 ? (
-                          <ConversationEvent
-                            key={index}
-                            event={event}
-                            name={selectedLabel}
+                      <MessageList
+                        name={selectedLabel}
+                        viewportRef={messagesRef}
+                        onFocus={messageNavigation.onFocus}
+                        onBlur={messageNavigation.onBlur}
+                        onKeyDownCapture={(event) => {
+                          if (
+                            event.altKey ||
+                            event.ctrlKey ||
+                            event.metaKey ||
+                            !(event.target instanceof HTMLElement) ||
+                            !event.currentTarget.contains(event.target)
+                          )
+                            return;
+                          if (event.key === "Tab") {
+                            const message =
+                              event.target.closest<HTMLElement>(
+                                "[data-message]",
+                              );
+                            const stop =
+                              message?.querySelector<HTMLElement>(
+                                "[data-nav-id]",
+                              );
+                            if (stop && event.target !== stop) stop.focus();
+                            return;
+                          }
+                          if (!event.shiftKey)
+                            messageNavigation.onKeyDownCapture(event);
+                        }}
+                      >
+                        {normalizedMessageQuery ? (
+                          <MessageSearchResults
+                            count={visibleMessages.length}
                           />
-                        ) : null,
-                      )}
-                    {visibleMessages.map((message, index) => {
-                      const previous = visibleMessages[index - 1];
-                      const next = visibleMessages[index + 1];
-                      const originalIndex = selected.messages.indexOf(message);
-                      const messageId = message.id;
-                      const messageKey = messageKeys[index];
-                      const messageReactions = reactions[messageKey] ?? [];
-                      const personId =
-                        selected.kind === "person"
-                          ? selected.id
-                          : (message.authorId ?? "");
-                      const personName = personId
-                        ? roomPeople
-                          ? personLabelAmong(personById(personId), roomPeople)
-                          : personLabel(personId)
-                        : message.author;
-                      const reported = reportedPeople.includes(personId);
-                      const senderBlocked =
-                        blockedPeople.includes(personId) || reported;
-                      const continues =
-                        previous?.author === message.author &&
-                        previous.authorId === message.authorId &&
-                        previous.own === message.own &&
-                        !message.time &&
-                        (normalizedMessageQuery ||
-                          !events.some(
-                            (event) => event.afterMessage === originalIndex,
-                          ));
-                      const followedBySame =
-                        next?.author === message.author &&
-                        next.authorId === message.authorId &&
-                        next.own === message.own &&
-                        !next.time &&
-                        (normalizedMessageQuery ||
-                          !events.some(
-                            (event) => event.afterMessage === originalIndex + 1,
-                          ));
-                      return (
-                        <Fragment key={messageKey}>
-                          <MessageRow
-                            messageId={message.id}
-                            timestamp={message.time}
-                            own={message.own}
-                            continuation={!!continues}
-                            hasNext={!!followedBySame}
-                            notificationTarget={
-                              chatWindow?.targetId === message.id &&
-                              message.id !== undefined
-                            }
-                            onKeyDown={onPrototypeMessageKey}
-                            onInteraction={fitMessageActions}
+                        ) : (
+                          <ConversationIntro
                             avatar={
-                              !message.own && !followedBySame
-                                ? personActions(
-                                    personId,
-                                    <MessageAvatar>
-                                      <img
-                                        src={personAvatar(
-                                          message.author,
-                                          personId,
-                                        )}
-                                        alt=""
+                              selected.kind === "person" ? (
+                                personActions(
+                                  selected.id,
+                                  <ChatAvatar chat={selected} />,
+                                  { tabIndex: -1 },
+                                )
+                              ) : (
+                                <ChatAvatar chat={selected} />
+                              )
+                            }
+                            name={selectedLabel}
+                            description={
+                              selected.kind === "room"
+                                ? "A place for good conversations"
+                                : selected.contact
+                                  ? `${selected.contact.initiator === "you" ? "You" : selectedLabel} requested contact · ${selected.contact.when}`
+                                  : chatReadOnly || declinedRequest
+                                    ? "You haven't exchanged messages."
+                                    : needsIntroduction
+                                      ? "Send a message request. You can chat after they accept."
+                                      : `Say hello to ${selected.name.split(" ")[0]}.`
+                            }
+                            detail={selected.kind === "person"}
+                            requestMessage={
+                              selected.kind === "person"
+                                ? selected.contact?.message
+                                : undefined
+                            }
+                          />
+                        )}
+                        {!normalizedMessageQuery &&
+                          selected.kind === "room" &&
+                          (historyStart > 0 ? (
+                            <HistoryControls
+                              direction="older"
+                              remaining={historyStart}
+                              onLoad={() => loadHistory("older")}
+                            />
+                          ) : (
+                            <HistoryControls direction="beginning" />
+                          ))}
+                        {!normalizedMessageQuery &&
+                          events.map((event, index) =>
+                            event.afterMessage === 0 ? (
+                              <ConversationEvent
+                                key={index}
+                                event={event}
+                                name={selectedLabel}
+                              />
+                            ) : null,
+                          )}
+                        {visibleMessages.map((message, index) => {
+                          const previous = visibleMessages[index - 1];
+                          const next = visibleMessages[index + 1];
+                          const originalIndex =
+                            selected.messages.indexOf(message);
+                          const messageId = message.id;
+                          const messageKey = messageKeys[index];
+                          const messageReactions = reactions[messageKey] ?? [];
+                          const personId =
+                            selected.kind === "person"
+                              ? selected.id
+                              : (message.authorId ?? "");
+                          const personName = personId
+                            ? roomPeople
+                              ? personLabelAmong(
+                                  personById(personId),
+                                  roomPeople,
+                                )
+                              : personLabel(personId)
+                            : message.author;
+                          const reported = reportedPeople.includes(personId);
+                          const senderBlocked =
+                            blockedPeople.includes(personId) || reported;
+                          const continues =
+                            previous?.author === message.author &&
+                            previous.authorId === message.authorId &&
+                            previous.own === message.own &&
+                            !message.time &&
+                            (normalizedMessageQuery ||
+                              !events.some(
+                                (event) => event.afterMessage === originalIndex,
+                              ));
+                          const followedBySame =
+                            next?.author === message.author &&
+                            next.authorId === message.authorId &&
+                            next.own === message.own &&
+                            !next.time &&
+                            (normalizedMessageQuery ||
+                              !events.some(
+                                (event) =>
+                                  event.afterMessage === originalIndex + 1,
+                              ));
+                          return (
+                            <Fragment key={messageKey}>
+                              <MessageRow
+                                messageId={message.id}
+                                timestamp={message.time}
+                                own={message.own}
+                                continuation={!!continues}
+                                hasNext={!!followedBySame}
+                                notificationTarget={
+                                  chatWindow?.targetId === message.id &&
+                                  message.id !== undefined
+                                }
+                                onKeyDown={onPrototypeMessageKey}
+                                onInteraction={fitMessageActions}
+                                avatar={
+                                  !message.own && !followedBySame
+                                    ? personActions(
+                                        personId,
+                                        <MessageAvatar>
+                                          <img
+                                            src={personAvatar(
+                                              message.author,
+                                              personId,
+                                            )}
+                                            alt=""
+                                          />
+                                        </MessageAvatar>,
+                                        {
+                                          sourceRoom:
+                                            selected.kind === "room"
+                                              ? selected.name
+                                              : undefined,
+                                          tabIndex: -1,
+                                          name: personName,
+                                        },
+                                      )
+                                    : undefined
+                                }
+                                sender={
+                                  !message.own &&
+                                  selected.kind === "room" &&
+                                  !continues ? (
+                                    <>
+                                      {personId
+                                        ? personLabelAmong(
+                                            personById(personId),
+                                            roomPeople ?? [],
+                                            message.author,
+                                          )
+                                        : message.author}
+                                      {favorites.includes(personId) && (
+                                        <FavoriteTag />
+                                      )}
+                                      {notificationsOff(personId) && (
+                                        <MutedTag />
+                                      )}
+                                      <SafetyTags
+                                        blocked={senderBlocked}
+                                        reported={reported}
                                       />
-                                    </MessageAvatar>,
-                                    {
+                                    </>
+                                  ) : undefined
+                                }
+                                reactions={
+                                  <MessageReactions
+                                    received={message.receivedReactions}
+                                    own={message.own ? [] : messageReactions}
+                                    readOnly={chatReadOnly || senderBlocked}
+                                    onRemove={(emoji) =>
+                                      toggleReaction(messageKey, emoji)
+                                    }
+                                  />
+                                }
+                              >
+                                <MessageBubble
+                                  own={message.own}
+                                  navigationId={messageKey}
+                                  tabIndex={
+                                    messageNavigation.stopId === messageKey
+                                      ? 0
+                                      : -1
+                                  }
+                                  describedBy={`sent-at-${messageKey}`}
+                                  label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${replyAuthorLabel(message.replyTo, roomPeople)}: ${message.replyTo.text}. ` : ""}${message.text}`}
+                                  onOpen={
+                                    selected.kind === "room" && !message.own
+                                      ? () => openPersonChat(personId)
+                                      : undefined
+                                  }
+                                >
+                                  {message.replyTo && (
+                                    <ReplyQuote
+                                      reply={message.replyTo}
+                                      people={roomPeople}
+                                    />
+                                  )}
+                                  <MessageText
+                                    text={message.text}
+                                    people={mentionIdentities}
+                                    labelForPerson={(id) =>
+                                      mentionLabelForPeople(id, roomPeople)
+                                    }
+                                  />
+                                </MessageBubble>
+                                <MessageActions
+                                  time={message.sentAt}
+                                  timeId={`sent-at-${messageKey}`}
+                                  own={message.own ?? false}
+                                  readOnly={chatReadOnly || senderBlocked}
+                                  reactions={messageReactions}
+                                  onToggleReaction={(emoji) =>
+                                    toggleReaction(messageKey, emoji)
+                                  }
+                                  onReply={
+                                    !pendingRequest &&
+                                    !declinedRequest &&
+                                    messageId
+                                      ? () => {
+                                          setReplyDrafts((current) => ({
+                                            ...current,
+                                            [selectedId]: {
+                                              messageId,
+                                              author: personName,
+                                              avatarName: message.author,
+                                              authorId: personId || undefined,
+                                              text: message.text,
+                                            },
+                                          }));
+                                          composerRef.current?.focus();
+                                        }
+                                      : undefined
+                                  }
+                                  onReport={() =>
+                                    setReportDraft({
+                                      personId,
+                                      scope: "message",
+                                      messageText: message.text,
                                       sourceRoom:
                                         selected.kind === "room"
                                           ? selected.name
                                           : undefined,
-                                      tabIndex: -1,
-                                      name: personName,
-                                    },
-                                  )
-                                : undefined
-                            }
-                            sender={
-                              !message.own &&
-                              selected.kind === "room" &&
-                              !continues ? (
-                                <>
-                                  {personId
-                                    ? personLabelAmong(
-                                        personById(personId),
-                                        roomPeople ?? [],
-                                        message.author,
-                                      )
-                                    : message.author}
-                                  {favorites.includes(personId) && (
-                                    <FavoriteTag />
-                                  )}
-                                  {notificationsOff(personId) && <MutedTag />}
-                                  <SafetyTags
-                                    blocked={senderBlocked}
-                                    reported={reported}
-                                  />
-                                </>
-                              ) : undefined
-                            }
-                            reactions={
-                              <MessageReactions
-                                received={message.receivedReactions}
-                                own={message.own ? [] : messageReactions}
-                                readOnly={chatReadOnly || senderBlocked}
-                                onRemove={(emoji) =>
-                                  toggleReaction(messageKey, emoji)
-                                }
-                              />
-                            }
-                          >
-                            <MessageBubble
-                              own={message.own}
-                              navigationId={messageKey}
-                              tabIndex={
-                                messageNavigation.stopId === messageKey ? 0 : -1
-                              }
-                              describedBy={`sent-at-${messageKey}`}
-                              label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${replyAuthorLabel(message.replyTo, roomPeople)}: ${message.replyTo.text}. ` : ""}${message.text}`}
-                              onOpen={
-                                selected.kind === "room" && !message.own
-                                  ? () => openPersonChat(personId)
-                                  : undefined
-                              }
-                            >
-                              {message.replyTo && (
-                                <ReplyQuote
-                                  reply={message.replyTo}
-                                  people={roomPeople}
+                                    })
+                                  }
                                 />
-                              )}
-                              <MessageText
-                                text={message.text}
-                                people={mentionIdentities}
-                                labelForPerson={(id) =>
-                                  mentionLabelForPeople(id, roomPeople)
-                                }
-                              />
-                            </MessageBubble>
-                            <MessageActions
-                              time={message.sentAt}
-                              timeId={`sent-at-${messageKey}`}
-                              own={message.own ?? false}
-                              readOnly={chatReadOnly || senderBlocked}
-                              reactions={messageReactions}
-                              onToggleReaction={(emoji) =>
-                                toggleReaction(messageKey, emoji)
-                              }
-                              onReply={
-                                !pendingRequest && !declinedRequest && messageId
-                                  ? () => {
-                                      setReplyDrafts((current) => ({
-                                        ...current,
-                                        [selectedId]: {
-                                          messageId,
-                                          author: personName,
-                                          avatarName: message.author,
-                                          authorId: personId || undefined,
-                                          text: message.text,
-                                        },
-                                      }));
-                                      composerRef.current?.focus();
-                                    }
-                                  : undefined
-                              }
-                              onReport={() =>
-                                setReportDraft({
-                                  personId,
-                                  scope: "message",
-                                  messageText: message.text,
-                                  sourceRoom:
-                                    selected.kind === "room"
-                                      ? selected.name
-                                      : undefined,
-                                })
-                              }
+                              </MessageRow>
+                              {!normalizedMessageQuery &&
+                                events.map((event, eventIndex) =>
+                                  event.afterMessage === originalIndex + 1 ? (
+                                    <ConversationEvent
+                                      key={eventIndex}
+                                      event={event}
+                                      name={selectedLabel}
+                                    />
+                                  ) : null,
+                                )}
+                            </Fragment>
+                          );
+                        })}
+                        {!normalizedMessageQuery &&
+                          selected.kind === "room" &&
+                          historyEnd < selected.messages.length && (
+                            <HistoryControls
+                              direction="newer"
+                              remaining={selected.messages.length - historyEnd}
+                              onLoad={() => loadHistory("newer")}
                             />
-                          </MessageRow>
-                          {!normalizedMessageQuery &&
-                            events.map((event, eventIndex) =>
-                              event.afterMessage === originalIndex + 1 ? (
-                                <ConversationEvent
-                                  key={eventIndex}
-                                  event={event}
-                                  name={selectedLabel}
-                                />
-                              ) : null,
-                            )}
-                        </Fragment>
-                      );
-                    })}
-                    {!normalizedMessageQuery &&
-                      selected.kind === "room" &&
-                      historyEnd < selected.messages.length && (
-                        <HistoryControls
-                          direction="newer"
-                          remaining={selected.messages.length - historyEnd}
-                          onLoad={() => loadHistory("newer")}
+                          )}
+                      </MessageList>
+                      {!normalizedMessageQuery &&
+                        selected.kind === "room" &&
+                        historyEnd < selected.messages.length && (
+                          <HistoryControls
+                            direction="latest"
+                            onLoad={() => setMessageWindow(null)}
+                          />
+                        )}
+                      {chatReadOnly ? (
+                        <ConversationNotice
+                          kind="read-only"
+                          name={selectedLabel}
+                          blocked={chatBlocked}
+                          reported={chatReported}
+                          blockedByPerson={blockedByPerson}
+                          onAction={() =>
+                            chatReported
+                              ? setReportId(selected.id)
+                              : changeBlocked(selected.id, false)
+                          }
+                        />
+                      ) : pendingRequest ? (
+                        <ConversationNotice
+                          kind={
+                            selected.contact?.initiator === "them"
+                              ? "incoming"
+                              : "outgoing"
+                          }
+                          name={selectedLabel}
+                          onRespond={respondToRequest}
+                        />
+                      ) : declinedRequest ? (
+                        <ConversationNotice
+                          kind="declined"
+                          name={selectedLabel}
+                          onRespond={respondToRequest}
+                        />
+                      ) : (
+                        <MessageComposer
+                          conversationKey={selectedId}
+                          name={selectedLabel}
+                          value={drafts[selectedId] ?? ""}
+                          onChange={(value) =>
+                            setDrafts((current) => ({
+                              ...current,
+                              [selectedId]: value,
+                            }))
+                          }
+                          onSubmit={sendMessage}
+                          onEmoji={insertEmoji}
+                          needsIntroduction={needsIntroduction}
+                          labelForPerson={
+                            roomPeople
+                              ? (id) =>
+                                  personLabelAmong(personById(id), roomPeople)
+                              : undefined
+                          }
+                          people={
+                            selected.kind === "room"
+                              ? members
+                                  .filter((person) => !person.own)
+                                  .map((person): Partner => ({
+                                    guestId: person.id,
+                                    nickname: person.name,
+                                    role: person.moderator
+                                      ? "moderator"
+                                      : "guest",
+                                    avatar: "other",
+                                  }))
+                              : []
+                          }
+                          inputRef={composerRef}
+                          reply={
+                            replyDrafts[selectedId] && (
+                              <ReplyQuote
+                                reply={replyDrafts[selectedId]}
+                                people={roomPeople}
+                              />
+                            )
+                          }
+                          onCancelReply={() => {
+                            setReplyDrafts((current) => ({
+                              ...current,
+                              [selectedId]: undefined,
+                            }));
+                            composerRef.current?.focus();
+                          }}
                         />
                       )}
-                  </MessageList>
-                  {!normalizedMessageQuery &&
-                    selected.kind === "room" &&
-                    historyEnd < selected.messages.length && (
-                      <HistoryControls
-                        direction="latest"
-                        onLoad={() => setMessageWindow(null)}
+                    </section>
+                  </Conversation>
+                )}
+                {!showRooms && selected.kind === "room" && (
+                  <RoomMembersSidebar
+                    open={membersOpen}
+                    theme={chatRoomTheme(selected)}
+                    filters={
+                      <MemberFilters
+                        selectedCategories={selectedMemberCategories}
+                        onCategoriesChange={setSelectedMemberCategories}
+                        ageRange={ageRange}
+                        onAgeRangeChange={setAgeRange}
                       />
-                    )}
-                  {chatReadOnly ? (
-                    <ConversationNotice
-                      kind="read-only"
-                      name={selectedLabel}
-                      blocked={chatBlocked}
-                      reported={chatReported}
-                      blockedByPerson={blockedByPerson}
-                      onAction={() =>
-                        chatReported
-                          ? setReportId(selected.id)
-                          : changeBlocked(selected.id, false)
-                      }
-                    />
-                  ) : pendingRequest ? (
-                    <ConversationNotice
-                      kind={
-                        selected.contact?.initiator === "them"
-                          ? "incoming"
-                          : "outgoing"
-                      }
-                      name={selectedLabel}
-                      onRespond={respondToRequest}
-                    />
-                  ) : declinedRequest ? (
-                    <ConversationNotice
-                      kind="declined"
-                      name={selectedLabel}
-                      onRespond={respondToRequest}
-                    />
-                  ) : (
-                    <MessageComposer
-                      conversationKey={selectedId}
-                      name={selectedLabel}
-                      value={drafts[selectedId] ?? ""}
-                      onChange={(value) =>
-                        setDrafts((current) => ({
-                          ...current,
-                          [selectedId]: value,
-                        }))
-                      }
-                      onSubmit={sendMessage}
-                      onEmoji={insertEmoji}
-                      needsIntroduction={needsIntroduction}
-                      labelForPerson={
-                        roomPeople
-                          ? (id) => personLabelAmong(personById(id), roomPeople)
-                          : undefined
-                      }
-                      people={
-                        selected.kind === "room"
-                          ? members
-                              .filter((person) => !person.own)
-                              .map((person): Partner => ({
-                                guestId: person.id,
-                                nickname: person.name,
-                                role: person.moderator ? "moderator" : "guest",
-                                avatar: "other",
-                              }))
-                          : []
-                      }
-                      inputRef={composerRef}
-                      reply={
-                        replyDrafts[selectedId] && (
-                          <ReplyQuote
-                            reply={replyDrafts[selectedId]}
-                            people={roomPeople}
-                          />
-                        )
-                      }
-                      onCancelReply={() => {
-                        setReplyDrafts((current) => ({
-                          ...current,
-                          [selectedId]: undefined,
-                        }));
-                        composerRef.current?.focus();
-                      }}
-                    />
-                  )}
-                </section>
-              </Conversation>
-            )}
-            {!showRooms && selected.kind === "room" && (
-              <RoomMembersSidebar
-                open={membersOpen}
-                theme={chatRoomTheme(selected)}
-                filters={
-                  <MemberFilters
-                    selectedCategories={selectedMemberCategories}
-                    onCategoriesChange={setSelectedMemberCategories}
-                    ageRange={ageRange}
-                    onAgeRangeChange={setAgeRange}
-                  />
-                }
-              >
-                <SidebarList
-                  ref={memberListRef}
-                  kind="member"
-                  label="Room member list"
-                  onFocusedChange={setFocusedMemberId}
-                >
-                  {visibleMembers.map((member) => {
-                    const Icon =
-                      memberCategoryIcons[
-                        member.moderator ? "Moderators" : member.gender
-                      ];
-                    const status =
-                      chats.find(
-                        (chat) =>
-                          chat.kind === "person" && chat.id === member.id,
-                      )?.status ?? "Active now";
-                    return (
-                      <SidebarListItem
-                        key={member.id}
-                        id={member.id}
-                        kind="member"
-                        moderator={member.moderator}
-                        name={personLabelAmong(member, visibleMembers)}
-                        status={status}
-                        tabIndex={member.id === memberStopId ? 0 : -1}
-                        avatar={
-                          <Avatar
-                            kind="person"
-                            color={
-                              member.moderator
-                                ? "moderator-avatar"
-                                : member.color
+                    }
+                  >
+                    <SidebarList
+                      ref={memberListRef}
+                      kind="member"
+                      label="Room member list"
+                      onFocusedChange={setFocusedMemberId}
+                    >
+                      {visibleMembers.map((member) => {
+                        const Icon =
+                          memberCategoryIcons[
+                            member.moderator ? "Moderators" : member.gender
+                          ];
+                        const status =
+                          chats.find(
+                            (chat) =>
+                              chat.kind === "person" && chat.id === member.id,
+                          )?.status ?? "Active now";
+                        return (
+                          <SidebarListItem
+                            key={member.id}
+                            id={member.id}
+                            kind="member"
+                            moderator={member.moderator}
+                            name={personLabelAmong(member, visibleMembers)}
+                            status={status}
+                            tabIndex={member.id === memberStopId ? 0 : -1}
+                            avatar={
+                              <Avatar
+                                kind="person"
+                                color={
+                                  member.moderator
+                                    ? "moderator-avatar"
+                                    : member.color
+                                }
+                                src={personAvatar(member.name, member.id)}
+                                presence={statusColor(status)}
+                              />
                             }
-                            src={personAvatar(member.name, member.id)}
-                            presence={statusColor(status)}
+                            nameBadges={
+                              <>
+                                {favorites.includes(member.id) && (
+                                  <FavoriteTag />
+                                )}
+                                {notificationsOff(member.id) && <MutedTag />}
+                              </>
+                            }
+                            summary={
+                              <MemberCategoryLabel>
+                                <Icon size={15} aria-hidden="true" />
+                                {member.moderator
+                                  ? "Moderator"
+                                  : member.gender}{" "}
+                                · {member.age}
+                              </MemberCategoryLabel>
+                            }
+                            onOpen={(event) => {
+                              focusChatAfterMemberOpen.current =
+                                event.detail === 0;
+                              openPersonChat(member.id);
+                            }}
+                            actions={personActions(
+                              member.id,
+                              <MoreHorizontal size={20} aria-hidden="true" />,
+                              {
+                                listButton: true,
+                                sourceRoom: selected.name,
+                                tabIndex: -1,
+                                sourceMember: true,
+                                name: personLabelAmong(member, visibleMembers),
+                              },
+                            )}
                           />
+                        );
+                      })}
+                      {visibleMembers.length === 0 && (
+                        <SidebarListEmpty>
+                          No people match these filters.
+                        </SidebarListEmpty>
+                      )}
+                    </SidebarList>
+                  </RoomMembersSidebar>
+                )}
+                {!showRooms && selected.kind === "room" && (
+                  <IconButton>
+                    <button
+                      type="button"
+                      ref={membersToggleRef}
+                      className={`members-toggle absolute top-7 z-1 transition-sidebar-toggle duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:top-inset-top chat-mobile:right-3.5 ${membersOpen ? "right-sidebar-toggle-open" : "right-reaction-button"} ${signedIn && !mobileChat ? "chat-mobile:hidden" : ""}`}
+                      onPointerDown={(event) => {
+                        if (showMessageSearch && !messageQuery.trim()) {
+                          event.preventDefault();
                         }
-                        nameBadges={
-                          <>
-                            {favorites.includes(member.id) && <FavoriteTag />}
-                            {notificationsOff(member.id) && <MutedTag />}
-                          </>
+                      }}
+                      onClick={(event) => {
+                        if (showMessageSearch && !messageQuery.trim()) {
+                          setShowMessageSearch(false);
                         }
-                        summary={
-                          <MemberCategoryLabel>
-                            <Icon size={15} aria-hidden="true" />
-                            {member.moderator
-                              ? "Moderator"
-                              : member.gender} · {member.age}
-                          </MemberCategoryLabel>
+                        if (
+                          !membersOpen &&
+                          window.matchMedia(
+                            "(min-width: 701px) and (max-width: 950px)",
+                          ).matches
+                        ) {
+                          setSidebarCollapsed(true);
                         }
-                        onOpen={(event) => {
-                          focusChatAfterMemberOpen.current = event.detail === 0;
-                          openPersonChat(member.id);
-                        }}
-                        actions={personActions(
-                          member.id,
-                          <MoreHorizontal size={20} aria-hidden="true" />,
-                          {
-                            listButton: true,
-                            sourceRoom: selected.name,
-                            tabIndex: -1,
-                            sourceMember: true,
-                            name: personLabelAmong(member, visibleMembers),
-                          },
-                        )}
-                      />
-                    );
-                  })}
-                  {visibleMembers.length === 0 && (
-                    <SidebarListEmpty>
-                      No people match these filters.
-                    </SidebarListEmpty>
-                  )}
-                </SidebarList>
-              </RoomMembersSidebar>
-            )}
-            {!showRooms && selected.kind === "room" && (
-              <IconButton>
-                <button
-                  type="button"
-                  ref={membersToggleRef}
-                  className={`members-toggle absolute top-7 z-1 transition-sidebar-toggle duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:top-inset-top chat-mobile:right-3.5 ${membersOpen ? "right-sidebar-toggle-open" : "right-reaction-button"} ${signedIn && !mobileChat ? "chat-mobile:hidden" : ""}`}
-                  onPointerDown={(event) => {
-                    if (showMessageSearch && !messageQuery.trim()) {
-                      event.preventDefault();
-                    }
-                  }}
-                  onClick={(event) => {
-                    if (showMessageSearch && !messageQuery.trim()) {
-                      setShowMessageSearch(false);
-                    }
-                    if (
-                      !membersOpen &&
-                      window.matchMedia(
-                        "(min-width: 701px) and (max-width: 950px)",
-                      ).matches
-                    ) {
-                      setSidebarCollapsed(true);
-                    }
-                    navigation.push(roomPath(selected.id, !membersOpen));
-                    setMembersOpen((open) => !open);
-                    event.currentTarget.focus();
-                  }}
-                  aria-label={
-                    membersOpen
-                      ? "Collapse room members"
-                      : "Expand room members"
-                  }
-                  aria-controls="room-members-sidebar"
-                  aria-expanded={membersOpen}
-                >
-                  {membersOpen ? (
-                    <>
-                      <PanelRightClose
-                        className="members-collapse-desktop chat-mobile:hidden"
-                        size={21}
-                        aria-hidden="true"
-                      />
-                      <X
-                        className="members-close-mobile hidden chat-mobile:block"
-                        size={21}
-                        aria-hidden="true"
-                      />
-                    </>
-                  ) : (
-                    <UsersRound size={21} aria-hidden="true" />
-                  )}
-                </button>
-              </IconButton>
-            )}
+                        navigation.push(roomPath(selected.id, !membersOpen));
+                        setMembersOpen((open) => !open);
+                        event.currentTarget.focus();
+                      }}
+                      aria-label={
+                        membersOpen
+                          ? "Collapse room members"
+                          : "Expand room members"
+                      }
+                      aria-controls="room-members-sidebar"
+                      aria-expanded={membersOpen}
+                    >
+                      {membersOpen ? (
+                        <>
+                          <PanelRightClose
+                            className="members-collapse-desktop chat-mobile:hidden"
+                            size={21}
+                            aria-hidden="true"
+                          />
+                          <X
+                            className="members-close-mobile hidden chat-mobile:block"
+                            size={21}
+                            aria-hidden="true"
+                          />
+                        </>
+                      ) : (
+                        <UsersRound size={21} aria-hidden="true" />
+                      )}
+                    </button>
+                  </IconButton>
+                )}
+              </div>
+            </ConversationLayout>
           </div>
-        </div>
-      </main>
+        </main>
+      </AppLayout>
       {signInOpen && (
         <SignInDialog
           initialView={signInOpen}
