@@ -29,6 +29,7 @@
   --spacing-attachment-panel-height: min(360px, calc(100dvh - 160px));
   --spacing-attachment-panel-width: min(352px, calc(100vw - 32px));
   --spacing-menu-min-width: min(175px, calc(100vw - 24px));
+  --spacing-dialog-default: min(320px, calc(100vw - 32px));
   --spacing-message-actions-offset: calc(100% + 6px);
   --spacing-mention-offset: calc(100% + 8px);
   --spacing-mention-max-height: min(240px, 40dvh);
@@ -90,6 +91,7 @@
   --color-surface-warning: #403c33;
   --color-surface-request: #3e3a4b;
   --color-surface-quote: #0003;
+  --color-dialog-backdrop: #0009;
   --color-surface-history: #45414f;
   --color-surface-history-hover: #565063;
   --color-surface-bubble-preview: #494a4d;

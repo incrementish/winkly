@@ -1,12 +1,8 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
-} from "@headlessui/react";
+import { DialogTitle } from "@headlessui/react";
 import { DialogScrollArea } from "./DialogScrollArea";
+import { DialogFrame } from "../DialogFrame/DialogFrame";
 
 function ScrollableDialogExample() {
   const [open, setOpen] = useState(true);
@@ -15,26 +11,17 @@ function ScrollableDialogExample() {
       <button type="button" onClick={() => setOpen(true)}>
         Open dialog
       </button>
-      <Dialog
-        open={open}
-        onClose={() => setOpen(false)}
-        className="profile-dialog"
-      >
-        <DialogBackdrop className="profile-backdrop" />
-        <DialogScrollArea>
-          <DialogPanel className="profile-panel">
-            <DialogTitle>Scrollable dialog</DialogTitle>
-            {Array.from({ length: 20 }, (_, index) => (
-              <p key={index} className="py-2">
-                Dialog content {index + 1}
-              </p>
-            ))}
-            <button type="button" onClick={() => setOpen(false)}>
-              Close
-            </button>
-          </DialogPanel>
-        </DialogScrollArea>
-      </Dialog>
+      <DialogFrame open={open} onClose={() => setOpen(false)}>
+        <DialogTitle>Scrollable dialog</DialogTitle>
+        {Array.from({ length: 20 }, (_, index) => (
+          <p key={index} className="py-2">
+            Dialog content {index + 1}
+          </p>
+        ))}
+        <button type="button" onClick={() => setOpen(false)}>
+          Close
+        </button>
+      </DialogFrame>
     </>
   );
 }

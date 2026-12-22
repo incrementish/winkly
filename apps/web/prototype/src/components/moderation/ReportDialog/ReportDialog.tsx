@@ -1,13 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
-import {
-  CloseButton,
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
-} from "@headlessui/react";
-import { X } from "lucide-react";
-import { DialogScrollArea } from "../../layout/DialogScrollArea/DialogScrollArea";
+import { DialogTitle } from "@headlessui/react";
+import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
 export type Report = {
   scope: "person" | "message";
@@ -27,18 +20,11 @@ function ReportDialogFrame({
   children: ReactNode;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} className="profile-dialog">
-      <DialogBackdrop className="profile-backdrop" />
-      <DialogScrollArea>
-        <DialogPanel className="profile-panel report-panel">
-          <CloseButton className="dialog-close" aria-label="Close">
-            <X size={20} aria-hidden="true" />
-          </CloseButton>
-          <DialogTitle>{title}</DialogTitle>
-          {children}
-        </DialogPanel>
-      </DialogScrollArea>
-    </Dialog>
+    <DialogFrame open={open} onClose={onClose} panelClassName="report-panel">
+      <DialogClose />
+      <DialogTitle>{title}</DialogTitle>
+      {children}
+    </DialogFrame>
   );
 }
 
