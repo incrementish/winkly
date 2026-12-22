@@ -12,7 +12,7 @@ import {
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { MenuItem } from "@headlessui/react";
 import {
   ArrowLeft,
   Ban,
@@ -23,22 +23,15 @@ import {
   Flag,
   Heart,
   ListMinus,
-  LogIn,
-  LogOut,
   Mars,
-  MessagesSquare,
   MoreHorizontal,
   NonBinary,
-  PanelLeftClose,
-  PanelLeftOpen,
   PanelRightClose,
   Reply,
   Search,
   Send,
-  Settings,
   Star,
   UserRound,
-  UserRoundPlus,
   UsersRound,
   Venus,
   X,
@@ -56,6 +49,7 @@ import { useRowNavigation } from "../../src/rowNavigation";
 import { withContact, type LegalPageName } from "../../src/legal";
 import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
+import { AccountControls } from "./components/auth/AccountControls/AccountControls";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
 import { AttachmentPicker } from "./components/chat/AttachmentPicker/AttachmentPicker";
 import {
@@ -76,7 +70,7 @@ import { AppShell } from "./components/layout/AppShell/AppShell";
 import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SidebarContent } from "./components/layout/SidebarContent/SidebarContent";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
-import { SiteLinksMenu } from "./components/layout/SiteLinksMenu/SiteLinksMenu";
+import { SiteHeader } from "./components/layout/SiteHeader/SiteHeader";
 import {
   allMemberCategories,
   memberCategoryIcons,
@@ -104,10 +98,7 @@ import {
   ClearSearchButton,
   SearchField,
 } from "./components/ui/SearchField/SearchField";
-import {
-  ActionMenu,
-  menuPanelClassName,
-} from "./components/ui/ActionMenu/ActionMenu";
+import { ActionMenu } from "./components/ui/ActionMenu/ActionMenu";
 import {
   browserNavigation,
   type PrototypeNavigation,
@@ -2876,227 +2867,131 @@ export function PrototypeApp({
 
   return (
     <AppShell signedIn={signedIn}>
-      <header className="site-header" role="banner" aria-label="Winkly">
-        <div className="header-group">
-          {signedIn && (
-            <button
-              type="button"
-              className="header-control chats-toggle"
-              aria-label={sidebarHidden ? "Expand chats" : "Collapse chats"}
-              aria-controls="chat-sidebar"
-              aria-expanded={!sidebarHidden}
-              onClick={() => {
-                if (mobileViewport) {
-                  navigation.push(
-                    mobileChat
-                      ? "/chats"
-                      : legalPage
-                        ? `/${legalPage}`
-                        : showRooms
-                          ? "/"
-                          : selected.kind === "room"
-                            ? roomPath(selected.id)
-                            : personPath(selected.id),
-                  );
-                  setMobileChat(!mobileChat);
-                  setSidebarCollapsed(false);
-                  setMembersOpen(false);
-                  return;
-                }
-                if (
-                  sidebarCollapsed &&
-                  membersOpen &&
-                  window.matchMedia("(min-width: 701px) and (max-width: 950px)")
-                    .matches
-                ) {
-                  setMembersOpen(false);
-                  if (!showRooms && selected.kind === "room") {
-                    navigation.push(roomPath(selected.id));
-                  }
-                }
-                setSidebarCollapsed((collapsed) => !collapsed);
-              }}
-            >
-              {sidebarHidden ? (
-                <PanelLeftOpen size={21} aria-hidden="true" />
-              ) : (
-                <PanelLeftClose size={21} aria-hidden="true" />
-              )}
-            </button>
-          )}
-          <a
-            href="/"
-            className="brand-link"
-            aria-label="Winkly home"
-            onClick={(event) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              event.preventDefault();
-              navigation.push("/");
-              setLegalPage(null);
-              setShowRooms(true);
-              setMobileChat(true);
-              setMembersOpen(false);
-            }}
+      <SiteHeader
+        signedIn={signedIn}
+        sidebarHidden={sidebarHidden}
+        onToggleSidebar={() => {
+          if (mobileViewport) {
+            navigation.push(
+              mobileChat
+                ? "/chats"
+                : legalPage
+                  ? `/${legalPage}`
+                  : showRooms
+                    ? "/"
+                    : selected.kind === "room"
+                      ? roomPath(selected.id)
+                      : personPath(selected.id),
+            );
+            setMobileChat(!mobileChat);
+            setSidebarCollapsed(false);
+            setMembersOpen(false);
+            return;
+          }
+          if (
+            sidebarCollapsed &&
+            membersOpen &&
+            window.matchMedia("(min-width: 701px) and (max-width: 950px)")
+              .matches
+          ) {
+            setMembersOpen(false);
+            if (!showRooms && selected.kind === "room") {
+              navigation.push(roomPath(selected.id));
+            }
+          }
+          setSidebarCollapsed((collapsed) => !collapsed);
+        }}
+        onHome={() => {
+          navigation.push("/");
+          setLegalPage(null);
+          setShowRooms(true);
+          setMobileChat(true);
+          setMembersOpen(false);
+        }}
+        onNavigate={openLegalPage}
+        titles={{
+          terms: legalText.terms.title,
+          privacy: legalText.privacy.title,
+        }}
+      >
+        {signedIn && (
+          <NotificationPopover
+            buttonRef={notificationButtonRef}
+            count={notificationCount}
+            hasNotifications={notificationGroups.length > 0}
           >
-            <span className="brand-mark">
-              <MessagesSquare size={24} aria-hidden="true" />
-            </span>
-            <span className="brand-name">Winkly</span>
-          </a>
-        </div>
-        <div className="header-group">
-          <SiteLinksMenu
-            onNavigate={openLegalPage}
-            titles={{
-              terms: legalText.terms.title,
-              privacy: legalText.privacy.title,
-            }}
-          />
-          {signedIn ? (
-            <>
-              <NotificationPopover
-                buttonRef={notificationButtonRef}
-                count={notificationCount}
-                hasNotifications={notificationGroups.length > 0}
-              >
-                {(close) =>
-                  notificationGroups.map(({ chat, items }) => {
-                    const expanded = expandedNotifications.includes(chat.id);
-                    return (
-                      <NotificationGroup
-                        key={chat.id}
-                        id={chat.id}
-                        name={
-                          chat.kind === "person"
-                            ? personLabel(chat.id)
-                            : chat.name
-                        }
-                        dismissName={chat.name}
-                        avatar={<ChatAvatar chat={chat} small />}
-                        items={items.map((notification) => {
-                          const messageText =
-                            notification.kind === "request"
-                              ? chat.contact?.message
-                              : chat.messages.find(
-                                  (message) =>
-                                    message.id === notification.messageId,
-                                )?.text;
-                          return {
-                            ...notification,
-                            preview: messageText ? (
-                              <MessageText
-                                text={messageText}
-                                people={
-                                  chat.kind === "room"
-                                    ? (roomMembers[chat.id] ??
-                                      roomMembers.lounge)
-                                    : undefined
-                                }
-                              />
-                            ) : undefined,
-                          };
-                        })}
-                        expanded={expanded}
-                        onToggle={() => {
-                          setExpandedNotifications((current) =>
-                            expanded
-                              ? current.filter((id) => id !== chat.id)
-                              : [...current, chat.id],
-                          );
-                        }}
-                        onOpen={(notification) => {
-                          openNotification(chat, notification);
-                          close();
-                        }}
-                        onDismiss={(id) => dismissNotification(chat.id, id)}
-                      />
-                    );
-                  })
-                }
-              </NotificationPopover>
-              <Menu>
-                <MenuButton
-                  className="header-control header-profile"
-                  aria-label="Profile"
-                >
-                  {(guestName ?? accountDisplayName).slice(0, 1).toUpperCase()}
-                </MenuButton>
-                <MenuItems
-                  as={ScrollArea}
-                  anchor="bottom end"
-                  className={`${menuPanelClassName} profile-menu`}
-                >
-                  <MenuItem>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        guestName
-                          ? setSignInOpen("options")
-                          : setProfileId("n7q2f6d4")
-                      }
-                    >
-                      {guestName ? (
-                        <LogIn size={18} aria-hidden="true" />
-                      ) : (
-                        <UserRound size={18} aria-hidden="true" />
-                      )}
-                      {guestName ? "Claim account" : "Your profile"}
-                    </button>
-                  </MenuItem>
-                  <MenuItem>
-                    <button type="button">
-                      <Settings size={18} aria-hidden="true" />
-                      Settings
-                    </button>
-                  </MenuItem>
-                  <MenuItem>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSignedIn(false);
-                        setGuestName(null);
-                        setPendingRoom(null);
-                        setSidebarCollapsed(false);
-                        setProfileId(null);
-                        openRooms();
-                      }}
-                    >
-                      <LogOut size={18} aria-hidden="true" />
-                      Log out
-                    </button>
-                  </MenuItem>
-                </MenuItems>
-              </Menu>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="header-control header-auth-button header-sign-up"
-                onClick={() => setSignInOpen("signup")}
-              >
-                <UserRoundPlus size={20} aria-hidden="true" />
-                Sign up
-              </button>
-              <button
-                type="button"
-                className="header-control header-auth-button"
-                onClick={() => setSignInOpen("options")}
-              >
-                <LogIn size={20} aria-hidden="true" />
-                Sign in
-              </button>
-            </>
-          )}
-        </div>
-      </header>
+            {(close) =>
+              notificationGroups.map(({ chat, items }) => {
+                const expanded = expandedNotifications.includes(chat.id);
+                return (
+                  <NotificationGroup
+                    key={chat.id}
+                    id={chat.id}
+                    name={
+                      chat.kind === "person" ? personLabel(chat.id) : chat.name
+                    }
+                    dismissName={chat.name}
+                    avatar={<ChatAvatar chat={chat} small />}
+                    items={items.map((notification) => {
+                      const messageText =
+                        notification.kind === "request"
+                          ? chat.contact?.message
+                          : chat.messages.find(
+                              (message) =>
+                                message.id === notification.messageId,
+                            )?.text;
+                      return {
+                        ...notification,
+                        preview: messageText ? (
+                          <MessageText
+                            text={messageText}
+                            people={
+                              chat.kind === "room"
+                                ? (roomMembers[chat.id] ?? roomMembers.lounge)
+                                : undefined
+                            }
+                          />
+                        ) : undefined,
+                      };
+                    })}
+                    expanded={expanded}
+                    onToggle={() => {
+                      setExpandedNotifications((current) =>
+                        expanded
+                          ? current.filter((id) => id !== chat.id)
+                          : [...current, chat.id],
+                      );
+                    }}
+                    onOpen={(notification) => {
+                      openNotification(chat, notification);
+                      close();
+                    }}
+                    onDismiss={(id) => dismissNotification(chat.id, id)}
+                  />
+                );
+              })
+            }
+          </NotificationPopover>
+        )}
+        <AccountControls
+          signedIn={signedIn}
+          displayName={guestName ?? accountDisplayName}
+          isGuest={!!guestName}
+          onProfile={() =>
+            guestName ? setSignInOpen("options") : setProfileId("n7q2f6d4")
+          }
+          onSignOut={() => {
+            setSignedIn(false);
+            setGuestName(null);
+            setPendingRoom(null);
+            setSidebarCollapsed(false);
+            setProfileId(null);
+            openRooms();
+          }}
+          onSignIn={() => setSignInOpen("options")}
+          onSignUp={() => setSignInOpen("signup")}
+        />
+      </SiteHeader>
       <main
         className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
       >
