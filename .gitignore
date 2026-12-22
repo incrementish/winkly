@@ -38,6 +38,7 @@ media/
 # Misc
 *.tsbuildinfo
 coverage/
+storybook-static/
 
 # Playwright output
 test-results/

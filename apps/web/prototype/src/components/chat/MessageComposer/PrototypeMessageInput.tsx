@@ -15,14 +15,14 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Partner } from "../../src/chat/direct";
+import type { Partner } from "../../../../../src/chat/direct";
 import {
   MAX_NAME_LENGTH,
   mentionLabel,
   splitMentions,
   suggestMentions,
-} from "../../src/chat/mentions";
-import { isTouchScreen } from "../../src/touch";
+} from "../../../../../src/chat/mentions";
+import { isTouchScreen } from "../../../../../src/touch";
 
 type Choice = { id: string; label: string };
 export type PrototypeMessageInputHandle = {
@@ -187,7 +187,8 @@ export const PrototypeMessageInput = forwardRef<
         role: "textbox",
         "aria-multiline": "true",
         "aria-labelledby": "message-label",
-        class: "prototype-message-editor",
+        class:
+          "prototype-message-editor min-h-[38px] max-h-[138px] overflow-auto rounded-[22px] border-0 bg-[#505154] px-4 py-[9px] text-sm leading-5 whitespace-pre-wrap text-white [overflow-wrap:anywhere] outline-none",
       },
     },
     onFocus: () => setFocused(true),
@@ -230,11 +231,11 @@ export const PrototypeMessageInput = forwardRef<
     [editor],
   );
   return (
-    <div className="prototype-message-input">
+    <div className="prototype-message-input relative min-w-0 flex-1">
       {shown && (
         <ul
           id="message-mentions"
-          className="prototype-mention-list"
+          className="prototype-mention-list absolute bottom-[calc(100%+8px)] left-0 z-[3] m-0 max-h-[min(240px,40dvh)] w-[min(280px,100%)] list-none overflow-auto rounded-xl border border-solid border-[#5a5a60] bg-[#38393b] p-1.5 shadow-[0_8px_24px_#0007]"
           role="listbox"
           aria-label="Mention a person"
         >
@@ -243,6 +244,7 @@ export const PrototypeMessageInput = forwardRef<
               key={person.guestId}
               id={`message-mention-${index}`}
               role="option"
+              className="cursor-pointer rounded-[7px] px-[10px] py-[9px] text-sm aria-selected:bg-[#55565a]"
               aria-selected={index === selected}
               onMouseDown={(event) => event.preventDefault()}
               onMouseMove={() => setActive(index)}
@@ -255,7 +257,7 @@ export const PrototypeMessageInput = forwardRef<
             >
               {person.nickname}
               {labelForPerson && (
-                <span className="mention-identity">
+                <span className="mention-identity text-xs text-[#c1c2c7]">
                   {labelForPerson(person.guestId).slice(person.nickname.length)}
                 </span>
               )}
@@ -264,7 +266,10 @@ export const PrototypeMessageInput = forwardRef<
         </ul>
       )}
       {!value && (
-        <span className="prototype-message-placeholder" aria-hidden="true">
+        <span
+          className="prototype-message-placeholder pointer-events-none absolute top-[9px] right-4 left-4 z-[1] truncate text-sm leading-5 text-[#bcbcc0]"
+          aria-hidden="true"
+        >
           {placeholder}
         </span>
       )}

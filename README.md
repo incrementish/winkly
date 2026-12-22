@@ -25,6 +25,9 @@ For the standalone, visual-only chat prototype, run `npm run dev:prototype` and 
 http://localhost:5174. It uses mock data and needs no backend; chat changes disappear on reload. Its source is in
 [`apps/web/prototype`](apps/web/prototype). Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
+Run `npm run storybook` and open http://localhost:6006 to explore the prototype screens and extracted components.
+Stories use local mock state and do not connect to the backend. New reusable prototype components keep their stories
+beside the component; the remaining prototype is being extracted incrementally.
 Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
 available from the grid-icon menu in the header, using local sample legal text without backend requests.
 Room discovery uses `/`; the old `/rooms` URL redirects there. Individual room URLs remain `/rooms/<room-id>`.
