@@ -25,6 +25,8 @@
   --spacing-search-field: 39px;
   --spacing-reaction-button: 30px;
   --spacing-avatar: 46px;
+  --spacing-sidebar: 340px;
+  --spacing-sidebar-toggle-open: 370px;
   --spacing-sidebar-action-copy: calc(100% - var(--spacing-avatar));
   --spacing-avatar-large: 72px;
   --spacing-status-indicator: 7px;
@@ -339,6 +341,15 @@
 
 @utility transition-sidebar {
   transition-property: flex-basis;
+  transition-timing-function: var(
+    --tw-ease,
+    var(--default-transition-timing-function)
+  );
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
+}
+
+@utility transition-sidebar-toggle {
+  transition-property: right;
   transition-timing-function: var(
     --tw-ease,
     var(--default-transition-timing-function)
