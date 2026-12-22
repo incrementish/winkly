@@ -18,28 +18,28 @@ export function LegalPage({
   return (
     <section className="conversation legal-page" aria-label={document.title}>
       <ScrollArea className="rooms-overview-scroll">
-        <div className="legal-page-content mx-auto w-[min(780px,100%)] p-8">
+        <div className="legal-page-content mx-auto w-legal-width p-8">
           <article>
-            <h1 className="text-[32px]!">{document.title}</h1>
-            <p className="legal-version my-3! text-[13px] leading-[1.7] text-text-legal-version [overflow-wrap:anywhere]">
+            <h1 className="text-page-title!">{document.title}</h1>
+            <p className="legal-version my-3! text-label leading-prose text-text-legal-version wrap-anywhere">
               {updated}
             </p>
             {document.sections.map((section, index) => (
               <section key={section.heading}>
-                <h2 className="mt-7! mb-2.5! text-[18px]">
+                <h2 className="mt-7! mb-2.5! text-section-title">
                   {index + 1}. {section.heading}
                 </h2>
                 {section.paragraphs?.map((text) => (
                   <p
                     key={text}
-                    className="my-3! text-[15px] leading-[1.7] text-text-legal [overflow-wrap:anywhere]"
+                    className="my-3! text-copy leading-prose text-text-legal wrap-anywhere"
                   >
                     {withContact(text, contactEmail).map((piece, i) =>
                       "contact" in piece ? (
                         <a
                           key={i}
                           href={`mailto:${contactEmail}`}
-                          className="text-text-link underline-offset-[3px] hover:text-text-link-hover"
+                          className="text-text-link underline-offset-3 hover:text-text-link-hover"
                         >
                           {piece.contact}
                         </a>
@@ -54,7 +54,7 @@ export function LegalPage({
                     {section.items.map((item) => (
                       <li
                         key={item}
-                        className="text-[15px] leading-[1.7] text-text-legal [overflow-wrap:anywhere] not-first:mt-1.5"
+                        className="text-copy leading-prose text-text-legal wrap-anywhere not-first:mt-1.5"
                       >
                         {item}
                       </li>

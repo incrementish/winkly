@@ -12,7 +12,7 @@ function ComposerPreview({ initialValue }: { initialValue: string }) {
   const [value, setValue] = useState(initialValue);
   return (
     <form
-      className="composer w-[360px]"
+      className="composer w-90"
       onSubmit={(event) => event.preventDefault()}
     >
       <label id="message-label" className="sr-only" htmlFor="message">

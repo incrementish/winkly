@@ -58,7 +58,7 @@ export function MemberFilters({
         anchor="bottom end"
         className="dropdown-panel member-filter-panel"
       >
-        <div className="member-filters grid gap-3 px-5 pb-[18px]">
+        <div className="member-filters grid gap-3 px-5 pb-section-inset">
           <fieldset className="member-categories">
             <legend>Show people</legend>
             <div

@@ -61,18 +61,18 @@ export function NotificationGroup({
       >
         <button
           type="button"
-          className="notification-chat flex w-full min-w-0 flex-1 items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-[9px] text-left text-inherit"
+          className="notification-chat flex w-full min-w-0 flex-1 items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-control-inset text-left text-inherit"
           aria-expanded={expandable ? expanded : undefined}
           aria-controls={expandable ? `notification-group-${id}` : undefined}
           onClick={() => (expandable ? onToggle() : onOpen(first))}
         >
           {avatar}
           <span className="min-w-0 flex-1">
-            <span className="notification-chat-name block truncate text-[14px] font-semibold">
+            <span className="notification-chat-name block truncate text-body font-semibold">
               {name}
             </span>
             <span
-              className="mt-[3px] block truncate text-[12px] text-text-subtle"
+              className="mt-inset-minimal block truncate text-caption text-text-subtle"
               title={first.label}
             >
               {first.label}
@@ -86,7 +86,7 @@ export function NotificationGroup({
               {unreadCount}
             </span>
           ) : (
-            <span className="shrink-0 text-[11px] text-text-subtle">
+            <span className="shrink-0 text-micro text-text-subtle">
               {unreadCount ? "Unread" : "Read"}
             </span>
           )}
@@ -125,7 +125,7 @@ export function NotificationGroup({
               >
                 <button
                   type="button"
-                  className="notification-item flex w-full min-w-0 flex-1 items-start gap-2 rounded-lg border-0 bg-transparent px-2.5 py-[9px] text-left text-inherit"
+                  className="notification-item flex w-full min-w-0 flex-1 items-start gap-2 rounded-lg border-0 bg-transparent px-2.5 py-control-inset text-left text-inherit"
                   onClick={() => onOpen(item)}
                 >
                   <Icon
@@ -134,14 +134,14 @@ export function NotificationGroup({
                     aria-hidden="true"
                     fill={item.kind === "reaction" ? "currentColor" : "none"}
                   />
-                  <span className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] gap-1 text-[12px] leading-[18px] [overflow-wrap:anywhere]">
+                  <span className="grid min-w-0 flex-1 grid-cols-1 gap-1 text-caption leading-context wrap-anywhere">
                     <strong>{item.label}</strong>
                     {item.preview && (
                       <span className="truncate text-text-subtle">
                         {item.preview}
                       </span>
                     )}
-                    <span className="text-[11px] text-text-notification-meta">
+                    <span className="text-micro text-text-notification-meta">
                       {item.read ? "Read" : "Unread"} · {item.when}
                     </span>
                   </span>

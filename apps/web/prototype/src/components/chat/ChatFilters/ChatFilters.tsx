@@ -52,7 +52,7 @@ export function ChatFilters({
 
   return (
     <nav
-      className="filters flex flex-wrap gap-[5px] px-4 pt-4 pb-3"
+      className="filters flex flex-wrap gap-inline-tight px-4 pt-4 pb-3"
       role="toolbar"
       aria-label="Filter chats"
       onKeyDown={onFilterKey}
@@ -66,7 +66,7 @@ export function ChatFilters({
         <button
           type="button"
           key={item}
-          className={`rounded-[20px] border-0 px-[11px] py-2 text-[13px]! font-[550]! ${
+          className={`rounded-filter border-0 px-inline-loose py-2 text-label! font-filter! ${
             value === item
               ? "active bg-surface-tab-selected text-text-tab-selected"
               : "bg-transparent text-text-secondary hover:bg-surface-tab"

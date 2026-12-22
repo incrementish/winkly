@@ -25,7 +25,7 @@ export function MessageSearch({
 }) {
   return open ? (
     <div
-      className="message-search flex h-[38px] w-[min(280px,55%)] min-w-0 items-center gap-[9px] rounded-[20px] bg-surface-hover px-3 text-text-secondary"
+      className="message-search flex h-control w-message-search-width min-w-0 items-center gap-inline rounded-filter bg-surface-hover px-3 text-text-secondary"
       onPointerDown={(event) => {
         if (
           event.target instanceof Element &&

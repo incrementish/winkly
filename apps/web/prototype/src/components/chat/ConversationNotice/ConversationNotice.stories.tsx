@@ -6,7 +6,7 @@ const meta = {
   component: ConversationNotice,
   decorators: [
     (Story) => (
-      <div className="w-[480px] max-w-full">
+      <div className="w-120 max-w-full">
         <Story />
       </div>
     ),

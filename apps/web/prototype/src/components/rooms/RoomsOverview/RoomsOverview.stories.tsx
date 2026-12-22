@@ -38,7 +38,7 @@ function RoomsOverviewExample() {
   return (
     <>
       {selected && <p role="status">Selected {selected}</p>}
-      <div className="app show-chat h-[700px]">
+      <div className="app show-chat h-175">
         <div className="conversation-layout">
           <RoomsOverview
             hero={

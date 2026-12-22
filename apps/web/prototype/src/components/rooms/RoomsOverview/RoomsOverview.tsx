@@ -12,7 +12,7 @@ export function RoomsOverview({
     <section className="conversation rooms-overview" aria-label="Explore rooms">
       <ScrollArea className="rooms-overview-scroll">
         {hero}
-        <div className="rooms-overview-content mx-auto w-[min(1440px,100%)] p-8">
+        <div className="rooms-overview-content mx-auto w-rooms-overview-width p-8">
           <div className="rooms-groups grid auto-rows-fr gap-4">{children}</div>
         </div>
       </ScrollArea>

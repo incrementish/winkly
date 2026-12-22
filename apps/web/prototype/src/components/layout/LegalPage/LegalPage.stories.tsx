@@ -13,7 +13,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="app show-chat h-[700px]">
+      <div className="app show-chat h-175">
         <div className="conversation-layout">
           <Story />
         </div>

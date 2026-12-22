@@ -66,7 +66,7 @@ function ChatSidebarExample({
       >
         Toggle chats
       </button>
-      <div className={`app h-[550px] ${hidden ? "sidebar-collapsed" : ""}`}>
+      <div className={`app h-137.5 ${hidden ? "sidebar-collapsed" : ""}`}>
         <ChatSidebar
           hidden={hidden}
           roomsSelected={roomsSelected}

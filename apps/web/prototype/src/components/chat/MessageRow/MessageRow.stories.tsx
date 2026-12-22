@@ -86,7 +86,7 @@ function MessageRowExample({
   }
 
   return (
-    <div className="w-[600px] max-w-full bg-surface-base p-6 text-white">
+    <div className="w-150 max-w-full bg-surface-base p-6 text-white">
       {row("Hey everyone! How is your day going?", 0, false, grouped)}
       {grouped && row("I hope you are having a good day.", 1, true, false)}
       {notice && <p role="status">{notice}</p>}

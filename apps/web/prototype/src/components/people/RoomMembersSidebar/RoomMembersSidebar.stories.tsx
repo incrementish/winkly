@@ -49,7 +49,7 @@ function SidebarExample({
         Toggle room members
       </button>
       <div
-        className={`conversation-layout show-chat h-[500px] ${open ? "show-room-members" : ""}`}
+        className={`conversation-layout show-chat h-125 ${open ? "show-room-members" : ""}`}
       >
         <RoomMembersSidebar
           open={open}

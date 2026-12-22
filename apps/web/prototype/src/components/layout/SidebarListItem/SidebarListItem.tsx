@@ -45,7 +45,7 @@ export function SidebarListItem({
     >
       <button
         type="button"
-        className={`chat-row flex w-full items-center gap-3 rounded-[9px] border-0 bg-transparent p-2.5 text-left text-inherit hover:bg-surface-sidebar-hover focus-visible:outline-offset-[-2px] ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""}`}
+        className={`chat-row flex w-full items-center gap-3 rounded-list-item border-0 bg-transparent p-2.5 text-left text-inherit hover:bg-surface-sidebar-hover focus-visible:-outline-offset-2 ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""}`}
         tabIndex={tabIndex}
         onClick={onOpen}
       >
@@ -56,20 +56,20 @@ export function SidebarListItem({
         {unreadLabel && <span className="sr-only">{unreadLabel}</span>}
         {avatar}
         <span className="row-copy min-w-0 flex-1">
-          <span className="row-top flex items-center justify-between gap-[7px]">
-            <span className="row-name flex min-w-0 flex-1 items-center gap-[5px] text-inherit">
-              <strong className="truncate text-[14px]">{name}</strong>
+          <span className="row-top flex items-center justify-between gap-inline-compact">
+            <span className="row-name flex min-w-0 flex-1 items-center gap-inline-tight text-inherit">
+              <strong className="truncate text-body">{name}</strong>
               {nameBadges}
             </span>
             {time !== undefined && (
-              <span className="row-time shrink-0 text-[11px] text-text-caption">
+              <span className="row-time shrink-0 text-micro text-text-caption">
                 {time}
               </span>
             )}
           </span>
-          <span className="row-bottom mt-[5px] flex items-center justify-between gap-[7px] text-[12px] text-text-muted">
+          <span className="row-bottom mt-inline-tight flex items-center justify-between gap-inline-compact text-caption text-text-muted">
             <span className="truncate">{summary}</span>
-            <span className="row-badges inline-flex shrink-0 items-center gap-[5px] empty:hidden">
+            <span className="row-badges inline-flex shrink-0 items-center gap-inline-tight empty:hidden">
               {badges}
             </span>
           </span>

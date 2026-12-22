@@ -5,7 +5,7 @@ import { AttachmentPicker } from "./AttachmentPicker";
 function AttachmentPickerPreview() {
   const [selected, setSelected] = useState("");
   return (
-    <div className="flex w-[360px] items-center gap-3 rounded-lg bg-surface-base p-3">
+    <div className="flex w-90 items-center gap-3 rounded-lg bg-surface-base p-3">
       <AttachmentPicker
         onEmoji={(emoji) => setSelected((value) => value + emoji)}
       />

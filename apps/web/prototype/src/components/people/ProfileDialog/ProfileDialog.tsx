@@ -68,7 +68,7 @@ export function ProfileDialog({
           </CloseButton>
           <div className="flex items-center gap-4 pr-11 text-left">
             {avatarSrc && (
-              <span className="profile-avatar relative block size-[72px] shrink-0">
+              <span className="profile-avatar relative block size-avatar-large shrink-0">
                 <img className="profile-picture" src={avatarSrc} alt="" />
                 {presence && <PresenceDot presence={presence} />}
               </span>

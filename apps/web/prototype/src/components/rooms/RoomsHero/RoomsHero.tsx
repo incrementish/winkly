@@ -7,8 +7,8 @@ export function RoomsHero({
 }) {
   return (
     <div className="rooms-hero w-full border-0 border-b border-solid border-border-hero">
-      <div className="rooms-hero-content grid min-h-[320px] grid-cols-[minmax(0,1fr)_256px] items-center gap-8 px-8 py-[clamp(32px,4.5vw,64px)]">
-        <div className="flex min-w-0 max-w-[640px] flex-col gap-2">
+      <div className="rooms-hero-content grid min-h-rooms-hero grid-cols-rooms-hero items-center gap-8 px-8 py-rooms-hero-inset">
+        <div className="flex min-w-0 max-w-rooms-hero-copy flex-col gap-2">
           <h1>Good conversations start with a hello</h1>
           <p>Pick a room to start chatting. No account needed</p>
         </div>
@@ -19,7 +19,7 @@ export function RoomsHero({
           {icons.map(({ id, theme, icon: Icon }) => (
             <span
               key={id}
-              className="rooms-decor-icon absolute grid size-10 place-items-center rounded-[16px] border border-solid border-[var(--room-border)] bg-[var(--room-tint)] text-[var(--room-accent)] shadow-hero-icon"
+              className="rooms-decor-icon absolute grid size-10 place-items-center rounded-card border border-solid border-room-border bg-room-tint text-room-accent shadow-hero-icon"
               data-room-theme={theme}
             >
               <Icon size={20} />

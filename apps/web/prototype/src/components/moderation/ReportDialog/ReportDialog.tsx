@@ -70,7 +70,7 @@ export function ReportDetailsDialog({
         Withdrawing will also unblock them.
       </p>
       {reports?.map((report, index) => (
-        <div key={index} className="grid gap-1.5 text-[14px]">
+        <div key={index} className="grid gap-1.5 text-body">
           {report.scope === "person" && (
             <h3 className="report-detail-label">Reported person</h3>
           )}
@@ -122,13 +122,13 @@ export function ReportConfirmationDialog({
     >
       <p>Reporting {personName} will also block them.</p>
       {report?.sourceRoom && (
-        <div className="grid gap-1.5 text-[14px]">
+        <div className="grid gap-1.5 text-body">
           <span className="report-detail-label">General chat</span>
           <span>{report.sourceRoom}</span>
         </div>
       )}
       {report?.messageText && (
-        <div className="grid gap-1.5 text-[14px]">
+        <div className="grid gap-1.5 text-body">
           <h3 className="report-detail-label">Message to report</h3>
           <blockquote className="report-quote">{report.messageText}</blockquote>
         </div>

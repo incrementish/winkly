@@ -14,7 +14,7 @@ export function ReactionPicker({
   return (
     <Popover>
       <PopoverButton
-        className="grid size-[30px] place-items-center rounded-full border-0 bg-transparent p-0 text-[17px]! text-text-reaction-icon hover:bg-surface-selected data-open:bg-surface-selected"
+        className="grid size-reaction-button place-items-center rounded-full border-0 bg-transparent p-0 text-reaction! text-text-reaction-icon hover:bg-surface-selected data-open:bg-surface-selected"
         aria-label="Choose another reaction"
         tabIndex={tabIndex}
       >
@@ -22,7 +22,7 @@ export function ReactionPicker({
       </PopoverButton>
       <PopoverPanel
         anchor="top start"
-        className="dropdown-panel reaction-picker grid grid-cols-[repeat(8,30px)] gap-0.5 overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
+        className="dropdown-panel reaction-picker grid grid-cols-reactions gap-0.5 overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
         role="dialog"
         aria-label="Choose a reaction"
       >
@@ -32,7 +32,7 @@ export function ReactionPicker({
               <button
                 key={name}
                 type="button"
-                className={`grid size-[30px] place-items-center rounded-full border-0 p-0 text-[17px]! text-text-reaction-icon hover:bg-surface-selected ${selected.includes(emoji) ? "bg-surface-selected" : "bg-transparent"}`}
+                className={`grid size-reaction-button place-items-center rounded-full border-0 p-0 text-reaction! text-text-reaction-icon hover:bg-surface-selected ${selected.includes(emoji) ? "bg-surface-selected" : "bg-transparent"}`}
                 aria-label={`React with ${name}`}
                 aria-pressed={selected.includes(emoji)}
                 onClick={() => {

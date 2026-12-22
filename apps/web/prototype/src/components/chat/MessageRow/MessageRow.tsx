@@ -36,12 +36,12 @@ export function MessageRow({
       onKeyDown={onKeyDown}
     >
       {timestamp && (
-        <div className="timestamp py-[17px] text-center text-[11px] font-semibold text-text-timestamp">
+        <div className="timestamp py-timestamp-inset text-center text-micro font-semibold text-text-timestamp">
           {timestamp}
         </div>
       )}
       <div
-        className={`message-line my-[3px] flex items-end gap-1.5 ${own ? "own" : ""}`}
+        className={`message-line my-inset-minimal flex items-end gap-1.5 ${own ? "own" : ""}`}
       >
         {!own &&
           (hasNext ? (
@@ -49,9 +49,9 @@ export function MessageRow({
           ) : (
             avatar
           ))}
-        <div className="message-content min-w-0 max-w-[min(65%,540px)]">
+        <div className="message-content min-w-0 max-w-message-content-max">
           {sender && (
-            <span className="sender-name mb-[5px] ml-[5px] flex items-center gap-[5px] text-[11px] text-text-sender">
+            <span className="sender-name mb-inline-tight ml-inline-tight flex items-center gap-inline-tight text-micro text-text-sender">
               {sender}
             </span>
           )}

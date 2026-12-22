@@ -89,7 +89,7 @@ export function SignInDialog({
                   aria-label={`${claimName ? "Connect" : "Continue with"} ${name}`}
                   onClick={() => onSignIn()}
                 >
-                  <Icon className="size-[22px]" aria-hidden="true" />
+                  <Icon className="size-5.5" aria-hidden="true" />
                   {name}
                 </button>
               );

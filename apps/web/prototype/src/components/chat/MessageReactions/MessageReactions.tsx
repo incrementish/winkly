@@ -21,7 +21,7 @@ export function MessageReactions({
       {received.map((reaction) => (
         <span
           key={`${reaction.author}:${reaction.emoji}`}
-          className="grid size-6 place-items-center rounded-full border-0 bg-surface-base p-0 text-[17px]! leading-none!"
+          className="grid size-6 place-items-center rounded-full border-0 bg-surface-base p-0 text-reaction! leading-none!"
           role="img"
           aria-label={`${reaction.author} reacted ${reaction.emoji}`}
           title={`${reaction.author} reacted ${reaction.emoji}`}
@@ -33,7 +33,7 @@ export function MessageReactions({
         <button
           key={emoji}
           type="button"
-          className="grid size-6 place-items-center rounded-full border-0 bg-surface-base p-0 text-[17px]! leading-none! disabled:cursor-default"
+          className="grid size-6 place-items-center rounded-full border-0 bg-surface-base p-0 text-reaction! leading-none! disabled:cursor-default"
           data-chip
           tabIndex={-1}
           disabled={readOnly}

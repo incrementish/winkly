@@ -10,7 +10,7 @@ import { MessageList } from "./MessageList";
 function MessageListExample({ empty }: { empty: boolean }) {
   const viewportRef = useRef<HTMLElement>(null);
   return (
-    <div className="app show-chat h-[500px]">
+    <div className="app show-chat h-125">
       <div className="conversation-layout">
         <section
           className="conversation"

@@ -1,4 +1,73 @@
 @theme {
+  --spacing-inline-tight: 5px;
+  --spacing-inline-compact: 7px;
+  --spacing-inline: 9px;
+  --spacing-inline-loose: 11px;
+  --spacing-control-inset: 9px;
+  --spacing-control-inset-compact: 7px;
+  --spacing-inset-minimal: 3px;
+  --spacing-inset-top: 13px;
+  --spacing-inset-wide: 19px;
+  --spacing-section-inset: 18px;
+  --spacing-timestamp-inset: 17px;
+  --spacing-message-list-inset: 22px;
+  --spacing-control: 38px;
+  --spacing-search-field: 39px;
+  --spacing-reaction-button: 30px;
+  --spacing-avatar: 46px;
+  --spacing-avatar-large: 72px;
+  --spacing-status-indicator: 7px;
+  --spacing-room-row: 43px;
+  --spacing-gif-tile: 82px;
+  --spacing-conversation-header: 72px;
+  --spacing-site-header: 60px;
+  --spacing-editor-max: 138px;
+  --spacing-rooms-hero: 320px;
+  --spacing-rooms-hero-art: 256px;
+  --spacing-quote-avatar: 28px;
+  --spacing-attachment-panel-height: min(360px, calc(100dvh - 160px));
+  --spacing-attachment-panel-width: min(352px, calc(100vw - 32px));
+  --spacing-menu-min-width: min(175px, calc(100vw - 24px));
+  --spacing-message-actions-offset: calc(100% + 6px);
+  --spacing-mention-offset: calc(100% + 8px);
+  --spacing-mention-max-height: min(240px, 40dvh);
+  --spacing-mention-width: min(280px, 100%);
+  --spacing-message-search-width: min(280px, 55%);
+  --spacing-message-content-max: min(65%, 540px);
+  --spacing-intro-request-max: min(420px, 90%);
+  --spacing-event-width: min(440px, 100%);
+  --spacing-legal-width: min(780px, 100%);
+  --spacing-rooms-overview-width: min(1440px, 100%);
+  --spacing-rooms-hero-copy: 640px;
+  --spacing-rooms-hero-inset: clamp(32px, 4.5vw, 64px);
+  --spacing-safe-area-bottom: max(14px, env(safe-area-inset-bottom));
+  --radius-option: 7px;
+  --radius-list-item: 9px;
+  --radius-event: 10px;
+  --radius-room-section: 14px;
+  --radius-card: 16px;
+  --radius-message: 18px;
+  --radius-filter: 20px;
+  --radius-composer: 22px;
+  --text-micro: 11px;
+  --text-caption: 12px;
+  --text-label: 13px;
+  --text-body: 14px;
+  --text-copy: 15px;
+  --text-intro-title: 16px;
+  --text-reaction: 17px;
+  --text-section-title: 18px;
+  --text-intro-avatar: 19px;
+  --text-emoji: 22px;
+  --text-page-title: 32px;
+  --leading-context: 18px;
+  --leading-prose: 1.7;
+  --leading-room-description: 1.6;
+  --font-weight-filter: 550;
+  --font-weight-tab: 650;
+  --font-weight-avatar: 750;
+  --tracking-brand: -0.02em;
+  --ease-sidebar: ease;
   --color-surface-canvas: #252628;
   --color-surface-base: #303234;
   --color-surface-raised: #38393b;
@@ -83,4 +152,46 @@
   --shadow-conversation-header: 0 2px 6px #0000000a;
   --shadow-hero-icon: 0 4px 12px #0004;
   --drop-shadow-hero-glow: 0 0 16px #a899ed55;
+}
+
+@theme inline {
+  --color-room-accent: var(--room-accent);
+  --color-room-border: var(--room-border);
+  --color-room-tint: var(--room-tint);
+  --color-room-section-border: color-mix(
+    in srgb,
+    var(--room-accent) 55%,
+    var(--color-surface-event)
+  );
+  --color-room-section-surface: color-mix(
+    in srgb,
+    var(--room-accent) 6%,
+    var(--color-surface-raised)
+  );
+  --background-image-room-section: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--room-accent) 24%, var(--color-surface-canvas)),
+    color-mix(in srgb, var(--room-accent) 14%, var(--color-surface-canvas))
+  );
+}
+
+@utility grid-cols-message-quote {
+  grid-template-columns: var(--spacing-quote-avatar) minmax(0, 1fr);
+}
+
+@utility grid-cols-reactions {
+  grid-template-columns: repeat(8, var(--spacing-reaction-button));
+}
+
+@utility grid-cols-rooms-hero {
+  grid-template-columns: minmax(0, 1fr) var(--spacing-rooms-hero-art);
+}
+
+@utility transition-sidebar {
+  transition-property: flex-basis;
+  transition-timing-function: var(
+    --tw-ease,
+    var(--default-transition-timing-function)
+  );
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
 }

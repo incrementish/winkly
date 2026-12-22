@@ -14,7 +14,7 @@ const meta = {
   decorators: [
     (Story) => (
       <div
-        className="w-[320px] rounded-lg bg-surface-raised p-1.5"
+        className="w-80 rounded-lg bg-surface-raised p-1.5"
         data-room-theme="casual"
       >
         <Story />

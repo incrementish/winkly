@@ -13,7 +13,7 @@ export function RoomMembersSidebar({
   children: ReactNode;
 }) {
   return (
-    <div className="room-sidebar-frame min-w-0 flex-[0_0_0] overflow-hidden transition-[flex-basis] duration-[240ms] ease-[ease]">
+    <div className="room-sidebar-frame min-w-0 flex-none basis-0 overflow-hidden transition-sidebar duration-240 ease-sidebar">
       <aside
         id="room-members-sidebar"
         className="sidebar room-sidebar"

@@ -24,7 +24,7 @@ export function Avatar(props: AvatarProps) {
   const { color, small = false } = props;
   return (
     <span
-      className={`avatar ${color} ${small ? "avatar-small size-10 text-[12px]" : "size-[46px] text-[14px]"} relative grid shrink-0 place-items-center rounded-full font-[750] text-white`}
+      className={`avatar ${color} ${small ? "avatar-small size-10 text-caption" : "size-avatar text-body"} relative grid shrink-0 place-items-center rounded-full font-avatar text-white`}
       data-room-theme={props.kind === "room" ? props.theme : undefined}
       aria-hidden="true"
     >

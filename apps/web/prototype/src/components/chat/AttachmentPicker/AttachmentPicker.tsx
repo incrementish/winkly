@@ -32,14 +32,14 @@ export function AttachmentPicker({
   return (
     <Popover className="attachment-picker relative shrink-0">
       <PopoverButton
-        className="attachment-button grid size-[38px] place-items-center rounded-full border-0 bg-transparent p-0 text-attachment-accent hover:bg-surface-active data-open:bg-surface-active"
+        className="attachment-button grid size-control place-items-center rounded-full border-0 bg-transparent p-0 text-attachment-accent hover:bg-surface-active data-open:bg-surface-active"
         aria-label="Add attachments"
       >
         <Plus size={21} aria-hidden="true" />
       </PopoverButton>
       <PopoverPanel
         anchor="top start"
-        className="dropdown-panel attachment-panel h-[min(360px,calc(100dvh-160px))] w-[min(352px,calc(100vw-32px))] overflow-hidden rounded-xl border border-solid border-border-default bg-surface-base shadow-attachment"
+        className="dropdown-panel attachment-panel h-attachment-panel-height w-attachment-panel-width overflow-hidden rounded-xl border border-solid border-border-default bg-surface-base shadow-attachment"
         role="dialog"
         aria-label="Add attachments"
         onKeyDown={(event) => {
@@ -54,13 +54,13 @@ export function AttachmentPicker({
         {({ close }) => (
           <TabGroup className="flex h-full min-h-0 flex-1 flex-col">
             <TabList
-              className="flex shrink-0 gap-1 border-0 border-b border-solid border-border-shell px-[9px]"
+              className="flex shrink-0 gap-1 border-0 border-b border-solid border-border-shell px-inline"
               aria-label="Attachment type"
             >
               {["Emoji", "Image", "GIF", "YouTube"].map((label) => (
                 <Tab
                   key={label}
-                  className="border-0 border-b-2 border-solid border-transparent bg-transparent px-2.5 pt-[13px] pb-[11px] text-[13px]! font-[650]! text-text-muted data-selected:border-accent data-selected:text-white"
+                  className="border-0 border-b-2 border-solid border-transparent bg-transparent px-2.5 pt-inset-top pb-inline-loose text-label! font-tab! text-text-muted data-selected:border-accent data-selected:text-white"
                 >
                   {label}
                 </Tab>
@@ -73,7 +73,7 @@ export function AttachmentPicker({
                 </label>
                 <input
                   id="emoji-search"
-                  className="h-[38px] w-full min-w-0 shrink-0 rounded-[7px] border border-solid border-border-default bg-surface-canvas px-[11px] text-[13px]! text-text-primary placeholder:text-text-caption"
+                  className="h-control w-full min-w-0 shrink-0 rounded-option border border-solid border-border-default bg-surface-canvas px-inline-loose text-label! text-text-primary placeholder:text-text-caption"
                   type="search"
                   value={emojiQuery}
                   onChange={(event) => setEmojiQuery(event.target.value)}
@@ -84,7 +84,7 @@ export function AttachmentPicker({
                     <button
                       key={name}
                       type="button"
-                      className="grid aspect-square min-w-0 place-items-center rounded-md border-0 bg-transparent p-0 text-[22px]! hover:bg-surface-emoji-hover focus-visible:bg-surface-emoji-hover"
+                      className="grid aspect-square min-w-0 place-items-center rounded-md border-0 bg-transparent p-0 text-emoji! hover:bg-surface-emoji-hover focus-visible:bg-surface-emoji-hover"
                       aria-label={`Add ${name}`}
                       onClick={() => {
                         onEmoji(emoji);
@@ -95,7 +95,7 @@ export function AttachmentPicker({
                     </button>
                   ))}
                   {emojis.length === 0 && (
-                    <p className="col-span-full py-3 text-[13px] text-text-muted">
+                    <p className="col-span-full py-3 text-label text-text-muted">
                       No emoji found.
                     </p>
                   )}
@@ -111,8 +111,8 @@ export function AttachmentPicker({
                     className="text-accent"
                     aria-hidden="true"
                   />
-                  <strong className="text-[14px]">Drag an image here</strong>
-                  <span className="text-[13px] text-text-muted">
+                  <strong className="text-body">Drag an image here</strong>
+                  <span className="text-label text-text-muted">
                     or click to choose a file
                   </span>
                 </button>
@@ -123,7 +123,7 @@ export function AttachmentPicker({
                 </label>
                 <input
                   id="gif-search"
-                  className="h-[38px] w-full min-w-0 shrink-0 rounded-[7px] border border-solid border-border-default bg-surface-canvas px-[11px] text-[13px]! text-text-primary placeholder:text-text-caption"
+                  className="h-control w-full min-w-0 shrink-0 rounded-option border border-solid border-border-default bg-surface-canvas px-inline-loose text-label! text-text-primary placeholder:text-text-caption"
                   type="search"
                   value={gifQuery}
                   onChange={(event) => setGifQuery(event.target.value)}
@@ -136,13 +136,13 @@ export function AttachmentPicker({
                   {gifs.map((name) => (
                     <div
                       key={name}
-                      className="grid min-h-[82px] place-items-center rounded-lg p-2.5 text-center text-[14px] font-bold text-white nth-[4n+1]:bg-gif-plum nth-[4n+2]:bg-gif-rose nth-[4n+3]:bg-gif-teal nth-[4n+4]:bg-gif-slate"
+                      className="grid min-h-gif-tile place-items-center rounded-lg p-2.5 text-center text-body font-bold text-white nth-[4n+1]:bg-gif-plum nth-[4n+2]:bg-gif-rose nth-[4n+3]:bg-gif-teal nth-[4n+4]:bg-gif-slate"
                     >
                       {name}
                     </div>
                   ))}
                   {gifs.length === 0 && (
-                    <p className="col-span-full py-3 text-[13px] text-text-muted">
+                    <p className="col-span-full py-3 text-label text-text-muted">
                       No GIFs found.
                     </p>
                   )}
@@ -150,14 +150,14 @@ export function AttachmentPicker({
               </TabPanel>
               <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
                 <label
-                  className="text-[13px] text-text-subtle"
+                  className="text-label text-text-subtle"
                   htmlFor="video-url"
                 >
                   YouTube link
                 </label>
                 <input
                   id="video-url"
-                  className="h-[38px] w-full min-w-0 shrink-0 rounded-[7px] border border-solid border-border-default bg-surface-canvas px-[11px] text-[13px]! text-text-primary placeholder:text-text-caption"
+                  className="h-control w-full min-w-0 shrink-0 rounded-option border border-solid border-border-default bg-surface-canvas px-inline-loose text-label! text-text-primary placeholder:text-text-caption"
                   type="text"
                   inputMode="url"
                   value={videoUrl}

@@ -21,11 +21,11 @@ export function SiteHeader({
 }) {
   return (
     <header
-      className="site-header relative z-[2] flex flex-[0_0_60px] items-center justify-between border-0 border-b border-solid border-border-shell bg-surface-raised px-4"
+      className="site-header relative z-2 flex flex-none basis-site-header items-center justify-between border-0 border-b border-solid border-border-shell bg-surface-raised px-4"
       role="banner"
       aria-label="Winkly"
     >
-      <div className="header-group flex items-center gap-[9px]">
+      <div className="header-group flex items-center gap-inline">
         {signedIn && (
           <button
             type="button"
@@ -44,7 +44,7 @@ export function SiteHeader({
         )}
         <a
           href="/"
-          className="brand-link flex items-center gap-[9px] rounded-[20px] pr-2.5 text-inherit no-underline"
+          className="brand-link flex items-center gap-inline rounded-filter pr-2.5 text-inherit no-underline"
           aria-label="Winkly home"
           onClick={(event) => {
             if (
@@ -62,12 +62,12 @@ export function SiteHeader({
           <span className="brand-mark">
             <MessagesSquare size={24} aria-hidden="true" />
           </span>
-          <span className="brand-name text-base font-bold tracking-[-0.02em]">
+          <span className="brand-name text-base font-bold tracking-brand">
             Winkly
           </span>
         </a>
       </div>
-      <div className="header-group flex items-center gap-[9px]">
+      <div className="header-group flex items-center gap-inline">
         <SiteLinksMenu onNavigate={onNavigate} titles={titles} />
         {children}
       </div>

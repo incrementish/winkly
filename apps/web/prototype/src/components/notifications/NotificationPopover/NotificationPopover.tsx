@@ -43,7 +43,7 @@ export function NotificationPopover({
           <>
             <h2>Notifications</h2>
             {hasNotifications ? (
-              <ul className="notification-list m-0 grid list-none grid-cols-[minmax(0,1fr)] p-0">
+              <ul className="notification-list m-0 grid list-none grid-cols-1 p-0">
                 {children(close)}
               </ul>
             ) : (

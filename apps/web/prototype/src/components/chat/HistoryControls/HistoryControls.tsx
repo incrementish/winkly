@@ -4,7 +4,7 @@ type HistoryControlsProps =
 
 export function HistoryControls(props: HistoryControlsProps) {
   return (
-    <div className="history-controls grid justify-items-center gap-2 py-4 text-center text-[12px] text-text-mention">
+    <div className="history-controls grid justify-items-center gap-2 py-4 text-center text-caption text-text-mention">
       {props.direction !== "newer" && (
         <p>Rooms keep the latest 500 messages.</p>
       )}
@@ -13,7 +13,7 @@ export function HistoryControls(props: HistoryControlsProps) {
       ) : (
         <button
           type="button"
-          className="rounded-lg border border-solid border-border-history bg-surface-history px-3 py-2 text-[13px]! text-text-history hover:bg-surface-history-hover"
+          className="rounded-lg border border-solid border-border-history bg-surface-history px-3 py-2 text-label! text-text-history hover:bg-surface-history-hover"
           onClick={props.onLoad}
         >
           Load {Math.min(50, props.remaining)} {props.direction} messages
