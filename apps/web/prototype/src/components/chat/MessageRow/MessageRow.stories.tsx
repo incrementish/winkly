@@ -4,6 +4,7 @@ import { MessageActions } from "../MessageActions/MessageActions";
 import { MessageBubble } from "../MessageBubble/MessageBubble";
 import { MessageReactions } from "../MessageReactions/MessageReactions";
 import { MessageRow } from "./MessageRow";
+import { PersonAvatarAction } from "../../ui/ActionMenu/ActionMenu";
 
 const portrait =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b3a5cc'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f8f3ff'/%3E%3Cpath d='M5 30c1-8 21-8 22 0' fill='%23f8f3ff'/%3E%3C/svg%3E";
@@ -39,14 +40,13 @@ function MessageRowExample({
         hasNext={hasNext}
         notificationTarget={notificationTarget && index === 0}
         avatar={
-          <button
-            className="person-avatar-button"
-            aria-label="Actions for Maya"
-          >
-            <span className="message-avatar">
-              <img src={portrait} alt="" />
-            </span>
-          </button>
+          <PersonAvatarAction>
+            <button type="button" aria-label="Actions for Maya">
+              <span className="message-avatar">
+                <img src={portrait} alt="" />
+              </span>
+            </button>
+          </PersonAvatarAction>
         }
         sender={!own && !continuation ? "Maya Jensen" : undefined}
         reactions={

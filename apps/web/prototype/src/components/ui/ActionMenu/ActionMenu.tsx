@@ -1,7 +1,24 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import {
+  cloneElement,
+  useEffect,
+  useRef,
+  type ReactElement,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Menu, MenuButton } from "@headlessui/react";
 import { MenuPanel } from "../MenuPanel/MenuPanel";
 import { SidebarAction } from "../../layout/SidebarListItem/SidebarAction";
+
+export function PersonAvatarAction({
+  children,
+}: {
+  children: ReactElement<{ className?: string }>;
+}) {
+  return cloneElement(children, {
+    className: `person-avatar-button grid shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 hover:[&>span]:brightness-115 ${children.props.className ?? ""}`,
+  });
+}
 
 function MenuPointerDismissal({
   open,
@@ -71,10 +88,7 @@ export function ActionMenu({
         const trigger = (
           <MenuButton
             ref={buttonRef}
-            className={
-              buttonClassName ??
-              (listButton ? undefined : "person-avatar-button")
-            }
+            className={buttonClassName}
             tabIndex={tabIndex}
             aria-label={`Actions for ${name}`}
           >
@@ -90,8 +104,10 @@ export function ActionMenu({
             />
             {listButton && !buttonClassName ? (
               <SidebarAction>{trigger}</SidebarAction>
-            ) : (
+            ) : buttonClassName !== undefined ? (
               trigger
+            ) : (
+              <PersonAvatarAction>{trigger}</PersonAvatarAction>
             )}
             <MenuPanel
               ref={itemsRef}

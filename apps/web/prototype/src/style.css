@@ -211,19 +211,6 @@ h1 {
   --room-tint: #df75c932;
   --room-border: #a66b99;
 }
-.person-avatar-button {
-  display: grid;
-  flex: 0 0 auto;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-}
-.person-avatar-button:hover > span,
-.room-message:hover {
-  filter: brightness(1.15);
-}
 .message-avatar img {
   width: 100%;
   height: 100%;
