@@ -1,13 +1,10 @@
 import {
   Fragment,
-  forwardRef,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
-  type HTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -16,7 +13,6 @@ import {
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
-import { OverlayScrollbars } from "overlayscrollbars";
 import {
   CloseButton,
   Dialog,
@@ -30,11 +26,6 @@ import {
   Popover,
   PopoverButton,
   PopoverPanel,
-  Tab,
-  TabGroup,
-  TabList,
-  TabPanel,
-  TabPanels,
 } from "@headlessui/react";
 import {
   ArrowLeft,
@@ -50,7 +41,6 @@ import {
   Flag,
   Hash,
   Heart,
-  ImagePlus,
   ListMinus,
   LogIn,
   LogOut,
@@ -61,7 +51,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
-  Plus,
   Reply,
   Search,
   Send,
@@ -90,6 +79,8 @@ import { withContact, type LegalPageName } from "../../src/legal";
 import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { providerIcon } from "../../src/components/ProviderIcons";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
+import { AttachmentPicker } from "./components/chat/AttachmentPicker/AttachmentPicker";
+import { emojiOptions } from "./components/chat/emojiOptions";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import {
   ConversationEvent,
@@ -98,6 +89,7 @@ import {
 import { ConversationIntro } from "./components/chat/ConversationIntro/ConversationIntro";
 import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
 import { AppShell } from "./components/layout/AppShell/AppShell";
+import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
 import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
@@ -1281,51 +1273,6 @@ const filters: Filter[] = [
   "Blocked & reported",
 ];
 
-const ScrollArea = forwardRef<
-  HTMLDivElement,
-  HTMLAttributes<HTMLDivElement> & {
-    viewportRef?: RefObject<HTMLElement | null>;
-    enabled?: boolean;
-  }
->(function ScrollArea(
-  { viewportRef, enabled = true, children, ...props },
-  forwardedRef,
-) {
-  const ref = useRef<HTMLDivElement>(null);
-  const setRef = useCallback(
-    (element: HTMLDivElement | null) => {
-      ref.current = element;
-      if (typeof forwardedRef === "function") forwardedRef(element);
-      else if (forwardedRef) forwardedRef.current = element;
-    },
-    [forwardedRef],
-  );
-
-  useLayoutEffect(() => {
-    if (!enabled || !ref.current) return;
-    const scrollbars = OverlayScrollbars(ref.current, {
-      overflow: { x: "hidden", y: "scroll" },
-      scrollbars: {
-        theme: "os-theme-winkly",
-        autoHide: "never",
-        clickScroll: "instant",
-        pointers: ["mouse", "pen"],
-      },
-    });
-    if (viewportRef) viewportRef.current = scrollbars.elements().viewport;
-    return () => {
-      if (viewportRef) viewportRef.current = null;
-      scrollbars.destroy();
-    };
-  }, [enabled, viewportRef]);
-
-  return (
-    <div ref={setRef} {...props}>
-      <div className="scroll-content">{children}</div>
-    </div>
-  );
-});
-
 function SidebarContent({
   controls,
   children,
@@ -1856,167 +1803,6 @@ function personAvatar(name: string, id?: string) {
     avatarImages.set(seed, image);
   }
   return image;
-}
-
-const emojiOptions = [
-  ["😀", "grinning face"],
-  ["😃", "smiley face"],
-  ["😄", "smiling face"],
-  ["😁", "beaming face"],
-  ["😆", "laughing"],
-  ["😅", "smile with sweat"],
-  ["🤣", "rolling on the floor laughing"],
-  ["😂", "tears of joy"],
-  ["🙂", "slightly smiling face"],
-  ["😉", "winking face"],
-  ["😊", "smiling face with smiling eyes"],
-  ["😍", "heart eyes"],
-  ["🥰", "smiling face with hearts"],
-  ["😘", "blowing a kiss"],
-  ["😎", "sunglasses"],
-  ["🤔", "thinking"],
-  ["😢", "crying"],
-  ["😭", "loudly crying"],
-  ["😮", "surprised"],
-  ["🥳", "celebrating"],
-  ["❤️", "red heart"],
-  ["💜", "purple heart"],
-  ["👍", "thumbs up"],
-  ["👋", "waving hand"],
-  ["🙌", "raising hands"],
-  ["👏", "clapping hands"],
-  ["✨", "sparkles"],
-  ["🎉", "party popper"],
-  ["☕", "coffee"],
-  ["🌸", "flower"],
-  ["🌈", "rainbow"],
-  ["🔥", "fire"],
-];
-const gifExamples = ["Hello!", "Happy dance", "High five", "Thank you"];
-
-function AttachmentPicker({ onEmoji }: { onEmoji: (emoji: string) => void }) {
-  const [emojiQuery, setEmojiQuery] = useState("");
-  const [gifQuery, setGifQuery] = useState("");
-  const [videoUrl, setVideoUrl] = useState("");
-  const emojis = emojiOptions.filter(([, name]) =>
-    name.toLowerCase().includes(emojiQuery.trim().toLowerCase()),
-  );
-  const gifs = gifExamples.filter((name) =>
-    name.toLowerCase().includes(gifQuery.trim().toLowerCase()),
-  );
-
-  return (
-    <Popover className="attachment-picker">
-      <PopoverButton className="attachment-button" aria-label="Add attachments">
-        <Plus size={21} aria-hidden="true" />
-      </PopoverButton>
-      <PopoverPanel
-        anchor="top start"
-        className="dropdown-panel attachment-panel"
-        role="dialog"
-        aria-label="Add attachments"
-        onKeyDown={(event) => {
-          if (
-            event.key === "Enter" &&
-            event.target instanceof HTMLInputElement
-          ) {
-            event.preventDefault();
-          }
-        }}
-      >
-        {({ close }) => (
-          <TabGroup className="attachment-tabs">
-            <TabList
-              className="attachment-tab-list"
-              aria-label="Attachment type"
-            >
-              <Tab>Emoji</Tab>
-              <Tab>Image</Tab>
-              <Tab>GIF</Tab>
-              <Tab>YouTube</Tab>
-            </TabList>
-            <TabPanels className="attachment-tab-panels">
-              <TabPanel className="attachment-tab-panel">
-                <label className="sr-only" htmlFor="emoji-search">
-                  Search emoji
-                </label>
-                <input
-                  id="emoji-search"
-                  type="search"
-                  value={emojiQuery}
-                  onChange={(event) => setEmojiQuery(event.target.value)}
-                  placeholder="Search emoji"
-                />
-                <ScrollArea className="emoji-grid">
-                  {emojis.map(([emoji, name]) => (
-                    <button
-                      key={name}
-                      type="button"
-                      aria-label={`Add ${name}`}
-                      onClick={() => {
-                        onEmoji(emoji);
-                        close();
-                      }}
-                    >
-                      {emoji}
-                    </button>
-                  ))}
-                  {emojis.length === 0 && (
-                    <p className="picker-empty">No emoji found.</p>
-                  )}
-                </ScrollArea>
-              </TabPanel>
-              <TabPanel className="attachment-tab-panel">
-                <button type="button" className="image-drop-zone">
-                  <ImagePlus size={32} aria-hidden="true" />
-                  <strong>Drag an image here</strong>
-                  <span>or click to choose a file</span>
-                </button>
-              </TabPanel>
-              <TabPanel className="attachment-tab-panel">
-                <label className="sr-only" htmlFor="gif-search">
-                  Search GIFs
-                </label>
-                <input
-                  id="gif-search"
-                  type="search"
-                  value={gifQuery}
-                  onChange={(event) => setGifQuery(event.target.value)}
-                  placeholder="Search GIFs"
-                />
-                <ScrollArea className="gif-grid" aria-label="GIFs">
-                  {gifs.map((name, index) => (
-                    <div
-                      key={name}
-                      className={`gif-example gif-example-${index % 4}`}
-                    >
-                      {name}
-                    </div>
-                  ))}
-                  {gifs.length === 0 && (
-                    <p className="picker-empty">No GIFs found.</p>
-                  )}
-                </ScrollArea>
-              </TabPanel>
-              <TabPanel className="attachment-tab-panel">
-                <label className="video-label" htmlFor="video-url">
-                  YouTube link
-                </label>
-                <input
-                  id="video-url"
-                  type="text"
-                  inputMode="url"
-                  value={videoUrl}
-                  onChange={(event) => setVideoUrl(event.target.value)}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                />
-              </TabPanel>
-            </TabPanels>
-          </TabGroup>
-        )}
-      </PopoverPanel>
-    </Popover>
-  );
 }
 
 function statusColor(status: string) {
