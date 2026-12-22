@@ -356,3 +356,12 @@
   );
   transition-duration: var(--tw-duration, var(--default-transition-duration));
 }
+
+@utility transition-sidebar-margin {
+  transition-property: margin-left;
+  transition-timing-function: var(
+    --tw-ease,
+    var(--default-transition-timing-function)
+  );
+  transition-duration: var(--tw-duration, var(--default-transition-duration));
+}
