@@ -352,16 +352,6 @@ h1 {
   font-size: 24px;
   letter-spacing: -0.04em;
 }
-.sidebar-content {
-  flex: 1;
-  min-height: 0;
-}
-.sidebar-controls {
-  padding-top: 16px;
-}
-.sidebar-scroll {
-  height: 100%;
-}
 .sidebar-scroll:not(.compact) > .scroll-content {
   display: flex;
   flex-direction: column;

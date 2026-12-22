@@ -27,7 +27,6 @@ import {
   Bell,
   BellOff,
   Compass,
-  FileText,
   Flame,
   Flag,
   Heart,
@@ -85,7 +84,9 @@ import { ConversationIntro } from "./components/chat/ConversationIntro/Conversat
 import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
 import { AppShell } from "./components/layout/AppShell/AppShell";
 import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
+import { SidebarContent } from "./components/layout/SidebarContent/SidebarContent";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
+import { SiteLinksMenu } from "./components/layout/SiteLinksMenu/SiteLinksMenu";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
 import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
 import { RoomSection } from "./components/rooms/RoomSection/RoomSection";
@@ -1261,114 +1262,6 @@ const initialChats: Chat[] = [
     messages: [],
   },
 ];
-
-function SidebarContent({
-  controls,
-  children,
-}: {
-  controls?: ReactNode;
-  children: ReactNode;
-}) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const controlsRef = useRef<HTMLDivElement>(null);
-  const [compact, setCompact] = useState(false);
-
-  useLayoutEffect(() => {
-    const container = containerRef.current;
-    const controlsElement = controlsRef.current;
-    if (!container || !controlsElement) return;
-
-    const update = () => {
-      setCompact(container.clientHeight - controlsElement.offsetHeight < 200);
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(container);
-    observer.observe(controlsElement);
-    update();
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={containerRef} className="sidebar-content">
-      <ScrollArea
-        className={`sidebar-scroll ${compact ? "compact" : ""}`}
-        enabled={compact}
-      >
-        {controls && (
-          <div ref={controlsRef} className="sidebar-controls">
-            {controls}
-          </div>
-        )}
-        <ScrollArea className="chat-list" enabled={!compact}>
-          {children}
-        </ScrollArea>
-      </ScrollArea>
-    </div>
-  );
-}
-
-function SiteLinksMenu({
-  onNavigate,
-}: {
-  onNavigate: (page: LegalPageName) => void;
-}) {
-  return (
-    <Menu>
-      <MenuButton className="header-control" aria-label="Site links">
-        <svg
-          width="21"
-          height="21"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          {[5, 12, 19].flatMap((cx) =>
-            [5, 12, 19].map((cy) => (
-              <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.3" />
-            )),
-          )}
-        </svg>
-      </MenuButton>
-      <MenuItems
-        as={ScrollArea}
-        anchor="bottom end"
-        className={`${menuPanelClassName} profile-menu`}
-      >
-        {(
-          [
-            { page: "terms", Icon: FileText },
-            { page: "privacy", Icon: ShieldCheck },
-          ] as const
-        ).map(({ page, Icon }) => (
-          <MenuItem key={page}>
-            {({ close }) => (
-              <a
-                href={`/${page}`}
-                onClick={(event) => {
-                  if (
-                    event.button !== 0 ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  ) {
-                    return;
-                  }
-                  event.preventDefault();
-                  close();
-                  onNavigate(page);
-                }}
-              >
-                <Icon size={18} aria-hidden="true" />
-                {legalText[page].title}
-              </a>
-            )}
-          </MenuItem>
-        ))}
-      </MenuItems>
-    </Menu>
-  );
-}
 
 function onPrototypeMessageKey(event: KeyboardEvent<HTMLDivElement>) {
   if (
@@ -3081,7 +2974,13 @@ export function PrototypeApp({
           </a>
         </div>
         <div className="header-group">
-          <SiteLinksMenu onNavigate={openLegalPage} />
+          <SiteLinksMenu
+            onNavigate={openLegalPage}
+            titles={{
+              terms: legalText.terms.title,
+              privacy: legalText.privacy.title,
+            }}
+          />
           {signedIn ? (
             <>
               <NotificationPopover
