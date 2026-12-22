@@ -1420,11 +1420,6 @@ h1 {
   font-size: 14px;
   line-height: 1.5;
 }
-.report-detail {
-  display: grid;
-  gap: 6px;
-  font-size: 14px;
-}
 .report-detail-label {
   color: #b9babe;
   font-size: 12px;
@@ -1439,12 +1434,6 @@ h1 {
   color: #f3f3f4;
   font-size: 14px;
   line-height: 1.5;
-}
-.report-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
 }
 .report-buttons button:last-child {
   background: #7655ce;

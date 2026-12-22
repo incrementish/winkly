@@ -96,6 +96,11 @@ import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
 import { RoomSection } from "./components/rooms/RoomSection/RoomSection";
 import { RoomsHero } from "./components/rooms/RoomsHero/RoomsHero";
 import { NotificationGroup } from "./components/notifications/NotificationGroup/NotificationGroup";
+import {
+  ReportConfirmationDialog,
+  ReportDetailsDialog,
+  type Report,
+} from "./components/moderation/ReportDialog/ReportDialog";
 import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
 import {
   FavoriteTag,
@@ -139,12 +144,6 @@ type Message = {
 
 type ChatEvent = ConversationEventData & {
   afterMessage: number;
-};
-
-type MockReport = {
-  scope: "person" | "message";
-  messageText?: string;
-  sourceRoom?: string;
 };
 
 type ChatNotification = {
@@ -1957,7 +1956,7 @@ export function PrototypeApp({
     [],
   );
   const [blockedPeople, setBlockedPeople] = useState<string[]>(["b6p3r8j1"]);
-  const [reports, setReports] = useState<Record<string, MockReport[]>>({
+  const [reports, setReports] = useState<Record<string, Report[]>>({
     e8r4p6w1: [{ scope: "person" }],
   });
   const reportedPeople = Object.keys(reports);
@@ -4715,161 +4714,73 @@ export function PrototypeApp({
           </DialogPanel>
         </DialogScrollArea>
       </Dialog>
-      <Dialog
+      <ReportDetailsDialog
         open={reportId !== null}
         onClose={() => setReportId(null)}
-        className="profile-dialog"
-      >
-        <DialogBackdrop className="profile-backdrop" />
-        <DialogScrollArea>
-          <DialogPanel className="profile-panel report-panel">
-            <CloseButton className="dialog-close" aria-label="Close">
-              <X size={20} aria-hidden="true" />
-            </CloseButton>
-            <DialogTitle>
-              Report about {reportId && personLabel(reportId)}
-            </DialogTitle>
-            <p>
-              {reportId && reports[reportId]?.length > 1
-                ? `You submitted ${reports[reportId].length} reports.`
-                : reportId && reports[reportId]?.[0]?.scope === "message"
-                  ? "You reported a message."
-                  : "You reported this person."}{" "}
-              Withdrawing will also unblock them.
-            </p>
-            {reportId &&
-              reports[reportId]?.map((report, index) => (
-                <div key={index} className="report-detail">
-                  {report.scope === "person" && (
-                    <h3 className="report-detail-label">Reported person</h3>
-                  )}
-                  {report.sourceRoom && (
-                    <>
-                      <span className="report-detail-label">General chat</span>
-                      <span>{report.sourceRoom}</span>
-                    </>
-                  )}
-                  {report.messageText && (
-                    <>
-                      <h3 className="report-detail-label">Reported message</h3>
-                      <blockquote className="report-quote">
-                        {report.messageText}
-                      </blockquote>
-                    </>
-                  )}
-                </div>
-              ))}
-            <div className="report-buttons">
-              <button
-                type="button"
-                onClick={() => {
-                  if (!reportId) return;
-                  const personReports = reports[reportId];
-                  if (!personReports) return;
-                  for (const report of personReports) {
-                    appendChatEvent(
-                      reportId,
-                      report.scope === "person"
-                        ? "person-report-withdrawn"
-                        : "message-report-withdrawn",
-                      report.messageText,
-                    );
-                  }
-                  setReports((current) => {
-                    const next = { ...current };
-                    delete next[reportId];
-                    return next;
-                  });
-                  setBlockedPeople((current) =>
-                    current.filter((id) => id !== reportId),
-                  );
-                  setReportId(null);
-                }}
-              >
-                {reportId && reports[reportId]?.length > 1
-                  ? "Withdraw reports and unblock"
-                  : "Withdraw and unblock"}
-              </button>
-            </div>
-          </DialogPanel>
-        </DialogScrollArea>
-      </Dialog>
-      <Dialog
+        personName={reportId ? personLabel(reportId) : undefined}
+        reports={reportId ? reports[reportId] : undefined}
+        onWithdraw={() => {
+          if (!reportId) return;
+          const personReports = reports[reportId];
+          if (!personReports) return;
+          for (const report of personReports) {
+            appendChatEvent(
+              reportId,
+              report.scope === "person"
+                ? "person-report-withdrawn"
+                : "message-report-withdrawn",
+              report.messageText,
+            );
+          }
+          setReports((current) => {
+            const next = { ...current };
+            delete next[reportId];
+            return next;
+          });
+          setBlockedPeople((current) =>
+            current.filter((id) => id !== reportId),
+          );
+          setReportId(null);
+        }}
+      />
+      <ReportConfirmationDialog
         open={reportDraft !== null}
         onClose={() => setReportDraft(null)}
-        className="profile-dialog"
-      >
-        <DialogBackdrop className="profile-backdrop" />
-        <DialogScrollArea>
-          <DialogPanel className="profile-panel report-panel">
-            <CloseButton className="dialog-close" aria-label="Close">
-              <X size={20} aria-hidden="true" />
-            </CloseButton>
-            <DialogTitle>
-              {reportDraft?.scope === "message"
-                ? "Report message"
-                : "Report person"}
-            </DialogTitle>
-            <p>
-              Reporting {reportDraft && personLabel(reportDraft.personId)} will
-              also block them.
-            </p>
-            {reportDraft?.sourceRoom && (
-              <div className="report-detail">
-                <span className="report-detail-label">General chat</span>
-                <span>{reportDraft.sourceRoom}</span>
-              </div>
-            )}
-            {reportDraft?.messageText && (
-              <div className="report-detail">
-                <h3 className="report-detail-label">Message to report</h3>
-                <blockquote className="report-quote">
-                  {reportDraft.messageText}
-                </blockquote>
-              </div>
-            )}
-            <div className="report-buttons">
-              <button
-                type="button"
-                onClick={(event) => {
-                  if (!reportDraft) return;
-                  const {
-                    personId,
-                    scope,
-                    messageText,
-                    sourceRoom,
-                    sourceChatId,
-                    sourceMember,
-                  } = reportDraft;
-                  if (event.detail === 0 && sourceChatId) {
-                    restoreChatFocusAfterRemoval(sourceChatId);
-                  }
-                  if (sourceMember) {
-                    restoreMemberFocusAfterRemoval(personId);
-                  }
-                  appendChatEvent(
-                    personId,
-                    scope === "person" ? "person-reported" : "message-reported",
-                    messageText,
-                    sourceRoom,
-                  );
-                  setReports((current) => ({
-                    ...current,
-                    [personId]: [
-                      ...(current[personId] ?? []),
-                      { scope, messageText, sourceRoom },
-                    ],
-                  }));
-                  removeFavoritePerson(personId);
-                  setReportDraft(null);
-                }}
-              >
-                Report and block
-              </button>
-            </div>
-          </DialogPanel>
-        </DialogScrollArea>
-      </Dialog>
+        personName={reportDraft ? personLabel(reportDraft.personId) : undefined}
+        report={reportDraft}
+        onConfirm={(event) => {
+          if (!reportDraft) return;
+          const {
+            personId,
+            scope,
+            messageText,
+            sourceRoom,
+            sourceChatId,
+            sourceMember,
+          } = reportDraft;
+          if (event.detail === 0 && sourceChatId) {
+            restoreChatFocusAfterRemoval(sourceChatId);
+          }
+          if (sourceMember) {
+            restoreMemberFocusAfterRemoval(personId);
+          }
+          appendChatEvent(
+            personId,
+            scope === "person" ? "person-reported" : "message-reported",
+            messageText,
+            sourceRoom,
+          );
+          setReports((current) => ({
+            ...current,
+            [personId]: [
+              ...(current[personId] ?? []),
+              { scope, messageText, sourceRoom },
+            ],
+          }));
+          removeFavoritePerson(personId);
+          setReportDraft(null);
+        }}
+      />
     </AppShell>
   );
 }
