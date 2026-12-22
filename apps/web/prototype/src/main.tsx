@@ -145,6 +145,7 @@ type ChatNotification = {
   label: string;
   when: string;
   messageId?: string;
+  read?: boolean;
 };
 
 const notificationIcons: Record<ChatNotification["kind"], LucideIcon> = {
@@ -2321,6 +2322,23 @@ function initialChatNotifications(chat: Chat): ChatNotification[] {
   return [];
 }
 
+function markChatRead(chat: Chat): Chat {
+  if (
+    !chat.unreadCount &&
+    !chat.notifications?.some((notification) => !notification.read)
+  ) {
+    return chat;
+  }
+  return {
+    ...chat,
+    unreadCount: 0,
+    notifications: chat.notifications?.map((notification) => ({
+      ...notification,
+      read: true,
+    })),
+  };
+}
+
 type PrototypeRoute =
   | { view: "rooms" }
   | { view: "chats" }
@@ -2550,18 +2568,21 @@ function App() {
           id: message.id ?? `${chat.id}-${index}`,
         })),
       };
-      return {
+      const prepared: Chat = {
         ...withIds,
-        notifications: initialChatNotifications(withIds),
-        unreadCount:
-          initialRoute.view === "person" && chat.id === initialRoute.id
-            ? 0
-            : chat.unreadCount,
+        notifications: initialChatNotifications(withIds).slice(
+          0,
+          chat.kind === "room" ? 10 : 3,
+        ),
         activityAt:
           minutesAgo[chat.id] === undefined
             ? undefined
             : now - minutesAgo[chat.id] * 60_000,
       };
+      return (initialRoute.view === "person" || initialRoute.view === "room") &&
+        chat.id === initialRoute.id
+        ? markChatRead(prepared)
+        : prepared;
     });
     if (
       initialRoute.view === "room" &&
@@ -2773,11 +2794,11 @@ function App() {
         }
         const newChat = chat;
         setChats((current) => [...current, newChat]);
-      } else if (chat.unreadCount && chat.kind === "person") {
+      } else {
         const chatId = chat.id;
         setChats((current) =>
           current.map((item) =>
-            item.id === chatId ? { ...item, unreadCount: 0 } : item,
+            item.id === chatId ? markChatRead(item) : item,
           ),
         );
       }
@@ -2895,83 +2916,6 @@ function App() {
         message.text.toLowerCase().includes(normalizedMessageQuery),
       )
     : selected.messages.slice(historyStart, historyEnd);
-  useEffect(() => {
-    if (
-      showRooms ||
-      legalPage ||
-      (mobileViewport && !mobileChat) ||
-      !selected.notifications?.length
-    ) {
-      return;
-    }
-    let observer: IntersectionObserver | undefined;
-    const frame = requestAnimationFrame(() => {
-      const viewport = messagesRef.current;
-      if (!viewport) return;
-      const targets = Array.from(
-        viewport.querySelectorAll<HTMLElement>("[data-message-id]"),
-      ).filter((element) =>
-        selected.notifications?.some(
-          (notification) =>
-            notification.messageId === element.dataset.messageId,
-        ),
-      );
-      observer = new IntersectionObserver(
-        (entries) => {
-          if (document.visibilityState !== "visible") return;
-          const visibleIds = new Set(
-            entries
-              .filter(
-                (entry) =>
-                  entry.isIntersecting && entry.intersectionRatio >= 0.5,
-              )
-              .map((entry) => (entry.target as HTMLElement).dataset.messageId),
-          );
-          if (!visibleIds.size) return;
-          setChats((current) =>
-            current.map((chat) => {
-              if (chat.id !== selected.id || !chat.notifications) return chat;
-              const notifications = chat.notifications.filter(
-                (notification) => !visibleIds.has(notification.messageId),
-              );
-              return notifications.length === chat.notifications.length
-                ? chat
-                : { ...chat, notifications };
-            }),
-          );
-        },
-        { root: viewport, threshold: 0.5 },
-      );
-      targets.forEach((element) => observer?.observe(element));
-    });
-    const onVisibilityChange = () => {
-      if (document.visibilityState !== "visible" || !observer) return;
-      const viewport = messagesRef.current;
-      viewport
-        ?.querySelectorAll<HTMLElement>("[data-message-id]")
-        .forEach((element) => {
-          observer?.unobserve(element);
-          observer?.observe(element);
-        });
-    };
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer?.disconnect();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [
-    selected.id,
-    selected.notifications,
-    selected.messages.length,
-    selected.contact,
-    showRooms,
-    legalPage,
-    mobileViewport,
-    mobileChat,
-    normalizedMessageQuery,
-    chatWindow,
-  ]);
   const messageKeys = visibleMessages.map((message) => {
     const index = selected.messages.indexOf(message);
     return `${selected.id}:${message.id ?? (index < 0 ? "request" : index)}`;
@@ -3062,9 +3006,17 @@ function App() {
     )
     .sort((a, b) => (b.chat.activityAt ?? 0) - (a.chat.activityAt ?? 0));
   const notificationCount = notificationGroups.reduce(
-    (total, group) => total + group.items.length,
+    (total, group) =>
+      total + group.items.filter((notification) => !notification.read).length,
     0,
   );
+  function hasUnreadRoomNotification(chat: Chat) {
+    return (
+      chat.kind === "room" &&
+      !notificationsOff(chat.id) &&
+      (chat.notifications?.some((notification) => !notification.read) ?? false)
+    );
+  }
   const visibleChats = [...chats, ...favoriteUnjoinedRooms]
     .filter((chat) => {
       const blocked =
@@ -3077,8 +3029,8 @@ function App() {
             ((filter === "All" &&
               (!removedChats.includes(chat.id) || isFavorite(chat))) ||
               (filter === "Unread" &&
-                chat.kind === "person" &&
-                (chat.unreadCount ?? 0) > 0) ||
+                ((chat.kind === "person" && (chat.unreadCount ?? 0) > 0) ||
+                  hasUnreadRoomNotification(chat))) ||
               (filter === "Rooms" && chat.kind === "room") ||
               (filter === "People" && chat.kind === "person") ||
               (filter === "Favorites" && isFavorite(chat)));
@@ -3210,11 +3162,7 @@ function App() {
     setMessageWindow(null);
     historyScrollRef.current = null;
     setChats((current) =>
-      current.map((chat) =>
-        chat.id === id && chat.kind === "person"
-          ? { ...chat, unreadCount: 0 }
-          : chat,
-      ),
+      current.map((chat) => (chat.id === id ? markChatRead(chat) : chat)),
     );
   }
 
@@ -3250,16 +3198,30 @@ function App() {
   function dismissNotification(chatId: string, notificationId: string) {
     notificationButtonRef.current?.focus();
     setChats((current) =>
-      current.map((chat) =>
-        chat.id === chatId
-          ? {
-              ...chat,
-              notifications: chat.notifications?.filter(
-                (notification) => notification.id !== notificationId,
-              ),
-            }
-          : chat,
-      ),
+      current.map((chat) => {
+        if (chat.id !== chatId) return chat;
+        const notification = chat.notifications?.find(
+          (item) => item.id === notificationId,
+        );
+        const notifications = chat.notifications?.filter(
+          (item) => item.id !== notificationId,
+        );
+        return {
+          ...chat,
+          unreadCount:
+            chat.kind === "person" &&
+            notification &&
+            !notification.read &&
+            (notification.kind === "message" || notification.kind === "request")
+              ? notifications?.filter(
+                  (item) =>
+                    !item.read &&
+                    (item.kind === "message" || item.kind === "request"),
+                ).length
+              : chat.unreadCount,
+          notifications,
+        };
+      }),
     );
   }
 
@@ -3747,11 +3709,16 @@ function App() {
               : [...chat.messages, newMessage];
         return {
           ...chat,
-          notifications: chat.notifications?.filter(
-            (notification) =>
-              !notification.messageId ||
-              messages.some((message) => message.id === notification.messageId),
-          ),
+          notifications:
+            chat.kind === "room"
+              ? chat.notifications?.filter(
+                  (notification) =>
+                    !notification.messageId ||
+                    messages.some(
+                      (message) => message.id === notification.messageId,
+                    ),
+                )
+              : chat.notifications,
           contact:
             chat.kind === "person" &&
             !chat.contact &&
@@ -3904,12 +3871,18 @@ function App() {
                         <ul className="notification-list">
                           {notificationGroups.map(({ chat, items }) => {
                             const expandable = items.length > 1;
+                            const unreadCount = items.filter(
+                              (item) => !item.read,
+                            ).length;
                             const expanded = expandedNotifications.includes(
                               chat.id,
                             );
                             return (
                               <li key={chat.id}>
-                                <div className="notification-row">
+                                <div
+                                  className="notification-row"
+                                  data-read={unreadCount === 0 || undefined}
+                                >
                                   <button
                                     type="button"
                                     className="notification-chat"
@@ -3950,20 +3923,24 @@ function App() {
                                         {items[0].label}
                                       </span>
                                     </span>
+                                    {unreadCount > 1 ? (
+                                      <span
+                                        className="notification-count"
+                                        aria-label={`${unreadCount} unread notifications`}
+                                      >
+                                        {unreadCount}
+                                      </span>
+                                    ) : (
+                                      <span className="notification-status">
+                                        {unreadCount ? "Unread" : "Read"}
+                                      </span>
+                                    )}
                                     {expandable && (
-                                      <>
-                                        <span
-                                          className="notification-count"
-                                          aria-label={`${items.length} unread notifications`}
-                                        >
-                                          {items.length}
-                                        </span>
-                                        <ChevronDown
-                                          size={16}
-                                          className="notification-expand"
-                                          aria-hidden="true"
-                                        />
-                                      </>
+                                      <ChevronDown
+                                        size={16}
+                                        className="notification-expand"
+                                        aria-hidden="true"
+                                      />
                                     )}
                                   </button>
                                   {!expandable && (
@@ -4003,6 +3980,9 @@ function App() {
                                         <li
                                           key={notification.id}
                                           className="notification-row"
+                                          data-read={
+                                            notification.read || undefined
+                                          }
                                         >
                                           <button
                                             type="button"
@@ -4036,7 +4016,10 @@ function App() {
                                                 </span>
                                               )}
                                               <span className="notification-time">
-                                                {notification.when}
+                                                {notification.read
+                                                  ? "Read"
+                                                  : "Unread"}{" "}
+                                                · {notification.when}
                                               </span>
                                             </span>
                                           </button>
@@ -4247,7 +4230,7 @@ function App() {
                     <div className="chat-list-item" data-chat-id={chat.id}>
                       <button
                         type="button"
-                        className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${chat.kind === "person" && (chat.unreadCount ?? 0) > 0 && !notificationsOff(chat.id) ? "unread" : ""}`}
+                        className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${(chat.kind === "person" && (chat.unreadCount ?? 0) > 0 && !notificationsOff(chat.id)) || hasUnreadRoomNotification(chat) ? "unread" : ""}`}
                         tabIndex={chat.id === chatStopId ? 0 : -1}
                         onClick={() => {
                           const room = favoriteUnjoinedRooms.some(
@@ -4271,6 +4254,9 @@ function App() {
                           (chat.unreadCount ?? 0) > 0 && (
                             <span className="sr-only">Unread</span>
                           )}
+                        {hasUnreadRoomNotification(chat) && (
+                          <span className="sr-only">Unread notification</span>
+                        )}
                         <Avatar chat={chat} />
                         <span className="row-copy">
                           <span className="row-top">
@@ -5971,8 +5957,18 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById("root")!);
+Promise.all([
+  document.fonts.load('400 16px "Roboto Variable"'),
+  document.fonts.load('400 40px "Bebas Neue"'),
+])
+  .catch((error: unknown) => {
+    console.error("Unable to load prototype fonts.", error);
+  })
+  .then(() => {
+    root.render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+  });

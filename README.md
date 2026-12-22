@@ -28,7 +28,7 @@ conversation; notifications and profile are visual placeholders.
 Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
 available from the grid-icon menu in the header, using local sample legal text without backend requests.
 Room discovery uses `/`; the old `/rooms` URL redirects there. Individual room URLs remain `/rooms/<room-id>`.
-Its full-width dark hero includes floating room icons on desktop, with reduced-motion support.
+Its full-width dark hero includes floating room icons on desktop, with reduced-motion support. Prototype fonts load before the interface renders to avoid layout shifts.
 Room section headings and descriptions target WCAG AAA text contrast (7:1); category icons target AA non-text contrast (3:1).
 Use the header's Chats toggle to show or hide the sidebar on desktop and mobile.
 The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
@@ -43,8 +43,9 @@ Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the r
 Guests can choose Claim account in the profile menu to add local login details or connect Google/Facebook,
 keeping their display name and current chat in the simulation.
 Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
-The notification panel groups mock activity by chat, excluding muted and removed chats. Groups with multiple items expand to show activity labels, icons, one-line message previews and timestamps for messages, contact requests, mentions, replies and reactions. Individual notifications disappear when their target becomes visible in the conversation or when dismissed from the menu; room notifications also expire with their target messages. Opening a private chat still clears its chat-list unread indicator. Blocking and reporting do not create notifications. Notification state is in-memory.
+The notification panel groups mock activity by chat, excluding muted and removed chats. Groups with multiple items expand to show activity labels, icons, one-line message previews, read status and timestamps for messages, contact requests, mentions, replies and reactions. Opening a chat or room marks its notifications as read while keeping up to three per private chat and ten per room; dismissing removes an individual notification. Room notifications also expire with their target messages. Blocking and reporting do not create notifications. Notification state is in-memory.
 The header bell is filled and displays the total unread notification count (capped at `10+` above ten) when notifications are available; otherwise it is outlined without a badge.
+Room rows highlight and appear in the Unread filter only for unread notifications, not ordinary room messages.
 Creative includes older-notification examples: open Notifications, expand Casual · Creative, then choose the mention, reply or reaction to jump to its highlighted message. The reaction is shown on the message, and the mention is 300 messages back.
 Room history keeps up to 500 local messages and initially renders the latest 50. Notification jumps render 50 around their target; older/newer buttons add up to 50 at a time without moving the reader's position, and Jump to latest returns to the newest 50. This simulates pagination locally, with no server requests.
 The prototype composer uses the same Tiptap mention extension and name-resolution helpers as the real chat. In rooms, type `@` to choose someone with the mouse or arrow keys and Enter/Tab; selected mentions are colored tokens while composing and remain highlighted in sent messages. Duplicate names retain their separate identities. No notification or message requests are sent.
