@@ -2,6 +2,7 @@ import { Menu, MenuButton } from "@headlessui/react";
 import { FileText, ShieldCheck } from "lucide-react";
 import { MenuLink } from "../../ui/MenuAction/MenuAction";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
+import { HeaderControl } from "../HeaderControl/HeaderControl";
 
 export function SiteLinksMenu({
   onNavigate,
@@ -12,21 +13,23 @@ export function SiteLinksMenu({
 }) {
   return (
     <Menu>
-      <MenuButton className="header-control" aria-label="Site links">
-        <svg
-          width="21"
-          height="21"
-          viewBox="0 0 24 24"
-          fill="currentColor"
-          aria-hidden="true"
-        >
-          {[5, 12, 19].flatMap((cx) =>
-            [5, 12, 19].map((cy) => (
-              <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.3" />
-            )),
-          )}
-        </svg>
-      </MenuButton>
+      <HeaderControl>
+        <MenuButton aria-label="Site links">
+          <svg
+            width="21"
+            height="21"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            {[5, 12, 19].flatMap((cx) =>
+              [5, 12, 19].map((cy) => (
+                <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.3" />
+              )),
+            )}
+          </svg>
+        </MenuButton>
+      </HeaderControl>
       <MenuPanel anchor="bottom end">
         {(
           [

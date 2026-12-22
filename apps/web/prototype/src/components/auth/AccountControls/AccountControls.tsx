@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 import { MenuAction } from "../../ui/MenuAction/MenuAction";
+import { HeaderControl } from "../../layout/HeaderControl/HeaderControl";
 
 export function AccountControls({
   signedIn,
@@ -28,12 +29,11 @@ export function AccountControls({
 }) {
   return signedIn ? (
     <Menu>
-      <MenuButton
-        className="header-control header-profile"
-        aria-label="Profile"
-      >
-        {displayName.slice(0, 1).toUpperCase()}
-      </MenuButton>
+      <HeaderControl variant="profile">
+        <MenuButton aria-label="Profile">
+          {displayName.slice(0, 1).toUpperCase()}
+        </MenuButton>
+      </HeaderControl>
       <MenuPanel anchor="bottom end">
         <MenuAction
           icon={
@@ -60,22 +60,18 @@ export function AccountControls({
     </Menu>
   ) : (
     <>
-      <button
-        type="button"
-        className="header-control header-auth-button header-sign-up"
-        onClick={onSignUp}
-      >
-        <UserRoundPlus size={20} aria-hidden="true" />
-        Sign up
-      </button>
-      <button
-        type="button"
-        className="header-control header-auth-button"
-        onClick={onSignIn}
-      >
-        <LogIn size={20} aria-hidden="true" />
-        Sign in
-      </button>
+      <HeaderControl variant="signup">
+        <button type="button" onClick={onSignUp}>
+          <UserRoundPlus size={20} aria-hidden="true" />
+          Sign up
+        </button>
+      </HeaderControl>
+      <HeaderControl variant="auth">
+        <button type="button" onClick={onSignIn}>
+          <LogIn size={20} aria-hidden="true" />
+          Sign in
+        </button>
+      </HeaderControl>
     </>
   );
 }

@@ -1,3 +1,5 @@
+@custom-variant compact-header (@media (max-width: 480px));
+
 @theme {
   --spacing-inline-tight: 5px;
   --spacing-inline-compact: 7px;
@@ -111,6 +113,8 @@
   --color-moderator: #86efac;
   --color-notification-count: #242328;
   --color-surface-dismiss-hover: #73747a;
+  --color-surface-brand-hover: #4b4c50;
+  --color-surface-header-profile: #71708b;
   --color-age-filter-range: #a99bff;
   --color-age-filter-thumb: #c8c0ff;
   --spacing-notification-panel: min(290px, calc(100vw - 32px));
@@ -172,6 +176,7 @@
   --color-gif-teal: #567b77;
   --color-gif-slate: #6a7390;
   --background-image-message-own: linear-gradient(120deg, #985af2, #c23be9);
+  --background-image-brand-mark: linear-gradient(140deg, #a899ed, #7655ce);
   --shadow-menu: 0 8px 24px #0007;
   --shadow-attachment: 0 10px 30px #0005;
   --shadow-message-actions: 0 4px 14px #0006;

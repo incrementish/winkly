@@ -2,6 +2,7 @@ import { useId, type ReactNode, type Ref } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Bell } from "lucide-react";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
+import { HeaderControl } from "../../layout/HeaderControl/HeaderControl";
 import { NotificationCount } from "../NotificationCount/NotificationCount";
 
 export function NotificationPopover({
@@ -18,27 +19,29 @@ export function NotificationPopover({
   const countId = useId();
   return (
     <Popover>
-      <PopoverButton
-        ref={buttonRef}
-        className="header-control relative"
-        aria-label="Notifications"
-        aria-describedby={count > 0 ? countId : undefined}
-      >
-        <Bell size={21} fill={count > 0 ? "currentColor" : "none"} />
-        {count > 0 && (
-          <NotificationCount
-            id={countId}
-            badge
-            className="absolute -top-inset-minimal -right-inline-tight"
-          >
-            {count > 10 ? "10+" : count}
-            <span className="sr-only">
-              {" "}
-              unread {count === 1 ? "notification" : "notifications"}
-            </span>
-          </NotificationCount>
-        )}
-      </PopoverButton>
+      <HeaderControl>
+        <PopoverButton
+          ref={buttonRef}
+          className="relative"
+          aria-label="Notifications"
+          aria-describedby={count > 0 ? countId : undefined}
+        >
+          <Bell size={21} fill={count > 0 ? "currentColor" : "none"} />
+          {count > 0 && (
+            <NotificationCount
+              id={countId}
+              badge
+              className="absolute -top-inset-minimal -right-inline-tight"
+            >
+              {count > 10 ? "10+" : count}
+              <span className="sr-only">
+                {" "}
+                unread {count === 1 ? "notification" : "notifications"}
+              </span>
+            </NotificationCount>
+          )}
+        </PopoverButton>
+      </HeaderControl>
       <PopoverPanel
         as={ScrollArea}
         anchor="bottom end"
