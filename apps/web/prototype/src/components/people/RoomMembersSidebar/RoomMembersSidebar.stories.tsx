@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { SidebarList } from "../../layout/SidebarList/SidebarList";
 import { SidebarListItem } from "../../layout/SidebarListItem/SidebarListItem";
 import {
   allMemberCategories,
@@ -32,12 +33,16 @@ function SidebarExample({
     initiallyEmpty ? [] : allMemberCategories,
   );
   const [age, setAge] = useState<[number, number]>([18, 78]);
+  const [focused, setFocused] = useState<string | null>(null);
   const visible = members.filter(
     (member) =>
       categories.includes(member.category) &&
       member.age >= age[0] &&
       member.age <= age[1],
   );
+  const stopId = visible.some((member) => member.id === focused)
+    ? focused
+    : visible[0]?.id;
   return (
     <div>
       <button
@@ -63,7 +68,11 @@ function SidebarExample({
             />
           }
         >
-          <div role="group" aria-label="Room member list">
+          <SidebarList
+            kind="member"
+            label="Room member list"
+            onFocusedChange={setFocused}
+          >
             {visible.map((member) => {
               const Icon = memberCategoryIcons[member.category];
               return (
@@ -74,6 +83,7 @@ function SidebarExample({
                   name={member.name}
                   status="Active now"
                   moderator={member.category === "Moderators"}
+                  tabIndex={member.id === stopId ? 0 : -1}
                   avatar={
                     <span className="message-avatar" aria-hidden="true">
                       {member.name[0]}
@@ -95,7 +105,7 @@ function SidebarExample({
             {visible.length === 0 && (
               <p className="empty-list">No people match these filters.</p>
             )}
-          </div>
+          </SidebarList>
         </RoomMembersSidebar>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { SidebarList } from "../../layout/SidebarList/SidebarList";
 import { SidebarListItem } from "../../layout/SidebarListItem/SidebarListItem";
 import { Avatar } from "../../people/Avatar/Avatar";
 import { FavoriteTag } from "../../people/PersonTags/PersonTags";
@@ -47,6 +48,7 @@ function ChatSidebarExample({
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<ChatFilter>("All");
   const [selected, setSelected] = useState("maya");
+  const [focused, setFocused] = useState<string | null>(null);
   const visible = chats.filter((chat) => {
     if (!chat.name.toLowerCase().includes(query.trim().toLowerCase()))
       return false;
@@ -56,6 +58,9 @@ function ChatSidebarExample({
     if (filter === "Favorites") return chat.favorite;
     return filter !== "Blocked & reported";
   });
+  const stopId = visible.some((chat) => chat.id === focused)
+    ? focused
+    : (visible.find((chat) => chat.id === selected)?.id ?? visible[0]?.id);
   return (
     <div>
       <button
@@ -76,7 +81,11 @@ function ChatSidebarExample({
           filter={filter}
           onFilterChange={setFilter}
         >
-          <div role="group" aria-label="Chat list">
+          <SidebarList
+            kind="chat"
+            label="Chat list"
+            onFocusedChange={setFocused}
+          >
             {visible.map((chat) => (
               <SidebarListItem
                 key={chat.id}
@@ -99,6 +108,7 @@ function ChatSidebarExample({
                 highlighted={chat.unread}
                 unreadLabel={chat.unread ? "Unread" : undefined}
                 selected={!roomsSelected && selected === chat.id}
+                tabIndex={chat.id === stopId ? 0 : -1}
                 badges={chat.favorite ? <FavoriteTag /> : undefined}
                 onOpen={() => {
                   setSelected(chat.id);
@@ -109,7 +119,7 @@ function ChatSidebarExample({
             {visible.length === 0 && (
               <p className="empty-list">No chats found.</p>
             )}
-          </div>
+          </SidebarList>
         </ChatSidebar>
       </div>
     </div>
