@@ -2873,7 +2873,7 @@ export function PrototypeApp({
                     (index === 0 ||
                       chatSection(visibleChats[index - 1]) !==
                         chatSection(chat)) && (
-                      <h2 className="chat-section-heading">
+                      <h2 className="px-2.5 pt-3.5 pb-1.5 text-label font-bold text-text-muted">
                         {chatSection(chat)}
                       </h2>
                     )}

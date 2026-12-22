@@ -39,7 +39,7 @@ export function SidebarListItem({
 }: SidebarListItemProps) {
   return (
     <div
-      className="chat-list-item relative"
+      className="chat-list-item relative [&+.chat-list-item]:mt-0.5"
       data-chat-id={kind === "chat" ? id : undefined}
       data-member-id={kind === "member" ? id : undefined}
     >

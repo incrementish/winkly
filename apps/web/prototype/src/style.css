@@ -144,40 +144,6 @@ h1 {
   font-size: 24px;
   letter-spacing: -0.04em;
 }
-.sidebar-scroll:not(.compact) > .scroll-content {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-}
-.sidebar-scroll.compact [data-overlayscrollbars-viewport] {
-  scroll-padding: 4px;
-}
-.chat-list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 8px 12px;
-}
-.sidebar-scroll.compact .chat-list {
-  overflow: visible;
-}
-.chat-list:has(.os-scrollbar-vertical:not(.os-scrollbar-unusable))
-  .scroll-content,
-.sidebar-scroll.compact:has(.os-scrollbar-vertical:not(.os-scrollbar-unusable))
-  .chat-list
-  .scroll-content {
-  padding-right: 12px;
-}
-.chat-section-heading {
-  padding: 14px 10px 6px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  font-weight: 700;
-}
-.chat-list-item + .chat-list-item {
-  margin-top: 2px;
-}
 .chat-list-actions {
   position: absolute;
   top: 50%;
