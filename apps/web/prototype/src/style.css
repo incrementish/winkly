@@ -793,15 +793,6 @@ h1 {
   border: 0;
   border-top: 1px solid #55565a;
 }
-.conversation-header {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  min-height: 72px;
-  padding: 12px 19px;
-  border-bottom: 1px solid #454649;
-  box-shadow: 0 2px 6px #0000000a;
-}
 .conversation-header[data-room-theme] {
   padding-right: 68px;
   border-bottom-color: var(--room-border);
@@ -809,10 +800,6 @@ h1 {
 }
 .conversation-header[data-room-theme] .room-header-category {
   color: var(--room-accent);
-}
-.header-name {
-  flex: 1;
-  min-width: 0;
 }
 .header-name h2 {
   font-size: 15px;

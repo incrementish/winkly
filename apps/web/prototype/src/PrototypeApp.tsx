@@ -14,10 +14,8 @@ import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
 import { MenuItem } from "@headlessui/react";
 import {
-  ArrowLeft,
   Ban,
   Bell,
-  BellOff,
   Compass,
   Flame,
   Flag,
@@ -59,6 +57,7 @@ import { ReactionPicker } from "./components/chat/ReactionPicker/ReactionPicker"
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
+import { ConversationHeader } from "./components/chat/ConversationHeader/ConversationHeader";
 import { ConversationNotice } from "./components/chat/ConversationNotice/ConversationNotice";
 import {
   ConversationEvent,
@@ -3329,164 +3328,125 @@ export function PrototypeApp({
                 className="conversation"
                 aria-label={`Conversation with ${selectedLabel}`}
               >
-                <header
-                  className={`conversation-header ${showMessageSearch ? "searching" : ""}`}
-                  data-room-theme={chatRoomTheme(selected)}
-                >
-                  <button
-                    type="button"
-                    className={`icon-button back-button ${selected.kind === "person" && returnToRoom?.personId === selected.id ? "room-back-button" : ""}`}
-                    onClick={() => {
-                      if (
-                        selected.kind === "person" &&
-                        returnToRoom?.personId === selected.id
-                      ) {
-                        openChat(
-                          returnToRoom.roomId,
-                          undefined,
-                          returnToRoom.people,
-                        );
-                        return;
-                      }
-                      if (!signedIn) {
-                        openRooms();
-                        return;
-                      }
-                      navigation.push("/chats");
-                      setMobileChat(false);
-                      setSidebarCollapsed(false);
-                      setShowMessageSearch(false);
-                      setMessageQuery("");
-                      setMembersOpen(false);
-                    }}
-                    aria-label={
+                <ConversationHeader
+                  title={
+                    selected.kind === "room"
+                      ? selectedRoomCategory
+                      : selectedLabel
+                  }
+                  roomTitle={
+                    selected.kind === "room" ? selectedRoomTitle : undefined
+                  }
+                  roomTheme={chatRoomTheme(selected)}
+                  personStatus={
+                    selected.kind === "person" ? selected.status : undefined
+                  }
+                  favorite={
+                    selected.kind === "person"
+                      ? favorites.includes(selected.id)
+                      : favoriteRooms.includes(selected.id)
+                  }
+                  muted={notificationsOff(selected.id)}
+                  blocked={chatBlocked || chatReported}
+                  reported={chatReported}
+                  searching={showMessageSearch}
+                  backToRoom={
+                    selected.kind === "person" &&
+                    returnToRoom?.personId === selected.id
+                  }
+                  onBack={() => {
+                    if (
                       selected.kind === "person" &&
                       returnToRoom?.personId === selected.id
-                        ? "Back to room"
-                        : "Back to chats"
+                    ) {
+                      openChat(
+                        returnToRoom.roomId,
+                        undefined,
+                        returnToRoom.people,
+                      );
+                      return;
                     }
-                  >
-                    <ArrowLeft size={22} />
-                  </button>
-                  {selected.kind === "person" ? (
-                    personActions(
-                      selected.id,
-                      <ChatAvatar chat={selected} small />,
+                    if (!signedIn) {
+                      openRooms();
+                      return;
+                    }
+                    navigation.push("/chats");
+                    setMobileChat(false);
+                    setSidebarCollapsed(false);
+                    setShowMessageSearch(false);
+                    setMessageQuery("");
+                    setMembersOpen(false);
+                  }}
+                  avatar={
+                    selected.kind === "person" ? (
+                      personActions(
+                        selected.id,
+                        <ChatAvatar chat={selected} small />,
+                      )
+                    ) : (
+                      <ChatAvatar chat={selected} small />
                     )
-                  ) : (
-                    <ChatAvatar chat={selected} small />
-                  )}
-                  <div className="header-name">
-                    <h2
-                      className={
-                        selected.kind === "room"
-                          ? "room-header-category"
-                          : undefined
-                      }
-                    >
-                      {selected.kind === "room"
-                        ? selectedRoomCategory
-                        : selectedLabel}
-                    </h2>
-                    <p className="chat-status">
-                      {selected.kind === "room" && (
-                        <span className="room-header-title">
-                          {selectedRoomTitle}
-                        </span>
-                      )}
-                      {(selected.kind === "person"
-                        ? favorites.includes(selected.id)
-                        : favoriteRooms.includes(selected.id)) && (
-                        <FavoriteTag />
-                      )}
-                      <span
-                        role="img"
-                        aria-label={
-                          notificationsOff(selected.id)
-                            ? "Notifications off"
-                            : "Notifications on"
+                  }
+                  search={
+                    <MessageSearch
+                      open={showMessageSearch}
+                      name={selectedLabel}
+                      value={messageQuery}
+                      onChange={setMessageQuery}
+                      onOpen={() => setShowMessageSearch(true)}
+                      onClose={closeMessageSearch}
+                      onDismissEmpty={() => {
+                        setShowMessageSearch(false);
+                        setMessageQuery("");
+                      }}
+                      inputRef={messageSearchRef}
+                      buttonRef={messageSearchButtonRef}
+                    />
+                  }
+                  actions={
+                    selected.kind === "person" ? (
+                      personActions(
+                        selected.id,
+                        <MoreHorizontal size={21} aria-hidden="true" />,
+                        {
+                          chatId: selected.id,
+                          buttonClassName: "icon-button",
+                          alignEnd: true,
+                        },
+                      )
+                    ) : (
+                      <ActionMenu
+                        name={selected.name}
+                        content={
+                          <MoreHorizontal size={21} aria-hidden="true" />
                         }
-                        title={
-                          notificationsOff(selected.id)
-                            ? "Notifications off"
-                            : "Notifications on"
-                        }
+                        buttonClassName="icon-button"
+                        alignEnd
                       >
-                        {notificationsOff(selected.id) ? (
-                          <BellOff size={14} aria-hidden="true" />
-                        ) : (
-                          <Bell size={14} aria-hidden="true" />
-                        )}
-                      </span>
-                      {selected.kind === "person" && (
-                        <>
-                          <SafetyTags
-                            blocked={chatBlocked || chatReported}
-                            reported={chatReported}
-                          />
-                          <span
-                            className="chat-status-separator"
-                            aria-hidden="true"
-                          />
-                          <span>{selected.status}</span>
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  <MessageSearch
-                    open={showMessageSearch}
-                    name={selectedLabel}
-                    value={messageQuery}
-                    onChange={setMessageQuery}
-                    onOpen={() => setShowMessageSearch(true)}
-                    onClose={closeMessageSearch}
-                    onDismissEmpty={() => {
-                      setShowMessageSearch(false);
-                      setMessageQuery("");
-                    }}
-                    inputRef={messageSearchRef}
-                    buttonRef={messageSearchButtonRef}
-                  />
-                  {selected.kind === "person" ? (
-                    personActions(
-                      selected.id,
-                      <MoreHorizontal size={21} aria-hidden="true" />,
-                      {
-                        chatId: selected.id,
-                        buttonClassName: "icon-button",
-                        alignEnd: true,
-                      },
+                        <MenuItem>
+                          <button
+                            type="button"
+                            onClick={() => toggleFavoriteRoom(selected.id)}
+                          >
+                            <Star
+                              size={18}
+                              aria-hidden="true"
+                              fill={
+                                favoriteRooms.includes(selected.id)
+                                  ? "currentColor"
+                                  : "none"
+                              }
+                            />
+                            {favoriteRooms.includes(selected.id)
+                              ? "Remove favorite"
+                              : "Add favorite"}
+                          </button>
+                        </MenuItem>
+                        {notificationAction(selected.id)}
+                      </ActionMenu>
                     )
-                  ) : (
-                    <ActionMenu
-                      name={selected.name}
-                      content={<MoreHorizontal size={21} aria-hidden="true" />}
-                      buttonClassName="icon-button"
-                      alignEnd
-                    >
-                      <MenuItem>
-                        <button
-                          type="button"
-                          onClick={() => toggleFavoriteRoom(selected.id)}
-                        >
-                          <Star
-                            size={18}
-                            aria-hidden="true"
-                            fill={
-                              favoriteRooms.includes(selected.id)
-                                ? "currentColor"
-                                : "none"
-                            }
-                          />
-                          {favoriteRooms.includes(selected.id)
-                            ? "Remove favorite"
-                            : "Add favorite"}
-                        </button>
-                      </MenuItem>
-                      {notificationAction(selected.id)}
-                    </ActionMenu>
-                  )}
-                </header>
+                  }
+                />
                 <ScrollArea
                   className="messages"
                   viewportRef={messagesRef}

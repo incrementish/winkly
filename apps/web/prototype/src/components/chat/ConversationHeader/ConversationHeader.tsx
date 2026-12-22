@@ -1,0 +1,80 @@
+import type { ReactNode } from "react";
+import { ArrowLeft, Bell, BellOff } from "lucide-react";
+import { FavoriteTag, SafetyTags } from "../../people/PersonTags/PersonTags";
+
+export function ConversationHeader({
+  title,
+  roomTitle,
+  roomTheme,
+  personStatus,
+  favorite,
+  muted,
+  blocked,
+  reported,
+  searching,
+  backToRoom,
+  onBack,
+  avatar,
+  search,
+  actions,
+}: {
+  title: string | undefined;
+  roomTitle?: string;
+  roomTheme?: string;
+  personStatus?: string;
+  favorite: boolean;
+  muted: boolean;
+  blocked: boolean;
+  reported: boolean;
+  searching: boolean;
+  backToRoom: boolean;
+  onBack: () => void;
+  avatar: ReactNode;
+  search: ReactNode;
+  actions: ReactNode;
+}) {
+  const isRoom = roomTheme !== undefined;
+  return (
+    <header
+      className={`conversation-header flex min-h-[72px] items-center gap-[11px] border-0 border-b border-solid border-[#454649] px-[19px] py-3 shadow-[0_2px_6px_#0000000a] ${searching ? "searching" : ""}`}
+      data-room-theme={roomTheme}
+    >
+      <button
+        type="button"
+        className={`icon-button back-button ${backToRoom ? "room-back-button" : ""}`}
+        onClick={onBack}
+        aria-label={backToRoom ? "Back to room" : "Back to chats"}
+      >
+        <ArrowLeft size={22} />
+      </button>
+      {avatar}
+      <div className="header-name min-w-0 flex-1">
+        <h2 className={isRoom ? "room-header-category" : undefined}>{title}</h2>
+        <p className="chat-status">
+          {isRoom && <span className="room-header-title">{roomTitle}</span>}
+          {favorite && <FavoriteTag />}
+          <span
+            role="img"
+            aria-label={muted ? "Notifications off" : "Notifications on"}
+            title={muted ? "Notifications off" : "Notifications on"}
+          >
+            {muted ? (
+              <BellOff size={14} aria-hidden="true" />
+            ) : (
+              <Bell size={14} aria-hidden="true" />
+            )}
+          </span>
+          {!isRoom && (
+            <>
+              <SafetyTags blocked={blocked} reported={reported} />
+              <span className="chat-status-separator" aria-hidden="true" />
+              <span>{personStatus}</span>
+            </>
+          )}
+        </p>
+      </div>
+      {search}
+      {actions}
+    </header>
+  );
+}
