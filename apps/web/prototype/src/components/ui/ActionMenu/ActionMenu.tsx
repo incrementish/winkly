@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
 import { MenuPanel } from "../MenuPanel/MenuPanel";
+import { SidebarAction } from "../../layout/SidebarListItem/SidebarAction";
 
 function MenuPointerDismissal({
   open,
@@ -66,32 +67,41 @@ export function ActionMenu({
   const itemsRef = useRef<HTMLDivElement>(null);
   return (
     <Menu>
-      {({ open }) => (
-        <>
-          <MenuPointerDismissal
-            open={open}
-            buttonRef={buttonRef}
-            itemsRef={itemsRef}
-          />
+      {({ open }) => {
+        const trigger = (
           <MenuButton
             ref={buttonRef}
             className={
               buttonClassName ??
-              (listButton ? "chat-list-actions" : "person-avatar-button")
+              (listButton ? undefined : "person-avatar-button")
             }
             tabIndex={tabIndex}
             aria-label={`Actions for ${name}`}
           >
             {content}
           </MenuButton>
-          <MenuPanel
-            ref={itemsRef}
-            anchor={alignEnd ? "bottom end" : "bottom start"}
-          >
-            {children}
-          </MenuPanel>
-        </>
-      )}
+        );
+        return (
+          <>
+            <MenuPointerDismissal
+              open={open}
+              buttonRef={buttonRef}
+              itemsRef={itemsRef}
+            />
+            {listButton && !buttonClassName ? (
+              <SidebarAction>{trigger}</SidebarAction>
+            ) : (
+              trigger
+            )}
+            <MenuPanel
+              ref={itemsRef}
+              anchor={alignEnd ? "bottom end" : "bottom start"}
+            >
+              {children}
+            </MenuPanel>
+          </>
+        );
+      }}
     </Menu>
   );
 }

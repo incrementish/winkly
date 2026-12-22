@@ -66,12 +66,6 @@ input:not([type="checkbox"]):focus {
   max-height: calc(100dvh - 24px);
   outline: none;
 }
-@media (hover: none), (max-width: 700px) {
-  .notification-dismiss {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
 .app {
   flex: 1;
   min-height: 0;
@@ -144,34 +138,6 @@ h1 {
   font-size: 24px;
   letter-spacing: -0.04em;
 }
-.chat-list-actions {
-  position: absolute;
-  top: 50%;
-  right: 12px;
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--color-surface-selected);
-  color: #fff;
-  box-shadow: 0 2px 6px #0004;
-  opacity: 0;
-  pointer-events: none;
-  transform: translateY(-50%);
-}
-.chat-list-item:hover .chat-list-actions,
-.chat-list-item:has(:focus-visible) .chat-list-actions,
-.chat-list-actions[data-open] {
-  opacity: 1;
-  pointer-events: auto;
-}
-.chat-list-actions:hover,
-.chat-list-actions[data-open] {
-  background: #73747a;
-}
 .chat-list-item:has(.chat-list-actions)
   :is(.row-name, .row-bottom > span:first-child) {
   max-width: calc(100% - 46px);
@@ -185,10 +151,6 @@ h1 {
   opacity: 0;
 }
 @media (hover: none), (max-width: 700px) {
-  .chat-list-actions {
-    opacity: 1;
-    pointer-events: auto;
-  }
   .chat-list-item:has(.chat-list-actions) .row-time {
     opacity: 0;
   }

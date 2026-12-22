@@ -1,4 +1,9 @@
 @custom-variant compact-header (@media (max-width: 480px));
+@custom-variant touch-or-chat {
+  @media (hover: none), (max-width: 700px) {
+    @slot;
+  }
+}
 
 @theme {
   --spacing-inline-tight: 5px;
@@ -183,6 +188,7 @@
   --shadow-conversation-header: 0 2px 6px #0000000a;
   --shadow-hero-icon: 0 4px 12px #0004;
   --shadow-age-filter-focus: 0 0 0 4px #a99bff80;
+  --shadow-sidebar-action: 0 2px 6px #0004;
   --drop-shadow-hero-glow: 0 0 16px #a899ed55;
 }
 

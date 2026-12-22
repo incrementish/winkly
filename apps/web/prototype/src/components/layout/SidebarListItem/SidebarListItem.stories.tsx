@@ -7,6 +7,7 @@ import {
   SafetyTags,
 } from "../../people/PersonTags/PersonTags";
 import { SidebarListItem } from "./SidebarListItem";
+import { SidebarAction } from "./SidebarAction";
 
 const portrait =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b3a5cc'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f8f3ff'/%3E%3Cpath d='M5 30c1-8 21-8 22 0' fill='%23f8f3ff'/%3E%3C/svg%3E";
@@ -25,13 +26,11 @@ const meta = {
     summary: "Looking forward to it!",
     onOpen: () => {},
     actions: (
-      <button
-        type="button"
-        className="chat-list-actions"
-        aria-label="Actions for Maya Jensen"
-      >
-        <MoreHorizontal size={20} aria-hidden="true" />
-      </button>
+      <SidebarAction>
+        <button type="button" aria-label="Actions for Maya Jensen">
+          <MoreHorizontal size={20} aria-hidden="true" />
+        </button>
+      </SidebarAction>
     ),
   },
   decorators: [

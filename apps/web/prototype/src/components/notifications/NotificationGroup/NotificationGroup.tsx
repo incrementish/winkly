@@ -39,7 +39,7 @@ function NotificationDismiss({
   return (
     <button
       type="button"
-      className="notification-dismiss pointer-events-none grid size-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-subtle opacity-0 hover:bg-surface-dismiss-hover focus-visible:bg-surface-dismiss-hover group-hover/notification:pointer-events-auto group-hover/notification:opacity-100 group-has-[:focus-visible]/notification:pointer-events-auto group-has-[:focus-visible]/notification:opacity-100"
+      className="notification-dismiss pointer-events-none grid size-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-subtle opacity-0 hover:bg-surface-dismiss-hover focus-visible:bg-surface-dismiss-hover group-hover/notification:pointer-events-auto group-hover/notification:opacity-100 group-has-[:focus-visible]/notification:pointer-events-auto group-has-[:focus-visible]/notification:opacity-100 touch-or-chat:pointer-events-auto touch-or-chat:opacity-100"
       aria-label={label}
       onClick={onClick}
     >
