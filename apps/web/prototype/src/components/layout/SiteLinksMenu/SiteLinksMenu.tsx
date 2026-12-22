@@ -1,5 +1,6 @@
-import { Menu, MenuButton, MenuItem } from "@headlessui/react";
+import { Menu, MenuButton } from "@headlessui/react";
 import { FileText, ShieldCheck } from "lucide-react";
+import { MenuLink } from "../../ui/MenuAction/MenuAction";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 
 export function SiteLinksMenu({
@@ -33,30 +34,27 @@ export function SiteLinksMenu({
             { page: "privacy", Icon: ShieldCheck },
           ] as const
         ).map(({ page, Icon }) => (
-          <MenuItem key={page}>
-            {({ close }) => (
-              <a
-                href={`/${page}`}
-                onClick={(event) => {
-                  if (
-                    event.button !== 0 ||
-                    event.metaKey ||
-                    event.ctrlKey ||
-                    event.shiftKey ||
-                    event.altKey
-                  ) {
-                    return;
-                  }
-                  event.preventDefault();
-                  close();
-                  onNavigate(page);
-                }}
-              >
-                <Icon size={18} aria-hidden="true" />
-                {titles[page]}
-              </a>
-            )}
-          </MenuItem>
+          <MenuLink
+            key={page}
+            href={`/${page}`}
+            icon={<Icon size={18} aria-hidden="true" />}
+            onClick={(event, close) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              ) {
+                return;
+              }
+              event.preventDefault();
+              close();
+              onNavigate(page);
+            }}
+          >
+            {titles[page]}
+          </MenuLink>
         ))}
       </MenuPanel>
     </Menu>

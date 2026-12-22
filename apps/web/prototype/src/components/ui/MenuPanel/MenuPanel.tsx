@@ -16,7 +16,7 @@ export function MenuPanel({
       as={ScrollArea}
       ref={ref}
       anchor={anchor}
-      className="dropdown-panel message-menu min-w-menu-min-width overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
+      className="dropdown-panel min-w-menu-min-width overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
     >
       {children}
     </MenuItems>
