@@ -62,9 +62,10 @@ export const PrototypeMessageInput = forwardRef<
     onChange: (value: string) => void;
     placeholder: string;
     people: Partner[];
+    labelForPerson?: (id: string) => string;
   }
 >(function PrototypeMessageInput(
-  { value, onChange, placeholder, people },
+  { value, onChange, placeholder, people, labelForPerson },
   ref,
 ) {
   const [suggestion, setSuggestion] = useState<SuggestionProps<
@@ -74,9 +75,23 @@ export const PrototypeMessageInput = forwardRef<
   const [active, setActive] = useState(0);
   const [focused, setFocused] = useState(false);
   const matches = suggestion ? suggestMentions(people, suggestion.query) : [];
-  const latest = useRef({ people, onChange, suggestion, active, matches });
+  const latest = useRef({
+    people,
+    onChange,
+    suggestion,
+    active,
+    matches,
+    labelForPerson,
+  });
   useLayoutEffect(() => {
-    latest.current = { people, onChange, suggestion, active, matches };
+    latest.current = {
+      people,
+      onChange,
+      suggestion,
+      active,
+      matches,
+      labelForPerson,
+    };
   });
   const editor = useEditor({
     immediatelyRender: false,
@@ -108,7 +123,8 @@ export const PrototypeMessageInput = forwardRef<
           mergeAttributes(options.HTMLAttributes, {
             "data-mention-id": node.attrs.id,
           }),
-          node.attrs.label.split("#")[0],
+          latest.current.labelForPerson?.(node.attrs.id) ??
+            node.attrs.label.split("#")[0],
         ],
         renderText: ({ node }) => `@${node.attrs.label}`,
         deleteTriggerWithBackspace: true,
@@ -238,12 +254,10 @@ export const PrototypeMessageInput = forwardRef<
               }
             >
               {person.nickname}
-              {people.some(
-                (other) =>
-                  other.guestId !== person.guestId &&
-                  other.nickname === person.nickname,
-              ) && (
-                <span className="mention-identity"> ({person.guestId})</span>
+              {labelForPerson && (
+                <span className="mention-identity">
+                  {labelForPerson(person.guestId).slice(person.nickname.length)}
+                </span>
               )}
             </li>
           ))}

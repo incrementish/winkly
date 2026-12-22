@@ -2249,29 +2249,75 @@ function personLabel(id: string, name?: string) {
     : label;
 }
 
+function personAge(id: string) {
+  return (
+    Object.values(roomMembers)
+      .flat()
+      .find((member) => member.id === id)?.age ?? personProfiles[id]?.age
+  );
+}
+
+function personLabelAmong(
+  person: { id: string; name: string },
+  people: { id: string; name: string }[],
+  name = person.name,
+) {
+  const namesakes = people.filter((other) => other.name === person.name);
+  if (namesakes.length < 2) return name;
+  const duplicates = namesakes.filter((other) => other.id !== person.id);
+  const age = personAge(person.id);
+  return age !== undefined &&
+    duplicates.every((other) => personAge(other.id) !== age)
+    ? `${name} (${age})`
+    : `${name} (${person.id})`;
+}
+
 const mentionIdentities = [
   ...prototypePeople,
   ...roomMembers.lounge.filter((person) => person.own),
 ].map((person) => ({ guestId: person.id, nickname: person.name }));
 
-function MessageText({ text }: { text: string }) {
-  return splitMentions(text, mentionIdentities).map((piece, index) =>
-    typeof piece === "string" ? (
-      piece
-    ) : (
+function MessageText({
+  text,
+  people,
+}: {
+  text: string;
+  people?: { id: string; name: string }[];
+}) {
+  return splitMentions(text, mentionIdentities).map((piece, index) => {
+    if (typeof piece === "string") return piece;
+    const label = people
+      ? personLabelAmong(personById(piece.mention.guestId), people)
+      : personLabel(piece.mention.guestId);
+    return (
       <span
         key={index}
         className="message-mention"
         data-mention-id={piece.mention.guestId}
-        title={personLabel(piece.mention.guestId)}
+        title={label}
       >
-        @{personLabel(piece.mention.guestId)}
+        @{label}
       </span>
-    ),
-  );
+    );
+  });
 }
 
-function ReplyQuote({ reply }: { reply: ReplyTarget }) {
+function replyAuthorLabel(
+  reply: ReplyTarget,
+  people?: { id: string; name: string }[],
+) {
+  return people && reply.authorId
+    ? personLabelAmong(personById(reply.authorId), people)
+    : reply.author;
+}
+
+function ReplyQuote({
+  reply,
+  people,
+}: {
+  reply: ReplyTarget;
+  people?: { id: string; name: string }[];
+}) {
   return (
     <span className="message-quote">
       <span className="message-avatar message-quote-avatar" aria-hidden="true">
@@ -2280,10 +2326,10 @@ function ReplyQuote({ reply }: { reply: ReplyTarget }) {
       <span className="message-quote-copy">
         <span className="message-quote-author">
           <span className="sr-only">Replying to </span>
-          {reply.author}
+          {replyAuthorLabel(reply, people)}
         </span>
         <span className="message-quote-text">
-          <MessageText text={reply.text} />
+          <MessageText text={reply.text} people={people} />
         </span>
       </span>
     </span>
@@ -2715,7 +2761,7 @@ function App() {
         .flat()
         .find((member) => member.id === profileId)
     : undefined;
-  const profileAge = profileMember?.age ?? profile?.age;
+  const profileAge = profileId ? personAge(profileId) : undefined;
   const profileGender = profileMember?.gender ?? profile?.gender;
   const GenderIcon = profileGender
     ? memberCategoryIcons[profileGender]
@@ -2945,15 +2991,17 @@ function App() {
     selected.contactState !== "accepted";
   const [selectedRoomCategory, selectedRoomTitle] =
     selected.kind === "room" ? selected.name.split(" · ", 2) : [];
-  const members =
+  const roomPeople =
     selected.kind === "room"
-      ? (roomMembers[selected.id] ?? roomMembers.lounge).filter(
-          (member) =>
-            !member.own &&
-            !blockedPeople.includes(member.id) &&
-            !reportedPeople.includes(member.id),
-        )
-      : [];
+      ? (roomMembers[selected.id] ?? roomMembers.lounge)
+      : undefined;
+  const members =
+    roomPeople?.filter(
+      (member) =>
+        !member.own &&
+        !blockedPeople.includes(member.id) &&
+        !reportedPeople.includes(member.id),
+    ) ?? [];
   const visibleMembers = members
     .filter(
       (member) =>
@@ -3058,6 +3106,9 @@ function App() {
       }
       return (b.activityAt ?? 0) - (a.activityAt ?? 0);
     });
+  const visibleChatPeople = visibleChats.filter(
+    (chat) => chat.kind === "person",
+  );
   const chatStopId = visibleChats.some((chat) => chat.id === focusedChatId)
     ? focusedChatId
     : (visibleChats.find((chat) => chat.id === selectedId)?.id ??
@@ -3531,6 +3582,7 @@ function App() {
       sourceMember?: boolean;
       buttonClassName?: string;
       alignEnd?: boolean;
+      name?: string;
     },
   ) {
     const person = personById(personId);
@@ -3544,7 +3596,7 @@ function App() {
 
     return (
       <ActionMenu
-        name={personLabel(personId)}
+        name={options?.name ?? personLabel(personId)}
         content={content}
         listButton={options?.listButton}
         alignEnd={
@@ -4012,6 +4064,14 @@ function App() {
                                                 <span className="notification-message-preview">
                                                   <MessageText
                                                     text={messageText}
+                                                    people={
+                                                      chat.kind === "room"
+                                                        ? (roomMembers[
+                                                            chat.id
+                                                          ] ??
+                                                          roomMembers.lounge)
+                                                        : undefined
+                                                    }
                                                   />
                                                 </span>
                                               )}
@@ -4263,7 +4323,7 @@ function App() {
                             <span className="row-name">
                               <strong>
                                 {chat.kind === "person"
-                                  ? personLabel(chat.id)
+                                  ? personLabelAmong(chat, visibleChatPeople)
                                   : chat.name}
                               </strong>
                             </span>
@@ -4313,7 +4373,12 @@ function App() {
                         personActions(
                           chat.id,
                           <MoreHorizontal size={20} aria-hidden="true" />,
-                          { listButton: true, chatId: chat.id, tabIndex: -1 },
+                          {
+                            listButton: true,
+                            chatId: chat.id,
+                            tabIndex: -1,
+                            name: personLabelAmong(chat, visibleChatPeople),
+                          },
                         )
                       ) : (
                         <ActionMenu
@@ -4867,7 +4932,9 @@ function App() {
                         ? selected.id
                         : (message.authorId ?? "");
                     const personName = personId
-                      ? personLabel(personId)
+                      ? roomPeople
+                        ? personLabelAmong(personById(personId), roomPeople)
+                        : personLabel(personId)
                       : message.author;
                     const reported = reportedPeople.includes(personId);
                     const senderBlocked =
@@ -4937,6 +5004,7 @@ function App() {
                                         ? selected.name
                                         : undefined,
                                     tabIndex: -1,
+                                    name: personName,
                                   },
                                 )
                               ))}
@@ -4946,7 +5014,11 @@ function App() {
                                 !continues && (
                                   <span className="sender-name">
                                     {personId
-                                      ? personLabel(personId, message.author)
+                                      ? personLabelAmong(
+                                          personById(personId),
+                                          roomPeople ?? [],
+                                          message.author,
+                                        )
                                       : message.author}
                                     {favorites.includes(personId) && (
                                       <FavoriteTag />
@@ -4973,14 +5045,20 @@ function App() {
                                         ? 0
                                         : -1
                                     }
-                                    aria-label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${message.replyTo.author}: ${message.replyTo.text}. ` : ""}${message.text}`}
+                                    aria-label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${replyAuthorLabel(message.replyTo, roomPeople)}: ${message.replyTo.text}. ` : ""}${message.text}`}
                                     aria-describedby={`sent-at-${messageKey}`}
                                     onClick={() => openPersonChat(personId)}
                                   >
                                     {message.replyTo && (
-                                      <ReplyQuote reply={message.replyTo} />
+                                      <ReplyQuote
+                                        reply={message.replyTo}
+                                        people={roomPeople}
+                                      />
                                     )}
-                                    <MessageText text={message.text} />
+                                    <MessageText
+                                      text={message.text}
+                                      people={roomPeople}
+                                    />
                                   </button>
                                 ) : (
                                   <div
@@ -4997,9 +5075,15 @@ function App() {
                                     }
                                   >
                                     {message.replyTo && (
-                                      <ReplyQuote reply={message.replyTo} />
+                                      <ReplyQuote
+                                        reply={message.replyTo}
+                                        people={roomPeople}
+                                      />
                                     )}
-                                    <MessageText text={message.text} />
+                                    <MessageText
+                                      text={message.text}
+                                      people={roomPeople}
+                                    />
                                   </div>
                                 )}
                                 <div
@@ -5305,7 +5389,10 @@ function App() {
                   <>
                     {replyDrafts[selectedId] && (
                       <div className="reply-composer">
-                        <ReplyQuote reply={replyDrafts[selectedId]} />
+                        <ReplyQuote
+                          reply={replyDrafts[selectedId]}
+                          people={roomPeople}
+                        />
                         <button
                           type="button"
                           aria-label="Cancel reply"
@@ -5347,6 +5434,12 @@ function App() {
                           needsIntroduction
                             ? "Say hello or mention a shared interest..."
                             : "Write a message..."
+                        }
+                        labelForPerson={
+                          roomPeople
+                            ? (id) =>
+                                personLabelAmong(personById(id), roomPeople)
+                            : undefined
                         }
                         people={
                           selected.kind === "room"
@@ -5568,7 +5661,9 @@ function App() {
                               <span className="row-copy">
                                 <span className="row-top">
                                   <span className="row-name">
-                                    <strong>{personLabel(member.id)}</strong>
+                                    <strong>
+                                      {personLabelAmong(member, visibleMembers)}
+                                    </strong>
                                     {favorites.includes(member.id) && (
                                       <FavoriteTag />
                                     )}
@@ -5596,6 +5691,7 @@ function App() {
                                 sourceRoom: selected.name,
                                 tabIndex: -1,
                                 sourceMember: true,
+                                name: personLabelAmong(member, visibleMembers),
                               },
                             )}
                           </div>
