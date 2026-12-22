@@ -91,6 +91,7 @@ import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
 import { RoomSection } from "./components/rooms/RoomSection/RoomSection";
 import { RoomsHero } from "./components/rooms/RoomsHero/RoomsHero";
 import { NotificationGroup } from "./components/notifications/NotificationGroup/NotificationGroup";
+import { NotificationPopover } from "./components/notifications/NotificationPopover/NotificationPopover";
 import {
   ReportConfirmationDialog,
   ReportDetailsDialog,
@@ -3083,110 +3084,66 @@ export function PrototypeApp({
           <SiteLinksMenu onNavigate={openLegalPage} />
           {signedIn ? (
             <>
-              <Popover className="header-popover">
-                <PopoverButton
-                  ref={notificationButtonRef}
-                  className="header-control notification-button"
-                  aria-label="Notifications"
-                  aria-describedby={
-                    notificationCount > 0 ? "notification-total" : undefined
-                  }
-                >
-                  <Bell
-                    size={21}
-                    fill={notificationCount > 0 ? "currentColor" : "none"}
-                  />
-                  {notificationCount > 0 && (
-                    <span
-                      id="notification-total"
-                      className="notification-count notification-badge"
-                    >
-                      {notificationCount > 10 ? "10+" : notificationCount}
-                      <span className="sr-only">
-                        {" "}
-                        unread{" "}
-                        {notificationCount === 1
-                          ? "notification"
-                          : "notifications"}
-                      </span>
-                    </span>
-                  )}
-                </PopoverButton>
-                <PopoverPanel
-                  as={ScrollArea}
-                  anchor="bottom end"
-                  className="dropdown-panel header-panel"
-                >
-                  {({ close }) => (
-                    <>
-                      <h2>Notifications</h2>
-                      {notificationGroups.length === 0 ? (
-                        <p>No notifications yet.</p>
-                      ) : (
-                        <ul className="notification-list">
-                          {notificationGroups.map(({ chat, items }) => {
-                            const expanded = expandedNotifications.includes(
-                              chat.id,
-                            );
-                            return (
-                              <NotificationGroup
-                                key={chat.id}
-                                id={chat.id}
-                                name={
-                                  chat.kind === "person"
-                                    ? personLabel(chat.id)
-                                    : chat.name
-                                }
-                                dismissName={chat.name}
-                                avatar={<ChatAvatar chat={chat} small />}
-                                items={items.map((notification) => {
-                                  const messageText =
-                                    notification.kind === "request"
-                                      ? chat.contact?.message
-                                      : chat.messages.find(
-                                          (message) =>
-                                            message.id ===
-                                            notification.messageId,
-                                        )?.text;
-                                  return {
-                                    ...notification,
-                                    preview: messageText ? (
-                                      <MessageText
-                                        text={messageText}
-                                        people={
-                                          chat.kind === "room"
-                                            ? (roomMembers[chat.id] ??
-                                              roomMembers.lounge)
-                                            : undefined
-                                        }
-                                      />
-                                    ) : undefined,
-                                  };
-                                })}
-                                expanded={expanded}
-                                onToggle={() => {
-                                  setExpandedNotifications((current) =>
-                                    expanded
-                                      ? current.filter((id) => id !== chat.id)
-                                      : [...current, chat.id],
-                                  );
-                                }}
-                                onOpen={(notification) => {
-                                  openNotification(chat, notification);
-                                  close();
-                                }}
-                                onDismiss={(id) =>
-                                  dismissNotification(chat.id, id)
+              <NotificationPopover
+                buttonRef={notificationButtonRef}
+                count={notificationCount}
+                hasNotifications={notificationGroups.length > 0}
+              >
+                {(close) =>
+                  notificationGroups.map(({ chat, items }) => {
+                    const expanded = expandedNotifications.includes(chat.id);
+                    return (
+                      <NotificationGroup
+                        key={chat.id}
+                        id={chat.id}
+                        name={
+                          chat.kind === "person"
+                            ? personLabel(chat.id)
+                            : chat.name
+                        }
+                        dismissName={chat.name}
+                        avatar={<ChatAvatar chat={chat} small />}
+                        items={items.map((notification) => {
+                          const messageText =
+                            notification.kind === "request"
+                              ? chat.contact?.message
+                              : chat.messages.find(
+                                  (message) =>
+                                    message.id === notification.messageId,
+                                )?.text;
+                          return {
+                            ...notification,
+                            preview: messageText ? (
+                              <MessageText
+                                text={messageText}
+                                people={
+                                  chat.kind === "room"
+                                    ? (roomMembers[chat.id] ??
+                                      roomMembers.lounge)
+                                    : undefined
                                 }
                               />
-                            );
-                          })}
-                        </ul>
-                      )}
-                    </>
-                  )}
-                </PopoverPanel>
-              </Popover>
+                            ) : undefined,
+                          };
+                        })}
+                        expanded={expanded}
+                        onToggle={() => {
+                          setExpandedNotifications((current) =>
+                            expanded
+                              ? current.filter((id) => id !== chat.id)
+                              : [...current, chat.id],
+                          );
+                        }}
+                        onOpen={(notification) => {
+                          openNotification(chat, notification);
+                          close();
+                        }}
+                        onDismiss={(id) => dismissNotification(chat.id, id)}
+                      />
+                    );
+                  })
+                }
+              </NotificationPopover>
               <Menu>
                 <MenuButton
                   className="header-control header-profile"

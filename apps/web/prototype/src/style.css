@@ -188,13 +188,6 @@ input:not([type="checkbox"]):focus {
   color: #d0d0d2;
   font-size: 13px;
 }
-.notification-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
 .notification-row:hover > .notification-dismiss,
 .notification-row:has(:focus-visible) > .notification-dismiss {
   opacity: 1;
