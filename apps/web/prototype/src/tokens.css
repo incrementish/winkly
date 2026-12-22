@@ -32,6 +32,7 @@
   --spacing-dialog-default: min(320px, calc(100vw - 32px));
   --spacing-dialog-profile: min(400px, calc(100vw - 32px));
   --spacing-dialog-auth: min(420px, calc(100vw - 32px));
+  --spacing-member-filter-panel: min(300px, calc(100vw - 24px));
   --spacing-message-actions-offset: calc(100% + 6px);
   --spacing-mention-offset: calc(100% + 8px);
   --spacing-mention-max-height: min(240px, 40dvh);
@@ -107,6 +108,7 @@
   --color-border-history-jump: #55515e;
   --color-text-history-jump: #d3cedf;
   --color-text-disabled: #858589;
+  --color-moderator: #86efac;
   --color-surface-history: #45414f;
   --color-surface-history-hover: #565063;
   --color-surface-bubble-preview: #494a4d;

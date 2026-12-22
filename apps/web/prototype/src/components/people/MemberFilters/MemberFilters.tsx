@@ -1,4 +1,5 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import type { ReactNode } from "react";
 import {
   Mars,
   NonBinary,
@@ -29,6 +30,14 @@ export const allMemberCategories: MemberCategory[] = [
   "Moderators",
 ];
 
+function CategoryOption({ children }: { children: ReactNode }) {
+  return (
+    <label className="flex cursor-pointer items-center gap-2 rounded-lg p-2 text-label text-text-primary hover:bg-surface-tab [&_input]:m-0 [&_input]:size-4 [&_input]:accent-focus-ring">
+      {children}
+    </label>
+  );
+}
+
 export function MemberFilters({
   selectedCategories,
   onCategoriesChange,
@@ -42,25 +51,25 @@ export function MemberFilters({
 }) {
   const keys = useGridNavigation();
   return (
-    <Popover className="member-filter-control">
-      <PopoverButton className="member-filter-button">
+    <Popover className="flex justify-end">
+      <PopoverButton className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover data-open:bg-surface-hover">
         <SlidersHorizontal size={16} aria-hidden="true" />
         Filters
         {(selectedCategories.length !== allMemberCategories.length ||
           ageRange[0] !== 18 ||
           ageRange[1] !== 78) && (
-          <span className="filter-active">
+          <span className="size-status-indicator rounded-full bg-accent">
             <span className="sr-only"> active</span>
           </span>
         )}
       </PopoverButton>
       <PopoverPanel
         anchor="bottom end"
-        className="dropdown-panel member-filter-panel"
+        className="dropdown-panel w-member-filter-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised pt-section-inset shadow-attachment"
       >
         <div className="member-filters grid gap-3 px-5 pb-section-inset">
-          <fieldset className="member-categories">
-            <legend>Show people</legend>
+          <fieldset className="m-0 min-w-0 border-0 p-0 text-caption text-text-muted">
+            <legend className="p-0">Show people</legend>
             <div
               ref={keys.ref}
               className="member-category-choices mt-2 grid grid-cols-2 gap-0.5"
@@ -78,7 +87,7 @@ export function MemberFilters({
                 }
               }}
             >
-              <label>
+              <CategoryOption>
                 <input
                   type="checkbox"
                   data-grid-item
@@ -98,13 +107,17 @@ export function MemberFilters({
                     )
                   }
                 />
-                <UsersRound size={16} aria-hidden="true" />
+                <UsersRound
+                  className="shrink-0 text-accent"
+                  size={16}
+                  aria-hidden="true"
+                />
                 All
-              </label>
+              </CategoryOption>
               {allMemberCategories.map((name) => {
                 const Icon = memberCategoryIcons[name];
                 return (
-                  <label key={name}>
+                  <CategoryOption key={name}>
                     <input
                       type="checkbox"
                       data-grid-item
@@ -121,13 +134,15 @@ export function MemberFilters({
                     />
                     <Icon
                       className={
-                        name === "Moderators" ? "moderator-badge" : undefined
+                        name === "Moderators"
+                          ? "shrink-0 text-moderator"
+                          : "shrink-0 text-accent"
                       }
                       size={16}
                       aria-hidden="true"
                     />
                     {name}
-                  </label>
+                  </CategoryOption>
                 );
               })}
             </div>
