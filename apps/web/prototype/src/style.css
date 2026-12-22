@@ -651,42 +651,6 @@ h1 {
 .rooms-overview-content {
   padding: 32px;
 }
-.legal-page-content {
-  width: min(780px, 100%);
-  margin: 0 auto;
-  padding: 32px;
-}
-.legal-page h1 {
-  font-size: 32px;
-}
-.legal-page h2 {
-  margin: 28px 0 10px;
-  font-size: 18px;
-}
-.legal-page p,
-.legal-page li {
-  color: #d3d3d8;
-  font-size: 15px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-.legal-page p {
-  margin: 12px 0;
-}
-.legal-page li + li {
-  margin-top: 6px;
-}
-.legal-page .legal-version {
-  color: #aaaab3;
-  font-size: 13px;
-}
-.legal-page a {
-  color: #c6bbff;
-  text-underline-offset: 3px;
-}
-.legal-page a:hover {
-  color: #e4ddff;
-}
 .rooms-hero {
   container-type: inline-size;
   background:

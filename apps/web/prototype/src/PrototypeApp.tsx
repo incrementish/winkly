@@ -38,7 +38,7 @@ import { splitMentions } from "../../src/chat/mentions";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
 import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
 import { useRowNavigation } from "../../src/rowNavigation";
-import { withContact, type LegalPageName } from "../../src/legal";
+import type { LegalPageName } from "../../src/legal";
 import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
 import { AccountControls } from "./components/auth/AccountControls/AccountControls";
@@ -48,6 +48,7 @@ import { MessageActions } from "./components/chat/MessageActions/MessageActions"
 import { MessageRow } from "./components/chat/MessageRow/MessageRow";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
+import { LegalPage } from "./components/layout/LegalPage/LegalPage";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -3174,50 +3175,12 @@ export function PrototypeApp({
         <div className="center-column">
           <div className="conversation-layout">
             {legalPage ? (
-              <section
-                className="conversation legal-page"
-                aria-label={legalText[legalPage].title}
-              >
-                <ScrollArea key={legalPage} className="rooms-overview-scroll">
-                  <div className="legal-page-content">
-                    <article>
-                      <h1>{legalText[legalPage].title}</h1>
-                      <p className="legal-version">{legalText.updated}</p>
-                      {legalText[legalPage].sections.map((section, index) => (
-                        <section key={section.heading}>
-                          <h2>
-                            {index + 1}. {section.heading}
-                          </h2>
-                          {section.paragraphs?.map((text) => (
-                            <p key={text}>
-                              {withContact(text, "support@example.com").map(
-                                (piece, i) =>
-                                  "contact" in piece ? (
-                                    <a
-                                      key={i}
-                                      href="mailto:support@example.com"
-                                    >
-                                      {piece.contact}
-                                    </a>
-                                  ) : (
-                                    piece.text
-                                  ),
-                              )}
-                            </p>
-                          ))}
-                          {section.items && (
-                            <ul>
-                              {section.items.map((item) => (
-                                <li key={item}>{item}</li>
-                              ))}
-                            </ul>
-                          )}
-                        </section>
-                      ))}
-                    </article>
-                  </div>
-                </ScrollArea>
-              </section>
+              <LegalPage
+                key={legalPage}
+                document={legalText[legalPage]}
+                updated={legalText.updated}
+                contactEmail="support@example.com"
+              />
             ) : showRooms ? (
               <section
                 className="conversation rooms-overview"
