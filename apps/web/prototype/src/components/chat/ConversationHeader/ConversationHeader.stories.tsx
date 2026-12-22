@@ -1,9 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { MenuItem } from "@headlessui/react";
 import { MoreHorizontal } from "lucide-react";
 import { Avatar } from "../../people/Avatar/Avatar";
 import { ActionMenu } from "../../ui/ActionMenu/ActionMenu";
+import { MenuAction } from "../../ui/MenuAction/MenuAction";
 import { MessageSearch } from "../MessageSearch/MessageSearch";
 import { ConversationHeader } from "./ConversationHeader";
 
@@ -69,9 +69,7 @@ function HeaderExample({ room, muted }: { room: boolean; muted: boolean }) {
             buttonClassName="icon-button"
             alignEnd
           >
-            <MenuItem>
-              <button type="button">Example action</button>
-            </MenuItem>
+            <MenuAction>Example action</MenuAction>
           </ActionMenu>
         }
       />

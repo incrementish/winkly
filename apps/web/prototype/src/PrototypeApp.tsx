@@ -6,26 +6,20 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
 } from "react";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
-import { MenuItem } from "@headlessui/react";
 import {
-  Ban,
-  Bell,
   Flame,
-  Flag,
   Heart,
-  ListMinus,
   Mars,
   MoreHorizontal,
   NonBinary,
   PanelRightClose,
-  Star,
-  UserRound,
   UsersRound,
   Venus,
   X,
@@ -37,6 +31,10 @@ import type { Partner } from "../../src/chat/direct";
 import { splitMentions } from "../../src/chat/mentions";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
 import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
+import {
+  PersonActionMenu,
+  RoomActionMenu,
+} from "./components/chat/ChatActionMenu/ChatActionMenu";
 import { useRowNavigation } from "../../src/rowNavigation";
 import type { LegalPageName } from "../../src/legal";
 import { en as legalText } from "../../../admin/src/seed/legal/en";
@@ -88,7 +86,6 @@ import {
   MutedTag,
   SafetyTags,
 } from "./components/people/PersonTags/PersonTags";
-import { ActionMenu } from "./components/ui/ActionMenu/ActionMenu";
 import {
   browserNavigation,
   type PrototypeNavigation,
@@ -2561,33 +2558,23 @@ export function PrototypeApp({
     }
   }
 
-  function removeChatAction(chatId: string) {
+  function removeChatHandler(chatId: string) {
     if (
       favorites.includes(chatId) ||
       favoriteRooms.includes(chatId) ||
       blockedPeople.includes(chatId) ||
       reportedPeople.includes(chatId)
     ) {
-      return null;
+      return undefined;
     }
-    return (
-      <MenuItem>
-        <button
-          type="button"
-          onClick={(event) => {
-            if (event.detail === 0 && filter === "All") {
-              restoreChatFocusAfterRemoval(chatId);
-            }
-            setRemovedChats((current) =>
-              current.includes(chatId) ? current : [...current, chatId],
-            );
-          }}
-        >
-          <ListMinus size={18} aria-hidden="true" />
-          Remove
-        </button>
-      </MenuItem>
-    );
+    return (event: MouseEvent<HTMLButtonElement>) => {
+      if (event.detail === 0 && filter === "All") {
+        restoreChatFocusAfterRemoval(chatId);
+      }
+      setRemovedChats((current) =>
+        current.includes(chatId) ? current : [...current, chatId],
+      );
+    };
   }
 
   function notificationsOff(chatId: string) {
@@ -2598,32 +2585,11 @@ export function PrototypeApp({
     );
   }
 
-  function notificationAction(chatId: string) {
-    if (blockedPeople.includes(chatId) || reportedPeople.includes(chatId)) {
-      return null;
-    }
-    return (
-      <MenuItem>
-        <button
-          type="button"
-          onClick={() =>
-            setMutedChats((current) =>
-              current.includes(chatId)
-                ? current.filter((id) => id !== chatId)
-                : [...current, chatId],
-            )
-          }
-        >
-          <Bell
-            size={18}
-            aria-hidden="true"
-            fill={notificationsOff(chatId) ? "none" : "currentColor"}
-          />
-          {notificationsOff(chatId)
-            ? "Turn on notifications"
-            : "Turn off notifications"}
-        </button>
-      </MenuItem>
+  function toggleNotifications(chatId: string) {
+    setMutedChats((current) =>
+      current.includes(chatId)
+        ? current.filter((id) => id !== chatId)
+        : [...current, chatId],
     );
   }
 
@@ -2651,7 +2617,7 @@ export function PrototypeApp({
     );
 
     return (
-      <ActionMenu
+      <PersonActionMenu
         name={options?.name ?? personLabel(personId)}
         content={content}
         listButton={options?.listButton}
@@ -2660,109 +2626,62 @@ export function PrototypeApp({
         }
         tabIndex={options?.tabIndex}
         buttonClassName={options?.buttonClassName}
-      >
-        <MenuItem>
-          <button type="button" onClick={() => setProfileId(personId)}>
-            <UserRound size={18} aria-hidden="true" />
-            View profile
-          </button>
-        </MenuItem>
-        {!blocked && (
-          <MenuItem>
-            <button
-              type="button"
-              onClick={(event) => {
-                if (
-                  event.detail === 0 &&
-                  options?.chatId &&
-                  (filter === "Favorites" || filter === "All") &&
-                  favorite
-                ) {
-                  restoreChatFocusAfterRemoval(options.chatId);
-                }
-                if (!favorite) {
-                  setChats((current) =>
-                    current.some(
-                      (chat) => chat.kind === "person" && chat.id === person.id,
-                    )
-                      ? current
-                      : [...current, newPersonChat(person.name, person.id)],
-                  );
-                }
-                setFavorites((current) =>
-                  favorite
-                    ? current.filter((id) => id !== personId)
-                    : [...current, personId],
-                );
-                setFavoriteOrder((current) =>
-                  favorite
-                    ? current.filter((item) => item !== `person:${personId}`)
-                    : [...current, `person:${personId}`],
-                );
-              }}
-            >
-              <Star
-                size={18}
-                aria-hidden="true"
-                fill={favorite ? "currentColor" : "none"}
-              />
-              {favorite ? "Remove favorite" : "Add favorite"}
-            </button>
-          </MenuItem>
-        )}
-        {notificationAction(personId)}
-        {hasChat && removeChatAction(personId)}
-        {reported ? (
-          <MenuItem>
-            <button type="button" onClick={() => setReportId(personId)}>
-              <Flag size={18} aria-hidden="true" fill="currentColor" />
-              View report
-            </button>
-          </MenuItem>
-        ) : (
-          <>
-            <MenuItem>
-              <button
-                type="button"
-                onClick={(event) => {
-                  if (event.detail === 0 && options?.chatId) {
-                    restoreChatFocusAfterRemoval(options.chatId);
-                  }
-                  if (options?.sourceMember) {
-                    restoreMemberFocusAfterRemoval(personId);
-                  }
-                  changeBlocked(personId, !blocked, sourceRoom);
-                }}
-              >
-                <Ban
-                  size={18}
-                  aria-hidden="true"
-                  fill={blocked ? "currentColor" : "none"}
-                  fillOpacity={0.25}
-                />
-                {blocked ? "Unblock" : "Block"}
-              </button>
-            </MenuItem>
-            <MenuItem>
-              <button
-                type="button"
-                onClick={() =>
-                  setReportDraft({
-                    personId,
-                    scope: "person",
-                    sourceRoom,
-                    sourceChatId: options?.chatId,
-                    sourceMember: options?.sourceMember,
-                  })
-                }
-              >
-                <Flag size={18} aria-hidden="true" fill="none" />
-                Report person
-              </button>
-            </MenuItem>
-          </>
-        )}
-      </ActionMenu>
+        favorite={favorite}
+        blocked={blocked}
+        reported={reported}
+        notificationsOff={notificationsOff(personId)}
+        onProfile={() => setProfileId(personId)}
+        onFavorite={(event) => {
+          if (
+            event.detail === 0 &&
+            options?.chatId &&
+            (filter === "Favorites" || filter === "All") &&
+            favorite
+          ) {
+            restoreChatFocusAfterRemoval(options.chatId);
+          }
+          if (!favorite) {
+            setChats((current) =>
+              current.some(
+                (chat) => chat.kind === "person" && chat.id === person.id,
+              )
+                ? current
+                : [...current, newPersonChat(person.name, person.id)],
+            );
+          }
+          setFavorites((current) =>
+            favorite
+              ? current.filter((id) => id !== personId)
+              : [...current, personId],
+          );
+          setFavoriteOrder((current) =>
+            favorite
+              ? current.filter((item) => item !== `person:${personId}`)
+              : [...current, `person:${personId}`],
+          );
+        }}
+        onToggleNotifications={() => toggleNotifications(personId)}
+        onRemove={hasChat ? removeChatHandler(personId) : undefined}
+        onViewReport={() => setReportId(personId)}
+        onBlock={(event) => {
+          if (event.detail === 0 && options?.chatId) {
+            restoreChatFocusAfterRemoval(options.chatId);
+          }
+          if (options?.sourceMember) {
+            restoreMemberFocusAfterRemoval(personId);
+          }
+          changeBlocked(personId, !blocked, sourceRoom);
+        }}
+        onReport={() =>
+          setReportDraft({
+            personId,
+            scope: "person",
+            sourceRoom,
+            sourceChatId: options?.chatId,
+            sourceMember: options?.sourceMember,
+          })
+        }
+      />
     );
   }
 
@@ -3107,52 +3026,42 @@ export function PrototypeApp({
                           },
                         )
                       ) : (
-                        <ActionMenu
+                        <RoomActionMenu
                           name={chat.name}
                           content={
                             <MoreHorizontal size={20} aria-hidden="true" />
                           }
                           listButton
                           tabIndex={-1}
-                        >
-                          <MenuItem>
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                if (
-                                  event.detail === 0 &&
-                                  (filter === "Favorites" ||
-                                    filter === "All") &&
-                                  favoriteRooms.includes(chat.id)
-                                ) {
-                                  restoreChatFocusAfterRemoval(chat.id);
-                                }
-                                toggleFavoriteRoom(chat.id);
-                              }}
-                            >
-                              <Star
-                                size={18}
-                                aria-hidden="true"
-                                fill={
-                                  favoriteRooms.includes(chat.id)
-                                    ? "currentColor"
-                                    : "none"
-                                }
-                              />
-                              {favoriteRooms.includes(chat.id)
-                                ? "Remove favorite"
-                                : "Add favorite"}
-                            </button>
-                          </MenuItem>
-                          {!favoriteUnjoinedRooms.some(
-                            (room) => room.id === chat.id,
-                          ) && (
-                            <>
-                              {notificationAction(chat.id)}
-                              {removeChatAction(chat.id)}
-                            </>
-                          )}
-                        </ActionMenu>
+                          favorite={favoriteRooms.includes(chat.id)}
+                          notificationsOff={notificationsOff(chat.id)}
+                          onFavorite={(event) => {
+                            if (
+                              event.detail === 0 &&
+                              (filter === "Favorites" || filter === "All") &&
+                              favoriteRooms.includes(chat.id)
+                            ) {
+                              restoreChatFocusAfterRemoval(chat.id);
+                            }
+                            toggleFavoriteRoom(chat.id);
+                          }}
+                          onToggleNotifications={
+                            favoriteUnjoinedRooms.some(
+                              (room) => room.id === chat.id,
+                            ) ||
+                            blockedPeople.includes(chat.id) ||
+                            reportedPeople.includes(chat.id)
+                              ? undefined
+                              : () => toggleNotifications(chat.id)
+                          }
+                          onRemove={
+                            favoriteUnjoinedRooms.some(
+                              (room) => room.id === chat.id,
+                            )
+                              ? undefined
+                              : removeChatHandler(chat.id)
+                          }
+                        />
                       )
                     }
                   />
@@ -3340,35 +3249,23 @@ export function PrototypeApp({
                         },
                       )
                     ) : (
-                      <ActionMenu
+                      <RoomActionMenu
                         name={selected.name}
                         content={
                           <MoreHorizontal size={21} aria-hidden="true" />
                         }
                         buttonClassName="icon-button"
                         alignEnd
-                      >
-                        <MenuItem>
-                          <button
-                            type="button"
-                            onClick={() => toggleFavoriteRoom(selected.id)}
-                          >
-                            <Star
-                              size={18}
-                              aria-hidden="true"
-                              fill={
-                                favoriteRooms.includes(selected.id)
-                                  ? "currentColor"
-                                  : "none"
-                              }
-                            />
-                            {favoriteRooms.includes(selected.id)
-                              ? "Remove favorite"
-                              : "Add favorite"}
-                          </button>
-                        </MenuItem>
-                        {notificationAction(selected.id)}
-                      </ActionMenu>
+                        favorite={favoriteRooms.includes(selected.id)}
+                        notificationsOff={notificationsOff(selected.id)}
+                        onFavorite={() => toggleFavoriteRoom(selected.id)}
+                        onToggleNotifications={
+                          blockedPeople.includes(selected.id) ||
+                          reportedPeople.includes(selected.id)
+                            ? undefined
+                            : () => toggleNotifications(selected.id)
+                        }
+                      />
                     )
                   }
                 />

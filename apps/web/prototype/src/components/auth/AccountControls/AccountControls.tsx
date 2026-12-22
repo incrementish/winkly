@@ -1,4 +1,4 @@
-import { Menu, MenuButton, MenuItem } from "@headlessui/react";
+import { Menu, MenuButton } from "@headlessui/react";
 import {
   LogIn,
   LogOut,
@@ -7,6 +7,7 @@ import {
   UserRoundPlus,
 } from "lucide-react";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
+import { MenuAction } from "../../ui/MenuAction/MenuAction";
 
 export function AccountControls({
   signedIn,
@@ -34,28 +35,27 @@ export function AccountControls({
         {displayName.slice(0, 1).toUpperCase()}
       </MenuButton>
       <MenuPanel anchor="bottom end">
-        <MenuItem>
-          <button type="button" onClick={onProfile}>
-            {isGuest ? (
+        <MenuAction
+          icon={
+            isGuest ? (
               <LogIn size={18} aria-hidden="true" />
             ) : (
               <UserRound size={18} aria-hidden="true" />
-            )}
-            {isGuest ? "Claim account" : "Your profile"}
-          </button>
-        </MenuItem>
-        <MenuItem>
-          <button type="button">
-            <Settings size={18} aria-hidden="true" />
-            Settings
-          </button>
-        </MenuItem>
-        <MenuItem>
-          <button type="button" onClick={onSignOut}>
-            <LogOut size={18} aria-hidden="true" />
-            Log out
-          </button>
-        </MenuItem>
+            )
+          }
+          onClick={onProfile}
+        >
+          {isGuest ? "Claim account" : "Your profile"}
+        </MenuAction>
+        <MenuAction icon={<Settings size={18} aria-hidden="true" />}>
+          Settings
+        </MenuAction>
+        <MenuAction
+          icon={<LogOut size={18} aria-hidden="true" />}
+          onClick={onSignOut}
+        >
+          Log out
+        </MenuAction>
       </MenuPanel>
     </Menu>
   ) : (

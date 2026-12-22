@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { MenuItem } from "@headlessui/react";
 import { BellOff, MoreHorizontal, Star } from "lucide-react";
 import { ActionMenu } from "./ActionMenu";
+import { MenuAction } from "../MenuAction/MenuAction";
 
 const meta = {
   title: "UI/Action menu",
@@ -13,18 +13,12 @@ const meta = {
       "grid size-10 place-items-center rounded-full border-0 bg-surface-hover text-white",
     children: (
       <>
-        <MenuItem>
-          <button type="button">
-            <Star size={18} aria-hidden="true" />
-            Add favorite
-          </button>
-        </MenuItem>
-        <MenuItem>
-          <button type="button">
-            <BellOff size={18} aria-hidden="true" />
-            Turn off notifications
-          </button>
-        </MenuItem>
+        <MenuAction icon={<Star size={18} aria-hidden="true" />}>
+          Add favorite
+        </MenuAction>
+        <MenuAction icon={<BellOff size={18} aria-hidden="true" />}>
+          Turn off notifications
+        </MenuAction>
       </>
     ),
   },

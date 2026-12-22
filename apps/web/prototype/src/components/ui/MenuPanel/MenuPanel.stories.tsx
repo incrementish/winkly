@@ -1,5 +1,6 @@
-import { Menu, MenuButton, MenuItem } from "@headlessui/react";
+import { Menu, MenuButton } from "@headlessui/react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { MenuAction } from "../MenuAction/MenuAction";
 import { MenuPanel } from "./MenuPanel";
 
 function MenuPanelExample() {
@@ -9,12 +10,8 @@ function MenuPanelExample() {
         Open menu
       </MenuButton>
       <MenuPanel>
-        <MenuItem>
-          <button type="button">View profile</button>
-        </MenuItem>
-        <MenuItem>
-          <button type="button">Mute notifications</button>
-        </MenuItem>
+        <MenuAction>View profile</MenuAction>
+        <MenuAction>Mute notifications</MenuAction>
       </MenuPanel>
     </Menu>
   );
