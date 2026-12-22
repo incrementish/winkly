@@ -42,7 +42,7 @@ export function MessageRow({
         </div>
       )}
       <div
-        className={`message-line my-inset-minimal flex items-end gap-1.5 [&:has(.message-reactions)>.person-avatar-button]:mb-4 ${continuation ? "mt-0.5" : ""} ${own ? "own justify-end" : ""}`}
+        className={`message-line my-inset-minimal flex items-end gap-1.5 [&:has(.message-reactions)>.person-avatar-button]:mb-4 ${continuation ? "mt-0.5" : ""} ${own ? "own justify-end [&_.message-mention]:bg-surface-quote [&_.message-mention]:text-white" : ""}`}
       >
         {!own && (hasNext ? <MessageAvatar className="invisible" /> : avatar)}
         <div className="message-content min-w-0 max-w-message-content-max chat-mobile:max-w-message-content-mobile">

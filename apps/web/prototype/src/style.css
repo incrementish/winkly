@@ -58,14 +58,6 @@ input:not([type="checkbox"]):focus {
   border: 0;
 }
 
-.dropdown-panel {
-  --anchor-gap: 8px;
-  --anchor-padding: 12px;
-  z-index: 10;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100dvh - 24px);
-  outline: none;
-}
 .app {
   flex: 1;
   min-height: 0;
@@ -317,16 +309,6 @@ h1 {
 }
 .members-close-mobile {
   display: none;
-}
-.message-mention {
-  border-radius: 4px;
-  background: #b6a8ff20;
-  color: #e0d9ff;
-  font-weight: 600;
-}
-.own .message-mention {
-  background: #0003;
-  color: #fff;
 }
 @media (prefers-reduced-motion: reduce) {
   .rooms-decor-icon {

@@ -1,6 +1,7 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { SmilePlus } from "lucide-react";
 import { emojiOptions } from "../emojiOptions";
+import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
 
 export function ReactionPicker({
   selected,
@@ -20,32 +21,34 @@ export function ReactionPicker({
       >
         <SmilePlus size={18} aria-hidden="true" />
       </PopoverButton>
-      <PopoverPanel
-        anchor="top start"
-        className="dropdown-panel reaction-picker grid grid-cols-reactions gap-0.5 overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
-        role="dialog"
-        aria-label="Choose a reaction"
-      >
-        {({ close }) => (
-          <>
-            {emojiOptions.map(([emoji, name]) => (
-              <button
-                key={name}
-                type="button"
-                className={`grid size-reaction-button place-items-center rounded-full border-0 p-0 text-reaction! text-text-reaction-icon hover:bg-surface-selected ${selected.includes(emoji) ? "bg-surface-selected" : "bg-transparent"}`}
-                aria-label={`React with ${name}`}
-                aria-pressed={selected.includes(emoji)}
-                onClick={() => {
-                  onToggle(emoji);
-                  close();
-                }}
-              >
-                {emoji}
-              </button>
-            ))}
-          </>
-        )}
-      </PopoverPanel>
+      <FloatingPanel>
+        <PopoverPanel
+          anchor="top start"
+          className="reaction-picker grid grid-cols-reactions gap-0.5 overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
+          role="dialog"
+          aria-label="Choose a reaction"
+        >
+          {({ close }) => (
+            <>
+              {emojiOptions.map(([emoji, name]) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`grid size-reaction-button place-items-center rounded-full border-0 p-0 text-reaction! text-text-reaction-icon hover:bg-surface-selected ${selected.includes(emoji) ? "bg-surface-selected" : "bg-transparent"}`}
+                  aria-label={`React with ${name}`}
+                  aria-pressed={selected.includes(emoji)}
+                  onClick={() => {
+                    onToggle(emoji);
+                    close();
+                  }}
+                >
+                  {emoji}
+                </button>
+              ))}
+            </>
+          )}
+        </PopoverPanel>
+      </FloatingPanel>
     </Popover>
   );
 }

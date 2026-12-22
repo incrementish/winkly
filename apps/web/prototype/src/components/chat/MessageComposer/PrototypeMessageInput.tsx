@@ -231,7 +231,7 @@ export const PrototypeMessageInput = forwardRef<
     [editor],
   );
   return (
-    <div className="prototype-message-input relative min-w-0 flex-1">
+    <div className="prototype-message-input relative min-w-0 flex-1 [&_.message-mention]:rounded-sm [&_.message-mention]:bg-surface-message-mention [&_.message-mention]:font-semibold [&_.message-mention]:text-text-history">
       {shown && (
         <ul
           id="message-mentions"

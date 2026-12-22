@@ -41,6 +41,10 @@
   --spacing-dialog-profile: min(400px, calc(100vw - 32px));
   --spacing-dialog-auth: min(420px, calc(100vw - 32px));
   --spacing-member-filter-panel: min(300px, calc(100vw - 24px));
+  --spacing-floating-panel-width: calc(100vw - 24px);
+  --spacing-floating-panel-height: calc(100dvh - 24px);
+  --spacing-floating-panel-gap: 8px;
+  --spacing-floating-panel-padding: 12px;
   --spacing-message-actions-offset: calc(100% + 6px);
   --spacing-mention-offset: calc(100% + 8px);
   --spacing-mention-max-height: min(240px, 40dvh);
@@ -117,6 +121,7 @@
   --color-surface-warning: #403c33;
   --color-surface-request: #3e3a4b;
   --color-surface-quote: #0003;
+  --color-surface-message-mention: #b6a8ff20;
   --color-dialog-backdrop: #0009;
   --color-dialog-control-hover: #4b4b50;
   --color-dialog-action: #7655ce;
@@ -237,6 +242,11 @@
 
 @utility grid-cols-message-quote {
   grid-template-columns: var(--spacing-quote-avatar) minmax(0, 1fr);
+}
+
+@utility anchored-panel {
+  --anchor-gap: var(--spacing-floating-panel-gap);
+  --anchor-padding: var(--spacing-floating-panel-padding);
 }
 
 @utility grid-cols-reactions {

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { useGridNavigation } from "../../../../../src/gridNavigation";
 import { AgeFilter } from "../AgeFilter/AgeFilter";
+import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
 
 export type MemberCategory =
   "Woman" | "Man" | "Non-binary" | "Other" | "Moderators";
@@ -63,93 +64,96 @@ export function MemberFilters({
           </span>
         )}
       </PopoverButton>
-      <PopoverPanel
-        anchor="bottom end"
-        className="dropdown-panel w-member-filter-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised pt-section-inset shadow-attachment"
-      >
-        <div className="member-filters grid gap-3 px-5 pb-section-inset">
-          <fieldset className="m-0 min-w-0 border-0 p-0 text-caption text-text-muted">
-            <legend className="p-0">Show people</legend>
-            <div
-              ref={keys.ref}
-              className="member-category-choices mt-2 grid grid-cols-2 gap-0.5"
-              role="toolbar"
-              aria-label="Show people"
-              onFocus={keys.onFocus}
-              onKeyDown={(event) => {
-                if (
-                  !event.altKey &&
-                  !event.ctrlKey &&
-                  !event.metaKey &&
-                  !event.shiftKey
-                ) {
-                  keys.onKeyDown(event);
-                }
-              }}
-            >
-              <CategoryOption>
-                <input
-                  type="checkbox"
-                  data-grid-item
-                  checked={
-                    selectedCategories.length === allMemberCategories.length
+      <FloatingPanel>
+        <PopoverPanel
+          anchor="bottom end"
+          className="w-member-filter-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised pt-section-inset shadow-attachment"
+        >
+          <div className="member-filters grid gap-3 px-5 pb-section-inset">
+            <fieldset className="m-0 min-w-0 border-0 p-0 text-caption text-text-muted">
+              <legend className="p-0">Show people</legend>
+              <div
+                ref={keys.ref}
+                className="member-category-choices mt-2 grid grid-cols-2 gap-0.5"
+                role="toolbar"
+                aria-label="Show people"
+                onFocus={keys.onFocus}
+                onKeyDown={(event) => {
+                  if (
+                    !event.altKey &&
+                    !event.ctrlKey &&
+                    !event.metaKey &&
+                    !event.shiftKey
+                  ) {
+                    keys.onKeyDown(event);
                   }
-                  ref={(input) => {
-                    if (input) {
-                      input.indeterminate =
-                        selectedCategories.length > 0 &&
-                        selectedCategories.length < allMemberCategories.length;
+                }}
+              >
+                <CategoryOption>
+                  <input
+                    type="checkbox"
+                    data-grid-item
+                    checked={
+                      selectedCategories.length === allMemberCategories.length
                     }
-                  }}
-                  onChange={(event) =>
-                    onCategoriesChange(
-                      event.target.checked ? allMemberCategories : [],
-                    )
-                  }
-                />
-                <UsersRound
-                  className="shrink-0 text-accent"
-                  size={16}
-                  aria-hidden="true"
-                />
-                All
-              </CategoryOption>
-              {allMemberCategories.map((name) => {
-                const Icon = memberCategoryIcons[name];
-                return (
-                  <CategoryOption key={name}>
-                    <input
-                      type="checkbox"
-                      data-grid-item
-                      checked={selectedCategories.includes(name)}
-                      onChange={(event) =>
-                        onCategoriesChange(
-                          event.target.checked
-                            ? [...selectedCategories, name]
-                            : selectedCategories.filter(
-                                (value) => value !== name,
-                              ),
-                        )
+                    ref={(input) => {
+                      if (input) {
+                        input.indeterminate =
+                          selectedCategories.length > 0 &&
+                          selectedCategories.length <
+                            allMemberCategories.length;
                       }
-                    />
-                    <Icon
-                      className={
-                        name === "Moderators"
-                          ? "shrink-0 text-moderator"
-                          : "shrink-0 text-accent"
-                      }
-                      size={16}
-                      aria-hidden="true"
-                    />
-                    {name}
-                  </CategoryOption>
-                );
-              })}
-            </div>
-          </fieldset>
-          <AgeFilter value={ageRange} onChange={onAgeRangeChange} />
-        </div>
-      </PopoverPanel>
+                    }}
+                    onChange={(event) =>
+                      onCategoriesChange(
+                        event.target.checked ? allMemberCategories : [],
+                      )
+                    }
+                  />
+                  <UsersRound
+                    className="shrink-0 text-accent"
+                    size={16}
+                    aria-hidden="true"
+                  />
+                  All
+                </CategoryOption>
+                {allMemberCategories.map((name) => {
+                  const Icon = memberCategoryIcons[name];
+                  return (
+                    <CategoryOption key={name}>
+                      <input
+                        type="checkbox"
+                        data-grid-item
+                        checked={selectedCategories.includes(name)}
+                        onChange={(event) =>
+                          onCategoriesChange(
+                            event.target.checked
+                              ? [...selectedCategories, name]
+                              : selectedCategories.filter(
+                                  (value) => value !== name,
+                                ),
+                          )
+                        }
+                      />
+                      <Icon
+                        className={
+                          name === "Moderators"
+                            ? "shrink-0 text-moderator"
+                            : "shrink-0 text-accent"
+                        }
+                        size={16}
+                        aria-hidden="true"
+                      />
+                      {name}
+                    </CategoryOption>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <AgeFilter value={ageRange} onChange={onAgeRangeChange} />
+          </div>
+        </PopoverPanel>
+      </FloatingPanel>
     </Popover>
   );
 }

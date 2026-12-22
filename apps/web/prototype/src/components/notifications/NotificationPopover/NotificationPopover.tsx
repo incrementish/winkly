@@ -4,6 +4,7 @@ import { Bell } from "lucide-react";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { HeaderControl } from "../../layout/HeaderControl/HeaderControl";
 import { NotificationCount } from "../NotificationCount/NotificationCount";
+import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
 
 export function NotificationPopover({
   count,
@@ -42,26 +43,30 @@ export function NotificationPopover({
           )}
         </PopoverButton>
       </HeaderControl>
-      <PopoverPanel
-        as={ScrollArea}
-        anchor="bottom end"
-        className="dropdown-panel w-notification-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-notification p-1.5 shadow-attachment"
-      >
-        {({ close }) => (
-          <>
-            <h2 className="px-2.5 py-control-inset text-copy">Notifications</h2>
-            {hasNotifications ? (
-              <ul className="notification-list m-0 grid list-none grid-cols-1 p-0">
-                {children(close)}
-              </ul>
-            ) : (
-              <p className="px-2.5 py-control-inset text-label text-text-subtle">
-                No notifications yet.
-              </p>
-            )}
-          </>
-        )}
-      </PopoverPanel>
+      <FloatingPanel>
+        <PopoverPanel
+          as={ScrollArea}
+          anchor="bottom end"
+          className="w-notification-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-notification p-1.5 shadow-attachment"
+        >
+          {({ close }) => (
+            <>
+              <h2 className="px-2.5 py-control-inset text-copy">
+                Notifications
+              </h2>
+              {hasNotifications ? (
+                <ul className="notification-list m-0 grid list-none grid-cols-1 p-0">
+                  {children(close)}
+                </ul>
+              ) : (
+                <p className="px-2.5 py-control-inset text-label text-text-subtle">
+                  No notifications yet.
+                </p>
+              )}
+            </>
+          )}
+        </PopoverPanel>
+      </FloatingPanel>
     </Popover>
   );
 }

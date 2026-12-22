@@ -15,7 +15,7 @@ export function MessageText({
     return (
       <span
         key={index}
-        className="message-mention"
+        className="message-mention rounded-sm bg-surface-message-mention font-semibold text-text-history"
         data-mention-id={piece.mention.guestId}
         title={label}
       >
