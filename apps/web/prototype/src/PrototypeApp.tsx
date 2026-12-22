@@ -95,6 +95,7 @@ import {
   ConversationEvent,
   type ConversationEventData,
 } from "./components/chat/ConversationEvent/ConversationEvent";
+import { ConversationIntro } from "./components/chat/ConversationIntro/ConversationIntro";
 import { AppShell } from "./components/layout/AppShell/AppShell";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
@@ -4689,39 +4690,37 @@ export function PrototypeApp({
                         : `${visibleMessages.length} ${visibleMessages.length === 1 ? "message" : "messages"} found`}
                     </p>
                   ) : (
-                    <div className="conversation-intro">
-                      {selected.kind === "person" ? (
-                        personActions(
-                          selected.id,
-                          <ChatAvatar chat={selected} />,
-                          { tabIndex: -1 },
+                    <ConversationIntro
+                      avatar={
+                        selected.kind === "person" ? (
+                          personActions(
+                            selected.id,
+                            <ChatAvatar chat={selected} />,
+                            { tabIndex: -1 },
+                          )
+                        ) : (
+                          <ChatAvatar chat={selected} />
                         )
-                      ) : (
-                        <ChatAvatar chat={selected} />
-                      )}
-                      <h3>{selectedLabel}</h3>
-                      {selected.kind === "room" ? (
-                        <p>A place for good conversations</p>
-                      ) : (
-                        <p className="intro-detail">
-                          {selected.contact
+                      }
+                      name={selectedLabel}
+                      description={
+                        selected.kind === "room"
+                          ? "A place for good conversations"
+                          : selected.contact
                             ? `${selected.contact.initiator === "you" ? "You" : selectedLabel} requested contact · ${selected.contact.when}`
                             : chatReadOnly || declinedRequest
                               ? "You haven't exchanged messages."
                               : needsIntroduction
                                 ? "Send a message request. You can chat after they accept."
-                                : `Say hello to ${selected.name.split(" ")[0]}.`}
-                        </p>
-                      )}
-                      {selected.kind === "person" && selected.contact && (
-                        <blockquote
-                          className="intro-request"
-                          data-message-id="contact-request"
-                        >
-                          {selected.contact.message}
-                        </blockquote>
-                      )}
-                    </div>
+                                : `Say hello to ${selected.name.split(" ")[0]}.`
+                      }
+                      detail={selected.kind === "person"}
+                      requestMessage={
+                        selected.kind === "person"
+                          ? selected.contact?.message
+                          : undefined
+                      }
+                    />
                   )}
                   {!normalizedMessageQuery && selected.kind === "room" && (
                     <div className="history-controls">

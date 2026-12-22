@@ -1276,31 +1276,6 @@ h1 {
 .messages .scroll-content > * {
   flex-shrink: 0;
 }
-.conversation-intro {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 28px 0 28px;
-}
-.conversation-intro .avatar {
-  width: 72px;
-  height: 72px;
-  font-size: 19px;
-}
-.conversation-intro h3 {
-  margin-top: 12px;
-  font-size: 16px;
-}
-.conversation-intro p {
-  margin-top: 5px;
-  color: #aaaab0;
-  font-size: 12px;
-}
-.conversation-intro .intro-detail {
-  margin-top: 36px;
-  font-size: 13px;
-}
 .contact-status-action {
   margin-top: 12px;
   padding: 7px 12px;
@@ -1312,18 +1287,6 @@ h1 {
 }
 .contact-status-action:hover {
   background: #626368;
-}
-.intro-request {
-  max-width: min(420px, 90%);
-  margin: 12px 0 0;
-  padding: 9px 14px;
-  border-radius: 16px;
-  background: #505154;
-  color: #f3f3f4;
-  font-size: 14px;
-  line-height: 20px;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 .timestamp {
   padding: 17px 0;

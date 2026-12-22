@@ -44,7 +44,7 @@ export function ConversationEvent({
       <div>
         <p className="m-0">{labels[event.kind]}</p>
         {event.sourceRoom && (
-          <p className="m-0 mt-1 text-[12px] text-[#c1c2c5]">
+          <p className="m-0 mt-1! text-[12px] text-[#c1c2c5]">
             From general chat: {event.sourceRoom}
           </p>
         )}
