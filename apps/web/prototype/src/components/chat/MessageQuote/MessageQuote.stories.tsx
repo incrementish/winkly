@@ -12,7 +12,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="w-72 rounded-[18px] bg-[#505154] p-3">
+      <div className="w-72 rounded-[18px] bg-surface-hover p-3">
         <Story />
       </div>
     ),

@@ -3,7 +3,7 @@ import { Ban, BellOff, Flag, Star } from "lucide-react";
 export function FavoriteTag() {
   return (
     <span
-      className="favorite-tag inline-flex shrink-0 text-[#facc15] [&_svg]:fill-current"
+      className="favorite-tag inline-flex shrink-0 text-favorite [&_svg]:fill-current"
       role="img"
       aria-label="Favorite"
       title="Favorite"
@@ -37,7 +37,7 @@ export function SafetyTags({
     <>
       {blocked && (
         <span
-          className="blocked-tag inline-flex shrink-0 text-[#fca5a5]"
+          className="blocked-tag inline-flex shrink-0 text-blocked"
           role="img"
           aria-label="Blocked"
           title="Blocked"
@@ -47,7 +47,7 @@ export function SafetyTags({
       )}
       {reported && (
         <span
-          className="reported-tag inline-flex shrink-0 text-[#fcd34d]"
+          className="reported-tag inline-flex shrink-0 text-reported"
           role="img"
           aria-label="Reported and blocked"
           title="Reported and blocked"

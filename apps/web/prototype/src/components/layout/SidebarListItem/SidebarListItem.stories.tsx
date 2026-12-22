@@ -36,7 +36,7 @@ const meta = {
   },
   decorators: [
     (Story) => (
-      <div className="w-[320px] bg-[#303234] p-2">
+      <div className="w-[320px] bg-surface-base p-2">
         <Story />
       </div>
     ),

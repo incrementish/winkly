@@ -3216,7 +3216,7 @@ export function PrototypeApp({
                             group.length > 0 && (
                               <Fragment key={index}>
                                 {index === 1 && (
-                                  <hr className="mx-[18px] my-0 border-0 border-t border-solid border-[#55565a]" />
+                                  <hr className="mx-[18px] my-0 border-0 border-t border-solid border-border-list-divider" />
                                 )}
                                 <div className="p-1.5">
                                   {group.map((room) => {

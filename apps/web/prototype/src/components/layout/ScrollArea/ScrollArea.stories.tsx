@@ -5,7 +5,7 @@ const meta = {
   title: "Layout/Scroll area",
   component: ScrollArea,
   args: {
-    className: "h-40 w-64 overflow-auto rounded-lg bg-[#303234] p-3",
+    className: "h-40 w-64 overflow-auto rounded-lg bg-surface-base p-3",
     children: Array.from({ length: 15 }, (_, index) => (
       <p key={index} className="py-2">
         Conversation item {index + 1}

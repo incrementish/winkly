@@ -5,7 +5,7 @@ import { MessageReactions } from "./MessageReactions";
 function MessageReactionsPreview({ readOnly }: { readOnly: boolean }) {
   const [own, setOwn] = useState(["❤️", "👍"]);
   return (
-    <div className="rounded-xl bg-[#505154] px-3 pt-6 pb-3">
+    <div className="rounded-xl bg-surface-hover px-3 pt-6 pb-3">
       <MessageReactions
         received={[{ author: "Maya", emoji: "😆" }]}
         own={own}

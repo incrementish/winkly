@@ -14,10 +14,10 @@ function ActionsExample({
   const [reactions, setReactions] = useState<string[]>([]);
   const [notice, setNotice] = useState("");
   return (
-    <div className="w-[340px] max-w-full bg-[#303234] p-8 pt-36 text-white">
+    <div className="w-[340px] max-w-full bg-surface-base p-8 pt-36 text-white">
       <div className="message-interaction relative [&_.message-actions]:visible!">
         <span
-          className="rounded-xl bg-[#494a4d] p-3"
+          className="rounded-xl bg-surface-bubble-preview p-3"
           aria-describedby="example-sent-at"
         >
           Hello there!

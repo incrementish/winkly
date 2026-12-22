@@ -5,7 +5,7 @@ import { ChatFilters, type ChatFilter } from "./ChatFilters";
 function ChatFiltersPreview({ initialValue }: { initialValue: ChatFilter }) {
   const [value, setValue] = useState(initialValue);
   return (
-    <div className="w-[320px] bg-[#303234]">
+    <div className="w-[320px] bg-surface-base">
       <ChatFilters value={value} onChange={setValue} />
     </div>
   );

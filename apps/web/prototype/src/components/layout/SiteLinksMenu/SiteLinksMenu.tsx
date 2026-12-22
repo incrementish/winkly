@@ -1,7 +1,6 @@
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Menu, MenuButton, MenuItem } from "@headlessui/react";
 import { FileText, ShieldCheck } from "lucide-react";
-import { ScrollArea } from "../ScrollArea/ScrollArea";
-import { menuPanelClassName } from "../../ui/ActionMenu/ActionMenu";
+import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 
 export function SiteLinksMenu({
   onNavigate,
@@ -27,11 +26,7 @@ export function SiteLinksMenu({
           )}
         </svg>
       </MenuButton>
-      <MenuItems
-        as={ScrollArea}
-        anchor="bottom end"
-        className={`${menuPanelClassName} profile-menu`}
-      >
+      <MenuPanel anchor="bottom end">
         {(
           [
             { page: "terms", Icon: FileText },
@@ -63,7 +58,7 @@ export function SiteLinksMenu({
             )}
           </MenuItem>
         ))}
-      </MenuItems>
+      </MenuPanel>
     </Menu>
   );
 }

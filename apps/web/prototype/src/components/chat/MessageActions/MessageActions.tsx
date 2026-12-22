@@ -22,10 +22,10 @@ export function MessageActions({
 }) {
   return (
     <div
-      className={`message-actions absolute right-0 bottom-[calc(100%+6px)] z-3 flex w-max flex-col rounded-xl border border-solid border-[#5a5a60] bg-[#303234] p-[3px] shadow-[0_4px_14px_#0006] invisible ${readOnly && !own ? "read-only-actions" : ""}`}
+      className={`message-actions absolute right-0 bottom-[calc(100%+6px)] z-3 flex w-max flex-col rounded-xl border border-solid border-border-default bg-surface-base p-[3px] shadow-message-actions invisible ${readOnly && !own ? "read-only-actions" : ""}`}
     >
       <span
-        className="message-action-time whitespace-nowrap px-[7px] py-1 text-center text-[11px] text-[#c1c2c5]"
+        className="message-action-time whitespace-nowrap px-[7px] py-1 text-center text-[11px] text-text-secondary"
         id={timeId}
       >
         {time}

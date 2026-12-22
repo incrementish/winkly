@@ -21,7 +21,7 @@ export function RoomListItem({
   return (
     <button
       type="button"
-      className="room-list-row flex min-h-[43px] w-full min-w-0 items-center gap-2.5 rounded-lg border-0 bg-transparent px-3 py-[9px] text-left text-inherit hover:bg-[#49494f]"
+      className="room-list-row flex min-h-[43px] w-full min-w-0 items-center gap-2.5 rounded-lg border-0 bg-transparent px-3 py-[9px] text-left text-inherit hover:bg-surface-room-hover"
       onClick={onOpen}
       title={description}
     >
@@ -38,10 +38,10 @@ export function RoomListItem({
         {favorite && <FavoriteTag />}
       </span>
       <span
-        className="inline-flex items-center gap-1.5 text-[12px] text-[#c2c2c7]"
+        className="inline-flex items-center gap-1.5 text-[12px] text-text-room-meta"
         aria-hidden="true"
       >
-        <span className="size-[7px] rounded-full bg-[#68d797]" />
+        <span className="size-[7px] rounded-full bg-status-online" />
         {people}
       </span>
       <span className="sr-only">

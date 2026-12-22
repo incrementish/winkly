@@ -19,7 +19,7 @@ function ComposerExample({
   const [sent, setSent] = useState("");
   const inputRef = useRef<PrototypeMessageInputHandle>(null);
   return (
-    <div className="w-[500px] max-w-full bg-[#303234]">
+    <div className="w-[500px] max-w-full bg-surface-base">
       {sent && <p role="status">{sent}</p>}
       <MessageComposer
         conversationKey="maya"

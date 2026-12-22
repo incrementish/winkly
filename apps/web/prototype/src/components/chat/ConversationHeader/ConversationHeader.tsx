@@ -36,7 +36,7 @@ export function ConversationHeader({
   const isRoom = roomTheme !== undefined;
   return (
     <header
-      className={`conversation-header flex min-h-[72px] items-center gap-[11px] border-0 border-b border-solid border-[#454649] px-[19px] py-3 shadow-[0_2px_6px_#0000000a] ${searching ? "searching" : ""}`}
+      className={`conversation-header flex min-h-[72px] items-center gap-[11px] border-0 border-b border-solid border-border-divider px-[19px] py-3 shadow-conversation-header ${searching ? "searching" : ""}`}
       data-room-theme={roomTheme}
     >
       <button

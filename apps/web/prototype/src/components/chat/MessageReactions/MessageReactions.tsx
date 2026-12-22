@@ -1,8 +1,5 @@
 type ReceivedReaction = { author: string; emoji: string };
 
-const chipClass =
-  "grid size-6 place-items-center rounded-full border-0 bg-[#303234] p-0 text-[17px]! leading-none!";
-
 export function MessageReactions({
   received = [],
   own = [],
@@ -24,7 +21,7 @@ export function MessageReactions({
       {received.map((reaction) => (
         <span
           key={`${reaction.author}:${reaction.emoji}`}
-          className={chipClass}
+          className="grid size-6 place-items-center rounded-full border-0 bg-surface-base p-0 text-[17px]! leading-none!"
           role="img"
           aria-label={`${reaction.author} reacted ${reaction.emoji}`}
           title={`${reaction.author} reacted ${reaction.emoji}`}
@@ -36,7 +33,7 @@ export function MessageReactions({
         <button
           key={emoji}
           type="button"
-          className={`${chipClass} disabled:cursor-default`}
+          className="grid size-6 place-items-center rounded-full border-0 bg-surface-base p-0 text-[17px]! leading-none! disabled:cursor-default"
           data-chip
           tabIndex={-1}
           disabled={readOnly}

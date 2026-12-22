@@ -68,8 +68,8 @@ export function ChatFilters({
           key={item}
           className={`rounded-[20px] border-0 px-[11px] py-2 text-[13px]! font-[550]! ${
             value === item
-              ? "active bg-[#4a4664] text-[#e2ddff]"
-              : "bg-transparent text-[#c1c2c5] hover:bg-[#414346]"
+              ? "active bg-surface-tab-selected text-text-tab-selected"
+              : "bg-transparent text-text-secondary hover:bg-surface-tab"
           }`}
           aria-pressed={value === item}
           tabIndex={item === (focusedFilter ?? value) ? 0 : -1}

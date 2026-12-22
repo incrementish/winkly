@@ -16,7 +16,7 @@ function SearchExample({ initialOpen }: { initialOpen: boolean }) {
     requestAnimationFrame(() => buttonRef.current?.focus());
   }
   return (
-    <div className="flex w-[480px] max-w-full items-center justify-end bg-[#303234] p-4">
+    <div className="flex w-[480px] max-w-full items-center justify-end bg-surface-base p-4">
       <MessageSearch
         open={open}
         name="Maya Jensen"

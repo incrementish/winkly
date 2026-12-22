@@ -13,14 +13,11 @@ type ConversationNoticeProps =
       onRespond: (accept: boolean) => void;
     };
 
-const buttonClass =
-  "rounded-lg border-0 bg-[#505154] px-3 py-[7px] text-[#f3f3f4] hover:bg-[#626368]";
-
 export function ConversationNotice(props: ConversationNoticeProps) {
   if (props.kind === "read-only") {
     return (
       <div
-        className="read-only-notice grid gap-1.5 border-0 border-t border-solid border-[#505154] bg-[#403c33] px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] text-[13px] text-[#e3dac6]"
+        className="read-only-notice grid gap-1.5 border-0 border-t border-solid border-surface-hover bg-surface-warning px-4 pt-3 pb-[max(14px,env(safe-area-inset-bottom))] text-[13px] text-text-warning"
         role="status"
       >
         {(props.reported || props.blocked) && (
@@ -32,7 +29,7 @@ export function ConversationNotice(props: ConversationNoticeProps) {
             </p>
             <button
               type="button"
-              className={`${buttonClass} shrink-0`}
+              className="shrink-0 rounded-lg border-0 bg-surface-hover px-3 py-[7px] text-text-primary hover:bg-surface-active"
               onClick={props.onAction}
             >
               {props.reported ? "View report" : "Unblock"}
@@ -49,7 +46,7 @@ export function ConversationNotice(props: ConversationNoticeProps) {
 
   return (
     <div
-      className="request-notice flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-[#454649] bg-[#3e3a4b] px-4 py-2.5 text-[13px] text-[#e2ddf0]"
+      className="request-notice flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-border-divider bg-surface-request px-4 py-2.5 text-[13px] text-text-request"
       role="status"
     >
       {props.kind === "incoming" ? (
@@ -58,14 +55,14 @@ export function ConversationNotice(props: ConversationNoticeProps) {
           <div className="flex gap-2">
             <button
               type="button"
-              className={buttonClass}
+              className="rounded-lg border-0 bg-surface-hover px-3 py-[7px] text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(true)}
             >
               Accept
             </button>
             <button
               type="button"
-              className={buttonClass}
+              className="rounded-lg border-0 bg-surface-hover px-3 py-[7px] text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(false)}
             >
               Decline
@@ -78,7 +75,7 @@ export function ConversationNotice(props: ConversationNoticeProps) {
           <div className="flex gap-2">
             <button
               type="button"
-              className={buttonClass}
+              className="rounded-lg border-0 bg-surface-hover px-3 py-[7px] text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(true)}
             >
               Allow messages

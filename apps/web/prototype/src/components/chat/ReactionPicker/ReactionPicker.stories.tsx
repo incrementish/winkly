@@ -9,7 +9,7 @@ function ReactionPickerPreview({
 }) {
   const [selected, setSelected] = useState(initialSelected);
   return (
-    <div className="rounded-xl bg-[#303234] p-2">
+    <div className="rounded-xl bg-surface-base p-2">
       <ReactionPicker
         tabIndex={0}
         selected={selected}

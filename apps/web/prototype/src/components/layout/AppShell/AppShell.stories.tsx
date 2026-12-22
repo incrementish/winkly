@@ -9,7 +9,7 @@ const meta = {
     signedIn: true,
     children: (
       <>
-        <header className="shrink-0 border-b border-solid border-[#494a4d] bg-[#38393b] p-4">
+        <header className="shrink-0 border-b border-solid border-border-shell bg-surface-raised p-4">
           Header
         </header>
         <main className="flex-1 p-4">App content</main>

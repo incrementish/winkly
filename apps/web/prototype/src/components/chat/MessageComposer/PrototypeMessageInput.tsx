@@ -188,7 +188,7 @@ export const PrototypeMessageInput = forwardRef<
         "aria-multiline": "true",
         "aria-labelledby": "message-label",
         class:
-          "prototype-message-editor min-h-[38px] max-h-[138px] overflow-auto rounded-[22px] border-0 bg-[#505154] px-4 py-[9px] text-sm leading-5 whitespace-pre-wrap text-white [overflow-wrap:anywhere] outline-none",
+          "prototype-message-editor min-h-[38px] max-h-[138px] overflow-auto rounded-[22px] border-0 bg-surface-hover px-4 py-[9px] text-sm leading-5 whitespace-pre-wrap text-white [overflow-wrap:anywhere] outline-none",
       },
     },
     onFocus: () => setFocused(true),
@@ -235,7 +235,7 @@ export const PrototypeMessageInput = forwardRef<
       {shown && (
         <ul
           id="message-mentions"
-          className="prototype-mention-list absolute bottom-[calc(100%+8px)] left-0 z-[3] m-0 max-h-[min(240px,40dvh)] w-[min(280px,100%)] list-none overflow-auto rounded-xl border border-solid border-[#5a5a60] bg-[#38393b] p-1.5 shadow-[0_8px_24px_#0007]"
+          className="prototype-mention-list absolute bottom-[calc(100%+8px)] left-0 z-[3] m-0 max-h-[min(240px,40dvh)] w-[min(280px,100%)] list-none overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
           role="listbox"
           aria-label="Mention a person"
         >
@@ -244,7 +244,7 @@ export const PrototypeMessageInput = forwardRef<
               key={person.guestId}
               id={`message-mention-${index}`}
               role="option"
-              className="cursor-pointer rounded-[7px] px-[10px] py-[9px] text-sm aria-selected:bg-[#55565a]"
+              className="cursor-pointer rounded-[7px] px-[10px] py-[9px] text-sm aria-selected:bg-surface-option-selected"
               aria-selected={index === selected}
               onMouseDown={(event) => event.preventDefault()}
               onMouseMove={() => setActive(index)}
@@ -257,7 +257,7 @@ export const PrototypeMessageInput = forwardRef<
             >
               {person.nickname}
               {labelForPerson && (
-                <span className="mention-identity text-xs text-[#c1c2c7]">
+                <span className="mention-identity text-xs text-text-mention">
                   {labelForPerson(person.guestId).slice(person.nickname.length)}
                 </span>
               )}
@@ -267,7 +267,7 @@ export const PrototypeMessageInput = forwardRef<
       )}
       {!value && (
         <span
-          className="prototype-message-placeholder pointer-events-none absolute top-[9px] right-4 left-4 z-[1] truncate text-sm leading-5 text-[#bcbcc0]"
+          className="prototype-message-placeholder pointer-events-none absolute top-[9px] right-4 left-4 z-[1] truncate text-sm leading-5 text-text-editor-placeholder"
           aria-hidden="true"
         >
           {placeholder}

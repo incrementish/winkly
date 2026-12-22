@@ -10,7 +10,7 @@ const meta = {
     name: "Maya Jensen",
     content: <MoreHorizontal size={20} aria-hidden="true" />,
     buttonClassName:
-      "grid size-10 place-items-center rounded-full border-0 bg-[#505154] text-white",
+      "grid size-10 place-items-center rounded-full border-0 bg-surface-hover text-white",
     children: (
       <>
         <MenuItem>

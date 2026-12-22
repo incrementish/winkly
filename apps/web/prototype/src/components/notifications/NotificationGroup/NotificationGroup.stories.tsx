@@ -29,7 +29,7 @@ function NotificationGroupPreview({
   const [items, setItems] = useState(initialItems);
   const [expanded, setExpanded] = useState(false);
   return (
-    <div className="w-[290px] rounded-xl bg-[#45464a] p-1.5">
+    <div className="w-[290px] rounded-xl bg-surface-notification p-1.5">
       {items.length > 0 ? (
         <ul className="m-0 list-none p-0">
           <NotificationGroup

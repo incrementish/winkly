@@ -5,7 +5,7 @@ import { SearchField } from "./SearchField";
 function SearchFieldPreview({ initialValue }: { initialValue: string }) {
   const [value, setValue] = useState(initialValue);
   return (
-    <div className="w-[320px] bg-[#303234] py-4">
+    <div className="w-[320px] bg-surface-base py-4">
       <SearchField label="Search chats" value={value} onChange={setValue} />
     </div>
   );

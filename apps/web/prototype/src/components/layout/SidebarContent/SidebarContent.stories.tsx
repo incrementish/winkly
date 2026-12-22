@@ -7,7 +7,7 @@ function SidebarExample({ compact }: { compact: boolean }) {
   const [query, setQuery] = useState("");
   return (
     <div
-      className={`flex w-80 flex-col bg-[#242526] ${compact ? "h-52" : "h-[480px]"}`}
+      className={`flex w-80 flex-col bg-surface-sidebar-preview ${compact ? "h-52" : "h-[480px]"}`}
     >
       <SidebarContent
         controls={

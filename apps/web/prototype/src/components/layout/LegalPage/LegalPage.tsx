@@ -6,9 +6,6 @@ type LegalDocument = {
   sections: { heading: string; paragraphs?: string[]; items?: string[] }[];
 };
 
-const textClass =
-  "text-[15px] leading-[1.7] text-[#d3d3d8] [overflow-wrap:anywhere]";
-
 export function LegalPage({
   document,
   updated,
@@ -24,7 +21,7 @@ export function LegalPage({
         <div className="legal-page-content mx-auto w-[min(780px,100%)] p-8">
           <article>
             <h1 className="text-[32px]!">{document.title}</h1>
-            <p className="legal-version my-3! text-[13px] leading-[1.7] text-[#aaaab3] [overflow-wrap:anywhere]">
+            <p className="legal-version my-3! text-[13px] leading-[1.7] text-text-legal-version [overflow-wrap:anywhere]">
               {updated}
             </p>
             {document.sections.map((section, index) => (
@@ -33,13 +30,16 @@ export function LegalPage({
                   {index + 1}. {section.heading}
                 </h2>
                 {section.paragraphs?.map((text) => (
-                  <p key={text} className={`my-3! ${textClass}`}>
+                  <p
+                    key={text}
+                    className="my-3! text-[15px] leading-[1.7] text-text-legal [overflow-wrap:anywhere]"
+                  >
                     {withContact(text, contactEmail).map((piece, i) =>
                       "contact" in piece ? (
                         <a
                           key={i}
                           href={`mailto:${contactEmail}`}
-                          className="text-[#c6bbff] underline-offset-[3px] hover:text-[#e4ddff]"
+                          className="text-text-link underline-offset-[3px] hover:text-text-link-hover"
                         >
                           {piece.contact}
                         </a>
@@ -54,7 +54,7 @@ export function LegalPage({
                     {section.items.map((item) => (
                       <li
                         key={item}
-                        className={`${textClass} not-first:mt-1.5`}
+                        className="text-[15px] leading-[1.7] text-text-legal [overflow-wrap:anywhere] not-first:mt-1.5"
                       >
                         {item}
                       </li>

@@ -1,9 +1,6 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
-import { Menu, MenuButton, MenuItems } from "@headlessui/react";
-import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
-
-export const menuPanelClassName =
-  "dropdown-panel message-menu min-w-[min(175px,calc(100vw-24px))] overflow-auto rounded-xl border border-solid border-[#5a5a60] bg-[#38393b] p-1.5 shadow-[0_8px_24px_#0007]";
+import { Menu, MenuButton } from "@headlessui/react";
+import { MenuPanel } from "../MenuPanel/MenuPanel";
 
 function MenuPointerDismissal({
   open,
@@ -87,14 +84,12 @@ export function ActionMenu({
           >
             {content}
           </MenuButton>
-          <MenuItems
-            as={ScrollArea}
+          <MenuPanel
             ref={itemsRef}
             anchor={alignEnd ? "bottom end" : "bottom start"}
-            className={menuPanelClassName}
           >
             {children}
-          </MenuItems>
+          </MenuPanel>
         </>
       )}
     </Menu>

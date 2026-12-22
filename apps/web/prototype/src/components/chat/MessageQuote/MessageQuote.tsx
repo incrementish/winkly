@@ -10,7 +10,7 @@ export function MessageQuote({
   children: ReactNode;
 }) {
   return (
-    <span className="message-quote mb-1.5 grid min-w-0 grid-cols-[28px_minmax(0,1fr)] items-center gap-2 rounded-lg border border-solid border-[#ffffff3d] bg-[#0003] px-2 py-[7px] text-left text-xs leading-4">
+    <span className="message-quote mb-1.5 grid min-w-0 grid-cols-[28px_minmax(0,1fr)] items-center gap-2 rounded-lg border border-solid border-border-quote bg-surface-quote px-2 py-[7px] text-left text-xs leading-4">
       <span className="message-avatar message-quote-avatar" aria-hidden="true">
         <img src={avatarSrc} alt="" />
       </span>

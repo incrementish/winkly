@@ -3,6 +3,7 @@
 @import "@fontsource-variable/roboto";
 @import "@fontsource/bebas-neue/400.css";
 @import "overlayscrollbars/overlayscrollbars.css";
+@import "./tokens.css";
 
 @source ".";
 
@@ -19,8 +20,8 @@
 
 :root {
   font-family: "Roboto Variable", sans-serif;
-  color: #f3f3f4;
-  background: #252628;
+  color: var(--color-text-primary);
+  background: var(--color-surface-canvas);
   font-synthesis: none;
 }
 
@@ -79,7 +80,7 @@ input:not([type="checkbox"]):focus {
 }
 .header-control {
   background: transparent;
-  color: #f3f3f4;
+  color: var(--color-text-primary);
 }
 .header-control:hover,
 .header-control[data-open] {
@@ -142,7 +143,7 @@ input:not([type="checkbox"]):focus {
 .header-panel {
   width: min(290px, calc(100vw - 32px));
   padding: 6px;
-  border: 1px solid #5a5a60;
+  border: 1px solid var(--color-border-default);
   border-radius: 12px;
   background: #45464a;
   box-shadow: 0 10px 30px #0005;
@@ -193,7 +194,7 @@ input:not([type="checkbox"]):focus {
   min-width: 24px;
   padding: 3px 7px;
   border-radius: 12px;
-  background: #b6a8ff;
+  background: var(--color-accent);
   color: #242328;
   text-align: center;
   font-size: 12px;
@@ -235,14 +236,8 @@ input:not([type="checkbox"]):focus {
   font-size: 12px;
 }
 .message-group[data-notification-target] .bubble {
-  outline: 2px solid #b6a8ff;
+  outline: 2px solid var(--color-accent);
   outline-offset: 3px;
-}
-.message-menu.profile-menu button,
-.message-menu.profile-menu a {
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 .app {
   flex: 1;
@@ -287,7 +282,7 @@ input:not([type="checkbox"]):focus {
   width: 340px;
   flex: 0 0 340px;
   min-height: 0;
-  background: #303234;
+  background: var(--color-surface-base);
   overflow: hidden;
 }
 #chat-sidebar {
@@ -303,7 +298,7 @@ input:not([type="checkbox"]):focus {
   flex-shrink: 0;
   justify-content: space-between;
   align-items: center;
-  background: #303234;
+  background: var(--color-surface-base);
   border-bottom: 1px solid #ffffff0d;
 }
 h1,
@@ -343,7 +338,7 @@ h1 {
 }
 .chat-section-heading {
   padding: 14px 10px 6px;
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 13px;
   font-weight: 700;
 }
@@ -361,7 +356,7 @@ h1 {
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: #5a5a60;
+  background: var(--color-surface-selected);
   color: #fff;
   box-shadow: 0 2px 6px #0004;
   opacity: 0;
@@ -519,20 +514,20 @@ h1 {
 }
 .member-filter-button:hover,
 .member-filter-button[data-open] {
-  background: #505154;
+  background: var(--color-surface-hover);
 }
 .filter-active {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #b6a8ff;
+  background: var(--color-accent);
 }
 .member-filter-panel {
   width: min(300px, calc(100vw - 24px));
   padding: 18px 0 0;
-  border: 1px solid #5a5a60;
+  border: 1px solid var(--color-border-default);
   border-radius: 12px;
-  background: #38393b;
+  background: var(--color-surface-raised);
   box-shadow: 0 10px 30px #0005;
   overflow: auto;
 }
@@ -541,7 +536,7 @@ h1 {
   margin: 0;
   padding: 0;
   border: 0;
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 12px;
 }
 .member-categories legend {
@@ -553,7 +548,7 @@ h1 {
   gap: 8px;
   padding: 8px;
   border-radius: 8px;
-  color: #f3f3f4;
+  color: var(--color-text-primary);
   font-size: 13px;
   cursor: pointer;
 }
@@ -568,7 +563,7 @@ h1 {
 }
 .member-category-choices svg {
   flex: 0 0 auto;
-  color: #b6a8ff;
+  color: var(--color-accent);
 }
 .moderator-badge,
 .member-category-choices .moderator-badge {
@@ -577,7 +572,7 @@ h1 {
 }
 .age-filters .range-slider {
   height: 6px;
-  background: #5a5a60;
+  background: var(--color-surface-selected);
 }
 .age-filters .range-slider__range {
   background: #a99bff;
@@ -597,7 +592,7 @@ h1 {
 }
 .member-category-label svg {
   flex: 0 0 auto;
-  color: #b6a8ff;
+  color: var(--color-accent);
 }
 .moderator-row {
   background: #294137;
@@ -629,7 +624,7 @@ h1 {
   min-width: 0;
   min-height: 0;
   margin: 10px;
-  background: #38393b;
+  background: var(--color-surface-raised);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -720,7 +715,7 @@ h1 {
 }
 .rooms-hero p {
   max-width: 576px;
-  color: #f3f3f4;
+  color: var(--color-text-primary);
   font-size: clamp(16px, 2cqi, 20px);
   line-height: 28px;
 }
@@ -778,7 +773,7 @@ h1 {
   border: 0;
   border-radius: 50%;
   background: transparent;
-  color: #b6a8ff;
+  color: var(--color-accent);
 }
 .icon-button:hover {
   background: #4b4b50;
@@ -817,7 +812,7 @@ h1 {
 }
 .search-results {
   padding: 12px 0 18px;
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 13px;
   text-align: center;
 }
@@ -912,7 +907,7 @@ h1 {
 .message-actions button:hover:not(:disabled),
 .message-actions button[data-open],
 .message-actions button[aria-pressed="true"] {
-  background: #5a5a60;
+  background: var(--color-surface-selected);
 }
 .message-actions button:disabled {
   color: #858589;
@@ -928,7 +923,7 @@ h1 {
   border: 0;
   border-radius: 7px;
   background: transparent;
-  color: #f3f3f4;
+  color: var(--color-text-primary);
   text-align: left;
   font-size: 14px;
   text-decoration: none;
@@ -956,9 +951,9 @@ h1 {
   position: relative;
   width: min(320px, calc(100vw - 32px));
   padding: 24px;
-  border: 1px solid #5a5a60;
+  border: 1px solid var(--color-border-default);
   border-radius: 16px;
-  background: #38393b;
+  background: var(--color-surface-raised);
   text-align: center;
 }
 .profile-picture {
@@ -973,7 +968,7 @@ h1 {
 }
 .profile-panel p {
   margin: 8px 0 20px;
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 .profile-panel button {
@@ -1028,7 +1023,7 @@ h1 {
   align-items: center;
   gap: 12px;
   margin: 20px 0;
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 .auth-divider::before,
@@ -1036,7 +1031,7 @@ h1 {
   content: "";
   flex: 1;
   height: 1px;
-  background: #5a5a60;
+  background: var(--color-surface-selected);
 }
 .auth-form label {
   display: grid;
@@ -1048,7 +1043,7 @@ h1 {
   padding: 11px 12px;
   border: 1px solid #626368;
   border-radius: 8px;
-  background: #303234;
+  background: var(--color-surface-base);
   color: #fff;
 }
 .auth-form input:not([type="checkbox"]):focus {
@@ -1080,7 +1075,7 @@ h1 {
   border-top: 1px solid #ffffff14;
   text-align: center;
   font-size: 13px;
-  color: #b9babe;
+  color: var(--color-text-muted);
 }
 .auth-panel .auth-switch button,
 .auth-panel .auth-terms button {
@@ -1107,7 +1102,7 @@ h1 {
 .profile-avatar .status-dot {
   width: 16px;
   height: 16px;
-  border-color: #38393b;
+  border-color: var(--color-surface-raised);
 }
 .person-profile h2 {
   margin: 0;
@@ -1115,18 +1110,18 @@ h1 {
 }
 .person-profile .profile-status {
   margin: 6px 0 0;
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 13px;
 }
 .profile-details h3,
 .profile-facts dt {
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 700;
 }
 .person-profile .profile-details p {
   margin: 6px 0 0;
-  color: #f3f3f4;
+  color: var(--color-text-primary);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -1182,7 +1177,7 @@ h1 {
   line-height: 1.5;
 }
 .report-detail-label {
-  color: #b9babe;
+  color: var(--color-text-muted);
   font-size: 12px;
   font-weight: 700;
 }
@@ -1191,8 +1186,8 @@ h1 {
   padding: 12px;
   border-left: 3px solid #9a8bff;
   border-radius: 6px;
-  background: #303234;
-  color: #f3f3f4;
+  background: var(--color-surface-base);
+  color: var(--color-text-primary);
   font-size: 14px;
   line-height: 1.5;
 }

@@ -45,7 +45,7 @@ export function SidebarListItem({
     >
       <button
         type="button"
-        className={`chat-row flex w-full items-center gap-3 rounded-[9px] border-0 bg-transparent p-2.5 text-left text-inherit hover:bg-[#3d3f42] focus-visible:outline-offset-[-2px] ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""}`}
+        className={`chat-row flex w-full items-center gap-3 rounded-[9px] border-0 bg-transparent p-2.5 text-left text-inherit hover:bg-surface-sidebar-hover focus-visible:outline-offset-[-2px] ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""}`}
         tabIndex={tabIndex}
         onClick={onOpen}
       >
@@ -62,12 +62,12 @@ export function SidebarListItem({
               {nameBadges}
             </span>
             {time !== undefined && (
-              <span className="row-time shrink-0 text-[11px] text-[#a7a8ac]">
+              <span className="row-time shrink-0 text-[11px] text-text-caption">
                 {time}
               </span>
             )}
           </span>
-          <span className="row-bottom mt-[5px] flex items-center justify-between gap-[7px] text-[12px] text-[#b9babe]">
+          <span className="row-bottom mt-[5px] flex items-center justify-between gap-[7px] text-[12px] text-text-muted">
             <span className="truncate">{summary}</span>
             <span className="row-badges inline-flex shrink-0 items-center gap-[5px] empty:hidden">
               {badges}

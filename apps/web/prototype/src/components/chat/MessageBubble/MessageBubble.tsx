@@ -19,15 +19,11 @@ export function MessageBubble({
   label,
   onOpen,
 }: MessageBubbleProps) {
-  const classes = `bubble scroll-mt-[72px] rounded-[18px] bg-[#505154] px-3 py-2 text-sm leading-5 text-[#f6f6f7] whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[#9a8bff] focus-visible:outline-offset-2 ${
-    own ? "bg-[linear-gradient(120deg,#985af2,#c23be9)]" : ""
-  }`;
-
   if (onOpen) {
     return (
       <button
         type="button"
-        className={`${classes} room-message block border-0 text-left`}
+        className={`bubble room-message block scroll-mt-[72px] rounded-[18px] border-0 bg-surface-hover px-3 py-2 text-left text-sm leading-5 whitespace-pre-wrap text-text-message [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${own ? "bg-message-own" : ""}`}
         data-nav-id={navigationId}
         tabIndex={tabIndex}
         aria-label={label}
@@ -41,7 +37,7 @@ export function MessageBubble({
 
   return (
     <div
-      className={classes}
+      className={`bubble scroll-mt-[72px] rounded-[18px] bg-surface-hover px-3 py-2 text-sm leading-5 whitespace-pre-wrap text-text-message [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${own ? "bg-message-own" : ""}`}
       data-nav-id={navigationId}
       tabIndex={tabIndex}
       aria-describedby={describedBy}

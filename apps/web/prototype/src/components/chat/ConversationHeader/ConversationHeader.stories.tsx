@@ -19,7 +19,7 @@ function HeaderExample({ room, muted }: { room: boolean; muted: boolean }) {
     if (searching) searchInputRef.current?.focus();
   }, [searching]);
   return (
-    <div className="w-[600px] max-w-full bg-[#303234]">
+    <div className="w-[600px] max-w-full bg-surface-base">
       <ConversationHeader
         title={room ? "Casual" : "Maya Jensen"}
         roomTitle={room ? "Lounge" : undefined}

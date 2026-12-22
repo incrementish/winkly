@@ -59,7 +59,7 @@ export function AgeFilter({
         }
       }}
     >
-      <div className="age-filter-label flex justify-between text-xs text-[#b9babe]">
+      <div className="age-filter-label flex justify-between text-xs text-text-muted">
         <span>Age</span>
         <span>
           {value[0]}–{value[1] + 2}

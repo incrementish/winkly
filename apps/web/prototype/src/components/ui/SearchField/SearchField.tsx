@@ -12,7 +12,7 @@ export function ClearSearchButton({
   return (
     <button
       type="button"
-      className="clear-search grid place-items-center border-0 bg-transparent p-0.5 text-[#d3d3d5]"
+      className="clear-search grid place-items-center border-0 bg-transparent p-0.5 text-text-clear-icon"
       onClick={onClick}
       aria-label={label}
     >
@@ -31,11 +31,11 @@ export function SearchField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="search mx-4 flex h-[39px] items-center gap-[9px] rounded-[22px] bg-[#45474a] px-3 text-[#b6b7bb]">
+    <label className="search mx-4 flex h-[39px] items-center gap-[9px] rounded-[22px] bg-surface-search px-3 text-text-search-icon">
       <Search size={18} aria-hidden="true" />
       <span className="sr-only">{label}</span>
       <input
-        className="w-0 flex-1 border-0 bg-transparent text-[14px]! text-[#f6f6f7] outline-0 placeholder:text-[#babbbf]"
+        className="w-0 flex-1 border-0 bg-transparent text-[14px]! text-text-message outline-0 placeholder:text-text-placeholder"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={label}

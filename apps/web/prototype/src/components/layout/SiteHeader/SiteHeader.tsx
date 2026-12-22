@@ -21,7 +21,7 @@ export function SiteHeader({
 }) {
   return (
     <header
-      className="site-header relative z-[2] flex flex-[0_0_60px] items-center justify-between border-0 border-b border-solid border-[#494a4d] bg-[#38393b] px-4"
+      className="site-header relative z-[2] flex flex-[0_0_60px] items-center justify-between border-0 border-b border-solid border-border-shell bg-surface-raised px-4"
       role="banner"
       aria-label="Winkly"
     >

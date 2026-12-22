@@ -36,7 +36,7 @@ export function MessageRow({
       onKeyDown={onKeyDown}
     >
       {timestamp && (
-        <div className="timestamp py-[17px] text-center text-[11px] font-semibold text-[#9fa0a4]">
+        <div className="timestamp py-[17px] text-center text-[11px] font-semibold text-text-timestamp">
           {timestamp}
         </div>
       )}
@@ -51,7 +51,7 @@ export function MessageRow({
           ))}
         <div className="message-content min-w-0 max-w-[min(65%,540px)]">
           {sender && (
-            <span className="sender-name mb-[5px] ml-[5px] flex items-center gap-[5px] text-[11px] text-[#b2b2b6]">
+            <span className="sender-name mb-[5px] ml-[5px] flex items-center gap-[5px] text-[11px] text-text-sender">
               {sender}
             </span>
           )}

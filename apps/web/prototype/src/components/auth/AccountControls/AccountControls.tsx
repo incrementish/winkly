@@ -1,4 +1,4 @@
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Menu, MenuButton, MenuItem } from "@headlessui/react";
 import {
   LogIn,
   LogOut,
@@ -6,8 +6,7 @@ import {
   UserRound,
   UserRoundPlus,
 } from "lucide-react";
-import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
-import { menuPanelClassName } from "../../ui/ActionMenu/ActionMenu";
+import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 
 export function AccountControls({
   signedIn,
@@ -34,11 +33,7 @@ export function AccountControls({
       >
         {displayName.slice(0, 1).toUpperCase()}
       </MenuButton>
-      <MenuItems
-        as={ScrollArea}
-        anchor="bottom end"
-        className={`${menuPanelClassName} profile-menu`}
-      >
+      <MenuPanel anchor="bottom end">
         <MenuItem>
           <button type="button" onClick={onProfile}>
             {isGuest ? (
@@ -61,7 +56,7 @@ export function AccountControls({
             Log out
           </button>
         </MenuItem>
-      </MenuItems>
+      </MenuPanel>
     </Menu>
   ) : (
     <>

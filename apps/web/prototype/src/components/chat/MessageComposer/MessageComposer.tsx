@@ -37,7 +37,7 @@ export function MessageComposer({
   return (
     <>
       {reply && (
-        <div className="reply-composer flex items-center gap-2 border-0 border-t border-solid border-[#454649] px-4 pt-2">
+        <div className="reply-composer flex items-center gap-2 border-0 border-t border-solid border-border-divider px-4 pt-2">
           {reply}
           <button
             type="button"
@@ -49,7 +49,7 @@ export function MessageComposer({
         </div>
       )}
       <form
-        className="composer flex items-center gap-2 border-0 border-t border-solid border-[#454649] px-4 py-2.5"
+        className="composer flex items-center gap-2 border-0 border-t border-solid border-border-divider px-4 py-2.5"
         onSubmit={onSubmit}
       >
         <AttachmentPicker key={conversationKey} onEmoji={onEmoji} />

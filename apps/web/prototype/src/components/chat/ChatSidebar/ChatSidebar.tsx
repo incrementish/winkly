@@ -35,7 +35,7 @@ export function ChatSidebar({
         <h1>Chats</h1>
         <button
           type="button"
-          className={`browse-rooms-button inline-flex items-center gap-[7px] rounded-lg border-0 px-[11px] py-2 text-[13px]! font-semibold! ${roomsSelected ? "bg-[#4a4664] text-[#e2ddff]" : "bg-[#414346] text-[#e1e1e5] hover:bg-[#505154]"}`}
+          className={`browse-rooms-button inline-flex items-center gap-[7px] rounded-lg border-0 px-[11px] py-2 text-[13px]! font-semibold! ${roomsSelected ? "bg-surface-tab-selected text-text-tab-selected" : "bg-surface-tab text-text-tab hover:bg-surface-hover"}`}
           aria-current={roomsSelected ? "page" : undefined}
           onClick={onBrowseRooms}
         >
