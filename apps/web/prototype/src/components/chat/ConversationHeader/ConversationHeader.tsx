@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, Bell, BellOff } from "lucide-react";
 import { FavoriteTag, SafetyTags } from "../../people/PersonTags/PersonTags";
+import { IconButton } from "../../ui/IconButton/IconButton";
 
 export function ConversationHeader({
   title,
@@ -39,14 +40,16 @@ export function ConversationHeader({
       className={`conversation-header flex min-h-conversation-header items-center gap-inline-loose border-0 border-b border-solid px-inset-wide py-3 shadow-conversation-header chat-mobile:min-h-16 chat-mobile:px-3.5 chat-mobile:py-2.5 ${isRoom ? "border-room-border bg-room-header pr-room-header-end chat-mobile:pr-room-header-end-mobile" : "border-border-divider"} ${searching ? "searching chat-mobile:[&_.avatar]:hidden chat-mobile:[&_.person-avatar-button]:hidden chat-mobile:[&_.header-name]:hidden chat-mobile:[&_.message-search]:w-auto chat-mobile:[&_.message-search]:flex-1" : ""}`}
       data-room-theme={roomTheme}
     >
-      <button
-        type="button"
-        className={`icon-button back-button ${backToRoom ? "room-back-button" : ""}`}
-        onClick={onBack}
-        aria-label={backToRoom ? "Back to room" : "Back to chats"}
-      >
-        <ArrowLeft size={22} />
-      </button>
+      <IconButton>
+        <button
+          type="button"
+          className={`back-button ${backToRoom ? "room-back-button" : "hidden chat-mobile:grid"}`}
+          onClick={onBack}
+          aria-label={backToRoom ? "Back to room" : "Back to chats"}
+        >
+          <ArrowLeft size={22} />
+        </button>
+      </IconButton>
       {avatar}
       <div className="header-name min-w-0 flex-1">
         <h2

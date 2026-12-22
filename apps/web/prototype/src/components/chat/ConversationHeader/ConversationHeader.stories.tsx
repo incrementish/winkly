@@ -66,7 +66,7 @@ function HeaderExample({ room, muted }: { room: boolean; muted: boolean }) {
           <ActionMenu
             name={room ? "Casual · Lounge" : "Maya Jensen"}
             content={<MoreHorizontal size={21} />}
-            buttonClassName="icon-button"
+            iconButton
             alignEnd
           >
             <MenuAction>Example action</MenuAction>

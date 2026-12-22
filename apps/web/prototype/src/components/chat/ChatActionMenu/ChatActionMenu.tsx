@@ -10,6 +10,7 @@ type MenuTrigger = {
   alignEnd?: boolean;
   tabIndex?: number;
   buttonClassName?: string;
+  iconButton?: boolean;
 };
 
 type ChatActions = {

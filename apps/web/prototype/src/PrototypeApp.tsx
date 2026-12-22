@@ -88,6 +88,7 @@ import {
 import { Avatar } from "./components/people/Avatar/Avatar";
 import { MessageAvatar } from "./components/people/Avatar/MessageAvatar";
 import { MemberCategoryLabel } from "./components/people/MemberCategoryLabel/MemberCategoryLabel";
+import { IconButton } from "./components/ui/IconButton/IconButton";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import {
   FavoriteTag,
@@ -2547,7 +2548,7 @@ export function PrototypeApp({
       chatId?: string;
       tabIndex?: number;
       sourceMember?: boolean;
-      buttonClassName?: string;
+      iconButton?: boolean;
       alignEnd?: boolean;
       name?: string;
     },
@@ -2570,7 +2571,7 @@ export function PrototypeApp({
           options?.alignEnd ?? (options?.listButton && Boolean(sourceRoom))
         }
         tabIndex={options?.tabIndex}
-        buttonClassName={options?.buttonClassName}
+        iconButton={options?.iconButton}
         favorite={favorite}
         blocked={blocked}
         reported={reported}
@@ -3181,7 +3182,7 @@ export function PrototypeApp({
                         <MoreHorizontal size={21} aria-hidden="true" />,
                         {
                           chatId: selected.id,
-                          buttonClassName: "icon-button",
+                          iconButton: true,
                           alignEnd: true,
                         },
                       )
@@ -3191,7 +3192,7 @@ export function PrototypeApp({
                         content={
                           <MoreHorizontal size={21} aria-hidden="true" />
                         }
-                        buttonClassName="icon-button"
+                        iconButton
                         alignEnd
                         favorite={favoriteRooms.includes(selected.id)}
                         notificationsOff={notificationsOff(selected.id)}
@@ -3666,54 +3667,58 @@ export function PrototypeApp({
               </RoomMembersSidebar>
             )}
             {!showRooms && selected.kind === "room" && (
-              <button
-                type="button"
-                ref={membersToggleRef}
-                className="icon-button members-toggle"
-                onPointerDown={(event) => {
-                  if (showMessageSearch && !messageQuery.trim()) {
-                    event.preventDefault();
+              <IconButton>
+                <button
+                  type="button"
+                  ref={membersToggleRef}
+                  className="members-toggle"
+                  onPointerDown={(event) => {
+                    if (showMessageSearch && !messageQuery.trim()) {
+                      event.preventDefault();
+                    }
+                  }}
+                  onClick={(event) => {
+                    if (showMessageSearch && !messageQuery.trim()) {
+                      setShowMessageSearch(false);
+                    }
+                    if (
+                      !membersOpen &&
+                      window.matchMedia(
+                        "(min-width: 701px) and (max-width: 950px)",
+                      ).matches
+                    ) {
+                      setSidebarCollapsed(true);
+                    }
+                    navigation.push(roomPath(selected.id, !membersOpen));
+                    setMembersOpen((open) => !open);
+                    event.currentTarget.focus();
+                  }}
+                  aria-label={
+                    membersOpen
+                      ? "Collapse room members"
+                      : "Expand room members"
                   }
-                }}
-                onClick={(event) => {
-                  if (showMessageSearch && !messageQuery.trim()) {
-                    setShowMessageSearch(false);
-                  }
-                  if (
-                    !membersOpen &&
-                    window.matchMedia(
-                      "(min-width: 701px) and (max-width: 950px)",
-                    ).matches
-                  ) {
-                    setSidebarCollapsed(true);
-                  }
-                  navigation.push(roomPath(selected.id, !membersOpen));
-                  setMembersOpen((open) => !open);
-                  event.currentTarget.focus();
-                }}
-                aria-label={
-                  membersOpen ? "Collapse room members" : "Expand room members"
-                }
-                aria-controls="room-members-sidebar"
-                aria-expanded={membersOpen}
-              >
-                {membersOpen ? (
-                  <>
-                    <PanelRightClose
-                      className="members-collapse-desktop"
-                      size={21}
-                      aria-hidden="true"
-                    />
-                    <X
-                      className="members-close-mobile"
-                      size={21}
-                      aria-hidden="true"
-                    />
-                  </>
-                ) : (
-                  <UsersRound size={21} aria-hidden="true" />
-                )}
-              </button>
+                  aria-controls="room-members-sidebar"
+                  aria-expanded={membersOpen}
+                >
+                  {membersOpen ? (
+                    <>
+                      <PanelRightClose
+                        className="members-collapse-desktop"
+                        size={21}
+                        aria-hidden="true"
+                      />
+                      <X
+                        className="members-close-mobile"
+                        size={21}
+                        aria-hidden="true"
+                      />
+                    </>
+                  ) : (
+                    <UsersRound size={21} aria-hidden="true" />
+                  )}
+                </button>
+              </IconButton>
             )}
           </div>
         </div>

@@ -1,6 +1,7 @@
 import type { Ref } from "react";
 import { Search } from "lucide-react";
 import { ClearSearchButton } from "../../ui/SearchField/SearchField";
+import { IconButton } from "../../ui/IconButton/IconButton";
 
 export function MessageSearch({
   open,
@@ -66,15 +67,16 @@ export function MessageSearch({
       />
     </div>
   ) : (
-    <button
-      type="button"
-      ref={buttonRef}
-      className="icon-button"
-      onClick={onOpen}
-      aria-label="Search in chat"
-      aria-expanded={false}
-    >
-      <Search size={21} />
-    </button>
+    <IconButton>
+      <button
+        type="button"
+        ref={buttonRef}
+        onClick={onOpen}
+        aria-label="Search in chat"
+        aria-expanded={false}
+      >
+        <Search size={21} />
+      </button>
+    </IconButton>
   );
 }

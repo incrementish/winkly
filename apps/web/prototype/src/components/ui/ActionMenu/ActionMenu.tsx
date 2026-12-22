@@ -9,6 +9,7 @@ import {
 import { Menu, MenuButton } from "@headlessui/react";
 import { MenuPanel } from "../MenuPanel/MenuPanel";
 import { SidebarAction } from "../../layout/SidebarListItem/SidebarAction";
+import { IconButton } from "../IconButton/IconButton";
 
 export function PersonAvatarAction({
   children,
@@ -70,6 +71,7 @@ export function ActionMenu({
   alignEnd,
   tabIndex,
   buttonClassName,
+  iconButton,
   children,
 }: {
   name: string;
@@ -78,6 +80,7 @@ export function ActionMenu({
   alignEnd?: boolean;
   tabIndex?: number;
   buttonClassName?: string;
+  iconButton?: boolean;
   children: ReactNode;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -102,7 +105,9 @@ export function ActionMenu({
               buttonRef={buttonRef}
               itemsRef={itemsRef}
             />
-            {listButton && !buttonClassName ? (
+            {iconButton ? (
+              <IconButton>{trigger}</IconButton>
+            ) : listButton && !buttonClassName ? (
               <SidebarAction>{trigger}</SidebarAction>
             ) : buttonClassName !== undefined ? (
               trigger
