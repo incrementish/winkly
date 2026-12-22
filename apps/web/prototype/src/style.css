@@ -505,8 +505,7 @@ h1 {
   display: flex;
   justify-content: flex-end;
 }
-.member-filter-button,
-.browse-rooms-button {
+.member-filter-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -519,13 +518,8 @@ h1 {
   font-weight: 600;
 }
 .member-filter-button:hover,
-.member-filter-button[data-open],
-.browse-rooms-button:hover {
+.member-filter-button[data-open] {
   background: #505154;
-}
-.browse-rooms-button.active {
-  background: #4a4664;
-  color: #e2ddff;
 }
 .filter-active {
   width: 7px;

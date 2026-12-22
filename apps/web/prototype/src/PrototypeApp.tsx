@@ -16,7 +16,6 @@ import { MenuItem } from "@headlessui/react";
 import {
   Ban,
   Bell,
-  Compass,
   Flame,
   Flag,
   Heart,
@@ -44,13 +43,11 @@ import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
 import { AccountControls } from "./components/auth/AccountControls/AccountControls";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
-import {
-  ChatFilters,
-  type ChatFilter as Filter,
-} from "./components/chat/ChatFilters/ChatFilters";
+import type { ChatFilter as Filter } from "./components/chat/ChatFilters/ChatFilters";
 import { MessageActions } from "./components/chat/MessageActions/MessageActions";
 import { MessageRow } from "./components/chat/MessageRow/MessageRow";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
+import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -64,7 +61,6 @@ import { ConversationIntro } from "./components/chat/ConversationIntro/Conversat
 import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
 import { AppShell } from "./components/layout/AppShell/AppShell";
 import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
-import { SidebarContent } from "./components/layout/SidebarContent/SidebarContent";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { SiteHeader } from "./components/layout/SiteHeader/SiteHeader";
 import {
@@ -90,7 +86,6 @@ import {
   MutedTag,
   SafetyTags,
 } from "./components/people/PersonTags/PersonTags";
-import { SearchField } from "./components/ui/SearchField/SearchField";
 import { ActionMenu } from "./components/ui/ActionMenu/ActionMenu";
 import {
   browserNavigation,
@@ -2989,216 +2984,191 @@ export function PrototypeApp({
         className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
       >
         {signedIn && (
-          <aside
-            id="chat-sidebar"
-            className="sidebar"
-            aria-label="Chats"
-            aria-hidden={sidebarHidden}
-            inert={sidebarHidden}
+          <ChatSidebar
+            hidden={sidebarHidden}
+            roomsSelected={showRooms && !legalPage}
+            onBrowseRooms={openRooms}
+            query={query}
+            onQueryChange={setQuery}
+            filter={filter}
+            onFilterChange={setFilter}
           >
-            <div className="sidebar-heading">
-              <h1>Chats</h1>
-              <button
-                type="button"
-                className={`browse-rooms-button ${showRooms && !legalPage ? "active" : ""}`}
-                aria-current={showRooms && !legalPage ? "page" : undefined}
-                onClick={openRooms}
-              >
-                <Compass size={16} aria-hidden="true" />
-                Rooms
-              </button>
-            </div>
-            <SidebarContent
-              controls={
-                <>
-                  <SearchField
-                    label="Search chats"
-                    value={query}
-                    onChange={setQuery}
-                  />
-                  <ChatFilters value={filter} onChange={setFilter} />
-                </>
-              }
+            <div
+              ref={chatListRef}
+              role="group"
+              aria-label="Chat list"
+              onFocus={(event) => {
+                if (!(event.target instanceof HTMLElement)) return;
+                const id =
+                  event.target.closest<HTMLElement>(".chat-list-item")?.dataset
+                    .chatId;
+                if (id) setFocusedChatId(id);
+              }}
+              onBlur={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setFocusedChatId(null);
+                }
+              }}
+              onKeyDownCapture={onListKey}
             >
-              <div
-                ref={chatListRef}
-                role="group"
-                aria-label="Chat list"
-                onFocus={(event) => {
-                  if (!(event.target instanceof HTMLElement)) return;
-                  const id =
-                    event.target.closest<HTMLElement>(".chat-list-item")
-                      ?.dataset.chatId;
-                  if (id) setFocusedChatId(id);
-                }}
-                onBlur={(event) => {
-                  if (!event.currentTarget.contains(event.relatedTarget)) {
-                    setFocusedChatId(null);
-                  }
-                }}
-                onKeyDownCapture={onListKey}
-              >
-                {visibleChats.map((chat, index) => (
-                  <Fragment key={chat.id}>
-                    {filter === "All" &&
-                      (index === 0 ||
-                        chatSection(visibleChats[index - 1]) !==
-                          chatSection(chat)) && (
-                        <h2 className="chat-section-heading">
-                          {chatSection(chat)}
-                        </h2>
-                      )}
-                    <SidebarListItem
-                      id={chat.id}
-                      name={
-                        chat.kind === "person"
-                          ? personLabelAmong(chat, visibleChatPeople)
-                          : chat.name
-                      }
-                      avatar={<ChatAvatar chat={chat} />}
-                      status={chat.kind === "person" ? chat.status : undefined}
-                      time={
-                        chat.kind === "person" && chat.activityAt !== undefined
-                          ? relativeTime(chat.activityAt, now)
-                          : undefined
-                      }
-                      summary={
-                        chat.kind === "room" ? (
-                          <>
-                            {roomForChat(chat.id).people} here ·{" "}
-                            {chat.activityAt !== undefined
-                              ? `You wrote ${relativeTime(chat.activityAt, now)}`
-                              : favoriteUnjoinedRooms.some(
-                                    (room) => room.id === chat.id,
-                                  )
-                                ? "Not visited yet"
-                                : "Visited"}
-                          </>
-                        ) : (
-                          chat.preview
-                        )
-                      }
-                      selected={!showRooms && selectedId === chat.id}
-                      highlighted={
-                        (chat.kind === "person" &&
-                          (chat.unreadCount ?? 0) > 0 &&
-                          !notificationsOff(chat.id)) ||
-                        hasUnreadRoomNotification(chat)
-                      }
-                      unreadLabel={
-                        chat.kind === "person" && (chat.unreadCount ?? 0) > 0
-                          ? "Unread"
-                          : hasUnreadRoomNotification(chat)
-                            ? "Unread notification"
-                            : undefined
-                      }
-                      tabIndex={chat.id === chatStopId ? 0 : -1}
-                      badges={
+              {visibleChats.map((chat, index) => (
+                <Fragment key={chat.id}>
+                  {filter === "All" &&
+                    (index === 0 ||
+                      chatSection(visibleChats[index - 1]) !==
+                        chatSection(chat)) && (
+                      <h2 className="chat-section-heading">
+                        {chatSection(chat)}
+                      </h2>
+                    )}
+                  <SidebarListItem
+                    id={chat.id}
+                    name={
+                      chat.kind === "person"
+                        ? personLabelAmong(chat, visibleChatPeople)
+                        : chat.name
+                    }
+                    avatar={<ChatAvatar chat={chat} />}
+                    status={chat.kind === "person" ? chat.status : undefined}
+                    time={
+                      chat.kind === "person" && chat.activityAt !== undefined
+                        ? relativeTime(chat.activityAt, now)
+                        : undefined
+                    }
+                    summary={
+                      chat.kind === "room" ? (
                         <>
-                          {(chat.kind === "person"
-                            ? favorites.includes(chat.id)
-                            : favoriteRooms.includes(chat.id)) && (
-                            <FavoriteTag />
-                          )}
-                          {notificationsOff(chat.id) && <MutedTag />}
-                          {chat.kind === "person" && (
-                            <SafetyTags
-                              blocked={
-                                blockedPeople.includes(chat.id) ||
-                                reportedPeople.includes(chat.id)
-                              }
-                              reported={reportedPeople.includes(chat.id)}
-                            />
-                          )}
+                          {roomForChat(chat.id).people} here ·{" "}
+                          {chat.activityAt !== undefined
+                            ? `You wrote ${relativeTime(chat.activityAt, now)}`
+                            : favoriteUnjoinedRooms.some(
+                                  (room) => room.id === chat.id,
+                                )
+                              ? "Not visited yet"
+                              : "Visited"}
                         </>
-                      }
-                      onOpen={() => {
-                        const room = favoriteUnjoinedRooms.some(
-                          (item) => item.id === chat.id,
-                        )
-                          ? discoverRooms.find((item) => item.id === chat.id)
-                          : undefined;
-                        if (room) openRoom(room);
-                        else openChat(chat.id);
-                      }}
-                      actions={
-                        chat.kind === "person" ? (
-                          personActions(
-                            chat.id,
-                            <MoreHorizontal size={20} aria-hidden="true" />,
-                            {
-                              listButton: true,
-                              chatId: chat.id,
-                              tabIndex: -1,
-                              name: personLabelAmong(chat, visibleChatPeople),
-                            },
-                          )
-                        ) : (
-                          <ActionMenu
-                            name={chat.name}
-                            content={
-                              <MoreHorizontal size={20} aria-hidden="true" />
+                      ) : (
+                        chat.preview
+                      )
+                    }
+                    selected={!showRooms && selectedId === chat.id}
+                    highlighted={
+                      (chat.kind === "person" &&
+                        (chat.unreadCount ?? 0) > 0 &&
+                        !notificationsOff(chat.id)) ||
+                      hasUnreadRoomNotification(chat)
+                    }
+                    unreadLabel={
+                      chat.kind === "person" && (chat.unreadCount ?? 0) > 0
+                        ? "Unread"
+                        : hasUnreadRoomNotification(chat)
+                          ? "Unread notification"
+                          : undefined
+                    }
+                    tabIndex={chat.id === chatStopId ? 0 : -1}
+                    badges={
+                      <>
+                        {(chat.kind === "person"
+                          ? favorites.includes(chat.id)
+                          : favoriteRooms.includes(chat.id)) && <FavoriteTag />}
+                        {notificationsOff(chat.id) && <MutedTag />}
+                        {chat.kind === "person" && (
+                          <SafetyTags
+                            blocked={
+                              blockedPeople.includes(chat.id) ||
+                              reportedPeople.includes(chat.id)
                             }
-                            listButton
-                            tabIndex={-1}
-                          >
-                            <MenuItem>
-                              <button
-                                type="button"
-                                onClick={(event) => {
-                                  if (
-                                    event.detail === 0 &&
-                                    (filter === "Favorites" ||
-                                      filter === "All") &&
-                                    favoriteRooms.includes(chat.id)
-                                  ) {
-                                    restoreChatFocusAfterRemoval(chat.id);
-                                  }
-                                  toggleFavoriteRoom(chat.id);
-                                }}
-                              >
-                                <Star
-                                  size={18}
-                                  aria-hidden="true"
-                                  fill={
-                                    favoriteRooms.includes(chat.id)
-                                      ? "currentColor"
-                                      : "none"
-                                  }
-                                />
-                                {favoriteRooms.includes(chat.id)
-                                  ? "Remove favorite"
-                                  : "Add favorite"}
-                              </button>
-                            </MenuItem>
-                            {!favoriteUnjoinedRooms.some(
-                              (room) => room.id === chat.id,
-                            ) && (
-                              <>
-                                {notificationAction(chat.id)}
-                                {removeChatAction(chat.id)}
-                              </>
-                            )}
-                          </ActionMenu>
+                            reported={reportedPeople.includes(chat.id)}
+                          />
+                        )}
+                      </>
+                    }
+                    onOpen={() => {
+                      const room = favoriteUnjoinedRooms.some(
+                        (item) => item.id === chat.id,
+                      )
+                        ? discoverRooms.find((item) => item.id === chat.id)
+                        : undefined;
+                      if (room) openRoom(room);
+                      else openChat(chat.id);
+                    }}
+                    actions={
+                      chat.kind === "person" ? (
+                        personActions(
+                          chat.id,
+                          <MoreHorizontal size={20} aria-hidden="true" />,
+                          {
+                            listButton: true,
+                            chatId: chat.id,
+                            tabIndex: -1,
+                            name: personLabelAmong(chat, visibleChatPeople),
+                          },
                         )
-                      }
-                    />
-                  </Fragment>
-                ))}
-                {visibleChats.length === 0 && (
-                  <p className="empty-list">
-                    {query.trim()
-                      ? "No chats found."
-                      : filter === "Favorites"
-                        ? "No favorites yet."
-                        : filter === "Blocked & reported"
-                          ? "No blocked or reported people."
-                          : "No chats found."}
-                  </p>
-                )}
-              </div>
-            </SidebarContent>
-          </aside>
+                      ) : (
+                        <ActionMenu
+                          name={chat.name}
+                          content={
+                            <MoreHorizontal size={20} aria-hidden="true" />
+                          }
+                          listButton
+                          tabIndex={-1}
+                        >
+                          <MenuItem>
+                            <button
+                              type="button"
+                              onClick={(event) => {
+                                if (
+                                  event.detail === 0 &&
+                                  (filter === "Favorites" ||
+                                    filter === "All") &&
+                                  favoriteRooms.includes(chat.id)
+                                ) {
+                                  restoreChatFocusAfterRemoval(chat.id);
+                                }
+                                toggleFavoriteRoom(chat.id);
+                              }}
+                            >
+                              <Star
+                                size={18}
+                                aria-hidden="true"
+                                fill={
+                                  favoriteRooms.includes(chat.id)
+                                    ? "currentColor"
+                                    : "none"
+                                }
+                              />
+                              {favoriteRooms.includes(chat.id)
+                                ? "Remove favorite"
+                                : "Add favorite"}
+                            </button>
+                          </MenuItem>
+                          {!favoriteUnjoinedRooms.some(
+                            (room) => room.id === chat.id,
+                          ) && (
+                            <>
+                              {notificationAction(chat.id)}
+                              {removeChatAction(chat.id)}
+                            </>
+                          )}
+                        </ActionMenu>
+                      )
+                    }
+                  />
+                </Fragment>
+              ))}
+              {visibleChats.length === 0 && (
+                <p className="empty-list">
+                  {query.trim()
+                    ? "No chats found."
+                    : filter === "Favorites"
+                      ? "No favorites yet."
+                      : filter === "Blocked & reported"
+                        ? "No blocked or reported people."
+                        : "No chats found."}
+                </p>
+              )}
+            </div>
+          </ChatSidebar>
         )}
 
         <div className="center-column">

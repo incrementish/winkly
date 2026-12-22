@@ -1,0 +1,62 @@
+import type { ReactNode } from "react";
+import { Compass } from "lucide-react";
+import { SidebarContent } from "../../layout/SidebarContent/SidebarContent";
+import { SearchField } from "../../ui/SearchField/SearchField";
+import { ChatFilters, type ChatFilter } from "../ChatFilters/ChatFilters";
+
+export function ChatSidebar({
+  hidden,
+  roomsSelected,
+  onBrowseRooms,
+  query,
+  onQueryChange,
+  filter,
+  onFilterChange,
+  children,
+}: {
+  hidden: boolean;
+  roomsSelected: boolean;
+  onBrowseRooms: () => void;
+  query: string;
+  onQueryChange: (value: string) => void;
+  filter: ChatFilter;
+  onFilterChange: (value: ChatFilter) => void;
+  children: ReactNode;
+}) {
+  return (
+    <aside
+      id="chat-sidebar"
+      className="sidebar"
+      aria-label="Chats"
+      aria-hidden={hidden}
+      inert={hidden}
+    >
+      <div className="sidebar-heading">
+        <h1>Chats</h1>
+        <button
+          type="button"
+          className={`browse-rooms-button inline-flex items-center gap-[7px] rounded-lg border-0 px-[11px] py-2 text-[13px]! font-semibold! ${roomsSelected ? "bg-[#4a4664] text-[#e2ddff]" : "bg-[#414346] text-[#e1e1e5] hover:bg-[#505154]"}`}
+          aria-current={roomsSelected ? "page" : undefined}
+          onClick={onBrowseRooms}
+        >
+          <Compass size={16} aria-hidden="true" />
+          Rooms
+        </button>
+      </div>
+      <SidebarContent
+        controls={
+          <>
+            <SearchField
+              label="Search chats"
+              value={query}
+              onChange={onQueryChange}
+            />
+            <ChatFilters value={filter} onChange={onFilterChange} />
+          </>
+        }
+      >
+        {children}
+      </SidebarContent>
+    </aside>
+  );
+}
