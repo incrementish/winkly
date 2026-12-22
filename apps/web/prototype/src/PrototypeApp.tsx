@@ -26,7 +26,6 @@ import {
   NonBinary,
   PanelRightClose,
   Reply,
-  Send,
   Star,
   UserRound,
   UsersRound,
@@ -38,17 +37,14 @@ import { reveal } from "../../src/gridNavigation";
 import { onMessageKey } from "../../src/messageKeys";
 import type { Partner } from "../../src/chat/direct";
 import { splitMentions } from "../../src/chat/mentions";
-import {
-  PrototypeMessageInput,
-  type PrototypeMessageInputHandle,
-} from "./components/chat/MessageComposer/PrototypeMessageInput";
+import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
+import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
 import { useRowNavigation } from "../../src/rowNavigation";
 import { withContact, type LegalPageName } from "../../src/legal";
 import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
 import { AccountControls } from "./components/auth/AccountControls/AccountControls";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
-import { AttachmentPicker } from "./components/chat/AttachmentPicker/AttachmentPicker";
 import {
   ChatFilters,
   type ChatFilter as Filter,
@@ -3859,90 +3855,53 @@ export function PrototypeApp({
                     onRespond={respondToRequest}
                   />
                 ) : (
-                  <>
-                    {replyDrafts[selectedId] && (
-                      <div className="reply-composer">
+                  <MessageComposer
+                    conversationKey={selectedId}
+                    name={selectedLabel}
+                    value={drafts[selectedId] ?? ""}
+                    onChange={(value) =>
+                      setDrafts((current) => ({
+                        ...current,
+                        [selectedId]: value,
+                      }))
+                    }
+                    onSubmit={sendMessage}
+                    onEmoji={insertEmoji}
+                    needsIntroduction={needsIntroduction}
+                    labelForPerson={
+                      roomPeople
+                        ? (id) => personLabelAmong(personById(id), roomPeople)
+                        : undefined
+                    }
+                    people={
+                      selected.kind === "room"
+                        ? members
+                            .filter((person) => !person.own)
+                            .map((person): Partner => ({
+                              guestId: person.id,
+                              nickname: person.name,
+                              role: person.moderator ? "moderator" : "guest",
+                              avatar: "other",
+                            }))
+                        : []
+                    }
+                    inputRef={composerRef}
+                    reply={
+                      replyDrafts[selectedId] && (
                         <ReplyQuote
                           reply={replyDrafts[selectedId]}
                           people={roomPeople}
                         />
-                        <button
-                          type="button"
-                          aria-label="Cancel reply"
-                          onClick={() => {
-                            setReplyDrafts((current) => ({
-                              ...current,
-                              [selectedId]: undefined,
-                            }));
-                            composerRef.current?.focus();
-                          }}
-                        >
-                          <X size={18} aria-hidden="true" />
-                        </button>
-                      </div>
-                    )}
-                    <form className="composer" onSubmit={sendMessage}>
-                      <AttachmentPicker
-                        key={selectedId}
-                        onEmoji={insertEmoji}
-                      />
-                      <label
-                        id="message-label"
-                        className="sr-only"
-                        htmlFor="message"
-                      >
-                        Message {selectedLabel}
-                      </label>
-                      <PrototypeMessageInput
-                        key={`message-${selectedId}`}
-                        ref={composerRef}
-                        value={drafts[selectedId] ?? ""}
-                        onChange={(value) =>
-                          setDrafts((current) => ({
-                            ...current,
-                            [selectedId]: value,
-                          }))
-                        }
-                        placeholder={
-                          needsIntroduction
-                            ? "Say hello or mention a shared interest..."
-                            : "Write a message..."
-                        }
-                        labelForPerson={
-                          roomPeople
-                            ? (id) =>
-                                personLabelAmong(personById(id), roomPeople)
-                            : undefined
-                        }
-                        people={
-                          selected.kind === "room"
-                            ? members
-                                .filter((person) => !person.own)
-                                .map((person): Partner => ({
-                                  guestId: person.id,
-                                  nickname: person.name,
-                                  role: person.moderator
-                                    ? "moderator"
-                                    : "guest",
-                                  avatar: "other",
-                                }))
-                            : []
-                        }
-                      />
-                      <button
-                        type="submit"
-                        className="send-button"
-                        disabled={!(drafts[selectedId] ?? "").trim()}
-                        aria-label={
-                          needsIntroduction
-                            ? "Send message request"
-                            : "Send message"
-                        }
-                      >
-                        <Send size={20} />
-                      </button>
-                    </form>
-                  </>
+                      )
+                    }
+                    onCancelReply={() => {
+                      setReplyDrafts((current) => ({
+                        ...current,
+                        [selectedId]: undefined,
+                      }));
+                      composerRef.current?.focus();
+                    }}
+                  />
                 )}
               </section>
             )}

@@ -1329,13 +1329,6 @@ h1 {
 .report-buttons button:hover {
   filter: brightness(1.15);
 }
-.reply-composer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 16px 0;
-  border-top: 1px solid #454649;
-}
 .reply-composer .message-quote {
   flex: 1;
   margin: 0;
@@ -1358,13 +1351,6 @@ h1 {
 }
 .reply-composer + .composer {
   border-top: 0;
-}
-.composer {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-top: 1px solid #454649;
 }
 .message-mention {
   border-radius: 4px;
