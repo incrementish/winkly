@@ -1156,19 +1156,6 @@ h1 {
   inset: 0;
   z-index: 20;
 }
-.profile-dialog-scroll {
-  position: absolute;
-  inset: 0;
-}
-.profile-dialog-scroll [data-overlayscrollbars-viewport] {
-  overscroll-behavior: contain;
-}
-.profile-dialog-scroll .scroll-content {
-  display: grid;
-  place-items: center;
-  min-height: 100%;
-  padding: 16px;
-}
 .profile-backdrop {
   position: fixed;
   inset: 0;

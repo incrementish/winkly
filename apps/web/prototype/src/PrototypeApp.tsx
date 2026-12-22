@@ -110,6 +110,7 @@ import {
   ActionMenu,
   menuPanelClassName,
 } from "./components/ui/ActionMenu/ActionMenu";
+import { DialogScrollArea } from "./components/layout/DialogScrollArea/DialogScrollArea";
 import {
   browserNavigation,
   type PrototypeNavigation,
@@ -1308,42 +1309,6 @@ function SidebarContent({
         </ScrollArea>
       </ScrollArea>
     </div>
-  );
-}
-
-function DialogScrollArea({ children }: { children: ReactNode }) {
-  const scrollbarPointer = useRef<number | null>(null);
-
-  useEffect(() => {
-    function handlePointerEnd(event: PointerEvent) {
-      if (event.pointerId !== scrollbarPointer.current) return;
-      // Keep scrollbar interactions from counting as outside clicks.
-      if (event.type === "pointerup") event.preventDefault();
-      scrollbarPointer.current = null;
-    }
-
-    window.addEventListener("pointerup", handlePointerEnd, true);
-    window.addEventListener("pointercancel", handlePointerEnd, true);
-    return () => {
-      window.removeEventListener("pointerup", handlePointerEnd, true);
-      window.removeEventListener("pointercancel", handlePointerEnd, true);
-    };
-  }, []);
-
-  return (
-    <ScrollArea
-      className="profile-dialog-scroll"
-      onPointerDownCapture={(event) => {
-        if (
-          event.target instanceof Element &&
-          event.target.closest(".os-scrollbar")
-        ) {
-          scrollbarPointer.current = event.pointerId;
-        }
-      }}
-    >
-      {children}
-    </ScrollArea>
   );
 }
 
