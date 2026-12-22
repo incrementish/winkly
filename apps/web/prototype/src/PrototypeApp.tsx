@@ -25,7 +25,6 @@ import {
   MoreHorizontal,
   NonBinary,
   PanelRightClose,
-  Reply,
   Star,
   UserRound,
   UsersRound,
@@ -49,7 +48,7 @@ import {
   ChatFilters,
   type ChatFilter as Filter,
 } from "./components/chat/ChatFilters/ChatFilters";
-import { ReactionPicker } from "./components/chat/ReactionPicker/ReactionPicker";
+import { MessageActions } from "./components/chat/MessageActions/MessageActions";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -3674,109 +3673,46 @@ export function PrototypeApp({
                                     people={roomPeople}
                                   />
                                 </MessageBubble>
-                                <div
-                                  className={`message-actions ${(chatReadOnly || senderBlocked) && !message.own ? "read-only-actions" : ""}`}
-                                >
-                                  <span
-                                    className="message-action-time"
-                                    id={`sent-at-${messageKey}`}
-                                  >
-                                    {message.sentAt}
-                                  </span>
-                                  {!message.own && (
-                                    <div
-                                      className="message-action-controls"
-                                      data-bar
-                                      role="group"
-                                      aria-label={
-                                        chatReadOnly || senderBlocked
-                                          ? "Message actions"
-                                          : "Message reactions and actions"
-                                      }
-                                    >
-                                      {!chatReadOnly && !senderBlocked && (
-                                        <>
-                                          {["👍", "❤️", "😆", "😮"].map(
-                                            (emoji) => (
-                                              <button
-                                                key={emoji}
-                                                type="button"
-                                                tabIndex={-1}
-                                                aria-label={`React with ${emoji}`}
-                                                aria-pressed={messageReactions.includes(
-                                                  emoji,
-                                                )}
-                                                onClick={() =>
-                                                  toggleReaction(
-                                                    messageKey,
-                                                    emoji,
-                                                  )
-                                                }
-                                              >
-                                                {emoji}
-                                              </button>
-                                            ),
-                                          )}
-                                          <ReactionPicker
-                                            selected={messageReactions}
-                                            onToggle={(emoji) =>
-                                              toggleReaction(messageKey, emoji)
-                                            }
-                                          />
-                                          {!pendingRequest &&
-                                            !declinedRequest &&
-                                            messageId && (
-                                              <button
-                                                type="button"
-                                                tabIndex={-1}
-                                                aria-label="Reply to message"
-                                                title="Reply to message"
-                                                onClick={() => {
-                                                  setReplyDrafts((current) => ({
-                                                    ...current,
-                                                    [selectedId]: {
-                                                      messageId,
-                                                      author: personName,
-                                                      avatarName:
-                                                        message.author,
-                                                      authorId:
-                                                        personId || undefined,
-                                                      text: message.text,
-                                                    },
-                                                  }));
-                                                  composerRef.current?.focus();
-                                                }}
-                                              >
-                                                <Reply
-                                                  size={18}
-                                                  aria-hidden="true"
-                                                />
-                                              </button>
-                                            )}
-                                        </>
-                                      )}
-                                      <button
-                                        type="button"
-                                        tabIndex={-1}
-                                        aria-label="Report message"
-                                        title="Report message"
-                                        onClick={() =>
-                                          setReportDraft({
-                                            personId,
-                                            scope: "message",
-                                            messageText: message.text,
-                                            sourceRoom:
-                                              selected.kind === "room"
-                                                ? selected.name
-                                                : undefined,
-                                          })
+                                <MessageActions
+                                  time={message.sentAt}
+                                  timeId={`sent-at-${messageKey}`}
+                                  own={message.own}
+                                  readOnly={chatReadOnly || senderBlocked}
+                                  reactions={messageReactions}
+                                  onToggleReaction={(emoji) =>
+                                    toggleReaction(messageKey, emoji)
+                                  }
+                                  onReply={
+                                    !pendingRequest &&
+                                    !declinedRequest &&
+                                    messageId
+                                      ? () => {
+                                          setReplyDrafts((current) => ({
+                                            ...current,
+                                            [selectedId]: {
+                                              messageId,
+                                              author: personName,
+                                              avatarName: message.author,
+                                              authorId: personId || undefined,
+                                              text: message.text,
+                                            },
+                                          }));
+                                          composerRef.current?.focus();
                                         }
-                                      >
-                                        <Flag size={18} aria-hidden="true" />
-                                      </button>
-                                    </div>
-                                  )}
-                                </div>
+                                      : undefined
+                                  }
+                                  onReport={() =>
+                                    setReportDraft({
+                                      personId,
+                                      scope: "message",
+                                      messageText: message.text,
+                                      sourceRoom:
+                                        selected.kind === "room"
+                                          ? selected.name
+                                          : undefined,
+                                    })
+                                  }
+                                />
                               </div>
                               <MessageReactions
                                 received={message.receivedReactions}

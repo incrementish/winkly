@@ -979,21 +979,6 @@ h1 {
   height: 6px;
   content: "";
 }
-.message-actions {
-  position: absolute;
-  bottom: calc(100% + 6px);
-  right: 0;
-  z-index: 3;
-  display: flex;
-  width: max-content;
-  flex-direction: column;
-  padding: 3px;
-  border: 1px solid #5a5a60;
-  border-radius: 12px;
-  background: #303234;
-  box-shadow: 0 4px 14px #0006;
-  visibility: hidden;
-}
 .message-actions.read-only-actions {
   flex-direction: row;
   align-items: center;
@@ -1011,18 +996,6 @@ h1 {
 .message-interaction:focus-within .message-actions,
 .message-interaction:has(.message-actions [data-open]) .message-actions {
   visibility: visible;
-}
-.message-action-time {
-  padding: 4px 7px;
-  color: #c1c2c5;
-  font-size: 11px;
-  text-align: center;
-  white-space: nowrap;
-}
-.message-action-controls {
-  display: flex;
-  align-items: center;
-  gap: 2px;
 }
 .message-actions button {
   display: grid;

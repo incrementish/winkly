@@ -1,0 +1,86 @@
+import { Flag, Reply } from "lucide-react";
+import { ReactionPicker } from "../ReactionPicker/ReactionPicker";
+
+export function MessageActions({
+  time,
+  timeId,
+  own,
+  readOnly,
+  reactions,
+  onToggleReaction,
+  onReply,
+  onReport,
+}: {
+  time: string;
+  timeId: string;
+  own: boolean;
+  readOnly: boolean;
+  reactions: string[];
+  onToggleReaction: (emoji: string) => void;
+  onReply?: () => void;
+  onReport: () => void;
+}) {
+  return (
+    <div
+      className={`message-actions absolute right-0 bottom-[calc(100%+6px)] z-3 flex w-max flex-col rounded-xl border border-solid border-[#5a5a60] bg-[#303234] p-[3px] shadow-[0_4px_14px_#0006] invisible ${readOnly && !own ? "read-only-actions" : ""}`}
+    >
+      <span
+        className="message-action-time whitespace-nowrap px-[7px] py-1 text-center text-[11px] text-[#c1c2c5]"
+        id={timeId}
+      >
+        {time}
+      </span>
+      {!own && (
+        <div
+          className="message-action-controls flex items-center gap-0.5"
+          data-bar
+          role="group"
+          aria-label={
+            readOnly ? "Message actions" : "Message reactions and actions"
+          }
+        >
+          {!readOnly && (
+            <>
+              {["👍", "❤️", "😆", "😮"].map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  tabIndex={-1}
+                  aria-label={`React with ${emoji}`}
+                  aria-pressed={reactions.includes(emoji)}
+                  onClick={() => onToggleReaction(emoji)}
+                >
+                  {emoji}
+                </button>
+              ))}
+              <ReactionPicker
+                selected={reactions}
+                onToggle={onToggleReaction}
+              />
+              {onReply && (
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  aria-label="Reply to message"
+                  title="Reply to message"
+                  onClick={onReply}
+                >
+                  <Reply size={18} aria-hidden="true" />
+                </button>
+              )}
+            </>
+          )}
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label="Report message"
+            title="Report message"
+            onClick={onReport}
+          >
+            <Flag size={18} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
