@@ -13,11 +13,6 @@ import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
 import {
-  CloseButton,
-  Dialog,
-  DialogBackdrop,
-  DialogPanel,
-  DialogTitle,
   Menu,
   MenuButton,
   MenuItem,
@@ -101,7 +96,8 @@ import {
   ReportDetailsDialog,
   type Report,
 } from "./components/moderation/ReportDialog/ReportDialog";
-import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
+import { Avatar } from "./components/people/Avatar/Avatar";
+import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import {
   FavoriteTag,
   MutedTag,
@@ -115,7 +111,6 @@ import {
   ActionMenu,
   menuPanelClassName,
 } from "./components/ui/ActionMenu/ActionMenu";
-import { DialogScrollArea } from "./components/layout/DialogScrollArea/DialogScrollArea";
 import {
   browserNavigation,
   type PrototypeNavigation,
@@ -1967,7 +1962,7 @@ export function PrototypeApp({
         personId: string;
         sourceChatId?: string;
         sourceMember?: boolean;
-      } & MockReport)
+      } & Report)
     | null
   >(null);
   const messagesRef = useRef<HTMLElement>(null);
@@ -4609,111 +4604,27 @@ export function PrototypeApp({
           }}
         />
       )}
-      <Dialog
+      <ProfileDialog
         open={profileId !== null}
         onClose={() => setProfileId(null)}
-        className="profile-dialog"
-      >
-        <DialogBackdrop className="profile-backdrop" />
-        <DialogScrollArea>
-          <DialogPanel className="profile-panel person-profile">
-            <CloseButton className="dialog-close" aria-label="Close">
-              <X size={20} aria-hidden="true" />
-            </CloseButton>
-            <div className="profile-identity">
-              {profileName && (
-                <span className="profile-avatar">
-                  <img
-                    className="profile-picture"
-                    src={personAvatar(profileName, profileId ?? undefined)}
-                    alt=""
-                  />
-                  {profileStatus && (
-                    <PresenceDot presence={statusColor(profileStatus)} />
-                  )}
-                </span>
-              )}
-              <div className="profile-identity-text">
-                <DialogTitle>
-                  {profileId &&
-                    personLabel(profileId, profileName ?? undefined)}
-                </DialogTitle>
-                {profileStatus && (
-                  <p className="profile-status">{profileStatus}</p>
-                )}
-              </div>
-            </div>
-            {profile && (
-              <div className="profile-details">
-                <section>
-                  <h3>About</h3>
-                  <p>{profile.about}</p>
-                </section>
-                <dl className="profile-facts">
-                  {profileAge !== undefined && (
-                    <div>
-                      <dt>Age</dt>
-                      <dd>{profileAge}</dd>
-                    </div>
-                  )}
-                  {profileGender && GenderIcon && (
-                    <div>
-                      <dt>Gender</dt>
-                      <dd className="profile-fact-value">
-                        <GenderIcon size={16} aria-hidden="true" />
-                        {profileGender}
-                      </dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt>Country</dt>
-                    <dd className="profile-fact-value profile-country">
-                      {CountryFlag && <CountryFlag aria-hidden="true" />}
-                      {profile.country}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Languages</dt>
-                    <dd>{profile.languages.join(", ")}</dd>
-                  </div>
-                </dl>
-                <section>
-                  <h3>Open to</h3>
-                  <ul className="profile-interests">
-                    {profile.openTo.map((option) => (
-                      <li key={option}>{option}</li>
-                    ))}
-                  </ul>
-                </section>
-                <section>
-                  <h3>Interested in</h3>
-                  <ul className="profile-interests">
-                    {profile.interestedIn.map((option) => (
-                      <li key={option}>{option}</li>
-                    ))}
-                  </ul>
-                </section>
-                <section>
-                  <h3>Sexual interests</h3>
-                  <ul className="profile-interests">
-                    {profile.sexualInterests.map((interest) => (
-                      <li key={interest}>{interest}</li>
-                    ))}
-                  </ul>
-                </section>
-                <section>
-                  <h3>Hobbies</h3>
-                  <ul className="profile-interests">
-                    {profile.hobbies.map((hobby) => (
-                      <li key={hobby}>{hobby}</li>
-                    ))}
-                  </ul>
-                </section>
-              </div>
-            )}
-          </DialogPanel>
-        </DialogScrollArea>
-      </Dialog>
+        displayName={
+          profileId
+            ? personLabel(profileId, profileName ?? undefined)
+            : undefined
+        }
+        avatarSrc={
+          profileName
+            ? personAvatar(profileName, profileId ?? undefined)
+            : undefined
+        }
+        status={profileStatus}
+        presence={profileStatus ? statusColor(profileStatus) : undefined}
+        profile={profile}
+        age={profileAge}
+        gender={profileGender}
+        genderIcon={GenderIcon && <GenderIcon size={16} aria-hidden="true" />}
+        countryFlag={CountryFlag && <CountryFlag aria-hidden="true" />}
+      />
       <ReportDetailsDialog
         open={reportId !== null}
         onClose={() => setReportId(null)}

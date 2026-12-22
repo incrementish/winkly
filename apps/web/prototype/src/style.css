@@ -1314,27 +1314,10 @@ h1 {
   color: #c6bbff;
   text-decoration: underline;
 }
-.profile-identity {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding-right: 44px;
-  text-align: left;
-}
-.profile-avatar {
-  position: relative;
-  flex: 0 0 auto;
-  display: block;
-  width: 72px;
-  height: 72px;
-}
 .profile-avatar .status-dot {
   width: 16px;
   height: 16px;
   border-color: #38393b;
-}
-.profile-identity-text {
-  min-width: 0;
 }
 .person-profile h2 {
   margin: 0;
@@ -1344,12 +1327,6 @@ h1 {
   margin: 6px 0 0;
   color: #b9babe;
   font-size: 13px;
-}
-.profile-details {
-  display: grid;
-  gap: 20px;
-  margin-top: 24px;
-  text-align: left;
 }
 .profile-details h3,
 .profile-facts dt {
@@ -1362,12 +1339,6 @@ h1 {
   color: #f3f3f4;
   font-size: 14px;
   line-height: 1.5;
-}
-.profile-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  margin: 0;
 }
 .profile-facts dd {
   margin: 6px 0 0;
