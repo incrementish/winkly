@@ -81,6 +81,7 @@ import {
 } from "./components/chat/ChatFilters/ChatFilters";
 import { ReactionPicker } from "./components/chat/ReactionPicker/ReactionPicker";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
+import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import {
   ConversationEvent,
   type ConversationEventData,
@@ -4514,53 +4515,14 @@ export function PrototypeApp({
                                   )}
                                 </div>
                               </div>
-                              {(message.receivedReactions?.length ||
-                                (!message.own &&
-                                  messageReactions.length > 0)) && (
-                                <div
-                                  className="message-reactions"
-                                  role="group"
-                                  aria-label={
-                                    message.receivedReactions?.length
-                                      ? "Reactions"
-                                      : "Your reactions"
-                                  }
-                                >
-                                  {message.receivedReactions?.map(
-                                    (reaction) => (
-                                      <span
-                                        key={`${reaction.author}:${reaction.emoji}`}
-                                        className="received-reaction"
-                                        role="img"
-                                        aria-label={`${reaction.author} reacted ${reaction.emoji}`}
-                                        title={`${reaction.author} reacted ${reaction.emoji}`}
-                                      >
-                                        {reaction.emoji}
-                                      </span>
-                                    ),
-                                  )}
-                                  {!message.own &&
-                                    messageReactions.map((emoji) => (
-                                      <button
-                                        key={emoji}
-                                        type="button"
-                                        data-chip
-                                        tabIndex={-1}
-                                        disabled={chatReadOnly || senderBlocked}
-                                        aria-label={
-                                          chatReadOnly || senderBlocked
-                                            ? `${emoji} reaction`
-                                            : `Remove ${emoji} reaction`
-                                        }
-                                        onClick={() =>
-                                          toggleReaction(messageKey, emoji)
-                                        }
-                                      >
-                                        {emoji}
-                                      </button>
-                                    ))}
-                                </div>
-                              )}
+                              <MessageReactions
+                                received={message.receivedReactions}
+                                own={message.own ? [] : messageReactions}
+                                readOnly={chatReadOnly || senderBlocked}
+                                onRemove={(emoji) =>
+                                  toggleReaction(messageKey, emoji)
+                                }
+                              />
                             </div>
                           </div>
                         </div>
