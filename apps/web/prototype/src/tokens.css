@@ -204,6 +204,16 @@
   --color-gif-slate: #6a7390;
   --background-image-message-own: linear-gradient(120deg, #985af2, #c23be9);
   --background-image-brand-mark: linear-gradient(140deg, #a899ed, #7655ce);
+  --background-image-avatar-lavender: linear-gradient(140deg, #a899ed, #6e5bb6);
+  --background-image-avatar-peach: linear-gradient(140deg, #e9af91, #b36b70);
+  --background-image-avatar-mint: linear-gradient(140deg, #83c9b3, #508a88);
+  --background-image-avatar-gold: linear-gradient(140deg, #e8c579, #ad814e);
+  --background-image-avatar-blue: linear-gradient(140deg, #91bde6, #5d7da9);
+  --background-image-avatar-moderator: linear-gradient(
+    140deg,
+    #85cda0,
+    #3e8460
+  );
   --shadow-menu: 0 8px 24px #0007;
   --shadow-attachment: 0 10px 30px #0005;
   --shadow-message-actions: 0 4px 14px #0006;
@@ -218,6 +228,7 @@
   --color-room-accent: var(--room-accent);
   --color-room-border: var(--room-border);
   --color-room-tint: var(--room-tint);
+  --color-room-avatar: var(--room-avatar);
   --color-room-section-border: color-mix(
     in srgb,
     var(--room-accent) 55%,

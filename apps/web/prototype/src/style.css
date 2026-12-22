@@ -177,28 +177,6 @@ h1 {
   --room-tint: #df75c932;
   --room-border: #a66b99;
 }
-.lavender {
-  background: linear-gradient(140deg, #a899ed, #6e5bb6);
-}
-.peach {
-  background: linear-gradient(140deg, #e9af91, #b36b70);
-}
-.mint {
-  background: linear-gradient(140deg, #83c9b3, #508a88);
-}
-.gold {
-  background: linear-gradient(140deg, #e8c579, #ad814e);
-}
-.blue {
-  background: linear-gradient(140deg, #91bde6, #5d7da9);
-}
-.avatar[data-room-theme] {
-  background: var(--room-avatar);
-}
-.moderator-avatar {
-  background: linear-gradient(140deg, #85cda0, #3e8460);
-}
-
 .conversation {
   position: relative;
   display: flex;
