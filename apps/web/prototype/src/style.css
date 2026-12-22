@@ -1464,7 +1464,9 @@ h1 {
 }
 .message-menu button,
 .message-menu a {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   padding: 9px 10px;
   border: 0;
@@ -1474,6 +1476,10 @@ h1 {
   text-align: left;
   font-size: 14px;
   text-decoration: none;
+}
+.message-menu button > svg,
+.message-menu a > svg {
+  flex-shrink: 0;
 }
 .message-menu button[data-focus],
 .message-menu a[data-focus] {

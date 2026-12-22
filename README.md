@@ -42,6 +42,7 @@ The header's Sign in dialog also offers guest entry with just a display name, wi
 Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the registration form directly.
 Guests can choose Claim account in the profile menu to add local login details or connect Google/Facebook,
 keeping their display name and current chat in the simulation.
+Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
 
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,

@@ -55,6 +55,7 @@ import {
   Hash,
   Heart,
   ImagePlus,
+  ListMinus,
   LogIn,
   LogOut,
   Mars,
@@ -3105,6 +3106,7 @@ function App() {
             );
           }}
         >
+          <ListMinus size={18} aria-hidden="true" />
           Remove
         </button>
       </MenuItem>
@@ -3135,6 +3137,11 @@ function App() {
             )
           }
         >
+          <Bell
+            size={18}
+            aria-hidden="true"
+            fill={notificationsOff(chatId) ? "none" : "currentColor"}
+          />
           {notificationsOff(chatId)
             ? "Turn on notifications"
             : "Turn off notifications"}
@@ -3215,6 +3222,11 @@ function App() {
                 );
               }}
             >
+              <Star
+                size={18}
+                aria-hidden="true"
+                fill={favorite ? "currentColor" : "none"}
+              />
               {favorite ? "Remove favorite" : "Add favorite"}
             </button>
           </MenuItem>
@@ -3224,6 +3236,7 @@ function App() {
         {reported ? (
           <MenuItem>
             <button type="button" onClick={() => setReportId(personId)}>
+              <Flag size={18} aria-hidden="true" fill="currentColor" />
               View report
             </button>
           </MenuItem>
@@ -3242,6 +3255,12 @@ function App() {
                   changeBlocked(personId, !blocked, sourceRoom);
                 }}
               >
+                <Ban
+                  size={18}
+                  aria-hidden="true"
+                  fill={blocked ? "currentColor" : "none"}
+                  fillOpacity={0.25}
+                />
                 {blocked ? "Unblock" : "Block"}
               </button>
             </MenuItem>
@@ -3258,6 +3277,7 @@ function App() {
                   })
                 }
               >
+                <Flag size={18} aria-hidden="true" fill="none" />
                 Report person
               </button>
             </MenuItem>
@@ -3733,6 +3753,15 @@ function App() {
                                 toggleFavoriteRoom(chat.id);
                               }}
                             >
+                              <Star
+                                size={18}
+                                aria-hidden="true"
+                                fill={
+                                  favoriteRooms.includes(chat.id)
+                                    ? "currentColor"
+                                    : "none"
+                                }
+                              />
                               {favoriteRooms.includes(chat.id)
                                 ? "Remove favorite"
                                 : "Add favorite"}
@@ -4127,6 +4156,15 @@ function App() {
                           type="button"
                           onClick={() => toggleFavoriteRoom(selected.id)}
                         >
+                          <Star
+                            size={18}
+                            aria-hidden="true"
+                            fill={
+                              favoriteRooms.includes(selected.id)
+                                ? "currentColor"
+                                : "none"
+                            }
+                          />
                           {favoriteRooms.includes(selected.id)
                             ? "Remove favorite"
                             : "Add favorite"}
