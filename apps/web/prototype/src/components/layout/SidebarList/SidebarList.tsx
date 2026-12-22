@@ -1,6 +1,14 @@
 import type { KeyboardEvent, ReactNode, Ref } from "react";
 import { reveal } from "../../../../../src/gridNavigation";
 
+export function SidebarListEmpty({ children }: { children: ReactNode }) {
+  return (
+    <p className="empty-list px-3 py-sidebar-empty-inset text-label text-text-empty">
+      {children}
+    </p>
+  );
+}
+
 export function SidebarList({
   ref,
   kind,

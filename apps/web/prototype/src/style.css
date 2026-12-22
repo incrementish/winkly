@@ -476,11 +476,6 @@ h1 {
 .avatar[data-room-theme] {
   background: var(--room-avatar);
 }
-.empty-list {
-  padding: 22px 12px;
-  color: #a9aaaf;
-  font-size: 13px;
-}
 .room-sidebar .sidebar-heading h2 {
   font-size: 24px;
   letter-spacing: -0.04em;
@@ -798,12 +793,6 @@ h1 {
 }
 .message-search input::placeholder {
   color: #babbbf;
-}
-.search-results {
-  padding: 12px 0 18px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  text-align: center;
 }
 .messages .scroll-content {
   display: flex;

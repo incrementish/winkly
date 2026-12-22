@@ -42,7 +42,10 @@ import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
 import type { ChatFilter as Filter } from "./components/chat/ChatFilters/ChatFilters";
 import { MessageActions } from "./components/chat/MessageActions/MessageActions";
 import { MessageRow } from "./components/chat/MessageRow/MessageRow";
-import { MessageList } from "./components/chat/MessageList/MessageList";
+import {
+  MessageList,
+  MessageSearchResults,
+} from "./components/chat/MessageList/MessageList";
 import { MessageText } from "./components/chat/MessageText/MessageText";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
@@ -61,7 +64,10 @@ import { ConversationIntro } from "./components/chat/ConversationIntro/Conversat
 import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
 import { AppShell } from "./components/layout/AppShell/AppShell";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
-import { SidebarList } from "./components/layout/SidebarList/SidebarList";
+import {
+  SidebarList,
+  SidebarListEmpty,
+} from "./components/layout/SidebarList/SidebarList";
 import { SiteHeader } from "./components/layout/SiteHeader/SiteHeader";
 import {
   allMemberCategories,
@@ -2997,7 +3003,7 @@ export function PrototypeApp({
                 </Fragment>
               ))}
               {visibleChats.length === 0 && (
-                <p className="empty-list">
+                <SidebarListEmpty>
                   {query.trim()
                     ? "No chats found."
                     : filter === "Favorites"
@@ -3005,7 +3011,7 @@ export function PrototypeApp({
                       : filter === "Blocked & reported"
                         ? "No blocked or reported people."
                         : "No chats found."}
-                </p>
+                </SidebarListEmpty>
               )}
             </SidebarList>
           </ChatSidebar>
@@ -3225,11 +3231,7 @@ export function PrototypeApp({
                   }}
                 >
                   {normalizedMessageQuery ? (
-                    <p className="search-results">
-                      {visibleMessages.length === 0
-                        ? "No messages found."
-                        : `${visibleMessages.length} ${visibleMessages.length === 1 ? "message" : "messages"} found`}
-                    </p>
+                    <MessageSearchResults count={visibleMessages.length} />
                   ) : (
                     <ConversationIntro
                       avatar={
@@ -3657,7 +3659,9 @@ export function PrototypeApp({
                     );
                   })}
                   {visibleMembers.length === 0 && (
-                    <p className="empty-list">No people match these filters.</p>
+                    <SidebarListEmpty>
+                      No people match these filters.
+                    </SidebarListEmpty>
                   )}
                 </SidebarList>
               </RoomMembersSidebar>

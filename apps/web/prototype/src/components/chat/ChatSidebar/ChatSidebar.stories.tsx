@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { SidebarList } from "../../layout/SidebarList/SidebarList";
+import {
+  SidebarList,
+  SidebarListEmpty,
+} from "../../layout/SidebarList/SidebarList";
 import { SidebarListItem } from "../../layout/SidebarListItem/SidebarListItem";
 import { Avatar } from "../../people/Avatar/Avatar";
 import { FavoriteTag } from "../../people/PersonTags/PersonTags";
@@ -117,7 +120,7 @@ function ChatSidebarExample({
               />
             ))}
             {visible.length === 0 && (
-              <p className="empty-list">No chats found.</p>
+              <SidebarListEmpty>No chats found.</SidebarListEmpty>
             )}
           </SidebarList>
         </ChatSidebar>

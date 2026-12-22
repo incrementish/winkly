@@ -5,7 +5,7 @@ import { ConversationIntro } from "../ConversationIntro/ConversationIntro";
 import { HistoryControls } from "../HistoryControls/HistoryControls";
 import { MessageBubble } from "../MessageBubble/MessageBubble";
 import { MessageRow } from "../MessageRow/MessageRow";
-import { MessageList } from "./MessageList";
+import { MessageList, MessageSearchResults } from "./MessageList";
 
 function MessageListExample({ empty }: { empty: boolean }) {
   const viewportRef = useRef<HTMLElement>(null);
@@ -18,7 +18,7 @@ function MessageListExample({ empty }: { empty: boolean }) {
         >
           <MessageList name="Casual · Lounge" viewportRef={viewportRef}>
             {empty ? (
-              <p className="search-results">No messages found.</p>
+              <MessageSearchResults count={0} />
             ) : (
               <>
                 <ConversationIntro

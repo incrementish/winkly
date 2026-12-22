@@ -11,6 +11,7 @@
   --spacing-section-inset: 18px;
   --spacing-timestamp-inset: 17px;
   --spacing-message-list-inset: 22px;
+  --spacing-sidebar-empty-inset: 22px;
   --spacing-control: 38px;
   --spacing-search-field: 39px;
   --spacing-reaction-button: 30px;
@@ -105,6 +106,7 @@
   --color-border-list-divider: #55565a;
   --color-text-primary: #f3f3f4;
   --color-text-muted: #b9babe;
+  --color-text-empty: #a9aaaf;
   --color-text-secondary: #c1c2c5;
   --color-text-subtle: #d0d0d2;
   --color-text-caption: #a7a8ac;

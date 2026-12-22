@@ -1,6 +1,16 @@
 import type { HTMLAttributes, ReactNode, RefObject } from "react";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 
+export function MessageSearchResults({ count }: { count: number }) {
+  return (
+    <p className="search-results pt-3 pb-section-inset text-center text-label text-text-muted">
+      {count === 0
+        ? "No messages found."
+        : `${count} ${count === 1 ? "message" : "messages"} found`}
+    </p>
+  );
+}
+
 export function MessageList({
   name,
   viewportRef,

@@ -1,6 +1,9 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { SidebarList } from "../../layout/SidebarList/SidebarList";
+import {
+  SidebarList,
+  SidebarListEmpty,
+} from "../../layout/SidebarList/SidebarList";
 import { SidebarListItem } from "../../layout/SidebarListItem/SidebarListItem";
 import {
   allMemberCategories,
@@ -103,7 +106,9 @@ function SidebarExample({
               );
             })}
             {visible.length === 0 && (
-              <p className="empty-list">No people match these filters.</p>
+              <SidebarListEmpty>
+                No people match these filters.
+              </SidebarListEmpty>
             )}
           </SidebarList>
         </RoomMembersSidebar>
