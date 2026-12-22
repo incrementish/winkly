@@ -29,7 +29,6 @@ import {
 } from "@headlessui/react";
 import {
   ArrowLeft,
-  ArrowRight,
   AtSign,
   Ban,
   Bell,
@@ -39,7 +38,6 @@ import {
   FileText,
   Flame,
   Flag,
-  Hash,
   Heart,
   ListMinus,
   LogIn,
@@ -96,6 +94,7 @@ import { AppShell } from "./components/layout/AppShell/AppShell";
 import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
+import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
 import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
 import {
   FavoriteTag,
@@ -4105,49 +4104,18 @@ export function PrototypeApp({
                                             (chat) => chat.id === room.id,
                                           );
                                           return (
-                                            <button
-                                              type="button"
-                                              className="room-list-row"
+                                            <RoomListItem
                                               key={room.id}
-                                              onClick={() => openRoom(room)}
-                                              title={room.description}
-                                            >
-                                              <Hash
-                                                size={17}
-                                                aria-hidden="true"
-                                              />
-                                              <span className="room-list-name">
-                                                <span aria-hidden="true">
-                                                  {roomListName(room, title)}
-                                                </span>
-                                                <span className="sr-only">
-                                                  {roomFullName(room)}
-                                                </span>
-                                                {favoriteRooms.includes(
-                                                  room.id,
-                                                ) && <FavoriteTag />}
-                                              </span>
-                                              <span
-                                                className="room-list-people"
-                                                aria-hidden="true"
-                                              >
-                                                <span
-                                                  className="room-online-dot"
-                                                  aria-hidden="true"
-                                                />
-                                                {room.people}
-                                              </span>
-                                              <span className="sr-only">
-                                                {room.people} here,{" "}
-                                                {joined
-                                                  ? "open room"
-                                                  : "join room"}
-                                              </span>
-                                              <ArrowRight
-                                                size={15}
-                                                aria-hidden="true"
-                                              />
-                                            </button>
+                                              name={roomListName(room, title)}
+                                              fullName={roomFullName(room)}
+                                              description={room.description}
+                                              people={room.people}
+                                              joined={joined}
+                                              favorite={favoriteRooms.includes(
+                                                room.id,
+                                              )}
+                                              onOpen={() => openRoom(room)}
+                                            />
                                           );
                                         })}
                                       </div>

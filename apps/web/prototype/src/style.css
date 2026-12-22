@@ -1034,54 +1034,6 @@ h1 {
   border: 0;
   border-top: 1px solid #55565a;
 }
-.room-list-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-width: 0;
-  min-height: 43px;
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
-.room-list-row:hover {
-  background: #49494f;
-}
-.room-list-row > svg {
-  flex: 0 0 auto;
-  color: var(--room-accent);
-}
-.room-list-name {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex: 1;
-  min-width: 0;
-  font-size: 14px;
-  font-weight: 600;
-}
-.room-list-name > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.room-list-people {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #c2c2c7;
-  font-size: 12px;
-}
-.room-online-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #68d797;
-}
 .conversation-header {
   display: flex;
   align-items: center;
