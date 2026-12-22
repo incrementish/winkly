@@ -28,7 +28,6 @@ import {
   NonBinary,
   PanelRightClose,
   Reply,
-  Search,
   Send,
   Star,
   UserRound,
@@ -59,6 +58,7 @@ import {
 import { ReactionPicker } from "./components/chat/ReactionPicker/ReactionPicker";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
+import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
 import { ConversationNotice } from "./components/chat/ConversationNotice/ConversationNotice";
 import {
   ConversationEvent,
@@ -94,10 +94,7 @@ import {
   MutedTag,
   SafetyTags,
 } from "./components/people/PersonTags/PersonTags";
-import {
-  ClearSearchButton,
-  SearchField,
-} from "./components/ui/SearchField/SearchField";
+import { SearchField } from "./components/ui/SearchField/SearchField";
 import { ActionMenu } from "./components/ui/ActionMenu/ActionMenu";
 import {
   browserNavigation,
@@ -3436,62 +3433,20 @@ export function PrototypeApp({
                       )}
                     </p>
                   </div>
-                  {showMessageSearch ? (
-                    <div
-                      className="message-search"
-                      onPointerDown={(event) => {
-                        if (
-                          event.target instanceof Element &&
-                          !event.target.closest("input, button")
-                        ) {
-                          event.preventDefault();
-                        }
-                      }}
-                      onBlur={(event) => {
-                        if (
-                          !messageQuery.trim() &&
-                          !event.currentTarget.contains(event.relatedTarget)
-                        ) {
-                          setShowMessageSearch(false);
-                          setMessageQuery("");
-                        }
-                      }}
-                    >
-                      <Search size={18} aria-hidden="true" />
-                      <label className="sr-only" htmlFor="message-search">
-                        Search in {selectedLabel}
-                      </label>
-                      <input
-                        id="message-search"
-                        ref={messageSearchRef}
-                        value={messageQuery}
-                        onChange={(event) =>
-                          setMessageQuery(event.target.value)
-                        }
-                        onKeyDown={(event) => {
-                          if (event.key === "Escape") closeMessageSearch();
-                        }}
-                        placeholder="Search in chat"
-                        autoComplete="off"
-                      />
-                      <ClearSearchButton
-                        label="Close message search"
-                        onClick={closeMessageSearch}
-                        iconSize={18}
-                      />
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      ref={messageSearchButtonRef}
-                      className="icon-button"
-                      onClick={() => setShowMessageSearch(true)}
-                      aria-label="Search in chat"
-                      aria-expanded={false}
-                    >
-                      <Search size={21} />
-                    </button>
-                  )}
+                  <MessageSearch
+                    open={showMessageSearch}
+                    name={selectedLabel}
+                    value={messageQuery}
+                    onChange={setMessageQuery}
+                    onOpen={() => setShowMessageSearch(true)}
+                    onClose={closeMessageSearch}
+                    onDismissEmpty={() => {
+                      setShowMessageSearch(false);
+                      setMessageQuery("");
+                    }}
+                    inputRef={messageSearchRef}
+                    buttonRef={messageSearchButtonRef}
+                  />
                   {selected.kind === "person" ? (
                     personActions(
                       selected.id,

@@ -878,18 +878,6 @@ h1 {
 .back-button.room-back-button {
   display: grid;
 }
-.message-search {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  width: min(280px, 55%);
-  min-width: 0;
-  height: 38px;
-  padding: 0 12px;
-  border-radius: 20px;
-  background: #505154;
-  color: #c1c2c5;
-}
 .message-search input {
   flex: 1;
   min-width: 0;

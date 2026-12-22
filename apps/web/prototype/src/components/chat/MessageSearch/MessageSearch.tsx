@@ -1,0 +1,79 @@
+import type { Ref } from "react";
+import { Search } from "lucide-react";
+import { ClearSearchButton } from "../../ui/SearchField/SearchField";
+
+export function MessageSearch({
+  open,
+  name,
+  value,
+  onChange,
+  onOpen,
+  onClose,
+  onDismissEmpty,
+  inputRef,
+  buttonRef,
+}: {
+  open: boolean;
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  onOpen: () => void;
+  onClose: () => void;
+  onDismissEmpty: () => void;
+  inputRef?: Ref<HTMLInputElement>;
+  buttonRef?: Ref<HTMLButtonElement>;
+}) {
+  return open ? (
+    <div
+      className="message-search flex h-[38px] w-[min(280px,55%)] min-w-0 items-center gap-[9px] rounded-[20px] bg-[#505154] px-3 text-[#c1c2c5]"
+      onPointerDown={(event) => {
+        if (
+          event.target instanceof Element &&
+          !event.target.closest("input, button")
+        ) {
+          event.preventDefault();
+        }
+      }}
+      onBlur={(event) => {
+        if (
+          !value.trim() &&
+          !event.currentTarget.contains(event.relatedTarget)
+        ) {
+          onDismissEmpty();
+        }
+      }}
+    >
+      <Search size={18} aria-hidden="true" />
+      <label className="sr-only" htmlFor="message-search">
+        Search in {name}
+      </label>
+      <input
+        id="message-search"
+        ref={inputRef}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+        placeholder="Search in chat"
+        autoComplete="off"
+      />
+      <ClearSearchButton
+        label="Close message search"
+        onClick={onClose}
+        iconSize={18}
+      />
+    </div>
+  ) : (
+    <button
+      type="button"
+      ref={buttonRef}
+      className="icon-button"
+      onClick={onOpen}
+      aria-label="Search in chat"
+      aria-expanded={false}
+    >
+      <Search size={21} />
+    </button>
+  );
+}
