@@ -49,6 +49,7 @@ import {
   type ChatFilter as Filter,
 } from "./components/chat/ChatFilters/ChatFilters";
 import { MessageActions } from "./components/chat/MessageActions/MessageActions";
+import { MessageRow } from "./components/chat/MessageRow/MessageRow";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -3570,32 +3571,21 @@ export function PrototypeApp({
                         ));
                     return (
                       <Fragment key={messageKey}>
-                        <div
-                          className={`message-group ${continues ? "continuation" : ""} ${followedBySame ? "has-next" : ""}`}
-                          data-message
-                          data-message-id={message.id}
-                          data-notification-target={
+                        <MessageRow
+                          messageId={message.id}
+                          timestamp={message.time}
+                          own={message.own}
+                          continuation={!!continues}
+                          hasNext={!!followedBySame}
+                          notificationTarget={
                             chatWindow?.targetId === message.id &&
                             message.id !== undefined
-                              ? true
-                              : undefined
                           }
                           onKeyDown={onPrototypeMessageKey}
-                        >
-                          {message.time && (
-                            <div className="timestamp">{message.time}</div>
-                          )}
-                          <div
-                            className={`message-line ${message.own ? "own" : ""}`}
-                          >
-                            {!message.own &&
-                              (followedBySame ? (
-                                <span
-                                  className="message-avatar avatar-placeholder"
-                                  aria-hidden="true"
-                                />
-                              ) : (
-                                personActions(
+                          onInteraction={fitMessageActions}
+                          avatar={
+                            !message.own && !followedBySame
+                              ? personActions(
                                   personId,
                                   <span
                                     className={`message-avatar ${selected.kind === "person" ? selected.color : ""}`}
@@ -3618,113 +3608,106 @@ export function PrototypeApp({
                                     name: personName,
                                   },
                                 )
-                              ))}
-                            <div className="message-content">
-                              {!message.own &&
-                                selected.kind === "room" &&
-                                !continues && (
-                                  <span className="sender-name">
-                                    {personId
-                                      ? personLabelAmong(
-                                          personById(personId),
-                                          roomPeople ?? [],
-                                          message.author,
-                                        )
-                                      : message.author}
-                                    {favorites.includes(personId) && (
-                                      <FavoriteTag />
-                                    )}
-                                    {notificationsOff(personId) && <MutedTag />}
-                                    <SafetyTags
-                                      blocked={senderBlocked}
-                                      reported={reported}
-                                    />
-                                  </span>
+                              : undefined
+                          }
+                          sender={
+                            !message.own &&
+                            selected.kind === "room" &&
+                            !continues ? (
+                              <>
+                                {personId
+                                  ? personLabelAmong(
+                                      personById(personId),
+                                      roomPeople ?? [],
+                                      message.author,
+                                    )
+                                  : message.author}
+                                {favorites.includes(personId) && (
+                                  <FavoriteTag />
                                 )}
-                              <div
-                                className="message-interaction"
-                                onPointerEnter={fitMessageActions}
-                                onFocus={fitMessageActions}
-                              >
-                                <MessageBubble
-                                  own={message.own}
-                                  navigationId={messageKey}
-                                  tabIndex={
-                                    messageNavigation.stopId === messageKey
-                                      ? 0
-                                      : -1
-                                  }
-                                  describedBy={`sent-at-${messageKey}`}
-                                  label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${replyAuthorLabel(message.replyTo, roomPeople)}: ${message.replyTo.text}. ` : ""}${message.text}`}
-                                  onOpen={
-                                    selected.kind === "room" && !message.own
-                                      ? () => openPersonChat(personId)
-                                      : undefined
-                                  }
-                                >
-                                  {message.replyTo && (
-                                    <ReplyQuote
-                                      reply={message.replyTo}
-                                      people={roomPeople}
-                                    />
-                                  )}
-                                  <MessageText
-                                    text={message.text}
-                                    people={roomPeople}
-                                  />
-                                </MessageBubble>
-                                <MessageActions
-                                  time={message.sentAt}
-                                  timeId={`sent-at-${messageKey}`}
-                                  own={message.own}
-                                  readOnly={chatReadOnly || senderBlocked}
-                                  reactions={messageReactions}
-                                  onToggleReaction={(emoji) =>
-                                    toggleReaction(messageKey, emoji)
-                                  }
-                                  onReply={
-                                    !pendingRequest &&
-                                    !declinedRequest &&
-                                    messageId
-                                      ? () => {
-                                          setReplyDrafts((current) => ({
-                                            ...current,
-                                            [selectedId]: {
-                                              messageId,
-                                              author: personName,
-                                              avatarName: message.author,
-                                              authorId: personId || undefined,
-                                              text: message.text,
-                                            },
-                                          }));
-                                          composerRef.current?.focus();
-                                        }
-                                      : undefined
-                                  }
-                                  onReport={() =>
-                                    setReportDraft({
-                                      personId,
-                                      scope: "message",
-                                      messageText: message.text,
-                                      sourceRoom:
-                                        selected.kind === "room"
-                                          ? selected.name
-                                          : undefined,
-                                    })
-                                  }
+                                {notificationsOff(personId) && <MutedTag />}
+                                <SafetyTags
+                                  blocked={senderBlocked}
+                                  reported={reported}
                                 />
-                              </div>
-                              <MessageReactions
-                                received={message.receivedReactions}
-                                own={message.own ? [] : messageReactions}
-                                readOnly={chatReadOnly || senderBlocked}
-                                onRemove={(emoji) =>
-                                  toggleReaction(messageKey, emoji)
-                                }
+                              </>
+                            ) : undefined
+                          }
+                          reactions={
+                            <MessageReactions
+                              received={message.receivedReactions}
+                              own={message.own ? [] : messageReactions}
+                              readOnly={chatReadOnly || senderBlocked}
+                              onRemove={(emoji) =>
+                                toggleReaction(messageKey, emoji)
+                              }
+                            />
+                          }
+                        >
+                          <MessageBubble
+                            own={message.own}
+                            navigationId={messageKey}
+                            tabIndex={
+                              messageNavigation.stopId === messageKey ? 0 : -1
+                            }
+                            describedBy={`sent-at-${messageKey}`}
+                            label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${replyAuthorLabel(message.replyTo, roomPeople)}: ${message.replyTo.text}. ` : ""}${message.text}`}
+                            onOpen={
+                              selected.kind === "room" && !message.own
+                                ? () => openPersonChat(personId)
+                                : undefined
+                            }
+                          >
+                            {message.replyTo && (
+                              <ReplyQuote
+                                reply={message.replyTo}
+                                people={roomPeople}
                               />
-                            </div>
-                          </div>
-                        </div>
+                            )}
+                            <MessageText
+                              text={message.text}
+                              people={roomPeople}
+                            />
+                          </MessageBubble>
+                          <MessageActions
+                            time={message.sentAt}
+                            timeId={`sent-at-${messageKey}`}
+                            own={message.own}
+                            readOnly={chatReadOnly || senderBlocked}
+                            reactions={messageReactions}
+                            onToggleReaction={(emoji) =>
+                              toggleReaction(messageKey, emoji)
+                            }
+                            onReply={
+                              !pendingRequest && !declinedRequest && messageId
+                                ? () => {
+                                    setReplyDrafts((current) => ({
+                                      ...current,
+                                      [selectedId]: {
+                                        messageId,
+                                        author: personName,
+                                        avatarName: message.author,
+                                        authorId: personId || undefined,
+                                        text: message.text,
+                                      },
+                                    }));
+                                    composerRef.current?.focus();
+                                  }
+                                : undefined
+                            }
+                            onReport={() =>
+                              setReportDraft({
+                                personId,
+                                scope: "message",
+                                messageText: message.text,
+                                sourceRoom:
+                                  selected.kind === "room"
+                                    ? selected.name
+                                    : undefined,
+                              })
+                            }
+                          />
+                        </MessageRow>
                         {!normalizedMessageQuery &&
                           events.map((event, eventIndex) =>
                             event.afterMessage === originalIndex + 1 ? (

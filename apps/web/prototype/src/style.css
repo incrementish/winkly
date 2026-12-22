@@ -898,13 +898,6 @@ h1 {
 .messages .scroll-content > * {
   flex-shrink: 0;
 }
-.timestamp {
-  padding: 17px 0;
-  text-align: center;
-  color: #9fa0a4;
-  font-size: 11px;
-  font-weight: 600;
-}
 .report-quote {
   margin: 7px 0;
   padding-left: 9px;
@@ -912,12 +905,6 @@ h1 {
   color: #c1c2c5;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-}
-.message-line {
-  display: flex;
-  align-items: flex-end;
-  gap: 6px;
-  margin: 3px 0;
 }
 .continuation .message-line {
   margin-top: 2px;
@@ -935,21 +922,6 @@ h1 {
   background: #777184;
   font-size: 11px;
 }
-.avatar-placeholder {
-  visibility: hidden;
-}
-.message-content {
-  max-width: min(65%, 540px);
-  min-width: 0;
-}
-.sender-name {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: #b2b2b6;
-  margin: 0 0 5px 5px;
-  font-size: 11px;
-}
 .message-quote-avatar {
   width: 28px;
   height: 28px;
@@ -965,9 +937,6 @@ h1 {
 }
 .has-next .own .bubble {
   border-bottom-right-radius: 6px;
-}
-.message-interaction {
-  position: relative;
 }
 .message-interaction:hover::after,
 .message-interaction:focus-within::after {
