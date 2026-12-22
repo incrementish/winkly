@@ -45,7 +45,7 @@ export function MessageRow({
         className={`message-line my-inset-minimal flex items-end gap-1.5 [&:has(.message-reactions)>.person-avatar-button]:mb-4 ${continuation ? "mt-0.5" : ""} ${own ? "own justify-end" : ""}`}
       >
         {!own && (hasNext ? <MessageAvatar className="invisible" /> : avatar)}
-        <div className="message-content min-w-0 max-w-message-content-max">
+        <div className="message-content min-w-0 max-w-message-content-max chat-mobile:max-w-message-content-mobile">
           {sender && (
             <span className="sender-name mb-inline-tight ml-inline-tight flex items-center gap-inline-tight text-micro text-text-sender">
               {sender}

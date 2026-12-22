@@ -50,7 +50,7 @@ export function MessageComposer({
         </div>
       )}
       <form
-        className={`composer flex items-center gap-2 border-0 ${reply ? "" : "border-t"} border-solid border-border-divider px-4 py-2.5`}
+        className={`composer flex items-center gap-2 border-0 ${reply ? "" : "border-t"} border-solid border-border-divider px-4 py-2.5 chat-mobile:px-3 chat-mobile:pt-2 chat-mobile:pb-safe-area-mobile`}
         onSubmit={onSubmit}
       >
         <AttachmentPicker key={conversationKey} onEmoji={onEmoji} />

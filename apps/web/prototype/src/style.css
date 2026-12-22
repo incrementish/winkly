@@ -219,11 +219,6 @@ h1 {
   border-radius: 10px;
   overflow: hidden;
 }
-.rooms-overview-scroll {
-  overflow-y: auto;
-  flex: 1;
-  min-height: 0;
-}
 .conversation.rooms-overview {
   margin: 0;
   border-radius: 0;
@@ -309,17 +304,6 @@ h1 {
   color: var(--color-text-primary);
   font-size: clamp(16px, 2cqi, 20px);
   line-height: 28px;
-}
-.rooms-groups {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, max(340px, (100% - 32px) / 3)), 1fr)
-  );
-}
-.conversation-header[data-room-theme] {
-  padding-right: 68px;
-  border-bottom-color: var(--room-border);
-  background: linear-gradient(135deg, var(--room-tint), transparent 70%);
 }
 .icon-button {
   display: grid;
@@ -464,37 +448,5 @@ h1 {
   }
   .back-button {
     display: grid;
-  }
-  .conversation-header {
-    padding: 10px 14px;
-    min-height: 64px;
-  }
-  .conversation-header[data-room-theme] {
-    padding-right: 63px;
-  }
-  .rooms-overview-content,
-  .legal-page-content {
-    padding: 20px 16px 28px;
-  }
-  .conversation-header.searching .avatar,
-  .conversation-header.searching .person-avatar-button,
-  .conversation-header.searching .header-name {
-    display: none;
-  }
-  .conversation-header.searching .message-search {
-    flex: 1;
-    width: auto;
-  }
-  .messages {
-    padding: 14px 14px;
-  }
-  .message-content {
-    max-width: 78%;
-  }
-  .composer {
-    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
-  }
-  .request-notice {
-    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
   }
 }

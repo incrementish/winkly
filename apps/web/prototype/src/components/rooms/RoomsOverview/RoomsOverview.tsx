@@ -10,10 +10,12 @@ export function RoomsOverview({
 }) {
   return (
     <section className="conversation rooms-overview" aria-label="Explore rooms">
-      <ScrollArea className="rooms-overview-scroll">
+      <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto">
         {hero}
-        <div className="rooms-overview-content mx-auto w-rooms-overview-width p-8">
-          <div className="rooms-groups grid auto-rows-fr gap-4">{children}</div>
+        <div className="rooms-overview-content mx-auto w-rooms-overview-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">
+          <div className="rooms-groups grid auto-rows-fr grid-cols-room-groups gap-4">
+            {children}
+          </div>
         </div>
       </ScrollArea>
     </section>

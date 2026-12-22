@@ -47,6 +47,9 @@
   --spacing-mention-width: min(280px, 100%);
   --spacing-message-search-width: min(280px, 55%);
   --spacing-message-content-max: min(65%, 540px);
+  --spacing-message-content-mobile: 78%;
+  --spacing-room-header-end: 68px;
+  --spacing-room-header-end-mobile: 63px;
   --spacing-intro-request-max: min(420px, 90%);
   --spacing-event-width: min(440px, 100%);
   --spacing-legal-width: min(780px, 100%);
@@ -54,6 +57,7 @@
   --spacing-rooms-hero-copy: 640px;
   --spacing-rooms-hero-inset: clamp(32px, 4.5vw, 64px);
   --spacing-safe-area-bottom: max(14px, env(safe-area-inset-bottom));
+  --spacing-safe-area-mobile: max(8px, env(safe-area-inset-bottom));
   --radius-option: 7px;
   --radius-list-item: 9px;
   --radius-event: 10px;
@@ -224,6 +228,11 @@
     color-mix(in srgb, var(--room-accent) 24%, var(--color-surface-canvas)),
     color-mix(in srgb, var(--room-accent) 14%, var(--color-surface-canvas))
   );
+  --background-image-room-header: linear-gradient(
+    135deg,
+    var(--room-tint),
+    transparent 70%
+  );
 }
 
 @utility grid-cols-message-quote {
@@ -236,6 +245,13 @@
 
 @utility grid-cols-rooms-hero {
   grid-template-columns: minmax(0, 1fr) var(--spacing-rooms-hero-art);
+}
+
+@utility grid-cols-room-groups {
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, max(340px, (100% - 32px) / 3)), 1fr)
+  );
 }
 
 @utility transition-sidebar {

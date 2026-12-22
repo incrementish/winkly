@@ -17,8 +17,8 @@ export function LegalPage({
 }) {
   return (
     <section className="conversation legal-page" aria-label={document.title}>
-      <ScrollArea className="rooms-overview-scroll">
-        <div className="legal-page-content mx-auto w-legal-width p-8">
+      <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto">
+        <div className="legal-page-content mx-auto w-legal-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">
           <article>
             <h1 className="text-page-title!">{document.title}</h1>
             <p className="legal-version my-3! text-label leading-prose text-text-legal-version wrap-anywhere">

@@ -46,7 +46,7 @@ export function ConversationNotice(props: ConversationNoticeProps) {
 
   return (
     <div
-      className="request-notice flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-border-divider bg-surface-request px-4 py-2.5 text-label text-text-request"
+      className="request-notice flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-border-divider bg-surface-request px-4 py-2.5 text-label text-text-request chat-mobile:px-3 chat-mobile:pt-2 chat-mobile:pb-safe-area-mobile"
       role="status"
     >
       {props.kind === "incoming" ? (

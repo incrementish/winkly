@@ -27,7 +27,7 @@ export function MessageList({
   return (
     <ScrollArea
       {...events}
-      className="messages min-h-0 flex-1 overflow-y-auto px-6 py-message-list-inset [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col [&_.scroll-content>*]:shrink-0"
+      className="messages min-h-0 flex-1 overflow-y-auto px-6 py-message-list-inset chat-mobile:p-3.5 [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col [&_.scroll-content>*]:shrink-0"
       viewportRef={viewportRef}
       role="log"
       aria-label={`Messages in ${name}`}
