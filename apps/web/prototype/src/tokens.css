@@ -109,6 +109,9 @@
   --color-text-history-jump: #d3cedf;
   --color-text-disabled: #858589;
   --color-moderator: #86efac;
+  --color-notification-count: #242328;
+  --color-surface-dismiss-hover: #73747a;
+  --spacing-notification-panel: min(290px, calc(100vw - 32px));
   --color-surface-history: #45414f;
   --color-surface-history-hover: #565063;
   --color-surface-bubble-preview: #494a4d;

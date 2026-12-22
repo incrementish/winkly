@@ -9,6 +9,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
+import { NotificationCount } from "../NotificationCount/NotificationCount";
 
 export type NotificationItem = {
   id: string;
@@ -27,6 +28,25 @@ const icons: Record<NotificationItem["kind"], LucideIcon> = {
   reaction: Heart,
   request: UserRoundPlus,
 };
+
+function NotificationDismiss({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="notification-dismiss pointer-events-none grid size-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-subtle opacity-0 hover:bg-surface-dismiss-hover focus-visible:bg-surface-dismiss-hover group-hover/notification:pointer-events-auto group-hover/notification:opacity-100 group-has-[:focus-visible]/notification:pointer-events-auto group-has-[:focus-visible]/notification:opacity-100"
+      aria-label={label}
+      onClick={onClick}
+    >
+      <X size={16} aria-hidden="true" />
+    </button>
+  );
+}
 
 export function NotificationGroup({
   id,
@@ -56,19 +76,21 @@ export function NotificationGroup({
   return (
     <li>
       <div
-        className="notification-row flex min-w-0 items-center rounded-lg pr-2.5"
+        className="notification-row group/notification flex min-w-0 items-center rounded-lg pr-2.5 hover:bg-surface-option-selected has-[>:focus-visible]:bg-surface-option-selected"
         data-read={unreadCount === 0 || undefined}
       >
         <button
           type="button"
-          className="notification-chat flex w-full min-w-0 flex-1 items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-control-inset text-left text-inherit"
+          className="notification-chat flex w-full min-w-0 flex-1 items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-control-inset text-left text-inherit aria-[expanded]:pr-0"
           aria-expanded={expandable ? expanded : undefined}
           aria-controls={expandable ? `notification-group-${id}` : undefined}
           onClick={() => (expandable ? onToggle() : onOpen(first))}
         >
           {avatar}
           <span className="min-w-0 flex-1">
-            <span className="notification-chat-name block truncate text-body font-semibold">
+            <span
+              className={`block truncate text-body ${unreadCount === 0 ? "font-normal text-text-secondary" : "font-semibold"}`}
+            >
               {name}
             </span>
             <span
@@ -79,12 +101,11 @@ export function NotificationGroup({
             </span>
           </span>
           {unreadCount > 1 ? (
-            <span
-              className="notification-count"
+            <NotificationCount
               aria-label={`${unreadCount} unread notifications`}
             >
               {unreadCount}
-            </span>
+            </NotificationCount>
           ) : (
             <span className="shrink-0 text-micro text-text-subtle">
               {unreadCount ? "Unread" : "Read"}
@@ -93,20 +114,16 @@ export function NotificationGroup({
           {expandable && (
             <ChevronDown
               size={16}
-              className="notification-expand w-8 shrink-0"
+              className={`w-8 shrink-0 ${expanded ? "rotate-180" : ""}`}
               aria-hidden="true"
             />
           )}
         </button>
         {!expandable && (
-          <button
-            type="button"
-            className="notification-dismiss pointer-events-none grid size-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-subtle opacity-0"
-            aria-label={`Dismiss ${first.label} from ${dismissName}`}
+          <NotificationDismiss
+            label={`Dismiss ${first.label} from ${dismissName}`}
             onClick={() => onDismiss(first.id)}
-          >
-            <X size={16} aria-hidden="true" />
-          </button>
+          />
         )}
       </div>
       {expandable && (
@@ -120,7 +137,7 @@ export function NotificationGroup({
             return (
               <li
                 key={item.id}
-                className="notification-row flex min-w-0 items-center rounded-lg pr-2.5"
+                className="notification-row group/notification flex min-w-0 items-center rounded-lg pr-2.5 hover:bg-surface-option-selected has-[>:focus-visible]:bg-surface-option-selected"
                 data-read={item.read || undefined}
               >
                 <button
@@ -135,7 +152,13 @@ export function NotificationGroup({
                     fill={item.kind === "reaction" ? "currentColor" : "none"}
                   />
                   <span className="grid min-w-0 flex-1 grid-cols-1 gap-1 text-caption leading-context wrap-anywhere">
-                    <strong>{item.label}</strong>
+                    <strong
+                      className={
+                        item.read ? "font-normal text-text-secondary" : ""
+                      }
+                    >
+                      {item.label}
+                    </strong>
                     {item.preview && (
                       <span className="truncate text-text-subtle">
                         {item.preview}
@@ -146,14 +169,10 @@ export function NotificationGroup({
                     </span>
                   </span>
                 </button>
-                <button
-                  type="button"
-                  className="notification-dismiss pointer-events-none grid size-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-subtle opacity-0"
-                  aria-label={`Dismiss ${item.label} from ${dismissName}, ${item.when}`}
+                <NotificationDismiss
+                  label={`Dismiss ${item.label} from ${dismissName}, ${item.when}`}
                   onClick={() => onDismiss(item.id)}
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
+                />
               </li>
             );
           })}

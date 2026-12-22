@@ -2,6 +2,7 @@ import { useId, type ReactNode, type Ref } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Bell } from "lucide-react";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
+import { NotificationCount } from "../NotificationCount/NotificationCount";
 
 export function NotificationPopover({
   count,
@@ -16,38 +17,44 @@ export function NotificationPopover({
 }) {
   const countId = useId();
   return (
-    <Popover className="header-popover">
+    <Popover>
       <PopoverButton
         ref={buttonRef}
-        className="header-control notification-button"
+        className="header-control relative"
         aria-label="Notifications"
         aria-describedby={count > 0 ? countId : undefined}
       >
         <Bell size={21} fill={count > 0 ? "currentColor" : "none"} />
         {count > 0 && (
-          <span id={countId} className="notification-count notification-badge">
+          <NotificationCount
+            id={countId}
+            badge
+            className="absolute -top-inset-minimal -right-inline-tight"
+          >
             {count > 10 ? "10+" : count}
             <span className="sr-only">
               {" "}
               unread {count === 1 ? "notification" : "notifications"}
             </span>
-          </span>
+          </NotificationCount>
         )}
       </PopoverButton>
       <PopoverPanel
         as={ScrollArea}
         anchor="bottom end"
-        className="dropdown-panel header-panel"
+        className="dropdown-panel w-notification-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-notification p-1.5 shadow-attachment"
       >
         {({ close }) => (
           <>
-            <h2>Notifications</h2>
+            <h2 className="px-2.5 py-control-inset text-copy">Notifications</h2>
             {hasNotifications ? (
               <ul className="notification-list m-0 grid list-none grid-cols-1 p-0">
                 {children(close)}
               </ul>
             ) : (
-              <p>No notifications yet.</p>
+              <p className="px-2.5 py-control-inset text-label text-text-subtle">
+                No notifications yet.
+              </p>
             )}
           </>
         )}
