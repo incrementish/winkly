@@ -49,6 +49,7 @@ import { MessageRow } from "./components/chat/MessageRow/MessageRow";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
 import { LegalPage } from "./components/layout/LegalPage/LegalPage";
+import { RoomsOverview } from "./components/rooms/RoomsOverview/RoomsOverview";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -3182,11 +3183,8 @@ export function PrototypeApp({
                 contactEmail="support@example.com"
               />
             ) : showRooms ? (
-              <section
-                className="conversation rooms-overview"
-                aria-label="Explore rooms"
-              >
-                <ScrollArea className="rooms-overview-scroll">
+              <RoomsOverview
+                hero={
                   <RoomsHero
                     icons={roomSections.map(({ category, icon }) => ({
                       id: category,
@@ -3194,64 +3192,61 @@ export function PrototypeApp({
                       icon,
                     }))}
                   />
-                  <div className="rooms-overview-content">
-                    <div className="rooms-groups">
-                      {roomSections.map(
-                        ({ category, title, description, icon: Icon }) => {
-                          const rooms = discoverRooms.filter(
-                            (room) => room.category === category,
-                          );
-                          const roomGroups = [
-                            rooms.filter((room) => !room.isRegion),
-                            rooms.filter((room) => room.isRegion),
-                          ];
-                          return (
-                            <RoomSection
-                              key={category}
-                              title={title}
-                              description={description}
-                              theme={roomThemes[category]}
-                              icon={<Icon size={20} aria-hidden="true" />}
-                            >
-                              {roomGroups.map(
-                                (group, index) =>
-                                  group.length > 0 && (
-                                    <Fragment key={index}>
-                                      {index === 1 && (
-                                        <hr className="rooms-list-divider" />
-                                      )}
-                                      <div className="rooms-list">
-                                        {group.map((room) => {
-                                          const joined = chats.some(
-                                            (chat) => chat.id === room.id,
-                                          );
-                                          return (
-                                            <RoomListItem
-                                              key={room.id}
-                                              name={roomListName(room, title)}
-                                              fullName={roomFullName(room)}
-                                              description={room.description}
-                                              people={room.people}
-                                              joined={joined}
-                                              favorite={favoriteRooms.includes(
-                                                room.id,
-                                              )}
-                                              onOpen={() => openRoom(room)}
-                                            />
-                                          );
-                                        })}
-                                      </div>
-                                    </Fragment>
-                                  ),
-                              )}
-                            </RoomSection>
-                          );
-                        },
-                      )}
-                    </div>
-                  </div>
-                </ScrollArea>
-              </section>
+                }
+              >
+                {roomSections.map(
+                  ({ category, title, description, icon: Icon }) => {
+                    const rooms = discoverRooms.filter(
+                      (room) => room.category === category,
+                    );
+                    const roomGroups = [
+                      rooms.filter((room) => !room.isRegion),
+                      rooms.filter((room) => room.isRegion),
+                    ];
+                    return (
+                      <RoomSection
+                        key={category}
+                        title={title}
+                        description={description}
+                        theme={roomThemes[category]}
+                        icon={<Icon size={20} aria-hidden="true" />}
+                      >
+                        {roomGroups.map(
+                          (group, index) =>
+                            group.length > 0 && (
+                              <Fragment key={index}>
+                                {index === 1 && (
+                                  <hr className="mx-[18px] my-0 border-0 border-t border-solid border-[#55565a]" />
+                                )}
+                                <div className="p-1.5">
+                                  {group.map((room) => {
+                                    const joined = chats.some(
+                                      (chat) => chat.id === room.id,
+                                    );
+                                    return (
+                                      <RoomListItem
+                                        key={room.id}
+                                        name={roomListName(room, title)}
+                                        fullName={roomFullName(room)}
+                                        description={room.description}
+                                        people={room.people}
+                                        joined={joined}
+                                        favorite={favoriteRooms.includes(
+                                          room.id,
+                                        )}
+                                        onOpen={() => openRoom(room)}
+                                      />
+                                    );
+                                  })}
+                                </div>
+                              </Fragment>
+                            ),
+                        )}
+                      </RoomSection>
+                    );
+                  },
+                )}
+              </RoomsOverview>
             ) : (
               <section
                 ref={conversationRef}
