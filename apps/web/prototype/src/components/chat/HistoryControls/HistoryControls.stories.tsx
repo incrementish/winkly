@@ -16,3 +16,6 @@ export const OlderMessages: Story = {
 export const NewerMessages: Story = {
   args: { direction: "newer", remaining: 12, onLoad: () => {} },
 };
+export const JumpToLatest: Story = {
+  args: { direction: "latest", onLoad: () => {} },
+};

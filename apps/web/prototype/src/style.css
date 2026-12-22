@@ -212,17 +212,6 @@ input:not([type="checkbox"]):focus {
   font-size: 11px;
   line-height: 16px;
 }
-.history-jump button {
-  padding: 8px 12px;
-  border: 1px solid #736995;
-  border-radius: 8px;
-  background: #45414f;
-  color: #e0d9ff;
-  font-size: 13px;
-}
-.history-jump button:hover {
-  background: #565063;
-}
 .history-jump {
   display: flex;
   align-items: center;

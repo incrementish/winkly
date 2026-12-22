@@ -3557,15 +3557,10 @@ export function PrototypeApp({
                 {!normalizedMessageQuery &&
                   selected.kind === "room" &&
                   historyEnd < selected.messages.length && (
-                    <div className="history-jump">
-                      <span>Viewing older messages</span>
-                      <button
-                        type="button"
-                        onClick={() => setMessageWindow(null)}
-                      >
-                        Jump to latest
-                      </button>
-                    </div>
+                    <HistoryControls
+                      direction="latest"
+                      onLoad={() => setMessageWindow(null)}
+                    />
                   )}
                 {chatReadOnly ? (
                   <ConversationNotice
