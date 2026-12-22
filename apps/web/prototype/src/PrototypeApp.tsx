@@ -3427,7 +3427,7 @@ export function PrototypeApp({
                           <MessageActions
                             time={message.sentAt}
                             timeId={`sent-at-${messageKey}`}
-                            own={message.own}
+                            own={message.own ?? false}
                             readOnly={chatReadOnly || senderBlocked}
                             reactions={messageReactions}
                             onToggleReaction={(emoji) =>

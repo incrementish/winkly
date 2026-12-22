@@ -53,6 +53,7 @@ export default defineConfig([
   globalIgnores([
     "dist/",
     "prototype/dist/",
+    "storybook-static/",
     "playwright-report/",
     "test-results/",
   ]),

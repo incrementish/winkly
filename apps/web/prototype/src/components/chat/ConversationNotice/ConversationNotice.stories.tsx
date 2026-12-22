@@ -14,7 +14,7 @@ const meta = {
 } satisfies Meta<typeof ConversationNotice>;
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj<typeof ConversationNotice>;
 
 export const Incoming: Story = {
   args: { kind: "incoming", name: "Maya", onRespond: () => {} },
