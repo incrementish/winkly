@@ -358,16 +358,6 @@ input:not([type="checkbox"]):focus {
   font-size: 11px;
   line-height: 16px;
 }
-.history-controls {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 16px 0;
-  color: #c1c2c7;
-  text-align: center;
-  font-size: 12px;
-}
-.history-controls button,
 .history-jump button {
   padding: 8px 12px;
   border: 1px solid #736995;
@@ -376,7 +366,6 @@ input:not([type="checkbox"]):focus {
   color: #e0d9ff;
   font-size: 13px;
 }
-.history-controls button:hover,
 .history-jump button:hover {
   background: #565063;
 }

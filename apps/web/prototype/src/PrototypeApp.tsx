@@ -96,6 +96,7 @@ import {
   type ConversationEventData,
 } from "./components/chat/ConversationEvent/ConversationEvent";
 import { ConversationIntro } from "./components/chat/ConversationIntro/ConversationIntro";
+import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
 import { AppShell } from "./components/layout/AppShell/AppShell";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
@@ -4722,23 +4723,17 @@ export function PrototypeApp({
                       }
                     />
                   )}
-                  {!normalizedMessageQuery && selected.kind === "room" && (
-                    <div className="history-controls">
-                      <p>Rooms keep the latest 500 messages.</p>
-                      {historyStart > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => loadHistory("older")}
-                        >
-                          Load {Math.min(50, historyStart)} older messages
-                        </button>
-                      ) : (
-                        <p>
-                          You've reached the beginning of available history.
-                        </p>
-                      )}
-                    </div>
-                  )}
+                  {!normalizedMessageQuery &&
+                    selected.kind === "room" &&
+                    (historyStart > 0 ? (
+                      <HistoryControls
+                        direction="older"
+                        remaining={historyStart}
+                        onLoad={() => loadHistory("older")}
+                      />
+                    ) : (
+                      <HistoryControls direction="beginning" />
+                    ))}
                   {!normalizedMessageQuery &&
                     events.map((event, index) =>
                       event.afterMessage === 0 ? (
@@ -5098,16 +5093,11 @@ export function PrototypeApp({
                   {!normalizedMessageQuery &&
                     selected.kind === "room" &&
                     historyEnd < selected.messages.length && (
-                      <div className="history-controls">
-                        <button
-                          type="button"
-                          onClick={() => loadHistory("newer")}
-                        >
-                          Load{" "}
-                          {Math.min(50, selected.messages.length - historyEnd)}{" "}
-                          newer messages
-                        </button>
-                      </div>
+                      <HistoryControls
+                        direction="newer"
+                        remaining={selected.messages.length - historyEnd}
+                        onLoad={() => loadHistory("newer")}
+                      />
                     )}
                 </ScrollArea>
                 {!normalizedMessageQuery &&
