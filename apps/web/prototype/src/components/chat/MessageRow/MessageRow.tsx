@@ -52,7 +52,7 @@ export function MessageRow({
             </span>
           )}
           <div
-            className="message-interaction relative"
+            className="message-interaction relative after:absolute after:inset-x-0 after:bottom-full after:z-2 after:hidden after:h-1.5 hover:after:block focus-within:after:block hover:[&_.message-actions]:visible focus-within:[&_.message-actions]:visible [&:has(.message-actions_[data-open])_.message-actions]:visible"
             onPointerEnter={onInteraction}
             onFocus={onInteraction}
           >

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Compass } from "lucide-react";
 import { SidebarContent } from "../../layout/SidebarContent/SidebarContent";
+import { SidebarHeading } from "../../layout/SidebarHeading/SidebarHeading";
 import { SearchField } from "../../ui/SearchField/SearchField";
 import { ChatFilters, type ChatFilter } from "../ChatFilters/ChatFilters";
 
@@ -31,7 +32,7 @@ export function ChatSidebar({
       aria-hidden={hidden}
       inert={hidden}
     >
-      <div className="sidebar-heading">
+      <SidebarHeading>
         <h1>Chats</h1>
         <button
           type="button"
@@ -42,7 +43,7 @@ export function ChatSidebar({
           <Compass size={16} aria-hidden="true" />
           Rooms
         </button>
-      </div>
+      </SidebarHeading>
       <SidebarContent
         controls={
           <>

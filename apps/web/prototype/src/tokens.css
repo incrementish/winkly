@@ -74,6 +74,7 @@
   --text-intro-avatar: 19px;
   --text-emoji: 22px;
   --text-page-title: 32px;
+  --text-sidebar-title: 24px;
   --leading-context: 18px;
   --leading-prose: 1.7;
   --leading-room-description: 1.6;
@@ -83,6 +84,7 @@
   --font-weight-tab: 650;
   --font-weight-avatar: 750;
   --tracking-brand: -0.02em;
+  --tracking-sidebar-title: -0.04em;
   --ease-sidebar: ease;
   --color-surface-canvas: #252628;
   --color-surface-base: #303234;
@@ -147,6 +149,7 @@
   --color-border-notification-thread: #6d6977;
   --color-border-hero: #a899ed40;
   --color-border-list-divider: #55565a;
+  --color-border-sidebar-heading: #ffffff0d;
   --color-text-primary: #f3f3f4;
   --color-text-muted: #b9babe;
   --color-text-empty: #a9aaaf;

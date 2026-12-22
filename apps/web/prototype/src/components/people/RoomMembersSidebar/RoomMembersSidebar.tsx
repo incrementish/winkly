@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { SidebarContent } from "../../layout/SidebarContent/SidebarContent";
+import { SidebarHeading } from "../../layout/SidebarHeading/SidebarHeading";
 
 export function RoomMembersSidebar({
   open,
@@ -21,10 +22,10 @@ export function RoomMembersSidebar({
         aria-hidden={!open}
         inert={!open}
       >
-        <div className="sidebar-heading" data-room-theme={theme}>
-          <h2>People</h2>
+        <SidebarHeading room roomTheme={theme}>
+          <h2 className="text-sidebar-title tracking-sidebar-title">People</h2>
           {open && filters}
-        </div>
+        </SidebarHeading>
         <SidebarContent>{children}</SidebarContent>
       </aside>
     </div>

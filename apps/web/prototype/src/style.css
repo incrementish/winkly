@@ -118,16 +118,6 @@ input:not([type="checkbox"]):focus {
 .sidebar-collapsed #chat-sidebar {
   margin-left: -340px;
 }
-.sidebar-heading {
-  min-height: 72px;
-  padding: 0 20px;
-  display: flex;
-  flex-shrink: 0;
-  justify-content: space-between;
-  align-items: center;
-  background: var(--color-surface-base);
-  border-bottom: 1px solid #ffffff0d;
-}
 h1,
 h2,
 h3,
@@ -212,10 +202,6 @@ h1 {
 }
 .avatar[data-room-theme] {
   background: var(--room-avatar);
-}
-.room-sidebar .sidebar-heading h2 {
-  font-size: 24px;
-  letter-spacing: -0.04em;
 }
 .moderator-avatar {
   background: linear-gradient(140deg, #85cda0, #3e8460);
@@ -368,21 +354,6 @@ h1 {
 .back-button.room-back-button {
   display: grid;
 }
-.message-interaction:hover::after,
-.message-interaction:focus-within::after {
-  position: absolute;
-  right: 0;
-  bottom: 100%;
-  left: 0;
-  z-index: 2;
-  height: 6px;
-  content: "";
-}
-.message-interaction:hover .message-actions,
-.message-interaction:focus-within .message-actions,
-.message-interaction:has(.message-actions [data-open]) .message-actions {
-  visibility: visible;
-}
 .message-mention {
   border-radius: 4px;
   background: #b6a8ff20;
@@ -473,13 +444,6 @@ h1 {
   }
   .show-chat.show-room-members .room-sidebar {
     display: flex;
-  }
-  .sidebar-heading {
-    padding: 0 20px;
-  }
-  .room-sidebar .sidebar-heading {
-    min-height: 60px;
-    padding-right: 60px;
   }
   .desktop-current {
     display: none;
