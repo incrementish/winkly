@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from "react";
+import type { MouseEvent, MouseEventHandler, ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
@@ -7,6 +7,32 @@ export type Report = {
   messageText?: string;
   sourceRoom?: string;
 };
+
+function ReportQuote({ children }: { children: ReactNode }) {
+  return (
+    <blockquote className="m-0 rounded-md border-0 border-l-3 border-solid border-focus-ring bg-surface-base p-3 text-body leading-normal whitespace-pre-wrap text-text-primary wrap-anywhere">
+      {children}
+    </blockquote>
+  );
+}
+
+function ReportAction({
+  children,
+  onClick,
+}: {
+  children: ReactNode;
+  onClick: MouseEventHandler<HTMLButtonElement>;
+}) {
+  return (
+    <button
+      type="button"
+      className="rounded-lg border-0 bg-dialog-action px-section-inset py-2 text-white hover:brightness-115"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
 
 function ReportDialogFrame({
   open,
@@ -20,9 +46,15 @@ function ReportDialogFrame({
   children: ReactNode;
 }) {
   return (
-    <DialogFrame open={open} onClose={onClose} panelClassName="report-panel">
+    <DialogFrame
+      open={open}
+      onClose={onClose}
+      panelClassName="report-panel grid w-dialog-profile gap-4 text-left wrap-anywhere"
+    >
       <DialogClose />
-      <DialogTitle>{title}</DialogTitle>
+      <DialogTitle className="pr-11 text-dialog-title leading-dialog-title">
+        {title}
+      </DialogTitle>
       {children}
     </DialogFrame>
   );
@@ -47,7 +79,7 @@ export function ReportDetailsDialog({
       onClose={onClose}
       title={<>Report about {personName}</>}
     >
-      <p>
+      <p className="text-body leading-normal text-text-muted">
         {reports && reports.length > 1
           ? `You submitted ${reports.length} reports.`
           : reports?.[0]?.scope === "message"
@@ -58,30 +90,34 @@ export function ReportDetailsDialog({
       {reports?.map((report, index) => (
         <div key={index} className="grid gap-1.5 text-body">
           {report.scope === "person" && (
-            <h3 className="report-detail-label">Reported person</h3>
+            <h3 className="text-caption font-bold text-text-muted">
+              Reported person
+            </h3>
           )}
           {report.sourceRoom && (
             <>
-              <span className="report-detail-label">General chat</span>
+              <span className="text-caption font-bold text-text-muted">
+                General chat
+              </span>
               <span>{report.sourceRoom}</span>
             </>
           )}
           {report.messageText && (
             <>
-              <h3 className="report-detail-label">Reported message</h3>
-              <blockquote className="report-quote">
-                {report.messageText}
-              </blockquote>
+              <h3 className="text-caption font-bold text-text-muted">
+                Reported message
+              </h3>
+              <ReportQuote>{report.messageText}</ReportQuote>
             </>
           )}
         </div>
       ))}
       <div className="report-buttons flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onWithdraw}>
+        <ReportAction onClick={onWithdraw}>
           {reports && reports.length > 1
             ? "Withdraw reports and unblock"
             : "Withdraw and unblock"}
-        </button>
+        </ReportAction>
       </div>
     </ReportDialogFrame>
   );
@@ -106,23 +142,27 @@ export function ReportConfirmationDialog({
       onClose={onClose}
       title={report?.scope === "message" ? "Report message" : "Report person"}
     >
-      <p>Reporting {personName} will also block them.</p>
+      <p className="text-body leading-normal text-text-muted">
+        Reporting {personName} will also block them.
+      </p>
       {report?.sourceRoom && (
         <div className="grid gap-1.5 text-body">
-          <span className="report-detail-label">General chat</span>
+          <span className="text-caption font-bold text-text-muted">
+            General chat
+          </span>
           <span>{report.sourceRoom}</span>
         </div>
       )}
       {report?.messageText && (
         <div className="grid gap-1.5 text-body">
-          <h3 className="report-detail-label">Message to report</h3>
-          <blockquote className="report-quote">{report.messageText}</blockquote>
+          <h3 className="text-caption font-bold text-text-muted">
+            Message to report
+          </h3>
+          <ReportQuote>{report.messageText}</ReportQuote>
         </div>
       )}
       <div className="report-buttons flex flex-wrap justify-end gap-2">
-        <button type="button" onClick={onConfirm}>
-          Report and block
-        </button>
+        <ReportAction onClick={onConfirm}>Report and block</ReportAction>
       </div>
     </ReportDialogFrame>
   );

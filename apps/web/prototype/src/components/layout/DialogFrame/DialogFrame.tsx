@@ -11,7 +11,7 @@ import { DialogScrollArea } from "../DialogScrollArea/DialogScrollArea";
 export function DialogFrame({
   open,
   onClose,
-  panelClassName = "",
+  panelClassName = "w-dialog-default text-center",
   children,
 }: {
   open: boolean;
@@ -24,7 +24,7 @@ export function DialogFrame({
       <DialogBackdrop className="pointer-events-none fixed inset-0 bg-dialog-backdrop" />
       <DialogScrollArea>
         <DialogPanel
-          className={`profile-panel relative w-dialog-default rounded-card border border-solid border-border-default bg-surface-raised p-6 text-center ${panelClassName}`}
+          className={`profile-panel relative rounded-card border border-solid border-border-default bg-surface-raised p-6 ${panelClassName}`}
         >
           {children}
         </DialogPanel>
@@ -35,7 +35,10 @@ export function DialogFrame({
 
 export function DialogClose() {
   return (
-    <CloseButton className="dialog-close" aria-label="Close">
+    <CloseButton
+      className="dialog-close absolute top-4 right-4 grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-white hover:bg-dialog-control-hover"
+      aria-label="Close"
+    >
       <X size={20} aria-hidden="true" />
     </CloseButton>
   );

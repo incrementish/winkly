@@ -16,10 +16,15 @@ type ProfileDetails = {
 function InterestList({ title, items }: { title: string; items: string[] }) {
   return (
     <section>
-      <h3>{title}</h3>
-      <ul className="profile-interests">
+      <h3 className="text-caption font-bold text-text-muted">{title}</h3>
+      <ul className="mt-2 flex list-none flex-wrap gap-1.5 p-0">
         {items.map((item) => (
-          <li key={item}>{item}</li>
+          <li
+            key={item}
+            className="rounded-full bg-surface-tab-selected px-2.5 py-1.5 text-label text-text-tab-selected"
+          >
+            {item}
+          </li>
         ))}
       </ul>
     </section>
@@ -52,27 +57,39 @@ export function ProfileDialog({
   countryFlag?: ReactNode;
 }) {
   return (
-    <DialogFrame open={open} onClose={onClose} panelClassName="person-profile">
+    <DialogFrame
+      open={open}
+      onClose={onClose}
+      panelClassName="person-profile w-dialog-profile text-center wrap-anywhere"
+    >
       <DialogClose />
       <div className="flex items-center gap-4 pr-11 text-left">
         {avatarSrc && (
-          <span className="profile-avatar relative block size-avatar-large shrink-0">
-            <img className="profile-picture" src={avatarSrc} alt="" />
+          <span className="profile-avatar relative block size-avatar-large shrink-0 [&_.status-dot]:size-4 [&_.status-dot]:border-surface-raised">
+            <img
+              className="size-avatar-large rounded-full bg-avatar-placeholder"
+              src={avatarSrc}
+              alt=""
+            />
             {presence && <PresenceDot presence={presence} />}
           </span>
         )}
         <div className="min-w-0">
-          <DialogTitle>{displayName}</DialogTitle>
-          {status && <p className="profile-status">{status}</p>}
+          <DialogTitle className="text-dialog-title">{displayName}</DialogTitle>
+          {status && (
+            <p className="mt-1.5! text-label text-text-muted">{status}</p>
+          )}
         </div>
       </div>
       {profile && (
         <div className="profile-details mt-6 grid gap-5 text-left">
           <section>
-            <h3>About</h3>
-            <p>{profile.about}</p>
+            <h3 className="text-caption font-bold text-text-muted">About</h3>
+            <p className="mt-1.5! text-body leading-normal text-text-primary">
+              {profile.about}
+            </p>
           </section>
-          <dl className="profile-facts m-0 grid grid-cols-2 gap-4">
+          <dl className="m-0 grid grid-cols-2 gap-4 [&_dt]:text-caption [&_dt]:font-bold [&_dt]:text-text-muted [&_dd]:m-0 [&_dd]:mt-1.5 [&_dd]:text-body [&_dd]:leading-dialog-fact">
             {age !== undefined && (
               <div>
                 <dt>Age</dt>
@@ -82,7 +99,7 @@ export function ProfileDialog({
             {gender && genderIcon && (
               <div>
                 <dt>Gender</dt>
-                <dd className="profile-fact-value">
+                <dd className="flex items-center gap-inline-compact [&_svg]:shrink-0">
                   {genderIcon}
                   {gender}
                 </dd>
@@ -90,7 +107,7 @@ export function ProfileDialog({
             )}
             <div>
               <dt>Country</dt>
-              <dd className="profile-fact-value profile-country">
+              <dd className="flex items-center gap-inline-compact [&_svg]:h-3 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:rounded-xs">
                 {countryFlag}
                 {profile.country}
               </dd>

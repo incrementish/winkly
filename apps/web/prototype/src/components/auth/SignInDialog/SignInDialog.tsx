@@ -1,9 +1,80 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
 import { LogIn, UserRound, UserRoundPlus } from "lucide-react";
 import type { LegalPageName } from "../../../../../src/legal";
 import { providerIcon } from "../../../../../src/components/ProviderIcons";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
+
+function AuthProviderButton({
+  icon,
+  children,
+  label,
+  onClick,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+  label?: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="flex flex-1 flex-col items-center gap-2 rounded-lg border-0 bg-surface-notification px-2 py-3.5 text-caption! text-white hover:brightness-115"
+      onClick={onClick}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function AuthDivider({ children }: { children: ReactNode }) {
+  return (
+    <div className="my-5 flex items-center gap-3 text-label text-text-muted">
+      <span className="h-px flex-1 bg-surface-selected" aria-hidden="true" />
+      {children}
+      <span className="h-px flex-1 bg-surface-selected" aria-hidden="true" />
+    </div>
+  );
+}
+
+function AuthField({ children }: { children: ReactNode }) {
+  return (
+    <label className="grid gap-2 text-body [&_input]:w-full [&_input]:rounded-lg [&_input]:border [&_input]:border-solid [&_input]:border-surface-active [&_input]:bg-surface-base [&_input]:px-3 [&_input]:py-inline-loose [&_input]:text-white [&_input:focus]:border-dialog-input-focus">
+      {children}
+    </label>
+  );
+}
+
+function AuthLink({
+  children,
+  onClick,
+}: {
+  children: ReactNode;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="rounded-lg border-0 bg-transparent p-0 text-text-link underline underline-offset-3 hover:brightness-115"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+function AuthSubmit({ children }: { children: ReactNode }) {
+  return (
+    <button
+      type="submit"
+      className="flex items-center justify-center gap-2 rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
+    >
+      {children}
+    </button>
+  );
+}
 
 export function SignInDialog({
   onClose,
@@ -32,9 +103,13 @@ export function SignInDialog({
     setError("");
   }
   return (
-    <DialogFrame open onClose={onClose} panelClassName="auth-panel">
+    <DialogFrame
+      open
+      onClose={onClose}
+      panelClassName="auth-panel w-dialog-auth text-left [&_button:hover]:brightness-115"
+    >
       <DialogClose />
-      <DialogTitle>
+      <DialogTitle className="pr-10 text-section-title">
         {claimName
           ? "Claim account"
           : view === "signup"
@@ -46,46 +121,46 @@ export function SignInDialog({
                 : "Sign in"}
       </DialogTitle>
       {view === "signup" && !claimName && (
-        <p>
+        <p className="mt-2! mb-5! text-label text-text-muted">
           Create your account with Google, Facebook, or a username and password.
         </p>
       )}
       {claimName && (
-        <p>
+        <p className="mt-2! mb-5! text-label text-text-muted">
           Keep your guest identity, {claimName}, by adding a local login or
           connecting a provider.
         </p>
       )}
-      {room && <p className="auth-room-name">{room.name}</p>}
+      {room && (
+        <p className="mt-2! mb-5! text-label text-text-muted">{room.name}</p>
+      )}
       <div className="auth-providers mt-5 flex gap-2">
         {view === "options" && (
-          <button
-            type="button"
+          <AuthProviderButton
+            icon={<LogIn size={22} aria-hidden="true" />}
             onClick={() => changeView(claimName ? "signup" : "login")}
           >
-            <LogIn size={22} aria-hidden="true" />
             {claimName ? "Local login" : "Login"}
-          </button>
+          </AuthProviderButton>
         )}
         {(["google", "facebook"] as const).map((provider) => {
           const Icon = providerIcon(provider);
           const name = provider === "google" ? "Google" : "Facebook";
           return (
-            <button
+            <AuthProviderButton
               key={provider}
-              type="button"
-              aria-label={`${claimName ? "Connect" : "Continue with"} ${name}`}
+              icon={<Icon className="size-5.5" aria-hidden="true" />}
+              label={`${claimName ? "Connect" : "Continue with"} ${name}`}
               onClick={() => onSignIn()}
             >
-              <Icon className="size-5.5" aria-hidden="true" />
               {name}
-            </button>
+            </AuthProviderButton>
           );
         })}
       </div>
       {!claimName && view === "options" && (
         <>
-          <div className="auth-divider">or join anonymously</div>
+          <AuthDivider>or join anonymously</AuthDivider>
           <form
             className="auth-form grid gap-4"
             onSubmit={(event) => {
@@ -98,7 +173,7 @@ export function SignInDialog({
               onSignIn(name);
             }}
           >
-            <label>
+            <AuthField>
               Display name
               <input
                 autoComplete="off"
@@ -109,24 +184,24 @@ export function SignInDialog({
                   setError("");
                 }}
               />
-            </label>
+            </AuthField>
             {error && (
-              <p className="auth-error" role="alert">
+              <p className="text-label text-dialog-error" role="alert">
                 {error}
               </p>
             )}
-            <button className="auth-submit" type="submit">
+            <AuthSubmit>
               <UserRound size={18} aria-hidden="true" />
               Join as guest
-            </button>
+            </AuthSubmit>
           </form>
         </>
       )}
       {view !== "options" && (
         <>
-          <div className="auth-divider">
+          <AuthDivider>
             {view === "signup" ? "or use a username and password" : "or"}
-          </div>
+          </AuthDivider>
           <form
             className="auth-form grid gap-4"
             onSubmit={(event) => {
@@ -138,11 +213,11 @@ export function SignInDialog({
               onSignIn();
             }}
           >
-            <label>
+            <AuthField>
               {view === "signup" ? "Username" : "Username or email"}
               <input name="username" autoComplete="off" required />
-            </label>
-            <label>
+            </AuthField>
+            <AuthField>
               Password
               <input
                 type="password"
@@ -154,10 +229,10 @@ export function SignInDialog({
                   setError("");
                 }}
               />
-            </label>
+            </AuthField>
             {view === "signup" && (
               <>
-                <label>
+                <AuthField>
                   Confirm password
                   <input
                     type="password"
@@ -169,29 +244,33 @@ export function SignInDialog({
                       setError("");
                     }}
                   />
-                </label>
-                <label className="auth-terms">
-                  <input type="checkbox" required />
+                </AuthField>
+                <label className="flex items-start gap-2 text-label leading-room-description">
+                  <input
+                    type="checkbox"
+                    className="mt-1 accent-dialog-input-focus"
+                    required
+                  />
                   <span>
                     I am 18 or older and accept the{" "}
-                    <button type="button" onClick={() => onLegal("terms")}>
+                    <AuthLink onClick={() => onLegal("terms")}>
                       Terms of use
-                    </button>{" "}
+                    </AuthLink>{" "}
                     and{" "}
-                    <button type="button" onClick={() => onLegal("privacy")}>
+                    <AuthLink onClick={() => onLegal("privacy")}>
                       Privacy policy
-                    </button>
+                    </AuthLink>
                     .
                   </span>
                 </label>
               </>
             )}
             {error && (
-              <p className="auth-error" role="alert">
+              <p className="text-label text-dialog-error" role="alert">
                 {error}
               </p>
             )}
-            <button className="auth-submit" type="submit">
+            <AuthSubmit>
               {view === "signup" ? (
                 <UserRoundPlus size={18} aria-hidden="true" />
               ) : (
@@ -202,31 +281,27 @@ export function SignInDialog({
                 : view === "signup"
                   ? "Create account"
                   : "Sign in"}
-            </button>
+            </AuthSubmit>
           </form>
         </>
       )}
       {!claimName && (
-        <div className="auth-switch">
+        <div className="mt-5 grid gap-4 border-0 border-t border-solid border-dialog-divider pt-5 text-center text-label text-text-muted">
           {view === "signup" ? (
             <div className="flex flex-wrap items-baseline justify-center gap-1.5">
               <span>Already have an account?</span>
-              <button type="button" onClick={() => changeView("login")}>
-                Sign in
-              </button>
+              <AuthLink onClick={() => changeView("login")}>Sign in</AuthLink>
             </div>
           ) : (
             <div className="flex flex-wrap items-baseline justify-center gap-1.5">
               <span>Don't have an account?</span>
-              <button type="button" onClick={() => changeView("signup")}>
-                Sign up
-              </button>
+              <AuthLink onClick={() => changeView("signup")}>Sign up</AuthLink>
             </div>
           )}
           {view !== "options" && (
             <button
               type="button"
-              className="auth-guest-option"
+              className="flex items-center justify-center rounded-lg border-0 bg-transparent p-1 text-text-link underline underline-offset-3 hover:brightness-115"
               onClick={() => changeView("options")}
             >
               Continue without an account
