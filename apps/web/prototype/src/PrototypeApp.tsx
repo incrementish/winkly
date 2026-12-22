@@ -92,7 +92,9 @@ import { providerIcon } from "../../src/components/ProviderIcons";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { AppShell } from "./components/layout/AppShell/AppShell";
+import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
+import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
 import {
   FavoriteTag,
   MutedTag,
@@ -2031,22 +2033,22 @@ function statusColor(status: string) {
       : "inactive";
 }
 
-function Avatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
-  return (
-    <span
-      className={`avatar ${chat.color} ${small ? "avatar-small" : ""}`}
-      data-room-theme={chatRoomTheme(chat)}
-      aria-hidden="true"
-    >
-      {chat.kind === "room" ? (
-        <Hash size={small ? 15 : 21} />
-      ) : (
-        <img src={personAvatar(chat.name, chat.id)} alt="" />
-      )}
-      {chat.kind === "person" && (
-        <span className={`status-dot ${statusColor(chat.status)}`} />
-      )}
-    </span>
+function ChatAvatar({ chat, small = false }: { chat: Chat; small?: boolean }) {
+  return chat.kind === "room" ? (
+    <Avatar
+      kind="room"
+      color={chat.color}
+      theme={chatRoomTheme(chat)}
+      small={small}
+    />
+  ) : (
+    <Avatar
+      kind="person"
+      color={chat.color}
+      src={personAvatar(chat.name, chat.id)}
+      presence={statusColor(chat.status)}
+      small={small}
+    />
   );
 }
 
@@ -3838,7 +3840,7 @@ export function PrototypeApp({
                                       }
                                     }}
                                   >
-                                    <Avatar chat={chat} small />
+                                    <ChatAvatar chat={chat} small />
                                     <span className="notification-chat-copy">
                                       <span className="notification-chat-name">
                                         {chat.kind === "person"
@@ -4164,148 +4166,141 @@ export function PrototypeApp({
                           {chatSection(chat)}
                         </h2>
                       )}
-                    <div className="chat-list-item" data-chat-id={chat.id}>
-                      <button
-                        type="button"
-                        className={`chat-row ${!showRooms && selectedId === chat.id ? "selected" : ""} ${(chat.kind === "person" && (chat.unreadCount ?? 0) > 0 && !notificationsOff(chat.id)) || hasUnreadRoomNotification(chat) ? "unread" : ""}`}
-                        tabIndex={chat.id === chatStopId ? 0 : -1}
-                        onClick={() => {
-                          const room = favoriteUnjoinedRooms.some(
-                            (item) => item.id === chat.id,
-                          )
-                            ? discoverRooms.find((item) => item.id === chat.id)
-                            : undefined;
-                          if (room) openRoom(room);
-                          else openChat(chat.id);
-                        }}
-                      >
-                        {!showRooms && selectedId === chat.id && (
-                          <span className="sr-only desktop-current">
-                            Current chat
-                          </span>
-                        )}
-                        {chat.kind === "person" && (
-                          <span className="sr-only">{chat.status}</span>
-                        )}
-                        {chat.kind === "person" &&
-                          (chat.unreadCount ?? 0) > 0 && (
-                            <span className="sr-only">Unread</span>
-                          )}
-                        {hasUnreadRoomNotification(chat) && (
-                          <span className="sr-only">Unread notification</span>
-                        )}
-                        <Avatar chat={chat} />
-                        <span className="row-copy">
-                          <span className="row-top">
-                            <span className="row-name">
-                              <strong>
-                                {chat.kind === "person"
-                                  ? personLabelAmong(chat, visibleChatPeople)
-                                  : chat.name}
-                              </strong>
-                            </span>
-                            {chat.kind === "person" &&
-                              chat.activityAt !== undefined && (
-                                <span className="row-time">
-                                  {relativeTime(chat.activityAt, now)}
-                                </span>
-                              )}
-                          </span>
-                          <span className="row-bottom">
-                            <span>
-                              {chat.kind === "room" && (
-                                <>{roomForChat(chat.id).people} here · </>
-                              )}
-                              {chat.kind === "room"
-                                ? chat.activityAt !== undefined
-                                  ? `You wrote ${relativeTime(chat.activityAt, now)}`
-                                  : favoriteUnjoinedRooms.some(
-                                        (room) => room.id === chat.id,
-                                      )
-                                    ? "Not visited yet"
-                                    : "Visited"
-                                : chat.preview}
-                            </span>
-                            <span className="row-badges">
-                              {(chat.kind === "person"
-                                ? favorites.includes(chat.id)
-                                : favoriteRooms.includes(chat.id)) && (
-                                <FavoriteTag />
-                              )}
-                              {notificationsOff(chat.id) && <MutedTag />}
-                              {chat.kind === "person" && (
-                                <SafetyTags
-                                  blocked={
-                                    blockedPeople.includes(chat.id) ||
-                                    reportedPeople.includes(chat.id)
-                                  }
-                                  reported={reportedPeople.includes(chat.id)}
-                                />
-                              )}
-                            </span>
-                          </span>
-                        </span>
-                      </button>
-                      {chat.kind === "person" ? (
-                        personActions(
-                          chat.id,
-                          <MoreHorizontal size={20} aria-hidden="true" />,
-                          {
-                            listButton: true,
-                            chatId: chat.id,
-                            tabIndex: -1,
-                            name: personLabelAmong(chat, visibleChatPeople),
-                          },
+                    <SidebarListItem
+                      id={chat.id}
+                      name={
+                        chat.kind === "person"
+                          ? personLabelAmong(chat, visibleChatPeople)
+                          : chat.name
+                      }
+                      avatar={<ChatAvatar chat={chat} />}
+                      status={chat.kind === "person" ? chat.status : undefined}
+                      time={
+                        chat.kind === "person" && chat.activityAt !== undefined
+                          ? relativeTime(chat.activityAt, now)
+                          : undefined
+                      }
+                      summary={
+                        chat.kind === "room" ? (
+                          <>
+                            {roomForChat(chat.id).people} here ·{" "}
+                            {chat.activityAt !== undefined
+                              ? `You wrote ${relativeTime(chat.activityAt, now)}`
+                              : favoriteUnjoinedRooms.some(
+                                    (room) => room.id === chat.id,
+                                  )
+                                ? "Not visited yet"
+                                : "Visited"}
+                          </>
+                        ) : (
+                          chat.preview
                         )
-                      ) : (
-                        <ActionMenu
-                          name={chat.name}
-                          content={
-                            <MoreHorizontal size={20} aria-hidden="true" />
-                          }
-                          listButton
-                          tabIndex={-1}
-                        >
-                          <MenuItem>
-                            <button
-                              type="button"
-                              onClick={(event) => {
-                                if (
-                                  event.detail === 0 &&
-                                  (filter === "Favorites" ||
-                                    filter === "All") &&
-                                  favoriteRooms.includes(chat.id)
-                                ) {
-                                  restoreChatFocusAfterRemoval(chat.id);
-                                }
-                                toggleFavoriteRoom(chat.id);
-                              }}
-                            >
-                              <Star
-                                size={18}
-                                aria-hidden="true"
-                                fill={
-                                  favoriteRooms.includes(chat.id)
-                                    ? "currentColor"
-                                    : "none"
-                                }
-                              />
-                              {favoriteRooms.includes(chat.id)
-                                ? "Remove favorite"
-                                : "Add favorite"}
-                            </button>
-                          </MenuItem>
-                          {!favoriteUnjoinedRooms.some(
-                            (room) => room.id === chat.id,
-                          ) && (
-                            <>
-                              {notificationAction(chat.id)}
-                              {removeChatAction(chat.id)}
-                            </>
+                      }
+                      selected={!showRooms && selectedId === chat.id}
+                      highlighted={
+                        (chat.kind === "person" &&
+                          (chat.unreadCount ?? 0) > 0 &&
+                          !notificationsOff(chat.id)) ||
+                        hasUnreadRoomNotification(chat)
+                      }
+                      unreadLabel={
+                        chat.kind === "person" && (chat.unreadCount ?? 0) > 0
+                          ? "Unread"
+                          : hasUnreadRoomNotification(chat)
+                            ? "Unread notification"
+                            : undefined
+                      }
+                      tabIndex={chat.id === chatStopId ? 0 : -1}
+                      badges={
+                        <>
+                          {(chat.kind === "person"
+                            ? favorites.includes(chat.id)
+                            : favoriteRooms.includes(chat.id)) && (
+                            <FavoriteTag />
                           )}
-                        </ActionMenu>
-                      )}
-                    </div>
+                          {notificationsOff(chat.id) && <MutedTag />}
+                          {chat.kind === "person" && (
+                            <SafetyTags
+                              blocked={
+                                blockedPeople.includes(chat.id) ||
+                                reportedPeople.includes(chat.id)
+                              }
+                              reported={reportedPeople.includes(chat.id)}
+                            />
+                          )}
+                        </>
+                      }
+                      onOpen={() => {
+                        const room = favoriteUnjoinedRooms.some(
+                          (item) => item.id === chat.id,
+                        )
+                          ? discoverRooms.find((item) => item.id === chat.id)
+                          : undefined;
+                        if (room) openRoom(room);
+                        else openChat(chat.id);
+                      }}
+                      actions={
+                        chat.kind === "person" ? (
+                          personActions(
+                            chat.id,
+                            <MoreHorizontal size={20} aria-hidden="true" />,
+                            {
+                              listButton: true,
+                              chatId: chat.id,
+                              tabIndex: -1,
+                              name: personLabelAmong(chat, visibleChatPeople),
+                            },
+                          )
+                        ) : (
+                          <ActionMenu
+                            name={chat.name}
+                            content={
+                              <MoreHorizontal size={20} aria-hidden="true" />
+                            }
+                            listButton
+                            tabIndex={-1}
+                          >
+                            <MenuItem>
+                              <button
+                                type="button"
+                                onClick={(event) => {
+                                  if (
+                                    event.detail === 0 &&
+                                    (filter === "Favorites" ||
+                                      filter === "All") &&
+                                    favoriteRooms.includes(chat.id)
+                                  ) {
+                                    restoreChatFocusAfterRemoval(chat.id);
+                                  }
+                                  toggleFavoriteRoom(chat.id);
+                                }}
+                              >
+                                <Star
+                                  size={18}
+                                  aria-hidden="true"
+                                  fill={
+                                    favoriteRooms.includes(chat.id)
+                                      ? "currentColor"
+                                      : "none"
+                                  }
+                                />
+                                {favoriteRooms.includes(chat.id)
+                                  ? "Remove favorite"
+                                  : "Add favorite"}
+                              </button>
+                            </MenuItem>
+                            {!favoriteUnjoinedRooms.some(
+                              (room) => room.id === chat.id,
+                            ) && (
+                              <>
+                                {notificationAction(chat.id)}
+                                {removeChatAction(chat.id)}
+                              </>
+                            )}
+                          </ActionMenu>
+                        )
+                      }
+                    />
                   </Fragment>
                 ))}
                 {visibleChats.length === 0 && (
@@ -4542,9 +4537,12 @@ export function PrototypeApp({
                     <ArrowLeft size={22} />
                   </button>
                   {selected.kind === "person" ? (
-                    personActions(selected.id, <Avatar chat={selected} small />)
+                    personActions(
+                      selected.id,
+                      <ChatAvatar chat={selected} small />,
+                    )
                   ) : (
-                    <Avatar chat={selected} small />
+                    <ChatAvatar chat={selected} small />
                   )}
                   <div className="header-name">
                     <h2
@@ -4740,11 +4738,13 @@ export function PrototypeApp({
                   ) : (
                     <div className="conversation-intro">
                       {selected.kind === "person" ? (
-                        personActions(selected.id, <Avatar chat={selected} />, {
-                          tabIndex: -1,
-                        })
+                        personActions(
+                          selected.id,
+                          <ChatAvatar chat={selected} />,
+                          { tabIndex: -1 },
+                        )
                       ) : (
-                        <Avatar chat={selected} />
+                        <ChatAvatar chat={selected} />
                       )}
                       <h3>{selectedLabel}</h3>
                       {selected.kind === "room" ? (
@@ -5483,60 +5483,49 @@ export function PrototypeApp({
                               chat.kind === "person" && chat.id === member.id,
                           )?.status ?? "Active now";
                         return (
-                          <div
-                            className="chat-list-item"
+                          <SidebarListItem
                             key={member.id}
-                            data-member-id={member.id}
-                          >
-                            <button
-                              type="button"
-                              className={`chat-row member-row ${member.moderator ? "moderator-row" : ""}`}
-                              tabIndex={member.id === memberStopId ? 0 : -1}
-                              onClick={(event) => {
-                                focusChatAfterMemberOpen.current =
-                                  event.detail === 0;
-                                openPersonChat(member.id);
-                              }}
-                            >
-                              <span className="sr-only">{status}</span>
-                              <span
-                                className={`avatar ${member.moderator ? "moderator-avatar" : member.color}`}
-                                aria-hidden="true"
-                              >
-                                <img
-                                  src={personAvatar(member.name, member.id)}
-                                  alt=""
-                                />
-                                <span
-                                  className={`status-dot ${statusColor(status)}`}
-                                />
+                            id={member.id}
+                            kind="member"
+                            moderator={member.moderator}
+                            name={personLabelAmong(member, visibleMembers)}
+                            status={status}
+                            tabIndex={member.id === memberStopId ? 0 : -1}
+                            avatar={
+                              <Avatar
+                                kind="person"
+                                color={
+                                  member.moderator
+                                    ? "moderator-avatar"
+                                    : member.color
+                                }
+                                src={personAvatar(member.name, member.id)}
+                                presence={statusColor(status)}
+                              />
+                            }
+                            nameBadges={
+                              <>
+                                {favorites.includes(member.id) && (
+                                  <FavoriteTag />
+                                )}
+                                {notificationsOff(member.id) && <MutedTag />}
+                              </>
+                            }
+                            summary={
+                              <span className="member-category-label">
+                                <Icon size={15} aria-hidden="true" />
+                                {member.moderator
+                                  ? "Moderator"
+                                  : member.gender}{" "}
+                                · {member.age}
                               </span>
-                              <span className="row-copy">
-                                <span className="row-top">
-                                  <span className="row-name">
-                                    <strong>
-                                      {personLabelAmong(member, visibleMembers)}
-                                    </strong>
-                                    {favorites.includes(member.id) && (
-                                      <FavoriteTag />
-                                    )}
-                                    {notificationsOff(member.id) && (
-                                      <MutedTag />
-                                    )}
-                                  </span>
-                                </span>
-                                <span className="row-bottom">
-                                  <span className="member-category-label">
-                                    <Icon size={15} aria-hidden="true" />
-                                    {member.moderator
-                                      ? "Moderator"
-                                      : member.gender}{" "}
-                                    · {member.age}
-                                  </span>
-                                </span>
-                              </span>
-                            </button>
-                            {personActions(
+                            }
+                            onOpen={(event) => {
+                              focusChatAfterMemberOpen.current =
+                                event.detail === 0;
+                              openPersonChat(member.id);
+                            }}
+                            actions={personActions(
                               member.id,
                               <MoreHorizontal size={20} aria-hidden="true" />,
                               {
@@ -5547,7 +5536,7 @@ export function PrototypeApp({
                                 name: personLabelAmong(member, visibleMembers),
                               },
                             )}
-                          </div>
+                          />
                         );
                       })}
                       {visibleMembers.length === 0 && (
@@ -5659,10 +5648,7 @@ export function PrototypeApp({
                     alt=""
                   />
                   {profileStatus && (
-                    <span
-                      className={`status-dot ${statusColor(profileStatus)}`}
-                      aria-hidden="true"
-                    />
+                    <PresenceDot presence={statusColor(profileStatus)} />
                   )}
                 </span>
               )}
