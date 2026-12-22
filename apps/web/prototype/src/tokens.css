@@ -103,6 +103,9 @@
   --color-dialog-error: #ffb4b4;
   --color-dialog-divider: #ffffff14;
   --color-avatar-placeholder: #777184;
+  --color-surface-history-jump: #343139;
+  --color-border-history-jump: #55515e;
+  --color-text-history-jump: #d3cedf;
   --color-surface-history: #45414f;
   --color-surface-history-hover: #565063;
   --color-surface-bubble-preview: #494a4d;

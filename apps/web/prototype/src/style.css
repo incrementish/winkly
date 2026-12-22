@@ -212,18 +212,6 @@ input:not([type="checkbox"]):focus {
   font-size: 11px;
   line-height: 16px;
 }
-.history-jump {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  padding: 8px 12px;
-  border-top: 1px solid #55515e;
-  background: #343139;
-  color: #d3cedf;
-  font-size: 12px;
-}
 .message-group[data-notification-target] .bubble {
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
@@ -781,27 +769,6 @@ h1 {
 .back-button.room-back-button {
   display: grid;
 }
-.message-search input {
-  flex: 1;
-  min-width: 0;
-  width: 0;
-  border: 0;
-  outline: 0;
-  color: #f6f6f7;
-  background: transparent;
-  font-size: 14px;
-}
-.message-search input::placeholder {
-  color: #babbbf;
-}
-.messages .scroll-content {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-}
-.messages .scroll-content > * {
-  flex-shrink: 0;
-}
 .continuation .message-line {
   margin-top: 2px;
 }
@@ -883,29 +850,6 @@ h1 {
   color: #858589;
   cursor: not-allowed;
 }
-.reply-composer .message-quote {
-  flex: 1;
-  margin: 0;
-}
-.reply-composer > button {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #d0d0d2;
-}
-.reply-composer > button:hover,
-.reply-composer > button:focus-visible {
-  background: #55565a;
-}
-.reply-composer + .composer {
-  border-top: 0;
-}
 .message-mention {
   border-radius: 4px;
   background: #b6a8ff20;
@@ -915,20 +859,6 @@ h1 {
 .own .message-mention {
   background: #0003;
   color: #fff;
-}
-.send-button {
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 0;
-  color: #46adff;
-  background: none;
-}
-.send-button:disabled {
-  opacity: 0.4;
-  cursor: default;
 }
 @media (prefers-reduced-motion: reduce) {
   .rooms-decor-icon {

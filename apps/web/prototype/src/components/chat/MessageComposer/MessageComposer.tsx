@@ -37,10 +37,11 @@ export function MessageComposer({
   return (
     <>
       {reply && (
-        <div className="reply-composer flex items-center gap-2 border-0 border-t border-solid border-border-divider px-4 pt-2">
+        <div className="reply-composer flex items-center gap-2 border-0 border-t border-solid border-border-divider px-4 pt-2 [&_.message-quote]:m-0 [&_.message-quote]:flex-1">
           {reply}
           <button
             type="button"
+            className="grid size-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-subtle hover:bg-surface-option-selected focus-visible:bg-surface-option-selected"
             aria-label="Cancel reply"
             onClick={onCancelReply}
           >
@@ -49,7 +50,7 @@ export function MessageComposer({
         </div>
       )}
       <form
-        className="composer flex items-center gap-2 border-0 border-t border-solid border-border-divider px-4 py-2.5"
+        className={`composer flex items-center gap-2 border-0 ${reply ? "" : "border-t"} border-solid border-border-divider px-4 py-2.5`}
         onSubmit={onSubmit}
       >
         <AttachmentPicker key={conversationKey} onEmoji={onEmoji} />
@@ -71,7 +72,7 @@ export function MessageComposer({
         />
         <button
           type="submit"
-          className="send-button"
+          className="grid size-control place-items-center border-0 bg-transparent p-0 text-attachment-accent disabled:cursor-default disabled:opacity-40"
           disabled={!value.trim()}
           aria-label={
             needsIntroduction ? "Send message request" : "Send message"

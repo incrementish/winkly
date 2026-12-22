@@ -49,6 +49,7 @@ export function MessageSearch({
       </label>
       <input
         id="message-search"
+        className="w-0 min-w-0 flex-1 border-0 bg-transparent text-body! text-text-message outline-0 placeholder:text-text-placeholder"
         ref={inputRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
