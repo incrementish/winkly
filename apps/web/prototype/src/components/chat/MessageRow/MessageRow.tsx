@@ -1,4 +1,5 @@
 import type { KeyboardEventHandler, ReactNode, SyntheticEvent } from "react";
+import { MessageAvatar } from "../../people/Avatar/MessageAvatar";
 
 export function MessageRow({
   messageId,
@@ -43,12 +44,7 @@ export function MessageRow({
       <div
         className={`message-line my-inset-minimal flex items-end gap-1.5 [&:has(.message-reactions)>.person-avatar-button]:mb-4 ${continuation ? "mt-0.5" : ""} ${own ? "own justify-end" : ""}`}
       >
-        {!own &&
-          (hasNext ? (
-            <span className="message-avatar invisible" aria-hidden="true" />
-          ) : (
-            avatar
-          ))}
+        {!own && (hasNext ? <MessageAvatar className="invisible" /> : avatar)}
         <div className="message-content min-w-0 max-w-message-content-max">
           {sender && (
             <span className="sender-name mb-inline-tight ml-inline-tight flex items-center gap-inline-tight text-micro text-text-sender">

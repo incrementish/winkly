@@ -86,6 +86,7 @@ import {
   type Report,
 } from "./components/moderation/ReportDialog/ReportDialog";
 import { Avatar } from "./components/people/Avatar/Avatar";
+import { MessageAvatar } from "./components/people/Avatar/MessageAvatar";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import {
   FavoriteTag,
@@ -3341,10 +3342,7 @@ export function PrototypeApp({
                             !message.own && !followedBySame
                               ? personActions(
                                   personId,
-                                  <span
-                                    className={`message-avatar ${selected.kind === "person" ? selected.color : ""}`}
-                                    aria-hidden="true"
-                                  >
+                                  <MessageAvatar>
                                     <img
                                       src={personAvatar(
                                         message.author,
@@ -3352,7 +3350,7 @@ export function PrototypeApp({
                                       )}
                                       alt=""
                                     />
-                                  </span>,
+                                  </MessageAvatar>,
                                   {
                                     sourceRoom:
                                       selected.kind === "room"

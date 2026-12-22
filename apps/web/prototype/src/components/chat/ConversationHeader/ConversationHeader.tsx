@@ -49,12 +49,21 @@ export function ConversationHeader({
       </button>
       {avatar}
       <div className="header-name min-w-0 flex-1">
-        <h2 className={isRoom ? "room-header-category" : undefined}>{title}</h2>
-        <p className="chat-status">
-          {isRoom && <span className="room-header-title">{roomTitle}</span>}
+        <h2
+          className={`text-copy ${isRoom ? "room-header-category truncate text-room-accent" : ""}`}
+        >
+          {title}
+        </h2>
+        <p className="chat-status mt-1 flex items-center gap-1.5 text-caption text-text-status">
+          {isRoom && (
+            <span className="room-header-title min-w-0 truncate">
+              {roomTitle}
+            </span>
+          )}
           {favorite && <FavoriteTag />}
           <span
             role="img"
+            className="inline-flex shrink-0"
             aria-label={muted ? "Notifications off" : "Notifications on"}
             title={muted ? "Notifications off" : "Notifications on"}
           >
@@ -67,7 +76,10 @@ export function ConversationHeader({
           {!isRoom && (
             <>
               <SafetyTags blocked={blocked} reported={reported} />
-              <span className="chat-status-separator" aria-hidden="true" />
+              <span
+                className="h-3 w-px bg-status-separator"
+                aria-hidden="true"
+              />
               <span>{personStatus}</span>
             </>
           )}

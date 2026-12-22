@@ -211,12 +211,6 @@ h1 {
   --room-tint: #df75c932;
   --room-border: #a66b99;
 }
-.message-avatar img {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  object-fit: cover;
-}
 .lavender {
   background: linear-gradient(140deg, #a899ed, #6e5bb6);
 }
@@ -261,13 +255,6 @@ h1 {
 }
 .moderator-avatar {
   background: linear-gradient(140deg, #85cda0, #3e8460);
-}
-.message-avatar {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border-radius: 50%;
-  font-weight: 700;
 }
 
 .conversation {
@@ -384,40 +371,6 @@ h1 {
   border-bottom-color: var(--room-border);
   background: linear-gradient(135deg, var(--room-tint), transparent 70%);
 }
-.conversation-header[data-room-theme] .room-header-category {
-  color: var(--room-accent);
-}
-.header-name h2 {
-  font-size: 15px;
-}
-.header-name .room-header-category,
-.room-header-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.room-header-title {
-  min-width: 0;
-}
-.header-name p {
-  margin-top: 4px;
-  color: #adaeb3;
-  font-size: 12px;
-}
-.header-name .chat-status {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-.chat-status > [role="img"] {
-  display: inline-flex;
-  flex-shrink: 0;
-}
-.chat-status-separator {
-  width: 1px;
-  height: 12px;
-  background: #73747a;
-}
 .icon-button {
   display: grid;
   place-items: center;
@@ -450,17 +403,6 @@ h1 {
 }
 .back-button.room-back-button {
   display: grid;
-}
-.message-avatar {
-  width: 36px;
-  height: 36px;
-  color: #f8f3ff;
-  background: #777184;
-  font-size: 11px;
-}
-.message-quote-avatar {
-  width: 28px;
-  height: 28px;
 }
 .message-interaction:hover::after,
 .message-interaction:focus-within::after {

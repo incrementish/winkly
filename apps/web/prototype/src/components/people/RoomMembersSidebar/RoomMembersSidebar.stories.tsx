@@ -12,6 +12,7 @@ import {
   type MemberCategory,
 } from "../MemberFilters/MemberFilters";
 import { RoomMembersSidebar } from "./RoomMembersSidebar";
+import { MessageAvatar } from "../Avatar/MessageAvatar";
 
 const members: {
   id: string;
@@ -87,11 +88,7 @@ function SidebarExample({
                   status="Active now"
                   moderator={member.category === "Moderators"}
                   tabIndex={member.id === stopId ? 0 : -1}
-                  avatar={
-                    <span className="message-avatar" aria-hidden="true">
-                      {member.name[0]}
-                    </span>
-                  }
+                  avatar={<MessageAvatar>{member.name[0]}</MessageAvatar>}
                   summary={
                     <span className="member-category-label">
                       <Icon size={15} aria-hidden="true" />
