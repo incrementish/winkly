@@ -53,7 +53,6 @@ import {
   Settings,
   ShieldCheck,
   SlidersHorizontal,
-  SmilePlus,
   Star,
   UserRound,
   UserRoundPlus,
@@ -80,7 +79,7 @@ import {
   ChatFilters,
   type ChatFilter as Filter,
 } from "./components/chat/ChatFilters/ChatFilters";
-import { emojiOptions } from "./components/chat/emojiOptions";
+import { ReactionPicker } from "./components/chat/ReactionPicker/ReactionPicker";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import {
   ConversationEvent,
@@ -4454,49 +4453,12 @@ export function PrototypeApp({
                                               </button>
                                             ),
                                           )}
-                                          <Popover>
-                                            <PopoverButton
-                                              aria-label="Choose another reaction"
-                                              tabIndex={-1}
-                                            >
-                                              <SmilePlus
-                                                size={18}
-                                                aria-hidden="true"
-                                              />
-                                            </PopoverButton>
-                                            <PopoverPanel
-                                              anchor="top start"
-                                              className="dropdown-panel reaction-picker"
-                                              role="dialog"
-                                              aria-label="Choose a reaction"
-                                            >
-                                              {({ close }) => (
-                                                <>
-                                                  {emojiOptions.map(
-                                                    ([emoji, name]) => (
-                                                      <button
-                                                        key={name}
-                                                        type="button"
-                                                        aria-label={`React with ${name}`}
-                                                        aria-pressed={messageReactions.includes(
-                                                          emoji,
-                                                        )}
-                                                        onClick={() => {
-                                                          toggleReaction(
-                                                            messageKey,
-                                                            emoji,
-                                                          );
-                                                          close();
-                                                        }}
-                                                      >
-                                                        {emoji}
-                                                      </button>
-                                                    ),
-                                                  )}
-                                                </>
-                                              )}
-                                            </PopoverPanel>
-                                          </Popover>
+                                          <ReactionPicker
+                                            selected={messageReactions}
+                                            onToggle={(emoji) =>
+                                              toggleReaction(messageKey, emoji)
+                                            }
+                                          />
                                           {!pendingRequest &&
                                             !declinedRequest &&
                                             messageId && (

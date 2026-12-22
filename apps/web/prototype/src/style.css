@@ -1119,8 +1119,7 @@ h1 {
   align-items: center;
   gap: 2px;
 }
-.message-actions button,
-.reaction-picker button {
+.message-actions button {
   display: grid;
   place-items: center;
   width: 30px;
@@ -1134,17 +1133,14 @@ h1 {
 }
 .message-actions button:hover:not(:disabled),
 .message-actions button[data-open],
-.message-actions button[aria-pressed="true"],
-.reaction-picker button:hover,
-.reaction-picker button[aria-pressed="true"] {
+.message-actions button[aria-pressed="true"] {
   background: #5a5a60;
 }
 .message-actions button:disabled {
   color: #858589;
   cursor: not-allowed;
 }
-.message-menu,
-.reaction-picker {
+.message-menu {
   padding: 6px;
   border: 1px solid #5a5a60;
   border-radius: 12px;
@@ -1177,11 +1173,6 @@ h1 {
 .message-menu button[data-focus],
 .message-menu a[data-focus] {
   background: #55565a;
-}
-.reaction-picker {
-  display: grid;
-  grid-template-columns: repeat(8, 30px);
-  gap: 2px;
 }
 .message-reactions {
   position: relative;
