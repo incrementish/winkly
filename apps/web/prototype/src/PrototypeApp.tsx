@@ -29,11 +29,9 @@ import {
 } from "@headlessui/react";
 import {
   ArrowLeft,
-  AtSign,
   Ban,
   Bell,
   BellOff,
-  ChevronDown,
   Compass,
   FileText,
   Flame,
@@ -95,6 +93,7 @@ import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
 import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
+import { NotificationGroup } from "./components/notifications/NotificationGroup/NotificationGroup";
 import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
 import {
   FavoriteTag,
@@ -148,14 +147,6 @@ type ChatNotification = {
   when: string;
   messageId?: string;
   read?: boolean;
-};
-
-const notificationIcons: Record<ChatNotification["kind"], LucideIcon> = {
-  message: MessagesSquare,
-  mention: AtSign,
-  reply: Reply,
-  reaction: Heart,
-  request: UserRoundPlus,
 };
 
 type Chat = {
@@ -3509,186 +3500,60 @@ export function PrototypeApp({
                       ) : (
                         <ul className="notification-list">
                           {notificationGroups.map(({ chat, items }) => {
-                            const expandable = items.length > 1;
-                            const unreadCount = items.filter(
-                              (item) => !item.read,
-                            ).length;
                             const expanded = expandedNotifications.includes(
                               chat.id,
                             );
                             return (
-                              <li key={chat.id}>
-                                <div
-                                  className="notification-row"
-                                  data-read={unreadCount === 0 || undefined}
-                                >
-                                  <button
-                                    type="button"
-                                    className="notification-chat"
-                                    aria-expanded={
-                                      expandable ? expanded : undefined
-                                    }
-                                    aria-controls={
-                                      expandable
-                                        ? `notification-group-${chat.id}`
-                                        : undefined
-                                    }
-                                    onClick={() => {
-                                      if (expandable) {
-                                        setExpandedNotifications((current) =>
-                                          expanded
-                                            ? current.filter(
-                                                (id) => id !== chat.id,
-                                              )
-                                            : [...current, chat.id],
-                                        );
-                                      } else {
-                                        openNotification(chat, items[0]);
-                                        close();
-                                      }
-                                    }}
-                                  >
-                                    <ChatAvatar chat={chat} small />
-                                    <span className="notification-chat-copy">
-                                      <span className="notification-chat-name">
-                                        {chat.kind === "person"
-                                          ? personLabel(chat.id)
-                                          : chat.name}
-                                      </span>
-                                      <span
-                                        className="notification-preview"
-                                        title={items[0].label}
-                                      >
-                                        {items[0].label}
-                                      </span>
-                                    </span>
-                                    {unreadCount > 1 ? (
-                                      <span
-                                        className="notification-count"
-                                        aria-label={`${unreadCount} unread notifications`}
-                                      >
-                                        {unreadCount}
-                                      </span>
-                                    ) : (
-                                      <span className="notification-status">
-                                        {unreadCount ? "Unread" : "Read"}
-                                      </span>
-                                    )}
-                                    {expandable && (
-                                      <ChevronDown
-                                        size={16}
-                                        className="notification-expand"
-                                        aria-hidden="true"
+                              <NotificationGroup
+                                key={chat.id}
+                                id={chat.id}
+                                name={
+                                  chat.kind === "person"
+                                    ? personLabel(chat.id)
+                                    : chat.name
+                                }
+                                dismissName={chat.name}
+                                avatar={<ChatAvatar chat={chat} small />}
+                                items={items.map((notification) => {
+                                  const messageText =
+                                    notification.kind === "request"
+                                      ? chat.contact?.message
+                                      : chat.messages.find(
+                                          (message) =>
+                                            message.id ===
+                                            notification.messageId,
+                                        )?.text;
+                                  return {
+                                    ...notification,
+                                    preview: messageText ? (
+                                      <MessageText
+                                        text={messageText}
+                                        people={
+                                          chat.kind === "room"
+                                            ? (roomMembers[chat.id] ??
+                                              roomMembers.lounge)
+                                            : undefined
+                                        }
                                       />
-                                    )}
-                                  </button>
-                                  {!expandable && (
-                                    <button
-                                      type="button"
-                                      className="notification-dismiss"
-                                      aria-label={`Dismiss ${items[0].label} from ${chat.name}`}
-                                      onClick={() =>
-                                        dismissNotification(
-                                          chat.id,
-                                          items[0].id,
-                                        )
-                                      }
-                                    >
-                                      <X size={16} aria-hidden="true" />
-                                    </button>
-                                  )}
-                                </div>
-                                {expandable && (
-                                  <ul
-                                    id={`notification-group-${chat.id}`}
-                                    className="notification-details"
-                                    hidden={!expanded}
-                                  >
-                                    {items.map((notification) => {
-                                      const Icon =
-                                        notificationIcons[notification.kind];
-                                      const messageText =
-                                        notification.kind === "request"
-                                          ? chat.contact?.message
-                                          : chat.messages.find(
-                                              (message) =>
-                                                message.id ===
-                                                notification.messageId,
-                                            )?.text;
-                                      return (
-                                        <li
-                                          key={notification.id}
-                                          className="notification-row"
-                                          data-read={
-                                            notification.read || undefined
-                                          }
-                                        >
-                                          <button
-                                            type="button"
-                                            className="notification-item"
-                                            onClick={() => {
-                                              openNotification(
-                                                chat,
-                                                notification,
-                                              );
-                                              close();
-                                            }}
-                                          >
-                                            <Icon
-                                              size={18}
-                                              aria-hidden="true"
-                                              fill={
-                                                notification.kind === "reaction"
-                                                  ? "currentColor"
-                                                  : "none"
-                                              }
-                                            />
-                                            <span className="notification-item-copy">
-                                              <strong>
-                                                {notification.label}
-                                              </strong>
-                                              {messageText && (
-                                                <span className="notification-message-preview">
-                                                  <MessageText
-                                                    text={messageText}
-                                                    people={
-                                                      chat.kind === "room"
-                                                        ? (roomMembers[
-                                                            chat.id
-                                                          ] ??
-                                                          roomMembers.lounge)
-                                                        : undefined
-                                                    }
-                                                  />
-                                                </span>
-                                              )}
-                                              <span className="notification-time">
-                                                {notification.read
-                                                  ? "Read"
-                                                  : "Unread"}{" "}
-                                                · {notification.when}
-                                              </span>
-                                            </span>
-                                          </button>
-                                          <button
-                                            type="button"
-                                            className="notification-dismiss"
-                                            aria-label={`Dismiss ${notification.label} from ${chat.name}, ${notification.when}`}
-                                            onClick={() =>
-                                              dismissNotification(
-                                                chat.id,
-                                                notification.id,
-                                              )
-                                            }
-                                          >
-                                            <X size={16} aria-hidden="true" />
-                                          </button>
-                                        </li>
-                                      );
-                                    })}
-                                  </ul>
-                                )}
-                              </li>
+                                    ) : undefined,
+                                  };
+                                })}
+                                expanded={expanded}
+                                onToggle={() => {
+                                  setExpandedNotifications((current) =>
+                                    expanded
+                                      ? current.filter((id) => id !== chat.id)
+                                      : [...current, chat.id],
+                                  );
+                                }}
+                                onOpen={(notification) => {
+                                  openNotification(chat, notification);
+                                  close();
+                                }}
+                                onDismiss={(id) =>
+                                  dismissNotification(chat.id, id)
+                                }
+                              />
                             );
                           })}
                         </ul>

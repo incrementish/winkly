@@ -195,44 +195,6 @@ input:not([type="checkbox"]):focus {
   padding: 0;
   list-style: none;
 }
-.notification-chat {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
-.notification-row {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  padding-right: 10px;
-  border-radius: 8px;
-}
-.notification-row > .notification-chat,
-.notification-row > .notification-item {
-  flex: 1;
-  min-width: 0;
-}
-.notification-dismiss {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #d0d0d2;
-  opacity: 0;
-  pointer-events: none;
-}
 .notification-row:hover > .notification-dismiss,
 .notification-row:has(:focus-visible) > .notification-dismiss {
   opacity: 1;
@@ -252,31 +214,6 @@ input:not([type="checkbox"]):focus {
 .notification-row:has(> :focus-visible) {
   background: #55565a;
 }
-.notification-chat-copy {
-  flex: 1;
-  min-width: 0;
-}
-.notification-chat-name,
-.notification-preview {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.notification-chat-name {
-  font-size: 14px;
-  font-weight: 600;
-}
-.notification-preview {
-  margin-top: 3px;
-  color: #d0d0d2;
-  font-size: 12px;
-}
-.notification-status {
-  flex-shrink: 0;
-  color: #d0d0d2;
-  font-size: 11px;
-}
 .notification-row[data-read]
   :is(.notification-chat-name, .notification-item strong) {
   color: #c1c2c5;
@@ -285,55 +222,8 @@ input:not([type="checkbox"]):focus {
 .notification-chat[aria-expanded] {
   padding-right: 0;
 }
-.notification-expand {
-  flex-shrink: 0;
-  width: 32px;
-}
 .notification-chat[aria-expanded="true"] .notification-expand {
   transform: rotate(180deg);
-}
-.notification-details {
-  margin: 0 0 6px 20px;
-  padding: 0 0 0 8px;
-  border-left: 1px solid #6d6977;
-  list-style: none;
-}
-.notification-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-  padding: 9px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-}
-.notification-item > svg {
-  flex-shrink: 0;
-  margin-top: 1px;
-  color: #c9bcff;
-}
-.notification-item-copy {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-  font-size: 12px;
-  line-height: 18px;
-  overflow-wrap: anywhere;
-}
-.notification-message-preview {
-  overflow: hidden;
-  color: #d0d0d2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.notification-time {
-  color: #c1bdc9;
-  font-size: 11px;
 }
 .notification-count {
   flex-shrink: 0;
