@@ -25,7 +25,7 @@ export function AgeFilter({
 
   return (
     <div
-      className="age-filters grid gap-3.5 px-2.5 pb-2"
+      className="age-filters grid gap-3.5 px-2.5 pb-2 [&_.range-slider]:h-1.5! [&_.range-slider]:bg-surface-selected! [&_.range-slider\_\_range]:bg-age-filter-range! [&_[role=slider]]:size-section-inset! [&_[role=slider]]:bg-age-filter-thumb! [&_[role=slider]:focus-visible]:shadow-age-filter-focus!"
       onKeyDownCapture={(event) => {
         if (!(event.target instanceof HTMLElement)) return;
         const lower = event.target.hasAttribute("data-lower");

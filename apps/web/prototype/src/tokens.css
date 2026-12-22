@@ -111,6 +111,8 @@
   --color-moderator: #86efac;
   --color-notification-count: #242328;
   --color-surface-dismiss-hover: #73747a;
+  --color-age-filter-range: #a99bff;
+  --color-age-filter-thumb: #c8c0ff;
   --spacing-notification-panel: min(290px, calc(100vw - 32px));
   --color-surface-history: #45414f;
   --color-surface-history-hover: #565063;
@@ -175,6 +177,7 @@
   --shadow-message-actions: 0 4px 14px #0006;
   --shadow-conversation-header: 0 2px 6px #0000000a;
   --shadow-hero-icon: 0 4px 12px #0004;
+  --shadow-age-filter-focus: 0 0 0 4px #a99bff80;
   --drop-shadow-hero-glow: 0 0 16px #a899ed55;
 }
 

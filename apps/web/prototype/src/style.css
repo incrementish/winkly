@@ -395,21 +395,6 @@ h1 {
   font-size: 24px;
   letter-spacing: -0.04em;
 }
-.age-filters .range-slider {
-  height: 6px;
-  background: var(--color-surface-selected);
-}
-.age-filters .range-slider__range {
-  background: #a99bff;
-}
-.age-filters .range-slider__thumb {
-  width: 18px;
-  height: 18px;
-  background: #c8c0ff;
-}
-.age-filters .range-slider__thumb:focus-visible {
-  box-shadow: 0 0 0 4px #a99bff80;
-}
 .member-category-label {
   display: inline-flex;
   align-items: center;
