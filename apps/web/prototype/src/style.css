@@ -500,28 +500,6 @@ h1 {
   padding: 2px;
   color: #d3d3d5;
 }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 16px 16px 12px;
-}
-.filters button {
-  border: 0;
-  background: transparent;
-  color: #c1c2c5;
-  padding: 8px 11px;
-  border-radius: 20px;
-  font-size: 13px;
-  font-weight: 550;
-}
-.filters button:hover {
-  background: #414346;
-}
-.filters button.active {
-  background: #4a4664;
-  color: #e2ddff;
-}
 .sidebar-content {
   flex: 1;
   min-height: 0;

@@ -1,0 +1,84 @@
+import { useState, type KeyboardEvent } from "react";
+import { neighbour, reveal } from "../../../../../src/gridNavigation";
+
+export type ChatFilter =
+  "All" | "Unread" | "Rooms" | "People" | "Favorites" | "Blocked & reported";
+
+const filters: ChatFilter[] = [
+  "All",
+  "Unread",
+  "Rooms",
+  "People",
+  "Favorites",
+  "Blocked & reported",
+];
+
+export function ChatFilters({
+  value,
+  onChange,
+}: {
+  value: ChatFilter;
+  onChange: (value: ChatFilter) => void;
+}) {
+  const [focusedFilter, setFocusedFilter] = useState<ChatFilter | null>(null);
+
+  function onFilterKey(event: KeyboardEvent<HTMLElement>) {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      !(event.target instanceof HTMLButtonElement) ||
+      ![
+        "ArrowLeft",
+        "ArrowRight",
+        "ArrowUp",
+        "ArrowDown",
+        "Home",
+        "End",
+      ].includes(event.key)
+    )
+      return;
+    event.preventDefault();
+    const items = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>("button"),
+    );
+    const target = neighbour(items, event.target, event.key);
+    if (target) {
+      target.focus();
+      reveal(target);
+    }
+  }
+
+  return (
+    <nav
+      className="filters flex flex-wrap gap-[5px] px-4 pt-4 pb-3"
+      role="toolbar"
+      aria-label="Filter chats"
+      onKeyDown={onFilterKey}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          setFocusedFilter(null);
+        }
+      }}
+    >
+      {filters.map((item) => (
+        <button
+          type="button"
+          key={item}
+          className={`rounded-[20px] border-0 px-[11px] py-2 text-[13px]! font-[550]! ${
+            value === item
+              ? "active bg-[#4a4664] text-[#e2ddff]"
+              : "bg-transparent text-[#c1c2c5] hover:bg-[#414346]"
+          }`}
+          aria-pressed={value === item}
+          tabIndex={item === (focusedFilter ?? value) ? 0 : -1}
+          onFocus={() => setFocusedFilter(item)}
+          onClick={() => onChange(item)}
+        >
+          {item}
+        </button>
+      ))}
+    </nav>
+  );
+}

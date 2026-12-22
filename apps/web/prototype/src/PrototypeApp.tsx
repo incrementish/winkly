@@ -66,7 +66,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { neighbour, reveal, useGridNavigation } from "../../src/gridNavigation";
+import { reveal, useGridNavigation } from "../../src/gridNavigation";
 import { onMessageKey } from "../../src/messageKeys";
 import type { Partner } from "../../src/chat/direct";
 import { splitMentions } from "../../src/chat/mentions";
@@ -80,6 +80,10 @@ import { en as legalText } from "../../../admin/src/seed/legal/en";
 import { providerIcon } from "../../src/components/ProviderIcons";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
 import { AttachmentPicker } from "./components/chat/AttachmentPicker/AttachmentPicker";
+import {
+  ChatFilters,
+  type ChatFilter as Filter,
+} from "./components/chat/ChatFilters/ChatFilters";
 import { emojiOptions } from "./components/chat/emojiOptions";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import {
@@ -1262,17 +1266,6 @@ const initialChats: Chat[] = [
   },
 ];
 
-type Filter =
-  "All" | "Unread" | "Rooms" | "People" | "Favorites" | "Blocked & reported";
-const filters: Filter[] = [
-  "All",
-  "Unread",
-  "Rooms",
-  "People",
-  "Favorites",
-  "Blocked & reported",
-];
-
 function SidebarContent({
   controls,
   children,
@@ -2283,7 +2276,6 @@ export function PrototypeApp({
     initialRoute.view === "legal" ? initialRoute.page : null,
   );
   const [filter, setFilter] = useState<Filter>("All");
-  const [focusedFilter, setFocusedFilter] = useState<Filter | null>(null);
   const [focusedChatId, setFocusedChatId] = useState<string | null>(null);
   const [focusedMemberId, setFocusedMemberId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -2733,34 +2725,6 @@ export function PrototypeApp({
     ? focusedChatId
     : (visibleChats.find((chat) => chat.id === selectedId)?.id ??
       visibleChats[0]?.id);
-
-  function onFilterKey(event: KeyboardEvent<HTMLElement>) {
-    if (
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey ||
-      !(event.target instanceof HTMLButtonElement) ||
-      ![
-        "ArrowLeft",
-        "ArrowRight",
-        "ArrowUp",
-        "ArrowDown",
-        "Home",
-        "End",
-      ].includes(event.key)
-    )
-      return;
-    event.preventDefault();
-    const items = Array.from(
-      event.currentTarget.querySelectorAll<HTMLButtonElement>("button"),
-    );
-    const target = neighbour(items, event.target, event.key);
-    if (target) {
-      target.focus();
-      reveal(target);
-    }
-  }
 
   function onListKey(event: KeyboardEvent<HTMLDivElement>) {
     if (
@@ -3851,31 +3815,7 @@ export function PrototypeApp({
                       </button>
                     )}
                   </label>
-                  <nav
-                    className="filters"
-                    role="toolbar"
-                    aria-label="Filter chats"
-                    onKeyDown={onFilterKey}
-                    onBlur={(event) => {
-                      if (!event.currentTarget.contains(event.relatedTarget)) {
-                        setFocusedFilter(null);
-                      }
-                    }}
-                  >
-                    {filters.map((item) => (
-                      <button
-                        type="button"
-                        key={item}
-                        className={filter === item ? "active" : ""}
-                        aria-pressed={filter === item}
-                        tabIndex={item === (focusedFilter ?? filter) ? 0 : -1}
-                        onFocus={() => setFocusedFilter(item)}
-                        onClick={() => setFilter(item)}
-                      >
-                        {item}
-                      </button>
-                    ))}
-                  </nav>
+                  <ChatFilters value={filter} onChange={setFilter} />
                 </>
               }
             >
