@@ -94,6 +94,7 @@ import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarList
 import { AgeFilter } from "./components/people/AgeFilter/AgeFilter";
 import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
 import { RoomSection } from "./components/rooms/RoomSection/RoomSection";
+import { RoomsHero } from "./components/rooms/RoomsHero/RoomsHero";
 import { NotificationGroup } from "./components/notifications/NotificationGroup/NotificationGroup";
 import { Avatar, PresenceDot } from "./components/people/Avatar/Avatar";
 import {
@@ -3908,30 +3909,13 @@ export function PrototypeApp({
                 aria-label="Explore rooms"
               >
                 <ScrollArea className="rooms-overview-scroll">
-                  <div className="rooms-hero">
-                    <div className="rooms-hero-content">
-                      <div>
-                        <h1>Good conversations start with a hello</h1>
-                        <p>Pick a room to start chatting. No account needed</p>
-                      </div>
-                      <div className="rooms-hero-art" aria-hidden="true">
-                        {roomSections.map(({ category, icon: Icon }) => {
-                          return (
-                            <span
-                              key={category}
-                              className="rooms-decor-icon"
-                              data-room-theme={roomThemes[category]}
-                            >
-                              <Icon size={20} />
-                            </span>
-                          );
-                        })}
-                        <div className="rooms-hero-brand">
-                          <MessagesSquare size={48} />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
+                  <RoomsHero
+                    icons={roomSections.map(({ category, icon }) => ({
+                      id: category,
+                      theme: roomThemes[category],
+                      icon,
+                    }))}
+                  />
                   <div className="rooms-overview-content">
                     <div className="rooms-groups">
                       {roomSections.map(

@@ -759,8 +759,6 @@ h1 {
 }
 .rooms-hero {
   container-type: inline-size;
-  width: 100%;
-  border-bottom: 1px solid #a899ed40;
   background:
     linear-gradient(90deg, #342b43 0%, transparent 70%),
     radial-gradient(circle at 88% 12%, #8465c12e 0%, transparent 42%),
@@ -768,38 +766,9 @@ h1 {
     radial-gradient(circle at 100% 90%, #6083c11f 0%, transparent 36%),
     linear-gradient(180deg, #30283c 0%, #2d273a 60%, #292433 100%);
 }
-.rooms-hero-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 256px;
-  align-items: center;
-  gap: 32px;
-  min-height: 320px;
-  padding: clamp(32px, 4.5vw, 64px) 32px;
-}
-.rooms-hero-content > div:first-child {
-  display: flex;
-  min-width: 0;
-  max-width: 640px;
-  flex-direction: column;
-  gap: 8px;
-}
-.rooms-hero-art {
-  position: relative;
-  aspect-ratio: 1;
-}
 .rooms-decor-icon {
-  position: absolute;
   top: calc(50% + var(--decor-y) - 20px);
   left: calc(50% + var(--decor-x) - 20px);
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--room-border);
-  background: var(--room-tint);
-  color: var(--room-accent);
-  border-radius: 16px;
-  box-shadow: 0 4px 12px #0004;
   animation: rooms-icon-float 8s ease-in-out infinite;
 }
 .rooms-decor-icon:nth-child(1) {
@@ -837,14 +806,6 @@ h1 {
   --decor-y: -48px;
   --float-x: 10px;
   --float-y: 6px;
-}
-.rooms-hero-brand {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  filter: drop-shadow(0 0 16px #a899ed55);
 }
 @keyframes rooms-icon-float {
   0%,
