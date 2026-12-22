@@ -194,87 +194,6 @@ h1 {
   border-radius: 0;
   background: transparent;
 }
-.rooms-hero-content {
-  width: min(1440px, 100%);
-  margin: 0 auto;
-}
-.rooms-hero {
-  container-type: inline-size;
-  background:
-    linear-gradient(90deg, #342b43 0%, transparent 70%),
-    radial-gradient(circle at 88% 12%, #8465c12e 0%, transparent 42%),
-    radial-gradient(circle at 72% 78%, #b067971f 0%, transparent 38%),
-    radial-gradient(circle at 100% 90%, #6083c11f 0%, transparent 36%),
-    linear-gradient(180deg, #30283c 0%, #2d273a 60%, #292433 100%);
-}
-.rooms-decor-icon {
-  top: calc(50% + var(--decor-y) - 20px);
-  left: calc(50% + var(--decor-x) - 20px);
-  animation: rooms-icon-float 8s ease-in-out infinite;
-}
-.rooms-decor-icon:nth-child(1) {
-  --decor-x: 0px;
-  --decor-y: -96px;
-  --float-x: 0px;
-  --float-y: 12px;
-}
-.rooms-decor-icon:nth-child(2) {
-  --decor-x: 83px;
-  --decor-y: -48px;
-  --float-x: -10px;
-  --float-y: 6px;
-}
-.rooms-decor-icon:nth-child(3) {
-  --decor-x: 83px;
-  --decor-y: 48px;
-  --float-x: -10px;
-  --float-y: -6px;
-}
-.rooms-decor-icon:nth-child(4) {
-  --decor-x: 0px;
-  --decor-y: 96px;
-  --float-x: 0px;
-  --float-y: -12px;
-}
-.rooms-decor-icon:nth-child(5) {
-  --decor-x: -83px;
-  --decor-y: 48px;
-  --float-x: 10px;
-  --float-y: -6px;
-}
-.rooms-decor-icon:nth-child(6) {
-  --decor-x: -83px;
-  --decor-y: -48px;
-  --float-x: 10px;
-  --float-y: 6px;
-}
-@keyframes rooms-icon-float {
-  0%,
-  100% {
-    translate: 0 0;
-  }
-  25% {
-    translate: calc(0px - var(--float-x)) calc(0px - var(--float-y));
-  }
-  75% {
-    translate: var(--float-x) var(--float-y);
-  }
-}
-.rooms-hero h1 {
-  font-family: "Bebas Neue", "Roboto Variable", sans-serif;
-  font-size: clamp(40px, 8cqi, 80px);
-  font-weight: 400;
-  letter-spacing: 1px;
-  line-height: 0.95;
-  text-wrap: balance;
-  overflow-wrap: break-word;
-}
-.rooms-hero p {
-  max-width: 576px;
-  color: var(--color-text-primary);
-  font-size: clamp(16px, 2cqi, 20px);
-  line-height: 28px;
-}
 .members-toggle {
   position: absolute;
   top: 28px;
@@ -289,9 +208,6 @@ h1 {
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .rooms-decor-icon {
-    animation: none;
-  }
   #chat-sidebar,
   .room-sidebar-frame,
   .room-sidebar-frame > .room-sidebar,
@@ -299,19 +215,7 @@ h1 {
     transition: none;
   }
 }
-@container (max-width: 700px) {
-  .rooms-hero-content {
-    grid-template-columns: minmax(0, 1fr);
-    min-height: auto;
-  }
-  .rooms-hero-art {
-    display: none;
-  }
-}
 @media (max-width: 700px) {
-  .rooms-hero-content {
-    padding-inline: 16px;
-  }
   .app {
     position: relative;
     display: grid;
