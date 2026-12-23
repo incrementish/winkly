@@ -18,4 +18,4 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
-export const LargerIcon: Story = { args: { iconSize: 18 } };
+export const LargerIcon: Story = { args: { iconSize: 20 } };
