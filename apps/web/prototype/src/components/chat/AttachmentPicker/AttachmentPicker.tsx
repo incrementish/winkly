@@ -1,4 +1,3 @@
-import { useState } from "react";
 import {
   Popover,
   PopoverButton,
@@ -11,30 +10,25 @@ import {
 } from "@headlessui/react";
 import { ImagePlus, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
-import { emojiOptions } from "../emojiOptions";
+import { EmojiPane } from "../../../../../src/components/EmojiPane";
+import { GifPane } from "../../../../../src/components/GifPane";
+import { YouTubePane } from "../../../../../src/components/YouTubePane";
+import { gifApiKey } from "../../../../../src/gifApi";
 import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
+import "./AttachmentPicker.css";
 
-const gifExamples = ["hello", "happyDance", "highFive", "thankYou"] as const;
 export function AttachmentPicker({
   onEmoji,
+  onGif,
+  onYouTube,
 }: {
   onEmoji: (emoji: string) => void;
+  onGif: (url: string) => void;
+  onYouTube: (url: string) => void;
 }) {
   const { t } = useTranslation("prototype");
-  const [emojiQuery, setEmojiQuery] = useState("");
-  const [gifQuery, setGifQuery] = useState("");
-  const [videoUrl, setVideoUrl] = useState("");
-  const emojis = emojiOptions.filter(([, name]) =>
-    t(`emojiNames.${name}`)
-      .toLocaleLowerCase()
-      .includes(emojiQuery.trim().toLocaleLowerCase()),
-  );
-  const gifs = gifExamples.filter((name) =>
-    t(`gifExamples.${name}`)
-      .toLocaleLowerCase()
-      .includes(gifQuery.trim().toLocaleLowerCase()),
-  );
+  const withGifs = !!gifApiKey();
+  const tabs = ["emoji", "image", ...(withGifs ? ["gif"] : []), "youtube"];
 
   return (
     <Popover className="attachment-picker relative shrink-0">
@@ -54,64 +48,42 @@ export function AttachmentPicker({
             if (
               event.key === "Enter" &&
               event.target instanceof HTMLInputElement
-            ) {
+            )
               event.preventDefault();
-            }
           }}
         >
           {({ close }) => (
-            <TabGroup className="flex h-full min-h-0 flex-1 flex-col">
+            <TabGroup
+              className="flex h-full min-h-0 flex-1 flex-col"
+              onKeyDownCapture={(event) => {
+                if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  close();
+                }
+              }}
+            >
               <TabList
                 className="flex shrink-0 gap-1 border-0 border-b border-solid border-border-shell px-inline"
                 aria-label={t("attachmentType")}
               >
-                {(["emoji", "image", "gif", "youtube"] as const).map(
-                  (label) => (
-                    <Tab
-                      key={label}
-                      className="border-0 border-b-2 border-solid border-transparent bg-transparent px-2.5 pt-inset-top pb-inline-loose text-label! font-tab! text-text-muted data-selected:border-accent data-selected:text-white"
-                    >
-                      {t(label)}
-                    </Tab>
-                  ),
-                )}
+                {tabs.map((label) => (
+                  <Tab
+                    key={label}
+                    className="border-0 border-b-2 border-solid border-transparent bg-transparent px-2.5 pt-inset-top pb-inline-loose text-label! font-tab! text-text-muted data-selected:border-accent data-selected:text-white"
+                  >
+                    {t(label)}
+                  </Tab>
+                ))}
               </TabList>
-              <TabPanels className="flex min-h-0 flex-1 flex-col">
-                <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
-                  <label className="sr-only" htmlFor="emoji-search">
-                    {t("searchEmoji")}
-                  </label>
-                  <input
-                    id="emoji-search"
-                    className="h-control w-full min-w-0 shrink-0 rounded-option border border-solid border-border-default bg-surface-canvas px-inline-loose text-label! text-text-primary placeholder:text-text-caption"
-                    type="search"
-                    value={emojiQuery}
-                    onChange={(event) => setEmojiQuery(event.target.value)}
-                    placeholder={t("searchEmoji")}
+              <TabPanels className="flex min-h-0 flex-1 flex-col [&_input]:border-border-default [&_input]:bg-surface-canvas [&_input]:text-text-primary [&_.picker-fill]:min-h-0 [&_.picker-fill]:flex-1 [&_.picker-list]:min-h-0 [&_.picker-list]:flex-1 [&_.picker-list]:overflow-y-auto [&_.picker-list_ul]:m-0 [&_.picker-list_ul]:list-none [&_.picker-list_ul]:p-0 [&_.picker-list_li_button]:border-0 [&_.picker-list_li_button]:p-0 [&_.emoji-pane_button]:border-0 [&_.emoji-pane_button]:bg-transparent [&_.emoji-pane_button]:p-0 [&_.emoji-pane_button:hover]:bg-surface-emoji-hover">
+                <TabPanel className="flex min-h-0 flex-1 flex-col p-3">
+                  <EmojiPane
+                    onPick={(emoji) => {
+                      onEmoji(emoji);
+                      close();
+                    }}
                   />
-                  <ScrollArea className="emoji-grid min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:grid [&_.scroll-content]:grid-cols-8 [&_.scroll-content]:content-start">
-                    {emojis.map(([emoji, name]) => (
-                      <button
-                        key={name}
-                        type="button"
-                        className="grid aspect-square min-w-0 place-items-center rounded-md border-0 bg-transparent p-0 text-emoji! hover:bg-surface-emoji-hover focus-visible:bg-surface-emoji-hover"
-                        aria-label={t("addEmoji", {
-                          name: t(`emojiNames.${name}`),
-                        })}
-                        onClick={() => {
-                          onEmoji(emoji);
-                          close();
-                        }}
-                      >
-                        {emoji}
-                      </button>
-                    ))}
-                    {emojis.length === 0 && (
-                      <p className="col-span-full py-3 text-label text-text-muted">
-                        {t("noEmoji")}
-                      </p>
-                    )}
-                  </ScrollArea>
                 </TabPanel>
                 <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
                   <button
@@ -129,52 +101,22 @@ export function AttachmentPicker({
                     </span>
                   </button>
                 </TabPanel>
-                <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
-                  <label className="sr-only" htmlFor="gif-search">
-                    {t("searchGifs")}
-                  </label>
-                  <input
-                    id="gif-search"
-                    className="h-control w-full min-w-0 shrink-0 rounded-option border border-solid border-border-default bg-surface-canvas px-inline-loose text-label! text-text-primary placeholder:text-text-caption"
-                    type="search"
-                    value={gifQuery}
-                    onChange={(event) => setGifQuery(event.target.value)}
-                    placeholder={t("searchGifs")}
-                  />
-                  <ScrollArea
-                    className="gif-grid min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:grid [&_.scroll-content]:grid-cols-2 [&_.scroll-content]:gap-2"
-                    aria-label={t("gifs")}
-                  >
-                    {gifs.map((name) => (
-                      <div
-                        key={name}
-                        className="grid min-h-gif-tile place-items-center rounded-lg p-2.5 text-center text-body font-bold text-white nth-[4n+1]:bg-gif-plum nth-[4n+2]:bg-gif-rose nth-[4n+3]:bg-gif-teal nth-[4n+4]:bg-gif-slate"
-                      >
-                        {t(`gifExamples.${name}`)}
-                      </div>
-                    ))}
-                    {gifs.length === 0 && (
-                      <p className="col-span-full py-3 text-label text-text-muted">
-                        {t("noGifs")}
-                      </p>
-                    )}
-                  </ScrollArea>
-                </TabPanel>
-                <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
-                  <label
-                    className="text-label text-text-subtle"
-                    htmlFor="video-url"
-                  >
-                    {t("youtubeLink")}
-                  </label>
-                  <input
-                    id="video-url"
-                    className="h-control w-full min-w-0 shrink-0 rounded-option border border-solid border-border-default bg-surface-canvas px-inline-loose text-label! text-text-primary placeholder:text-text-caption"
-                    type="text"
-                    inputMode="url"
-                    value={videoUrl}
-                    onChange={(event) => setVideoUrl(event.target.value)}
-                    placeholder={t("youtubeExampleUrl")}
+                {withGifs && (
+                  <TabPanel className="flex min-h-0 flex-1 flex-col p-3">
+                    <GifPane
+                      onPick={(url) => {
+                        onGif(url);
+                        close();
+                      }}
+                    />
+                  </TabPanel>
+                )}
+                <TabPanel className="flex min-h-0 flex-1 flex-col p-3 [&_button]:border-0 [&_button]:p-0">
+                  <YouTubePane
+                    onPick={(url) => {
+                      onYouTube(url);
+                      close();
+                    }}
                   />
                 </TabPanel>
               </TabPanels>

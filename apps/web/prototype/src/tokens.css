@@ -35,6 +35,7 @@
   --spacing-conversation-header: 72px;
   --spacing-site-header: 60px;
   --spacing-editor-max: 138px;
+  --spacing-editor-media-max: min(320px, 40dvh);
   --spacing-rooms-hero: 320px;
   --spacing-rooms-hero-art: 256px;
   --spacing-quote-avatar: 28px;

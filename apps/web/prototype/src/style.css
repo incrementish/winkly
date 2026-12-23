@@ -6,6 +6,16 @@
 @import "./tokens.css";
 
 @source ".";
+@source "../../src/components/EmojiPane.tsx";
+@source "../../src/components/GifPane.tsx";
+@source "../../src/components/YouTubePane.tsx";
+@source "../../src/components/YouTubeEmbed.tsx";
+@source "../../src/components/GifImage.tsx";
+@source "../../src/components/AttachedGif.tsx";
+@source "../../src/components/AttachedYouTube.tsx";
+@source "../../src/components/SearchBox.tsx";
+@source "../../src/components/Typography.tsx";
+@source "../../src/components/composerControls.tsx";
 
 .os-theme-winkly {
   --os-size: 12px;

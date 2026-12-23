@@ -41,7 +41,10 @@ export function MessageBubble({
       data-nav-id={navigationId}
       tabIndex={tabIndex}
       aria-describedby={describedBy}
-      onClick={(event) => event.currentTarget.focus()}
+      onClick={(event) => {
+        if (!(event.target as HTMLElement).closest("button, a, iframe"))
+          event.currentTarget.focus();
+      }}
     >
       {children}
     </div>

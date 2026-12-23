@@ -50,6 +50,8 @@ import {
   MessageSearchResults,
 } from "./components/chat/MessageList/MessageList";
 import { MessageText } from "./components/chat/MessageText/MessageText";
+import { MessageContent } from "./components/chat/MessageText/MessageContent";
+import { messageParts } from "../../src/chat/gifs";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
 import { LegalPage } from "./components/layout/LegalPage/LegalPage";
@@ -2785,6 +2787,10 @@ export function PrototypeApp({
     composerRef.current?.insertEmoji(emoji);
   }
 
+  function insertAttachment(type: "gif" | "youtube", url: string) {
+    composerRef.current?.insertAttachment(type, url);
+  }
+
   function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const text = (drafts[selectedId] ?? "").trim();
@@ -3652,7 +3658,11 @@ export function PrototypeApp({
                                     message: `${message.replyTo ? t("replyContext", { author: replyAuthorLabel(message.replyTo, roomPeople), message: message.replyTo.text }) : ""}${message.text}`,
                                   })}
                                   onOpen={
-                                    selected.kind === "room" && !message.own
+                                    selected.kind === "room" &&
+                                    !message.own &&
+                                    !messageParts(message.text).some(
+                                      (part) => part.gif || part.youtube,
+                                    )
                                       ? () => openPersonChat(personId)
                                       : undefined
                                   }
@@ -3663,7 +3673,7 @@ export function PrototypeApp({
                                       people={roomPeople}
                                     />
                                   )}
-                                  <MessageText
+                                  <MessageContent
                                     text={message.text}
                                     people={mentionIdentities}
                                     labelForPerson={(id) =>
@@ -3791,6 +3801,8 @@ export function PrototypeApp({
                           }
                           onSubmit={sendMessage}
                           onEmoji={insertEmoji}
+                          onGif={(url) => insertAttachment("gif", url)}
+                          onYouTube={(url) => insertAttachment("youtube", url)}
                           needsIntroduction={needsIntroduction}
                           labelForPerson={
                             roomPeople

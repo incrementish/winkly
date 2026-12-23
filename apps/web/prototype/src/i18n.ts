@@ -3,6 +3,8 @@ import ICU from "i18next-icu";
 import { initReactI18next } from "react-i18next";
 import prototypeEn from "./locales/en.json";
 import prototypeDa from "./locales/da.json";
+import legacyEn from "../../src/locales/en.json";
+import legacyDa from "../../src/locales/da.json";
 
 export const LANGUAGES = [
   { code: "en", labelKey: "languageEnglish" },
@@ -23,10 +25,25 @@ void i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: { prototype: prototypeEn },
-      da: { prototype: prototypeDa },
+      en: {
+        prototype: prototypeEn,
+        media: {
+          gif: legacyEn.gif,
+          youtube: legacyEn.youtube,
+          picker: legacyEn.picker,
+        },
+      },
+      da: {
+        prototype: prototypeDa,
+        media: {
+          gif: legacyDa.gif,
+          youtube: legacyDa.youtube,
+          picker: legacyDa.picker,
+        },
+      },
     },
     defaultNS: "prototype",
+    fallbackNS: "media",
     lng: language,
     fallbackLng: "en",
     interpolation: { escapeValue: false },

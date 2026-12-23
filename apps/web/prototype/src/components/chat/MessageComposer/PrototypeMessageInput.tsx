@@ -17,6 +17,11 @@ import {
   useState,
 } from "react";
 import type { Partner } from "../../../../../src/chat/direct";
+import { gifOf } from "../../../../../src/chat/gifs";
+import { plainText } from "../../../../../src/chat/plainText";
+import { youtubeUrl } from "../../../../../src/chat/youtube";
+import { GifAttachment } from "../../../../../src/components/AttachedGif";
+import { YouTubeAttachment } from "../../../../../src/components/AttachedYouTube";
 import {
   MAX_NAME_LENGTH,
   mentionLabel,
@@ -26,31 +31,71 @@ import {
 import { isTouchScreen } from "../../../../../src/touch";
 
 type Choice = { id: string; label: string };
+const PrototypeYouTubeAttachment = YouTubeAttachment.extend({
+  parseHTML() {
+    return [
+      {
+        tag: 'span[data-type="youtube"]',
+        getAttrs: (element) => {
+          const src = youtubeUrl(element.getAttribute("data-src") ?? "");
+          return src ? { src } : false;
+        },
+      },
+    ];
+  },
+  renderHTML({ node }) {
+    return ["span", { "data-type": "youtube", "data-src": node.attrs.src }];
+  },
+});
+
 export type PrototypeMessageInputHandle = {
   insertEmoji: (emoji: string) => void;
+  insertAttachment: (type: "gif" | "youtube", url: string) => void;
   focus: () => void;
 };
 
 function documentFor(text: string, people: Partner[]): JSONContent {
+  const content: JSONContent[] = [];
+  function appendText(value: string) {
+    value.split("\n").forEach((line, index) => {
+      if (index) content.push({ type: "hardBreak" });
+      content.push(
+        ...splitMentions(line, people).map((piece): JSONContent =>
+          typeof piece === "string"
+            ? { type: "text", text: piece }
+            : {
+                type: "mention",
+                attrs: {
+                  id: piece.mention.guestId,
+                  label: mentionLabel(piece.mention, people),
+                },
+              },
+        ),
+      );
+    });
+  }
+
+  let cursor = 0;
+  for (const match of text.matchAll(/(?<=\n)[^\n]+(?=\n)/g)) {
+    const url = match[0];
+    const gif = gifOf(url);
+    const youtube = gif ? null : youtubeUrl(url);
+    if ((!gif && !youtube) || match.index - 1 < cursor) continue;
+    appendText(text.slice(cursor, match.index - 1));
+    content.push({
+      type: gif ? "gif" : "youtube",
+      attrs: { src: gif ?? youtube },
+    });
+    cursor = match.index + url.length + 1;
+  }
+  appendText(text.slice(cursor));
+
   return {
     type: "doc",
     content: [
       {
         type: "paragraph",
-        content: text.split("\n").flatMap((line, index) => [
-          ...(index > 0 ? [{ type: "hardBreak" }] : []),
-          ...splitMentions(line, people).map((piece): JSONContent =>
-            typeof piece === "string"
-              ? { type: "text", text: piece }
-              : {
-                  type: "mention",
-                  attrs: {
-                    id: piece.mention.guestId,
-                    label: mentionLabel(piece.mention, people),
-                  },
-                },
-          ),
-        ]),
+        content,
       },
     ],
   };
@@ -103,6 +148,8 @@ export const PrototypeMessageInput = forwardRef<
       Paragraph,
       Text,
       HardBreak,
+      GifAttachment,
+      PrototypeYouTubeAttachment,
       UndoRedo,
       Extension.create({
         name: "prototypeSend",
@@ -190,15 +237,16 @@ export const PrototypeMessageInput = forwardRef<
         "aria-multiline": "true",
         "aria-labelledby": "message-label",
         class:
-          "prototype-message-editor min-h-control max-h-editor-max overflow-auto rounded-composer border-0 bg-surface-hover px-4 py-control-inset text-sm leading-5 whitespace-pre-wrap text-white wrap-anywhere outline-none",
+          "prototype-message-editor min-h-control max-h-editor-max overflow-auto rounded-composer border-0 bg-surface-hover px-4 py-control-inset text-sm leading-5 whitespace-pre-wrap text-white wrap-anywhere outline-none has-[[data-type=gif]]:max-h-editor-media-max has-[[data-type=youtube]]:max-h-editor-media-max",
       },
     },
     onFocus: () => setFocused(true),
     onBlur: () => setFocused(false),
-    onUpdate: ({ editor }) => latest.current.onChange(editor.getText()),
+    onUpdate: ({ editor }) =>
+      latest.current.onChange(plainText(editor.state.doc)),
   });
   useEffect(() => {
-    if (editor && editor.getText() !== value) {
+    if (editor && plainText(editor.state.doc) !== value) {
       editor.commands.setContent(documentFor(value, people), {
         emitUpdate: false,
       });
@@ -227,7 +275,16 @@ export const PrototypeMessageInput = forwardRef<
       insertEmoji: (emoji) => {
         editor?.commands.insertContent({ type: "text", text: emoji });
         if (window.matchMedia("(pointer: fine)").matches)
-          editor?.commands.focus();
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => editor?.commands.focus()),
+          );
+      },
+      insertAttachment: (type, url) => {
+        editor?.commands.insertContent({ type, attrs: { src: url } });
+        if (window.matchMedia("(pointer: fine)").matches)
+          requestAnimationFrame(() =>
+            requestAnimationFrame(() => editor?.commands.focus()),
+          );
       },
     }),
     [editor],

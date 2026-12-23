@@ -21,7 +21,7 @@ npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to st
 the Docker engine. The Docker Desktop CLI must be available; on Linux, start the Docker daemon manually. The first-time
 setup still requires Docker to be running before `npm run setup`.
 
-For the standalone, visual-only chat prototype, run `npm run dev:prototype` and open
+For the standalone chat prototype, run `npm run dev:prototype` and open
 http://localhost:5174. It uses mock data and needs no backend; chat changes disappear on reload. Its source is in
 [`apps/web/prototype`](apps/web/prototype). Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
@@ -53,6 +53,7 @@ Creative includes older-notification examples: open Notifications, expand Casual
 Room history keeps up to 500 local messages and initially renders the latest 50. Notification jumps render 50 around their target; older/newer buttons add up to 50 at a time without moving the reader's position, and Jump to latest returns to the newest 50. This simulates pagination locally, with no server requests.
 The prototype composer uses the same Tiptap mention extension and name-resolution helpers as the real chat. In rooms, type `@` to choose someone with the mouse or arrow keys and Enter/Tab; selected mentions are colored tokens while composing and remain highlighted in sent messages. Duplicate names retain their separate identities; sidebars distinguish visible namesakes by age when possible, otherwise by ID. Room messages and mentions use the current room membership for the same disambiguation. No notification or message requests are sent.
 Use Reply in a message's action bar to quote its avatar, author and text in a local reply; cancel the quote above the composer if needed. The Creative reply notification demonstrates a message quoting an earlier message.
+The prototype reuses the real chat's emoji picker, GIPHY search and YouTube previews and player. GIFs require the public GIPHY key in the generated `apps/web/.env`; run `npm run env:generate` after changing the root `.env`, then restart the prototype or Storybook. GIF searches and media requests go to GIPHY; YouTube thumbnails and playback contact YouTube. Messages remain local.
 
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,

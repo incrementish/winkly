@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { MessageQuote } from "../MessageQuote/MessageQuote";
+import { MessageContent } from "../MessageText/MessageContent";
 import { MessageComposer } from "./MessageComposer";
 import type { PrototypeMessageInputHandle } from "./PrototypeMessageInput";
 
@@ -20,7 +21,11 @@ function ComposerExample({
   const inputRef = useRef<PrototypeMessageInputHandle>(null);
   return (
     <div className="w-125 max-w-full bg-surface-base">
-      {sent && <p role="status">{sent}</p>}
+      {sent && (
+        <div role="status">
+          <MessageContent text={sent} people={[]} labelForPerson={(id) => id} />
+        </div>
+      )}
       <MessageComposer
         conversationKey="maya"
         name="Maya"
@@ -33,6 +38,8 @@ function ComposerExample({
           setReply(false);
         }}
         onEmoji={(emoji) => inputRef.current?.insertEmoji(emoji)}
+        onGif={(url) => inputRef.current?.insertAttachment("gif", url)}
+        onYouTube={(url) => inputRef.current?.insertAttachment("youtube", url)}
         needsIntroduction={introduction}
         people={[
           { guestId: "maya", nickname: "Maya", role: "guest", avatar: "other" },

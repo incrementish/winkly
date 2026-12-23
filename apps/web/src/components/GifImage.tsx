@@ -14,7 +14,13 @@ const reducedMotion = () =>
 // A GIF in a message. It plays once, when it comes into view, and then waits: a button plays it again, and it then
 // loops until the guest stops it. (A GIF's own loops cannot be controlled, so the same picture is played as a video.)
 // The height is fixed so that the page does not jump when the picture arrives.
-export function GifImage({ url }: { url: string }) {
+export function GifImage({
+  url,
+  controlTabIndex = -1,
+}: {
+  url: string;
+  controlTabIndex?: number;
+}) {
   const { t } = useTranslation();
   const video = useRef<HTMLVideoElement>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -113,7 +119,7 @@ export function GifImage({ url }: { url: string }) {
         <button
           type="button"
           data-gif-toggle
-          tabIndex={-1}
+          tabIndex={controlTabIndex}
           onClick={replay}
           aria-label={t("gif.replay")}
           title={t("gif.replay")}
@@ -128,7 +134,7 @@ export function GifImage({ url }: { url: string }) {
         <button
           type="button"
           data-gif-toggle
-          tabIndex={-1}
+          tabIndex={controlTabIndex}
           onClick={stop}
           aria-label={t("gif.stop")}
           title={t("gif.stop")}

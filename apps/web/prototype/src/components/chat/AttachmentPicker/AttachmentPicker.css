@@ -1,0 +1,39 @@
+.attachment-panel .emoji-pane {
+  --epr-font-family: inherit;
+  --epr-emoji-size: 26px;
+  --epr-emoji-padding: 7px;
+  --epr-bg-color: transparent;
+  --epr-dark-bg-color: transparent;
+  --epr-dark-picker-border-color: transparent;
+  --epr-picker-border-radius: 0;
+  --epr-horizontal-padding: 0px;
+  --epr-dark-text-color: var(--color-text-primary);
+  --epr-text-color: var(--color-text-primary);
+  --epr-highlight-color: var(--color-accent);
+  --epr-hover-bg-color: var(--color-surface-emoji-hover);
+  --epr-dark-hover-bg-color: var(--color-surface-emoji-hover);
+  --epr-focus-bg-color: transparent;
+  --epr-category-label-bg-color: var(--color-surface-base);
+  --epr-category-icon-active-color: var(--color-accent);
+  --epr-category-icon-inactive-color: var(--color-text-muted);
+}
+
+.attachment-panel .emoji-pane [data-epr-part="category-label"] {
+  box-shadow: 0 -1px 0 var(--epr-category-label-bg-color);
+  backdrop-filter: none;
+}
+
+.attachment-panel .emoji-pane [data-epr-part="emoji"]:focus-visible,
+.attachment-panel .emoji-pane [data-epr-part="category-tab"]:focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+.attachment-panel .emoji-pane [role="tablist"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--epr-emoji-fullsize));
+  justify-content: space-between;
+  justify-items: center;
+  gap: 4px 0;
+  padding-right: 12px;
+}

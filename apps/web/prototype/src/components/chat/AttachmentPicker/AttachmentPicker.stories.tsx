@@ -8,6 +8,8 @@ function AttachmentPickerPreview() {
     <div className="flex w-90 items-center gap-3 rounded-lg bg-surface-base p-3">
       <AttachmentPicker
         onEmoji={(emoji) => setSelected((value) => value + emoji)}
+        onGif={setSelected}
+        onYouTube={setSelected}
       />
       <span>{selected || "Choose an attachment"}</span>
     </div>
