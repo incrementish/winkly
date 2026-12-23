@@ -2,6 +2,7 @@ import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 
 type Option = { value: string; label: string; search: string };
 
@@ -67,7 +68,7 @@ function Options({
           }}
         />
       </div>
-      <div className="min-h-0 max-h-52 overflow-y-auto px-1">
+      <ScrollArea className="min-h-0 max-h-52 overflow-y-auto px-1">
         {visible.map((option) => {
           const checked = selected.has(fold(option.value));
           return (
@@ -103,7 +104,7 @@ function Options({
             {t("members.noOptions")}
           </p>
         )}
-      </div>
+      </ScrollArea>
       <div className="flex shrink-0 items-center justify-between gap-2 p-2">
         <span className="text-caption text-text-muted" role="status">
           {full
@@ -136,7 +137,9 @@ export function ProfileMultiSelect({
   const selectedId = useId();
   return (
     <div className="grid gap-2">
-      <span id={labelId}>{label}</span>
+      <span id={labelId} className="text-caption font-bold text-text-muted">
+        {label}
+      </span>
       <Popover>
         <PopoverButton
           aria-labelledby={`${labelId} ${selectedId}`}
@@ -167,7 +170,7 @@ export function ProfileMultiSelect({
         </PopoverButton>
         <PopoverPanel
           anchor="bottom start"
-          className="z-30 flex max-h-floating-panel-height w-(--button-width) max-w-[calc(100vw-16px)] flex-col rounded-lg border border-solid border-border-default bg-surface-raised shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
+          className="z-30 flex max-h-floating-panel-height w-(--button-width) min-w-[min(18rem,calc(100vw-16px))] max-w-[calc(100vw-16px)] flex-col rounded-lg border border-solid border-border-default bg-surface-raised shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
         >
           <Options
             label={label}

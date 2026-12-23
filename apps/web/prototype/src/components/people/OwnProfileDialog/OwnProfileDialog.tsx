@@ -1,10 +1,11 @@
 import { DialogTitle } from "@headlessui/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Camera } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { useTranslation } from "react-i18next";
 import { cropProfilePhoto } from "../../../../../src/profilePhotoCrop";
 import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
-import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
+import { ProfileHeader } from "../ProfileDialog/ProfileDialog";
 import { ProfileMultiSelect } from "./ProfileMultiSelect";
 
 export type OwnProfile = {
@@ -83,9 +84,15 @@ async function optimizeImage(file: File) {
   }
 }
 
-export function OwnProfileDialog({
+export function OwnProfileEditor({
   name,
   profile,
+  avatarSrc,
+  status,
+  presence,
+  age,
+  gender,
+  genderIcon,
   onSave,
   onClose,
   images,
@@ -95,6 +102,12 @@ export function OwnProfileDialog({
 }: {
   name: string;
   profile: OwnProfile;
+  avatarSrc?: string;
+  status?: string;
+  presence?: "online" | "inactive" | "offline";
+  age?: number;
+  gender?: string;
+  genderIcon?: ReactNode;
   onSave: (name: string, profile: OwnProfile) => void;
   onClose: () => void;
   images: string[];
@@ -123,6 +136,7 @@ export function OwnProfileDialog({
   const [cropArea, setCropArea] = useState<Area>();
   const avatarInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
+  const galleryImages = images.filter((image) => image !== "avatar.webp");
   useEffect(() => {
     if (!cropFile) return;
     const url = URL.createObjectURL(cropFile);
@@ -176,144 +190,34 @@ export function OwnProfileDialog({
   }
 
   return (
-    <DialogFrame
-      open
-      onClose={onClose}
-      panelClassName="w-dialog-profile text-left"
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const cleaned = draftName.trim();
+        if (!cleaned) return;
+        onSave(cleaned, draft);
+        onClose();
+      }}
     >
-      <DialogClose />
-      <DialogTitle className="pr-10 text-section-title">
-        {t("editProfile")}
-      </DialogTitle>
-      <p className="mt-2! text-label text-text-muted">
-        {t("profileLocalNotice")}
-      </p>
-      <form
-        className="mt-5 grid gap-5"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const cleaned = draftName.trim();
-          if (!cleaned) return;
-          onSave(cleaned, draft);
-          onClose();
-        }}
+      <DialogTitle className="sr-only">{t("editProfile")}</DialogTitle>
+      <ProfileHeader
+        avatarSrc={avatarSrc}
+        status={status}
+        presence={presence}
+        avatarAction={
+          <button
+            type="button"
+            className="absolute top-0 right-0 grid size-8 place-items-center rounded-full border border-solid border-border-default bg-surface-raised text-white hover:bg-surface-hover disabled:opacity-50"
+            aria-label={t("chooseAvatar")}
+            disabled={busy || !!imageError}
+            onClick={() => avatarInput.current?.click()}
+          >
+            <Camera size={16} aria-hidden="true" />
+          </button>
+        }
       >
-        <section className="grid gap-3">
-          <h3 className="text-body font-bold">{t("avatar")}</h3>
-          <div className="flex items-center gap-3">
-            {images.includes("avatar.webp") && (
-              <img
-                className="size-16 rounded-full object-cover"
-                src={`${imageRoute}/avatar.webp?v=${imageVersion}`}
-                alt={t("avatar")}
-              />
-            )}
-            <button
-              type="button"
-              className={buttonClass}
-              disabled={busy || !!imageError}
-              onClick={() => avatarInput.current?.click()}
-            >
-              {t("chooseAvatar")}
-            </button>
-            {images.includes("avatar.webp") && (
-              <button
-                type="button"
-                className={buttonClass}
-                disabled={busy}
-                onClick={() => void changeImage("avatar.webp")}
-              >
-                {t("remove")}
-              </button>
-            )}
-          </div>
-          <input
-            ref={avatarInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (!file) return;
-              if (
-                !["image/jpeg", "image/png", "image/webp"].includes(
-                  file.type,
-                ) ||
-                !file.size ||
-                file.size > 10_000_000
-              ) {
-                setError(t("imageInvalid"));
-                return;
-              }
-              setError("");
-              setPosition({ x: 0, y: 0 });
-              setZoom(1);
-              setCropArea(undefined);
-              setCropFile(file);
-            }}
-          />
-          {cropFile && cropUrl && (
-            <div className="grid gap-3">
-              <div className="relative h-64 overflow-hidden rounded-lg bg-surface-base">
-                <Cropper
-                  image={cropUrl}
-                  crop={position}
-                  zoom={zoom}
-                  aspect={1}
-                  maxZoom={8}
-                  onCropChange={setPosition}
-                  onZoomChange={setZoom}
-                  onCropComplete={(_, area) => setCropArea(area)}
-                  cropperProps={{ "aria-label": t("avatar"), tabIndex: 0 }}
-                  mediaProps={{ onError: () => setError(t("imageInvalid")) }}
-                />
-              </div>
-              <label className="flex items-center gap-3">
-                {t("zoom")}{" "}
-                <input
-                  type="range"
-                  min="1"
-                  max="8"
-                  step="0.01"
-                  value={zoom}
-                  onChange={(event) => setZoom(Number(event.target.value))}
-                />
-              </label>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  className={buttonClass}
-                  disabled={!cropArea || busy}
-                  onClick={() =>
-                    void (async () => {
-                      if (!cropArea) return;
-                      try {
-                        const blob = await cropProfilePhoto(cropUrl, cropArea);
-                        if (await changeImage("avatar.webp", blob))
-                          setCropFile(undefined);
-                      } catch (cause) {
-                        console.error("Could not crop avatar:", cause);
-                        setError(t("imageInvalid"));
-                      }
-                    })()
-                  }
-                >
-                  {t("applyCrop")}
-                </button>
-                <button
-                  type="button"
-                  className={buttonClass}
-                  onClick={() => setCropFile(undefined)}
-                >
-                  {t("cancel")}
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
-        <label className="grid gap-2">
-          {t("displayName")}
+        <label>
+          <span className="sr-only">{t("displayName")}</span>
           <input
             className={fieldClass}
             value={draftName}
@@ -322,8 +226,166 @@ export function OwnProfileDialog({
             onChange={(event) => setDraftName(event.target.value)}
           />
         </label>
+        {images.includes("avatar.webp") && (
+          <button
+            type="button"
+            className="mt-1 border-0 bg-transparent p-0 text-caption text-text-muted hover:text-white disabled:opacity-50"
+            disabled={busy}
+            onClick={() => void changeImage("avatar.webp")}
+          >
+            {t("removeAvatar")}
+          </button>
+        )}
+      </ProfileHeader>
+      <section className="grid gap-3">
+        {!avatarSrc && (
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={busy || !!imageError}
+            onClick={() => avatarInput.current?.click()}
+          >
+            {t("chooseAvatar")}
+          </button>
+        )}
+        <input
+          ref={avatarInput}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            if (
+              !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+              !file.size ||
+              file.size > 10_000_000
+            ) {
+              setError(t("imageInvalid"));
+              return;
+            }
+            setError("");
+            setPosition({ x: 0, y: 0 });
+            setZoom(1);
+            setCropArea(undefined);
+            setCropFile(file);
+          }}
+        />
+        {cropFile && cropUrl && (
+          <div className="grid gap-3">
+            <div className="relative h-64 overflow-hidden rounded-lg bg-surface-base">
+              <Cropper
+                image={cropUrl}
+                crop={position}
+                zoom={zoom}
+                aspect={1}
+                maxZoom={8}
+                onCropChange={setPosition}
+                onZoomChange={setZoom}
+                onCropComplete={(_, area) => setCropArea(area)}
+                cropperProps={{ "aria-label": t("avatar"), tabIndex: 0 }}
+                mediaProps={{ onError: () => setError(t("imageInvalid")) }}
+              />
+            </div>
+            <label className="flex items-center gap-3">
+              {t("zoom")}{" "}
+              <input
+                type="range"
+                min="1"
+                max="8"
+                step="0.01"
+                value={zoom}
+                onChange={(event) => setZoom(Number(event.target.value))}
+              />
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                className={buttonClass}
+                disabled={!cropArea || busy}
+                onClick={() =>
+                  void (async () => {
+                    if (!cropArea) return;
+                    try {
+                      const blob = await cropProfilePhoto(cropUrl, cropArea);
+                      if (await changeImage("avatar.webp", blob))
+                        setCropFile(undefined);
+                    } catch (cause) {
+                      console.error("Could not crop avatar:", cause);
+                      setError(t("imageInvalid"));
+                    }
+                  })()
+                }
+              >
+                {t("applyCrop")}
+              </button>
+              <button
+                type="button"
+                className={buttonClass}
+                onClick={() => setCropFile(undefined)}
+              >
+                {t("cancel")}
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+      <div className="profile-details mt-6 grid gap-5 text-left">
+        <section className="grid gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-caption font-bold text-text-muted">
+              {t("gallery")} ({galleryImages.length}/5)
+            </h3>
+            <button
+              type="button"
+              className="rounded-lg border-0 bg-surface-notification px-3 py-1 text-label text-white hover:brightness-115 disabled:opacity-50"
+              disabled={busy || !!imageError || galleryImages.length >= 5}
+              onClick={() => galleryInput.current?.click()}
+            >
+              {t("addImage")}
+            </button>
+          </div>
+          {!galleryImages.length && (
+            <p className="text-label text-text-muted">{t("noGalleryImages")}</p>
+          )}
+          {galleryImages.length > 0 && (
+            <div className="grid grid-cols-3 gap-3">
+              {galleryImages.map((image) => (
+                <div key={image} className="grid gap-2">
+                  <img
+                    className="aspect-square w-full rounded-lg object-cover"
+                    src={`${imageRoute}/${image}?v=${imageVersion}`}
+                    alt={t("galleryImage")}
+                  />
+                  <button
+                    type="button"
+                    className={buttonClass}
+                    disabled={busy}
+                    onClick={() => void changeImage(image)}
+                  >
+                    {t("remove")}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <input
+            ref={galleryInput}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (file) void addGallery(file);
+            }}
+          />
+        </section>
         <label className="grid gap-2">
-          {t("about")}
+          <span className="text-caption font-bold text-text-muted">
+            {t("about")}
+          </span>
           <textarea
             className={fieldClass}
             value={draft.about}
@@ -334,23 +396,48 @@ export function OwnProfileDialog({
             }
           />
         </label>
-        <label className="grid gap-2">
-          {t("country")}
-          <input
-            className={fieldClass}
-            value={draft.country}
-            maxLength={40}
-            onChange={(event) =>
-              setDraft({ ...draft, country: event.target.value })
-            }
+        <div className="grid grid-cols-2 gap-4">
+          {age !== undefined && (
+            <div>
+              <p className="text-caption font-bold text-text-muted">
+                {t("age")}
+              </p>
+              <p className="mt-1.5! text-body leading-dialog-fact">{age}</p>
+            </div>
+          )}
+          {gender && genderIcon && (
+            <div>
+              <p className="text-caption font-bold text-text-muted">
+                {t("gender")}
+              </p>
+              <p className="mt-1.5! flex items-center gap-inline-compact text-body leading-dialog-fact">
+                {genderIcon}
+                {i18n.exists(`profileValues.${gender}`, { ns: "prototype" })
+                  ? t(`profileValues.${gender}`)
+                  : gender}
+              </p>
+            </div>
+          )}
+          <label className="grid content-start gap-2">
+            <span className="text-caption font-bold text-text-muted">
+              {t("country")}
+            </span>
+            <input
+              className={fieldClass}
+              value={draft.country}
+              maxLength={40}
+              onChange={(event) =>
+                setDraft({ ...draft, country: event.target.value })
+              }
+            />
+          </label>
+          <ProfileMultiSelect
+            label={t("languages")}
+            options={languageOptions}
+            value={draft.languages}
+            onChange={(languages) => setDraft({ ...draft, languages })}
           />
-        </label>
-        <ProfileMultiSelect
-          label={t("languages")}
-          options={languageOptions}
-          value={draft.languages}
-          onChange={(languages) => setDraft({ ...draft, languages })}
-        />
+        </div>
         {choiceFields.map((field) => (
           <ProfileMultiSelect
             key={field}
@@ -368,68 +455,19 @@ export function OwnProfileDialog({
           />
         ))}
         <ProfileMultiSelect
-          label={t("members.interests")}
+          label={t("hobbies")}
           options={interestOptions}
           value={draft.hobbies}
           onChange={(hobbies) => setDraft({ ...draft, hobbies })}
           allowCustom
         />
-        <section className="grid gap-3">
-          <h3 className="text-body font-bold">
-            {t("gallery")} (
-            {images.filter((image) => image !== "avatar.webp").length}/5)
-          </h3>
-          <p className="text-caption text-text-muted">{t("galleryHint")}</p>
-          <div className="grid grid-cols-3 gap-3">
-            {images
-              .filter((image) => image !== "avatar.webp")
-              .map((image) => (
-                <div key={image} className="grid gap-2">
-                  <img
-                    className="aspect-square w-full rounded-lg object-cover"
-                    src={`${imageRoute}/${image}?v=${imageVersion}`}
-                    alt={t("galleryImage")}
-                  />
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={busy}
-                    onClick={() => void changeImage(image)}
-                  >
-                    {t("remove")}
-                  </button>
-                </div>
-              ))}
-          </div>
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={
-              busy ||
-              !!imageError ||
-              images.filter((image) => image !== "avatar.webp").length >= 5
-            }
-            onClick={() => galleryInput.current?.click()}
-          >
-            {t("addImage")}
-          </button>
-          <input
-            ref={galleryInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              event.target.value = "";
-              if (file) void addGallery(file);
-            }}
-          />
-        </section>
         {(error || imageError) && (
           <p role="alert" className="text-red-400">
             {error || imageError}
           </p>
         )}
+        <p className="text-label text-text-muted">{t("profileLocalNotice")}</p>
+        <p className="text-caption text-text-muted">{t("galleryHint")}</p>
         <button
           type="submit"
           className="rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
@@ -437,7 +475,7 @@ export function OwnProfileDialog({
         >
           {t("save")}
         </button>
-      </form>
-    </DialogFrame>
+      </div>
+    </form>
   );
 }

@@ -100,7 +100,7 @@ import {
 } from "./components/layout/Conversation/Conversation";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import {
-  OwnProfileDialog,
+  OwnProfileEditor,
   type OwnProfile,
 } from "./components/people/OwnProfileDialog/OwnProfileDialog";
 import { SettingsDialog } from "./components/people/SettingsDialog/SettingsDialog";
@@ -2024,6 +2024,18 @@ export function PrototypeApp({
   const profileStatus = chats.find(
     (chat) => chat.kind === "person" && chat.id === profileId,
   )?.status;
+  const profileAvatar =
+    profileId === "n7q2f6d4" && localImages.includes("avatar.webp")
+      ? `/__prototype-images/avatar.webp?v=${imageVersion}`
+      : profileName
+        ? personAvatar(profileName, profileId ?? undefined)
+        : undefined;
+  const profileStatusLabel = profileStatus
+    ? localizedStatus(profileStatus, i18n.language)
+    : undefined;
+  const profilePresence = profileStatus
+    ? statusColor(profileStatus)
+    : undefined;
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
@@ -4113,26 +4125,19 @@ export function PrototypeApp({
         />
       )}
       <ProfileDialog
-        open={profileId !== null && !editingProfile}
-        onClose={() => setProfileId(null)}
+        open={profileId !== null}
+        onClose={() => {
+          if (editingProfile) setEditingProfile(false);
+          else setProfileId(null);
+        }}
         displayName={
           profileId
             ? personLabel(profileId, profileName ?? undefined)
             : undefined
         }
-        avatarSrc={
-          profileId === "n7q2f6d4" && localImages.includes("avatar.webp")
-            ? `/__prototype-images/avatar.webp?v=${imageVersion}`
-            : profileName
-              ? personAvatar(profileName, profileId ?? undefined)
-              : undefined
-        }
-        status={
-          profileStatus
-            ? localizedStatus(profileStatus, i18n.language)
-            : undefined
-        }
-        presence={profileStatus ? statusColor(profileStatus) : undefined}
+        avatarSrc={profileAvatar}
+        status={profileStatusLabel}
+        presence={profilePresence}
         profile={profile}
         age={profileAge}
         gender={profileGender}
@@ -4150,30 +4155,40 @@ export function PrototypeApp({
                 )
             : undefined
         }
+        editor={
+          editingProfile ? (
+            <OwnProfileEditor
+              name={accountDisplayName}
+              profile={ownProfile}
+              avatarSrc={profileAvatar}
+              status={profileStatusLabel}
+              presence={profilePresence}
+              age={profileAge}
+              gender={profileGender}
+              genderIcon={
+                GenderIcon && <GenderIcon size={16} aria-hidden="true" />
+              }
+              images={localImages}
+              imageVersion={imageVersion}
+              imageError={
+                imageStatus === "ready"
+                  ? ""
+                  : t(
+                      imageStatus === "loading"
+                        ? "imagesLoading"
+                        : "imageLoadError",
+                    )
+              }
+              onImagesChanged={refreshLocalImages}
+              onSave={(name, next) => {
+                setAccountDisplayName(name);
+                setOwnProfile(next);
+              }}
+              onClose={() => setEditingProfile(false)}
+            />
+          ) : undefined
+        }
       />
-      {editingProfile && (
-        <OwnProfileDialog
-          name={accountDisplayName}
-          profile={ownProfile}
-          images={localImages}
-          imageVersion={imageVersion}
-          imageError={
-            imageStatus === "ready"
-              ? ""
-              : t(
-                  imageStatus === "loading"
-                    ? "imagesLoading"
-                    : "imageLoadError",
-                )
-          }
-          onImagesChanged={refreshLocalImages}
-          onSave={(name, next) => {
-            setAccountDisplayName(name);
-            setOwnProfile(next);
-          }}
-          onClose={() => setEditingProfile(false)}
-        />
-      )}
       {settingsOpen && (
         <SettingsDialog onClose={() => setSettingsOpen(false)} />
       )}

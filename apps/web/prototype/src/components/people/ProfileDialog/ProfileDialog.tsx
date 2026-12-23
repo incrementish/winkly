@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
 import { useTranslation } from "react-i18next";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
@@ -13,6 +13,45 @@ type ProfileDetails = {
   sexualInterests: string[];
   hobbies: string[];
 };
+
+const profileFactClasses =
+  "m-0 grid grid-cols-2 gap-4 [&_dt]:text-caption [&_dt]:font-bold [&_dt]:text-text-muted [&_dd]:m-0 [&_dd]:mt-1.5 [&_dd]:text-body [&_dd]:leading-dialog-fact";
+
+export function ProfileHeader({
+  avatarSrc,
+  presence,
+  status,
+  avatarAction,
+  children,
+}: {
+  avatarSrc?: string;
+  presence?: "online" | "inactive" | "offline";
+  status?: string;
+  avatarAction?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-center gap-4 pr-11 text-left">
+      {avatarSrc && (
+        <span className="profile-avatar relative block size-avatar-large shrink-0 [&_.status-dot]:border-surface-raised">
+          <img
+            className="size-avatar-large rounded-full bg-avatar-placeholder object-cover"
+            src={avatarSrc}
+            alt=""
+          />
+          {presence && <PresenceDot presence={presence} />}
+          {avatarAction}
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        {children}
+        {status && (
+          <p className="mt-1.5! text-label text-text-muted">{status}</p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function InterestList({ title, items }: { title: string; items: string[] }) {
   const { t, i18n } = useTranslation("prototype");
@@ -49,6 +88,7 @@ export function ProfileDialog({
   countryFlag,
   gallery,
   onEdit,
+  editor,
 }: {
   open: boolean;
   onClose: () => void;
@@ -63,9 +103,21 @@ export function ProfileDialog({
   countryFlag?: ReactNode;
   gallery?: string[];
   onEdit?: () => void;
+  editor?: ReactNode;
 }) {
   const { t, i18n } = useTranslation("prototype");
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const editButtonRef = useRef<HTMLButtonElement>(null);
+  const wasEditing = useRef(false);
+  const editing = Boolean(editor);
+  useLayoutEffect(() => {
+    if (editing && !wasEditing.current)
+      editorRef.current?.focus({ preventScroll: true });
+    else if (!editing && wasEditing.current)
+      editButtonRef.current?.focus({ preventScroll: true });
+    wasEditing.current = editing;
+  }, [editing]);
   const option = (value: string) =>
     i18n.exists(`profileValues.${value}`, { ns: "prototype" })
       ? t(`profileValues.${value}`)
@@ -77,106 +129,119 @@ export function ProfileDialog({
       panelClassName="person-profile w-dialog-profile text-center wrap-anywhere"
     >
       <DialogClose />
-      <div className="flex items-center gap-4 pr-11 text-left">
-        {avatarSrc && (
-          <span className="profile-avatar relative block size-avatar-large shrink-0 [&_.status-dot]:border-surface-raised">
-            <img
-              className="size-avatar-large rounded-full bg-avatar-placeholder"
-              src={avatarSrc}
-              alt=""
-            />
-            {presence && <PresenceDot presence={presence} />}
-          </span>
-        )}
-        <div className="min-w-0">
-          <DialogTitle className="text-dialog-title">{displayName}</DialogTitle>
-          {status && (
-            <p className="mt-1.5! text-label text-text-muted">{status}</p>
-          )}
+      {editor ? (
+        <div
+          ref={editorRef}
+          tabIndex={-1}
+          role="group"
+          aria-label={t("editProfile")}
+        >
+          {editor}
         </div>
-      </div>
-      {profile && (
-        <div className="profile-details mt-6 grid gap-5 text-left">
-          {onEdit && (
-            <button
-              type="button"
-              className="rounded-lg border-0 bg-surface-notification px-4 py-2 text-white hover:brightness-115"
-              onClick={onEdit}
-            >
-              {t("editProfile")}
-            </button>
-          )}
-          {gallery && gallery.length > 0 && (
-            <section>
-              <h3 className="text-caption font-bold text-text-muted">
-                {t("gallery")}
-              </h3>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {gallery.map((image, index) => (
-                  <button
-                    key={image}
-                    type="button"
-                    aria-label={t("openGalleryImage", { number: index + 1 })}
-                    className="overflow-hidden rounded-lg border-0 bg-surface-base p-0 hover:brightness-115"
-                    onClick={() => setSelectedImage(image)}
-                  >
-                    <img
-                      src={image}
-                      alt=""
-                      className="aspect-square w-full object-cover"
-                    />
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-          <section>
-            <h3 className="text-caption font-bold text-text-muted">
-              {t("about")}
-            </h3>
-            <p className="mt-1.5! text-body leading-normal text-text-primary">
-              {profile.about}
-            </p>
-          </section>
-          <dl className="m-0 grid grid-cols-2 gap-4 [&_dt]:text-caption [&_dt]:font-bold [&_dt]:text-text-muted [&_dd]:m-0 [&_dd]:mt-1.5 [&_dd]:text-body [&_dd]:leading-dialog-fact">
-            {age !== undefined && (
-              <div>
-                <dt>{t("age")}</dt>
-                <dd>{age}</dd>
-              </div>
-            )}
-            {gender && genderIcon && (
-              <div>
-                <dt>{t("gender")}</dt>
-                <dd className="flex items-center gap-inline-compact [&_svg]:shrink-0">
-                  {genderIcon}
-                  {option(gender)}
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt>{t("country")}</dt>
-              <dd className="flex items-center gap-inline-compact [&_svg]:h-3 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:rounded-xs">
-                {countryFlag}
-                {option(profile.country)}
-              </dd>
+      ) : (
+        <>
+          <ProfileHeader
+            avatarSrc={avatarSrc}
+            presence={presence}
+            status={status}
+          >
+            <DialogTitle className="text-dialog-title">
+              {displayName}
+            </DialogTitle>
+          </ProfileHeader>
+          {profile && (
+            <div className="profile-details mt-6 grid gap-5 text-left">
+              {(onEdit || (gallery && gallery.length > 0)) && (
+                <section>
+                  <h3 className="text-caption font-bold text-text-muted">
+                    {t("gallery")}
+                  </h3>
+                  {gallery && gallery.length > 0 ? (
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      {gallery.map((image, index) => (
+                        <button
+                          key={image}
+                          type="button"
+                          aria-label={t("openGalleryImage", {
+                            number: index + 1,
+                          })}
+                          className="overflow-hidden rounded-lg border-0 bg-surface-base p-0 hover:brightness-115"
+                          onClick={() => setSelectedImage(image)}
+                        >
+                          <img
+                            src={image}
+                            alt=""
+                            className="aspect-square w-full object-cover"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5! text-label text-text-muted">
+                      {t("noGalleryImages")}
+                    </p>
+                  )}
+                </section>
+              )}
+              <section>
+                <h3 className="text-caption font-bold text-text-muted">
+                  {t("about")}
+                </h3>
+                <p className="mt-1.5! text-body leading-normal text-text-primary">
+                  {profile.about}
+                </p>
+              </section>
+              <dl className={profileFactClasses}>
+                {age !== undefined && (
+                  <div>
+                    <dt>{t("age")}</dt>
+                    <dd>{age}</dd>
+                  </div>
+                )}
+                {gender && genderIcon && (
+                  <div>
+                    <dt>{t("gender")}</dt>
+                    <dd className="flex items-center gap-inline-compact [&_svg]:shrink-0">
+                      {genderIcon}
+                      {option(gender)}
+                    </dd>
+                  </div>
+                )}
+                <div>
+                  <dt>{t("country")}</dt>
+                  <dd className="flex items-center gap-inline-compact [&_svg]:h-3 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:rounded-xs">
+                    {countryFlag}
+                    {option(profile.country)}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t("languages")}</dt>
+                  <dd>{profile.languages.map(option).join(", ")}</dd>
+                </div>
+              </dl>
+              <InterestList title={t("openTo")} items={profile.openTo} />
+              <InterestList
+                title={t("interestedIn")}
+                items={profile.interestedIn}
+              />
+              <InterestList
+                title={t("sexualInterests")}
+                items={profile.sexualInterests}
+              />
+              <InterestList title={t("hobbies")} items={profile.hobbies} />
+              {onEdit && (
+                <button
+                  ref={editButtonRef}
+                  type="button"
+                  className="rounded-lg border-0 bg-surface-notification px-4 py-2 text-white hover:brightness-115"
+                  onClick={onEdit}
+                >
+                  {t("editProfile")}
+                </button>
+              )}
             </div>
-            <div>
-              <dt>{t("languages")}</dt>
-              <dd>{profile.languages.map(option).join(", ")}</dd>
-            </div>
-          </dl>
-          <InterestList title={t("openTo")} items={profile.openTo} />
-          <InterestList
-            title={t("interestedIn")}
-            items={profile.interestedIn}
-          />
-          <InterestList
-            title={t("sexualInterests")}
-            items={profile.sexualInterests}
-          />
-          <InterestList title={t("hobbies")} items={profile.hobbies} />
-        </div>
+          )}
+        </>
       )}
       {selectedImage && (
         <DialogFrame
