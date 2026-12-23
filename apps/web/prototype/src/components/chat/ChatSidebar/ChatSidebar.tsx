@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { Compass } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SidebarContent } from "../../layout/SidebarContent/SidebarContent";
@@ -8,6 +8,7 @@ import { SearchField } from "../../ui/SearchField/SearchField";
 import { ChatFilters, type ChatFilter } from "../ChatFilters/ChatFilters";
 
 export function ChatSidebar({
+  ref,
   hidden,
   roomsSelected,
   onBrowseRooms,
@@ -17,6 +18,7 @@ export function ChatSidebar({
   onFilterChange,
   children,
 }: {
+  ref?: Ref<HTMLElement>;
   hidden: boolean;
   roomsSelected: boolean;
   onBrowseRooms: () => void;
@@ -30,6 +32,7 @@ export function ChatSidebar({
   return (
     <Sidebar>
       <aside
+        ref={ref}
         id="chat-sidebar"
         className={`transition-sidebar-margin duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:ml-0 chat-mobile:[.show-chat_&]:hidden chat-mobile:[.sidebar-collapsed:not(.show-chat)_&]:flex ${hidden ? "-ml-sidebar" : ""}`}
         aria-label={t("chats")}

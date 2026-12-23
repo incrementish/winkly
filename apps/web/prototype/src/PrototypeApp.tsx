@@ -1877,13 +1877,10 @@ export function PrototypeApp({
   const [mobileViewport, setMobileViewport] = useState(
     () => window.matchMedia("(max-width: 700px)").matches,
   );
-  const sidebarHidden = mobileViewport ? mobileChat : sidebarCollapsed;
-  useEffect(() => {
-    const media = window.matchMedia("(max-width: 700px)");
-    const update = () => setMobileViewport(media.matches);
-    media.addEventListener("change", update);
-    return () => media.removeEventListener("change", update);
-  }, []);
+  const [tabletViewport, setTabletViewport] = useState(
+    () =>
+      window.matchMedia("(min-width: 701px) and (max-width: 950px)").matches,
+  );
   const [membersOpen, setMembersOpen] = useState(
     initialRoute.view === "room" && initialRoute.people,
   );
@@ -1988,10 +1985,17 @@ export function PrototypeApp({
   const focusMembersAfterOpen = useRef(false);
   const focusMembersAfterClose = useRef(false);
   const focusChatAfterMemberOpen = useRef(false);
+  const chatSidebarRef = useRef<HTMLElement>(null);
+  const focusChatsAfterOpen = useRef(false);
   const chatListRef = useRef<HTMLDivElement>(null);
   const memberListRef = useRef<HTMLDivElement>(null);
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
+  const autoHideSidebar =
+    tabletViewport && membersOpen && !showRooms && selected.kind === "room";
+  const sidebarHidden = mobileViewport
+    ? mobileChat
+    : sidebarCollapsed || autoHideSidebar;
   const profile =
     profileId === "n7q2f6d4"
       ? ownProfile
@@ -2134,23 +2138,32 @@ export function PrototypeApp({
     return navigation.subscribe(onPopState);
   }, [chats, signedIn, navigation]);
   useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 700px)");
     const tablet = window.matchMedia(
       "(min-width: 701px) and (max-width: 950px)",
     );
-    const update = () => {
+    const updateMobile = () => {
+      setMobileViewport(mobile.matches);
       if (
-        tablet.matches &&
+        mobile.matches &&
         membersOpen &&
         !showRooms &&
         selected.kind === "room"
       ) {
-        setSidebarCollapsed(true);
+        focusMembersAfterClose.current =
+          membersSidebarRef.current?.contains(document.activeElement) ?? false;
+        setMembersOpen(false);
+        navigation.replace(roomPath(selected.id));
       }
     };
-    update();
-    tablet.addEventListener("change", update);
-    return () => tablet.removeEventListener("change", update);
-  }, [membersOpen, showRooms, selected.kind]);
+    const updateTablet = () => setTabletViewport(tablet.matches);
+    mobile.addEventListener("change", updateMobile);
+    tablet.addEventListener("change", updateTablet);
+    return () => {
+      mobile.removeEventListener("change", updateMobile);
+      tablet.removeEventListener("change", updateTablet);
+    };
+  }, [membersOpen, showRooms, selected.kind, selected.id, navigation]);
   useLayoutEffect(() => {
     if (showRooms || legalPage) return;
     const request = historyScrollRef.current;
@@ -2196,6 +2209,13 @@ export function PrototypeApp({
   useLayoutEffect(() => {
     if (showMessageSearch) messageSearchRef.current?.focus();
   }, [showMessageSearch]);
+  useLayoutEffect(() => {
+    if (sidebarHidden || !focusChatsAfterOpen.current) return;
+    focusChatsAfterOpen.current = false;
+    chatSidebarRef.current
+      ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }, [sidebarHidden]);
   useLayoutEffect(() => {
     if (!membersOpen && focusMembersAfterClose.current) {
       focusMembersAfterClose.current = false;
@@ -2972,6 +2992,7 @@ export function PrototypeApp({
         signedIn={signedIn}
         sidebarHidden={sidebarHidden}
         onToggleSidebar={() => {
+          focusChatsAfterOpen.current = sidebarHidden;
           if (mobileViewport) {
             navigation.push(
               mobileChat
@@ -2985,20 +3006,16 @@ export function PrototypeApp({
                       : personPath(selected.id),
             );
             setMobileChat(!mobileChat);
-            setSidebarCollapsed(false);
             setMembersOpen(false);
             return;
           }
-          if (
-            sidebarCollapsed &&
-            membersOpen &&
-            window.matchMedia("(min-width: 701px) and (max-width: 950px)")
-              .matches
-          ) {
+          if (sidebarHidden && autoHideSidebar) {
             setMembersOpen(false);
             if (!showRooms && selected.kind === "room") {
               navigation.push(roomPath(selected.id));
             }
+            setSidebarCollapsed(false);
+            return;
           }
           setSidebarCollapsed((collapsed) => !collapsed);
         }}
@@ -3126,10 +3143,11 @@ export function PrototypeApp({
       </SiteHeader>
       <AppLayout>
         <main
-          className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
+          className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarHidden ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
         >
           {signedIn && (
             <ChatSidebar
+              ref={chatSidebarRef}
               hidden={sidebarHidden}
               roomsSelected={showRooms && !legalPage}
               onBrowseRooms={openRooms}
@@ -3555,14 +3573,6 @@ export function PrototypeApp({
                                     !messageQuery.trim()
                                   ) {
                                     setShowMessageSearch(false);
-                                  }
-                                  if (
-                                    !membersOpen &&
-                                    window.matchMedia(
-                                      "(min-width: 701px) and (max-width: 950px)",
-                                    ).matches
-                                  ) {
-                                    setSidebarCollapsed(true);
                                   }
                                   focusMembersAfterOpen.current = !membersOpen;
                                   navigation.push(

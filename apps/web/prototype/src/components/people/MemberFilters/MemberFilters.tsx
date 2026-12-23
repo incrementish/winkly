@@ -62,7 +62,7 @@ export function MemberFilters({
   const keys = useGridNavigation();
   return (
     <Popover className="flex justify-end">
-      <PopoverButton className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover data-open:bg-surface-hover">
+      <PopoverButton className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover data-open:bg-surface-hover [&:focus-visible:not([data-focus])]:outline-none!">
         <SlidersHorizontal size={16} aria-hidden="true" />
         {t("filters")}
         {(selectedCategories.length !== allMemberCategories.length ||
