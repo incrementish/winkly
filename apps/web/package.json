@@ -57,6 +57,7 @@
     "overlayscrollbars": "^2.17.0",
     "react": "19.3.0",
     "react-easy-crop": "^5.5.0",
+    "react-image-crop": "^12.0.1",
     "react-dom": "19.3.0",
     "react-i18next": "^17.0.16",
     "react-range-slider-input": "^3.3.5",

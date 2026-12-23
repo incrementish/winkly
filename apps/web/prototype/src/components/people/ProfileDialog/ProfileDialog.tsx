@@ -171,7 +171,7 @@ export function ProfileDialog({
                           <img
                             src={image}
                             alt=""
-                            className="aspect-square w-full object-cover"
+                            className="aspect-square w-full object-contain"
                           />
                         </button>
                       ))}

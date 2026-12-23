@@ -2,6 +2,8 @@ import { DialogTitle } from "@headlessui/react";
 import { Camera } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Cropper, { type Area } from "react-easy-crop";
+import { ReactCrop, type PercentCrop } from "react-image-crop";
+import "react-image-crop/dist/ReactCrop.css";
 import { useTranslation } from "react-i18next";
 import { cropProfilePhoto } from "../../../../../src/profilePhotoCrop";
 import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
@@ -49,39 +51,63 @@ const choices = {
   ],
 } as const;
 const choiceFields = ["openTo", "interestedIn", "sexualInterests"] as const;
+const fullImage: PercentCrop = {
+  unit: "%",
+  x: 0,
+  y: 0,
+  width: 100,
+  height: 100,
+};
 
-async function optimizeImage(file: File) {
+function validImage(file: File) {
+  return (
+    ["image/jpeg", "image/png", "image/webp"].includes(file.type) &&
+    file.size > 0 &&
+    file.size <= 10_000_000
+  );
+}
+
+async function cropGalleryImage(image: HTMLImageElement, crop: PercentCrop) {
+  const x = (image.naturalWidth * crop.x) / 100;
+  const y = (image.naturalHeight * crop.y) / 100;
+  const width = Math.min(
+    (image.naturalWidth * crop.width) / 100,
+    image.naturalWidth - x,
+  );
+  const height = Math.min(
+    (image.naturalHeight * crop.height) / 100,
+    image.naturalHeight - y,
+  );
   if (
-    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-    !file.size ||
-    file.size > 10_000_000
-  ) {
+    ![x, y, width, height].every(Number.isFinite) ||
+    x < 0 ||
+    y < 0 ||
+    width <= 0 ||
+    height <= 0
+  )
     throw new Error("invalid_image");
-  }
-  const url = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const scale = Math.min(
-      1,
-      500 / image.naturalWidth,
-      500 / image.naturalHeight,
-    );
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("invalid_image");
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/webp", 0.85),
-    );
-    if (!blob || blob.type !== "image/webp") throw new Error("invalid_image");
-    return blob;
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  const scale = Math.min(1, 500 / width, 500 / height);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("invalid_image");
+  context.drawImage(
+    image,
+    x,
+    y,
+    width,
+    height,
+    0,
+    0,
+    canvas.width,
+    canvas.height,
+  );
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/webp", 0.85),
+  );
+  if (!blob || blob.type !== "image/webp") throw new Error("invalid_image");
+  return blob;
 }
 
 export function OwnProfileEditor({
@@ -134,8 +160,13 @@ export function OwnProfileEditor({
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
   const [cropArea, setCropArea] = useState<Area>();
+  const [galleryFile, setGalleryFile] = useState<File>();
+  const [galleryUrl, setGalleryUrl] = useState<string>();
+  const [galleryCrop, setGalleryCrop] = useState<PercentCrop>(fullImage);
+  const [galleryLoaded, setGalleryLoaded] = useState(false);
   const avatarInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
+  const galleryImage = useRef<HTMLImageElement>(null);
   const galleryImages = images.filter((image) => image !== "avatar.webp");
   useEffect(() => {
     if (!cropFile) return;
@@ -143,6 +174,12 @@ export function OwnProfileEditor({
     setCropUrl(url);
     return () => URL.revokeObjectURL(url);
   }, [cropFile]);
+  useEffect(() => {
+    if (!galleryFile) return;
+    const url = URL.createObjectURL(galleryFile);
+    setGalleryUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [galleryFile]);
 
   async function changeImage(name: string, blob?: Blob) {
     setBusy(true);
@@ -172,19 +209,24 @@ export function OwnProfileEditor({
     }
   }
 
-  async function addGallery(file: File) {
+  async function addGallery() {
+    if (!galleryImage.current || !galleryLoaded) return;
     const slot = [1, 2, 3, 4, 5].find(
       (item) => !images.includes(`${item}.webp`),
     );
-    if (!slot) return;
+    if (!slot) {
+      setError(t("galleryFull"));
+      return;
+    }
     setBusy(true);
     setError("");
     try {
-      const blob = await optimizeImage(file);
-      await changeImage(`${slot}.webp`, blob);
+      const blob = await cropGalleryImage(galleryImage.current, galleryCrop);
+      if (await changeImage(`${slot}.webp`, blob)) setGalleryFile(undefined);
     } catch (cause) {
       console.error("Could not process image:", cause);
       setError(t("imageInvalid"));
+    } finally {
       setBusy(false);
     }
   }
@@ -257,11 +299,7 @@ export function OwnProfileEditor({
             const file = event.target.files?.[0];
             event.target.value = "";
             if (!file) return;
-            if (
-              !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-              !file.size ||
-              file.size > 10_000_000
-            ) {
+            if (!validImage(file)) {
               setError(t("imageInvalid"));
               return;
             }
@@ -340,7 +378,12 @@ export function OwnProfileEditor({
             <button
               type="button"
               className="rounded-lg border-0 bg-surface-notification px-3 py-1 text-label text-white hover:brightness-115 disabled:opacity-50"
-              disabled={busy || !!imageError || galleryImages.length >= 5}
+              disabled={
+                busy ||
+                !!imageError ||
+                galleryImages.length >= 5 ||
+                !!galleryFile
+              }
               onClick={() => galleryInput.current?.click()}
             >
               {t("addImage")}
@@ -354,7 +397,7 @@ export function OwnProfileEditor({
               {galleryImages.map((image) => (
                 <div key={image} className="grid gap-2">
                   <img
-                    className="aspect-square w-full rounded-lg object-cover"
+                    className="aspect-square w-full rounded-lg bg-surface-base object-contain"
                     src={`${imageRoute}/${image}?v=${imageVersion}`}
                     alt={t("galleryImage")}
                   />
@@ -378,9 +421,82 @@ export function OwnProfileEditor({
             onChange={(event) => {
               const file = event.target.files?.[0];
               event.target.value = "";
-              if (file) void addGallery(file);
+              if (!file) return;
+              if (!validImage(file)) {
+                setError(t("imageInvalid"));
+                return;
+              }
+              setError("");
+              setGalleryLoaded(false);
+              setGalleryCrop(fullImage);
+              setGalleryUrl(undefined);
+              setGalleryFile(file);
             }}
           />
+          {galleryFile && galleryUrl && (
+            <div className="grid gap-3">
+              <p className="text-label text-text-muted">
+                {t("galleryCropHelp")}
+              </p>
+              <div className="rounded-lg bg-surface-base p-2 text-center">
+                <ReactCrop
+                  crop={galleryCrop}
+                  onChange={(_, percent) => setGalleryCrop(percent)}
+                  disabled={busy}
+                  keepSelection
+                  ariaLabels={{
+                    cropArea: t("cropSelection"),
+                    nwDragHandle: t("cropHandle", { edge: t("cropEdges.nw") }),
+                    nDragHandle: t("cropHandle", { edge: t("cropEdges.n") }),
+                    neDragHandle: t("cropHandle", { edge: t("cropEdges.ne") }),
+                    eDragHandle: t("cropHandle", { edge: t("cropEdges.e") }),
+                    seDragHandle: t("cropHandle", { edge: t("cropEdges.se") }),
+                    sDragHandle: t("cropHandle", { edge: t("cropEdges.s") }),
+                    swDragHandle: t("cropHandle", { edge: t("cropEdges.sw") }),
+                    wDragHandle: t("cropHandle", { edge: t("cropEdges.w") }),
+                  }}
+                >
+                  <img
+                    ref={galleryImage}
+                    src={galleryUrl}
+                    alt={t("galleryImage")}
+                    className="block max-h-80 max-w-full"
+                    onLoad={() => setGalleryLoaded(true)}
+                    onError={() => {
+                      setGalleryLoaded(false);
+                      setError(t("imageInvalid"));
+                    }}
+                  />
+                </ReactCrop>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={
+                    busy ||
+                    !galleryLoaded ||
+                    !galleryCrop.width ||
+                    !galleryCrop.height
+                  }
+                  onClick={() => void addGallery()}
+                >
+                  {t("applyCrop")}
+                </button>
+                <button
+                  type="button"
+                  className={buttonClass}
+                  disabled={busy}
+                  onClick={() => {
+                    setGalleryFile(undefined);
+                    setError("");
+                  }}
+                >
+                  {t("cancel")}
+                </button>
+              </div>
+            </div>
+          )}
         </section>
         <label className="grid gap-2">
           <span className="text-caption font-bold text-text-muted">
@@ -477,7 +593,7 @@ export function OwnProfileEditor({
           <button
             type="submit"
             className="flex-1 rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
-            disabled={busy}
+            disabled={busy || !!galleryFile}
           >
             {t("save")}
           </button>
