@@ -1,5 +1,6 @@
 import { Menu, MenuButton } from "@headlessui/react";
 import { FileText, ShieldCheck } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { MenuLink } from "../../ui/MenuAction/MenuAction";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 import { HeaderControl } from "../HeaderControl/HeaderControl";
@@ -11,10 +12,11 @@ export function SiteLinksMenu({
   onNavigate: (page: "terms" | "privacy") => void;
   titles: { terms: string; privacy: string };
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <Menu>
       <HeaderControl>
-        <MenuButton aria-label="Site links">
+        <MenuButton aria-label={t("siteLinks")}>
           <svg
             width="21"
             height="21"

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 type ReceivedReaction = { author: string; emoji: string };
 
 export function MessageReactions({
@@ -11,20 +13,27 @@ export function MessageReactions({
   readOnly?: boolean;
   onRemove: (emoji: string) => void;
 }) {
+  const { t } = useTranslation("prototype");
   if (received.length === 0 && own.length === 0) return null;
   return (
     <div
       className="message-reactions relative -mt-2 flex flex-wrap justify-end gap-0.5 pr-2"
       role="group"
-      aria-label={received.length ? "Reactions" : "Your reactions"}
+      aria-label={t(received.length ? "reactions" : "yourReactions")}
     >
       {received.map((reaction) => (
         <span
           key={`${reaction.author}:${reaction.emoji}`}
           className="grid size-6 place-items-center rounded-full border-0 bg-surface-base p-0 text-reaction! leading-none!"
           role="img"
-          aria-label={`${reaction.author} reacted ${reaction.emoji}`}
-          title={`${reaction.author} reacted ${reaction.emoji}`}
+          aria-label={t("personReacted", {
+            name: reaction.author,
+            emoji: reaction.emoji,
+          })}
+          title={t("personReacted", {
+            name: reaction.author,
+            emoji: reaction.emoji,
+          })}
         >
           {reaction.emoji}
         </span>
@@ -37,9 +46,7 @@ export function MessageReactions({
           data-chip
           tabIndex={-1}
           disabled={readOnly}
-          aria-label={
-            readOnly ? `${emoji} reaction` : `Remove ${emoji} reaction`
-          }
+          aria-label={t(readOnly ? "reaction" : "removeReaction", { emoji })}
           onClick={() => onRemove(emoji)}
         >
           {emoji}

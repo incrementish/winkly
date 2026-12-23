@@ -1,4 +1,5 @@
 import type { MouseEventHandler, ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 type SidebarListItemProps = {
   id: string;
@@ -37,6 +38,7 @@ export function SidebarListItem({
   tabIndex,
   onOpen,
 }: SidebarListItemProps) {
+  const { t } = useTranslation("prototype");
   return (
     <div
       className="chat-list-item group/sidebar-row relative [&+.chat-list-item]:mt-0.5 [&:has(.chat-list-actions)_:is(.row-name,.row-bottom>span:first-child)]:max-w-sidebar-action-copy [&:has(.chat-list-actions):is(:hover,:has(:focus-visible),:has(.chat-list-actions[data-open]))_:is(.row-time,.row-badges)]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-time]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:mr-avatar touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:opacity-100"
@@ -51,11 +53,18 @@ export function SidebarListItem({
       >
         {selected && (
           <span className="sr-only desktop-current chat-mobile:hidden">
-            Current chat
+            {t("currentChat")}
           </span>
         )}
         {status && <span className="sr-only">{status}</span>}
-        {unreadLabel && <span className="sr-only">{unreadLabel}</span>}
+        {unreadLabel && (
+          <span className="sr-only">
+            {t(
+              unreadLabel === "Unread" ? "unreadSingle" : "unreadNotifications",
+              { count: 1 },
+            )}
+          </span>
+        )}
         {avatar}
         <span className="row-copy min-w-0 flex-1">
           <span className="row-top flex items-center justify-between gap-inline-compact">

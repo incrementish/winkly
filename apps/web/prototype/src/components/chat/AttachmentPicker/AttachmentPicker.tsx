@@ -10,6 +10,7 @@ import {
   TabPanels,
 } from "@headlessui/react";
 import { ImagePlus, Plus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { emojiOptions } from "../emojiOptions";
 import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
@@ -20,11 +21,14 @@ export function AttachmentPicker({
 }: {
   onEmoji: (emoji: string) => void;
 }) {
+  const { t } = useTranslation("prototype");
   const [emojiQuery, setEmojiQuery] = useState("");
   const [gifQuery, setGifQuery] = useState("");
   const [videoUrl, setVideoUrl] = useState("");
   const emojis = emojiOptions.filter(([, name]) =>
-    name.toLowerCase().includes(emojiQuery.trim().toLowerCase()),
+    t(`emojiNames.${name}`)
+      .toLocaleLowerCase()
+      .includes(emojiQuery.trim().toLocaleLowerCase()),
   );
   const gifs = gifExamples.filter((name) =>
     name.toLowerCase().includes(gifQuery.trim().toLowerCase()),
@@ -34,7 +38,7 @@ export function AttachmentPicker({
     <Popover className="attachment-picker relative shrink-0">
       <PopoverButton
         className="attachment-button grid size-control place-items-center rounded-full border-0 bg-transparent p-0 text-attachment-accent hover:bg-surface-active data-open:bg-surface-active"
-        aria-label="Add attachments"
+        aria-label={t("addAttachments")}
       >
         <Plus size={21} aria-hidden="true" />
       </PopoverButton>
@@ -43,7 +47,7 @@ export function AttachmentPicker({
           anchor="top start"
           className="attachment-panel h-attachment-panel-height w-attachment-panel-width overflow-hidden rounded-xl border border-solid border-border-default bg-surface-base shadow-attachment"
           role="dialog"
-          aria-label="Add attachments"
+          aria-label={t("addAttachments")}
           onKeyDown={(event) => {
             if (
               event.key === "Enter" &&
@@ -57,9 +61,9 @@ export function AttachmentPicker({
             <TabGroup className="flex h-full min-h-0 flex-1 flex-col">
               <TabList
                 className="flex shrink-0 gap-1 border-0 border-b border-solid border-border-shell px-inline"
-                aria-label="Attachment type"
+                aria-label={t("attachmentType")}
               >
-                {["Emoji", "Image", "GIF", "YouTube"].map((label) => (
+                {[t("emoji"), t("image"), "GIF", "YouTube"].map((label) => (
                   <Tab
                     key={label}
                     className="border-0 border-b-2 border-solid border-transparent bg-transparent px-2.5 pt-inset-top pb-inline-loose text-label! font-tab! text-text-muted data-selected:border-accent data-selected:text-white"
@@ -71,7 +75,7 @@ export function AttachmentPicker({
               <TabPanels className="flex min-h-0 flex-1 flex-col">
                 <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
                   <label className="sr-only" htmlFor="emoji-search">
-                    Search emoji
+                    {t("searchEmoji")}
                   </label>
                   <input
                     id="emoji-search"
@@ -79,7 +83,7 @@ export function AttachmentPicker({
                     type="search"
                     value={emojiQuery}
                     onChange={(event) => setEmojiQuery(event.target.value)}
-                    placeholder="Search emoji"
+                    placeholder={t("searchEmoji")}
                   />
                   <ScrollArea className="emoji-grid min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:grid [&_.scroll-content]:grid-cols-8 [&_.scroll-content]:content-start">
                     {emojis.map(([emoji, name]) => (
@@ -87,7 +91,9 @@ export function AttachmentPicker({
                         key={name}
                         type="button"
                         className="grid aspect-square min-w-0 place-items-center rounded-md border-0 bg-transparent p-0 text-emoji! hover:bg-surface-emoji-hover focus-visible:bg-surface-emoji-hover"
-                        aria-label={`Add ${name}`}
+                        aria-label={t("addEmoji", {
+                          name: t(`emojiNames.${name}`),
+                        })}
                         onClick={() => {
                           onEmoji(emoji);
                           close();
@@ -98,7 +104,7 @@ export function AttachmentPicker({
                     ))}
                     {emojis.length === 0 && (
                       <p className="col-span-full py-3 text-label text-text-muted">
-                        No emoji found.
+                        {t("noEmoji")}
                       </p>
                     )}
                   </ScrollArea>
@@ -113,15 +119,15 @@ export function AttachmentPicker({
                       className="text-accent"
                       aria-hidden="true"
                     />
-                    <strong className="text-body">Drag an image here</strong>
+                    <strong className="text-body">{t("dragImage")}</strong>
                     <span className="text-label text-text-muted">
-                      or click to choose a file
+                      {t("chooseImage")}
                     </span>
                   </button>
                 </TabPanel>
                 <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
                   <label className="sr-only" htmlFor="gif-search">
-                    Search GIFs
+                    {t("searchGifs")}
                   </label>
                   <input
                     id="gif-search"
@@ -129,7 +135,7 @@ export function AttachmentPicker({
                     type="search"
                     value={gifQuery}
                     onChange={(event) => setGifQuery(event.target.value)}
-                    placeholder="Search GIFs"
+                    placeholder={t("searchGifs")}
                   />
                   <ScrollArea
                     className="gif-grid min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:grid [&_.scroll-content]:grid-cols-2 [&_.scroll-content]:gap-2"
@@ -145,7 +151,7 @@ export function AttachmentPicker({
                     ))}
                     {gifs.length === 0 && (
                       <p className="col-span-full py-3 text-label text-text-muted">
-                        No GIFs found.
+                        {t("noGifs")}
                       </p>
                     )}
                   </ScrollArea>
@@ -155,7 +161,7 @@ export function AttachmentPicker({
                     className="text-label text-text-subtle"
                     htmlFor="video-url"
                   >
-                    YouTube link
+                    {t("youtubeLink")}
                   </label>
                   <input
                     id="video-url"

@@ -1,19 +1,21 @@
 import { MessagesSquare, type LucideIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export function RoomsHero({
   icons,
 }: {
   icons: { id: string; theme: string; icon: LucideIcon }[];
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <div className="rooms-hero @container w-full border-0 border-b border-solid border-border-hero bg-rooms-hero">
       <div className="rooms-hero-content mx-auto grid min-h-rooms-hero w-rooms-overview-width grid-cols-rooms-hero items-center gap-8 px-8 py-rooms-hero-inset compact-rooms:min-h-auto compact-rooms:grid-cols-1 chat-mobile:px-4">
         <div className="flex min-w-0 max-w-rooms-hero-copy flex-col gap-2">
           <h1 className="font-rooms-hero text-rooms-hero! leading-rooms-hero font-normal tracking-rooms-hero! text-balance wrap-break-word">
-            Good conversations start with a hello
+            {t("roomsHeroTitle")}
           </h1>
           <p className="max-w-rooms-hero-description text-rooms-hero-description leading-7 text-text-primary">
-            Pick a room to start chatting. No account needed
+            {t("roomsHeroDescription")}
           </p>
         </div>
         <div

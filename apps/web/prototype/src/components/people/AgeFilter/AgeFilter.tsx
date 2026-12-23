@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import RangeSlider, {
   type ReactRangeSliderInputRef,
 } from "react-range-slider-input";
@@ -11,6 +12,7 @@ export function AgeFilter({
   value: [number, number];
   onChange: (value: [number, number]) => void;
 }) {
+  const { t } = useTranslation("prototype");
   const sliderRef = useRef<ReactRangeSliderInputRef>(null);
 
   useLayoutEffect(() => {
@@ -60,7 +62,7 @@ export function AgeFilter({
       }}
     >
       <div className="age-filter-label flex justify-between text-xs text-text-muted">
-        <span>Age</span>
+        <span>{t("age")}</span>
         <span>
           {value[0]}–{value[1] + 2}
         </span>
@@ -71,7 +73,7 @@ export function AgeFilter({
         max={78}
         step={1}
         value={value}
-        ariaLabel={["Minimum age", "Maximum age"]}
+        ariaLabel={[t("minimumAge"), t("maximumAge")]}
         rangeSlideDisabled
         onInput={onChange}
       />

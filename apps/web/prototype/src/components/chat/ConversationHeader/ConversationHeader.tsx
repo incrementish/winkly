@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowLeft, Bell, BellOff } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { FavoriteTag, SafetyTags } from "../../people/PersonTags/PersonTags";
 import { IconButton } from "../../ui/IconButton/IconButton";
 
@@ -34,6 +35,7 @@ export function ConversationHeader({
   search: ReactNode;
   actions: ReactNode;
 }) {
+  const { t } = useTranslation("prototype");
   const isRoom = roomTheme !== undefined;
   return (
     <header
@@ -45,7 +47,7 @@ export function ConversationHeader({
           type="button"
           className={`back-button ${backToRoom ? "room-back-button" : "hidden chat-mobile:grid"}`}
           onClick={onBack}
-          aria-label={backToRoom ? "Back to room" : "Back to chats"}
+          aria-label={t(backToRoom ? "backToRoom" : "backToChats")}
         >
           <ArrowLeft size={22} />
         </button>
@@ -67,8 +69,8 @@ export function ConversationHeader({
           <span
             role="img"
             className="inline-flex shrink-0"
-            aria-label={muted ? "Notifications off" : "Notifications on"}
-            title={muted ? "Notifications off" : "Notifications on"}
+            aria-label={t(muted ? "notificationsOff" : "notificationsOn")}
+            title={t(muted ? "notificationsOff" : "notificationsOn")}
           >
             {muted ? (
               <BellOff size={14} aria-hidden="true" />

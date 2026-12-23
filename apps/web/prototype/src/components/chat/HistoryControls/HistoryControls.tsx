@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 
 type HistoryControlsProps =
   | { direction: "beginning" }
@@ -24,25 +25,26 @@ function HistoryButton({
 }
 
 export function HistoryControls(props: HistoryControlsProps) {
+  const { t } = useTranslation("prototype");
   if (props.direction === "latest") {
     return (
       <div className="flex flex-wrap items-center justify-center gap-2.5 border-0 border-t border-solid border-border-history-jump bg-surface-history-jump px-3 py-2 text-caption text-text-history-jump">
-        <span>Viewing older messages</span>
-        <HistoryButton onClick={props.onLoad}>Jump to latest</HistoryButton>
+        <span>{t("viewingOlder")}</span>
+        <HistoryButton onClick={props.onLoad}>{t("jumpLatest")}</HistoryButton>
       </div>
     );
   }
 
   return (
     <div className="history-controls grid justify-items-center gap-2 py-4 text-center text-caption text-text-mention">
-      {props.direction !== "newer" && (
-        <p>Rooms keep the latest 500 messages.</p>
-      )}
+      {props.direction !== "newer" && <p>{t("roomHistoryLimit")}</p>}
       {props.direction === "beginning" ? (
-        <p>You've reached the beginning of available history.</p>
+        <p>{t("historyBeginning")}</p>
       ) : (
         <HistoryButton onClick={props.onLoad}>
-          Load {Math.min(50, props.remaining)} {props.direction} messages
+          {t(props.direction === "older" ? "loadOlder" : "loadNewer", {
+            count: Math.min(50, props.remaining),
+          })}
         </HistoryButton>
       )}
     </div>

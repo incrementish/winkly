@@ -1,5 +1,6 @@
 import type { MouseEvent, MouseEventHandler, ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
+import { useTranslation } from "react-i18next";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
 export type Report = {
@@ -73,31 +74,32 @@ export function ReportDetailsDialog({
   personName?: string | null;
   reports?: Report[];
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <ReportDialogFrame
       open={open}
       onClose={onClose}
-      title={<>Report about {personName}</>}
+      title={t("reportAbout", { name: personName })}
     >
       <p className="text-body leading-normal text-text-muted">
         {reports && reports.length > 1
-          ? `You submitted ${reports.length} reports.`
+          ? t("submittedReports", { count: reports.length })
           : reports?.[0]?.scope === "message"
-            ? "You reported a message."
-            : "You reported this person."}{" "}
-        Withdrawing will also unblock them.
+            ? t("reportedMessage")
+            : t("reportedPerson")}{" "}
+        {t("withdrawingUnblocks")}
       </p>
       {reports?.map((report, index) => (
         <div key={index} className="grid gap-1.5 text-body">
           {report.scope === "person" && (
             <h3 className="text-caption font-bold text-text-muted">
-              Reported person
+              {t("reportedPersonLabel")}
             </h3>
           )}
           {report.sourceRoom && (
             <>
               <span className="text-caption font-bold text-text-muted">
-                General chat
+                {t("generalChat")}
               </span>
               <span>{report.sourceRoom}</span>
             </>
@@ -105,7 +107,7 @@ export function ReportDetailsDialog({
           {report.messageText && (
             <>
               <h3 className="text-caption font-bold text-text-muted">
-                Reported message
+                {t("reportedMessageLabel")}
               </h3>
               <ReportQuote>{report.messageText}</ReportQuote>
             </>
@@ -115,8 +117,8 @@ export function ReportDetailsDialog({
       <div className="report-buttons flex flex-wrap justify-end gap-2">
         <ReportAction onClick={onWithdraw}>
           {reports && reports.length > 1
-            ? "Withdraw reports and unblock"
-            : "Withdraw and unblock"}
+            ? t("withdrawReports")
+            : t("withdrawReport")}
         </ReportAction>
       </div>
     </ReportDialogFrame>
@@ -136,19 +138,20 @@ export function ReportConfirmationDialog({
   personName?: string | null;
   report?: Report | null;
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <ReportDialogFrame
       open={open}
       onClose={onClose}
-      title={report?.scope === "message" ? "Report message" : "Report person"}
+      title={t(report?.scope === "message" ? "reportMessage" : "reportPerson")}
     >
       <p className="text-body leading-normal text-text-muted">
-        Reporting {personName} will also block them.
+        {t("reportingBlocks", { name: personName })}
       </p>
       {report?.sourceRoom && (
         <div className="grid gap-1.5 text-body">
           <span className="text-caption font-bold text-text-muted">
-            General chat
+            {t("generalChat")}
           </span>
           <span>{report.sourceRoom}</span>
         </div>
@@ -156,13 +159,13 @@ export function ReportConfirmationDialog({
       {report?.messageText && (
         <div className="grid gap-1.5 text-body">
           <h3 className="text-caption font-bold text-text-muted">
-            Message to report
+            {t("messageToReport")}
           </h3>
           <ReportQuote>{report.messageText}</ReportQuote>
         </div>
       )}
       <div className="report-buttons flex flex-wrap justify-end gap-2">
-        <ReportAction onClick={onConfirm}>Report and block</ReportAction>
+        <ReportAction onClick={onConfirm}>{t("reportAndBlock")}</ReportAction>
       </div>
     </ReportDialogFrame>
   );

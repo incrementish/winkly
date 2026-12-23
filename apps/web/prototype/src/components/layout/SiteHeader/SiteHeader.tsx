@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { MessagesSquare, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SiteLinksMenu } from "../SiteLinksMenu/SiteLinksMenu";
 import { HeaderControl } from "../HeaderControl/HeaderControl";
+import { LanguageMenu } from "../LanguageMenu/LanguageMenu";
 
 export function SiteHeader({
   signedIn,
@@ -20,6 +22,7 @@ export function SiteHeader({
   titles: { terms: string; privacy: string };
   children: ReactNode;
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <header
       className={`site-header relative z-2 flex flex-none basis-site-header items-center justify-between border-0 border-b border-solid border-border-shell bg-surface-raised px-4 ${signedIn ? "" : "compact-header:px-3"}`}
@@ -33,7 +36,7 @@ export function SiteHeader({
           <HeaderControl>
             <button
               type="button"
-              aria-label={sidebarHidden ? "Expand chats" : "Collapse chats"}
+              aria-label={t(sidebarHidden ? "expandChats" : "collapseChats")}
               aria-controls="chat-sidebar"
               aria-expanded={!sidebarHidden}
               onClick={onToggleSidebar}
@@ -49,7 +52,7 @@ export function SiteHeader({
         <a
           href="/"
           className={`brand-link flex items-center gap-inline rounded-filter pr-2.5 text-inherit no-underline hover:bg-surface-brand-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${signedIn ? "" : "compact-header:pr-0"}`}
-          aria-label="Winkly home"
+          aria-label={t("home")}
           onClick={(event) => {
             if (
               event.button !== 0 ||
@@ -77,6 +80,7 @@ export function SiteHeader({
         className={`header-group flex items-center gap-inline ${signedIn ? "" : "compact-header:gap-1.5"}`}
       >
         <SiteLinksMenu onNavigate={onNavigate} titles={titles} />
+        <LanguageMenu />
         {children}
       </div>
     </header>

@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { Menu, MenuButton } from "@headlessui/react";
+import { useTranslation } from "react-i18next";
 import { MenuPanel } from "../MenuPanel/MenuPanel";
 import { SidebarAction } from "../../layout/SidebarListItem/SidebarAction";
 import { IconButton } from "../IconButton/IconButton";
@@ -83,6 +84,7 @@ export function ActionMenu({
   iconButton?: boolean;
   children: ReactNode;
 }) {
+  const { t } = useTranslation("prototype");
   const buttonRef = useRef<HTMLButtonElement>(null);
   const itemsRef = useRef<HTMLDivElement>(null);
   return (
@@ -93,7 +95,7 @@ export function ActionMenu({
             ref={buttonRef}
             className={buttonClassName}
             tabIndex={tabIndex}
-            aria-label={`Actions for ${name}`}
+            aria-label={t("actionsFor", { name })}
           >
             {content}
           </MenuButton>

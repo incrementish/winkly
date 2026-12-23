@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   AtSign,
   ChevronDown,
@@ -69,6 +70,7 @@ export function NotificationGroup({
   onOpen: (item: NotificationItem) => void;
   onDismiss: (id: string) => void;
 }) {
+  const { t } = useTranslation("prototype");
   const first = items[0];
   if (!first) throw new Error("A notification group must not be empty.");
   const expandable = items.length > 1;
@@ -102,13 +104,13 @@ export function NotificationGroup({
           </span>
           {unreadCount > 1 ? (
             <NotificationCount
-              aria-label={`${unreadCount} unread notifications`}
+              aria-label={t("unreadNotificationCount", { count: unreadCount })}
             >
               {unreadCount}
             </NotificationCount>
           ) : (
             <span className="shrink-0 text-micro text-text-subtle">
-              {unreadCount ? "Unread" : "Read"}
+              {t(unreadCount ? "unreadSingle" : "read")}
             </span>
           )}
           {expandable && (
@@ -121,7 +123,10 @@ export function NotificationGroup({
         </button>
         {!expandable && (
           <NotificationDismiss
-            label={`Dismiss ${first.label} from ${dismissName}`}
+            label={t("dismissNotification", {
+              label: first.label,
+              name: dismissName,
+            })}
             onClick={() => onDismiss(first.id)}
           />
         )}
@@ -165,12 +170,16 @@ export function NotificationGroup({
                       </span>
                     )}
                     <span className="text-micro text-text-notification-meta">
-                      {item.read ? "Read" : "Unread"} · {item.when}
+                      {t(item.read ? "read" : "unreadSingle")} · {item.when}
                     </span>
                   </span>
                 </button>
                 <NotificationDismiss
-                  label={`Dismiss ${item.label} from ${dismissName}, ${item.when}`}
+                  label={t("dismissNotificationWithTime", {
+                    label: item.label,
+                    name: dismissName,
+                    time: item.when,
+                  })}
                   onClick={() => onDismiss(item.id)}
                 />
               </li>

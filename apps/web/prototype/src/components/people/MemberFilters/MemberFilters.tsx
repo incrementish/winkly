@@ -1,5 +1,6 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   Mars,
   NonBinary,
@@ -50,17 +51,25 @@ export function MemberFilters({
   ageRange: [number, number];
   onAgeRangeChange: (range: [number, number]) => void;
 }) {
+  const { t } = useTranslation("prototype");
+  const categoryLabels: Record<MemberCategory, string> = {
+    Woman: t("woman"),
+    Man: t("man"),
+    "Non-binary": t("nonBinary"),
+    Other: t("other"),
+    Moderators: t("moderators"),
+  };
   const keys = useGridNavigation();
   return (
     <Popover className="flex justify-end">
       <PopoverButton className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover data-open:bg-surface-hover">
         <SlidersHorizontal size={16} aria-hidden="true" />
-        Filters
+        {t("filters")}
         {(selectedCategories.length !== allMemberCategories.length ||
           ageRange[0] !== 18 ||
           ageRange[1] !== 78) && (
           <span className="size-status-indicator rounded-full bg-accent">
-            <span className="sr-only"> active</span>
+            <span className="sr-only"> {t("active")}</span>
           </span>
         )}
       </PopoverButton>
@@ -71,12 +80,12 @@ export function MemberFilters({
         >
           <div className="member-filters grid gap-3 px-5 pb-section-inset">
             <fieldset className="m-0 min-w-0 border-0 p-0 text-caption text-text-muted">
-              <legend className="p-0">Show people</legend>
+              <legend className="p-0">{t("showPeople")}</legend>
               <div
                 ref={keys.ref}
                 className="member-category-choices mt-2 grid grid-cols-2 gap-0.5"
                 role="toolbar"
-                aria-label="Show people"
+                aria-label={t("showPeople")}
                 onFocus={keys.onFocus}
                 onKeyDown={(event) => {
                   if (
@@ -115,7 +124,7 @@ export function MemberFilters({
                     size={16}
                     aria-hidden="true"
                   />
-                  All
+                  {t("all")}
                 </CategoryOption>
                 {allMemberCategories.map((name) => {
                   const Icon = memberCategoryIcons[name];
@@ -144,7 +153,7 @@ export function MemberFilters({
                         size={16}
                         aria-hidden="true"
                       />
-                      {name}
+                      {categoryLabels[name]}
                     </CategoryOption>
                   );
                 })}

@@ -1,4 +1,5 @@
 import { ArrowRight, Hash } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { FavoriteTag } from "../../people/PersonTags/PersonTags";
 
 export function RoomListItem({
@@ -18,6 +19,7 @@ export function RoomListItem({
   favorite?: boolean;
   onOpen: () => void;
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <button
       type="button"
@@ -45,7 +47,7 @@ export function RoomListItem({
         {people}
       </span>
       <span className="sr-only">
-        {people} here, {joined ? "open room" : "join room"}
+        {t(joined ? "roomHereOpen" : "roomHereJoin", { count: people })}
       </span>
       <ArrowRight
         size={15}

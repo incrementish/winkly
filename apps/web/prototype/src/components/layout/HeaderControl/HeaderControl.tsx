@@ -10,7 +10,7 @@ export function HeaderControl({
   return cloneElement(children, {
     className: `h-10 border-0 hover:bg-surface-active data-open:bg-surface-active ${
       variant === "auth" || variant === "signup"
-        ? "inline-flex w-auto items-center justify-center gap-inline-compact rounded-filter px-3 py-0 text-body! font-semibold! whitespace-nowrap compact-header:gap-1.5 compact-header:px-2 compact-header:text-label! compact-header:[&_svg]:size-section-inset"
+        ? "inline-flex w-auto items-center justify-center gap-inline-compact rounded-filter px-3 py-0 text-body! font-semibold! whitespace-nowrap compact-header:px-2 compact-header:text-label! compact-header:[&_svg]:hidden"
         : "grid w-10 place-items-center rounded-full"
     } ${
       variant === "profile"

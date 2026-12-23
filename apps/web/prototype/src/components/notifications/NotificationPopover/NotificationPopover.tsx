@@ -1,6 +1,7 @@
 import { useId, type ReactNode, type Ref } from "react";
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import { Bell } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { HeaderControl } from "../../layout/HeaderControl/HeaderControl";
 import { NotificationCount } from "../NotificationCount/NotificationCount";
@@ -17,6 +18,7 @@ export function NotificationPopover({
   buttonRef?: Ref<HTMLButtonElement>;
   children: (close: () => void) => ReactNode;
 }) {
+  const { t } = useTranslation("prototype");
   const countId = useId();
   return (
     <Popover>
@@ -24,7 +26,7 @@ export function NotificationPopover({
         <PopoverButton
           ref={buttonRef}
           className="relative"
-          aria-label="Notifications"
+          aria-label={t("notifications")}
           aria-describedby={count > 0 ? countId : undefined}
         >
           <Bell size={21} fill={count > 0 ? "currentColor" : "none"} />
@@ -37,7 +39,7 @@ export function NotificationPopover({
               {count > 10 ? "10+" : count}
               <span className="sr-only">
                 {" "}
-                unread {count === 1 ? "notification" : "notifications"}
+                {t("unreadNotifications", { count })}
               </span>
             </NotificationCount>
           )}
@@ -52,7 +54,7 @@ export function NotificationPopover({
           {({ close }) => (
             <>
               <h2 className="px-2.5 py-control-inset text-copy">
-                Notifications
+                {t("notifications")}
               </h2>
               {hasNotifications ? (
                 <ul className="notification-list m-0 grid list-none grid-cols-1 p-0">
@@ -60,7 +62,7 @@ export function NotificationPopover({
                 </ul>
               ) : (
                 <p className="px-2.5 py-control-inset text-label text-text-subtle">
-                  No notifications yet.
+                  {t("noNotifications")}
                 </p>
               )}
             </>

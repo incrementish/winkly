@@ -6,6 +6,7 @@ import {
   DialogPanel,
 } from "@headlessui/react";
 import { X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { DialogScrollArea } from "../DialogScrollArea/DialogScrollArea";
 
 export function DialogFrame({
@@ -34,10 +35,11 @@ export function DialogFrame({
 }
 
 export function DialogClose() {
+  const { t } = useTranslation("prototype");
   return (
     <CloseButton
       className="dialog-close absolute top-4 right-4 grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-white hover:bg-dialog-control-hover"
-      aria-label="Close"
+      aria-label={t("close")}
     >
       <X size={20} aria-hidden="true" />
     </CloseButton>

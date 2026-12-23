@@ -1,4 +1,5 @@
 import { useState, type KeyboardEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { neighbour, reveal } from "../../../../../src/gridNavigation";
 
 export type ChatFilter =
@@ -20,7 +21,16 @@ export function ChatFilters({
   value: ChatFilter;
   onChange: (value: ChatFilter) => void;
 }) {
+  const { t } = useTranslation("prototype");
   const [focusedFilter, setFocusedFilter] = useState<ChatFilter | null>(null);
+  const labels: Record<ChatFilter, string> = {
+    All: t("all"),
+    Unread: t("unread"),
+    Rooms: t("rooms"),
+    People: t("people"),
+    Favorites: t("favorites"),
+    "Blocked & reported": t("blockedReported"),
+  };
 
   function onFilterKey(event: KeyboardEvent<HTMLElement>) {
     if (
@@ -54,7 +64,7 @@ export function ChatFilters({
     <nav
       className="filters flex flex-wrap gap-inline-tight px-4 pt-4 pb-3"
       role="toolbar"
-      aria-label="Filter chats"
+      aria-label={t("filterChats")}
       onKeyDown={onFilterKey}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
@@ -76,7 +86,7 @@ export function ChatFilters({
           onFocus={() => setFocusedFilter(item)}
           onClick={() => onChange(item)}
         >
-          {item}
+          {labels[item]}
         </button>
       ))}
     </nav>

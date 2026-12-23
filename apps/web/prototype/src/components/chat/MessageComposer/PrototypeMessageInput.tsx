@@ -6,6 +6,7 @@ import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
 import { EditorContent, useEditor } from "@tiptap/react";
+import { useTranslation } from "react-i18next";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import {
   forwardRef,
@@ -68,6 +69,7 @@ export const PrototypeMessageInput = forwardRef<
   { value, onChange, placeholder, people, labelForPerson },
   ref,
 ) {
+  const { t } = useTranslation("prototype");
   const [suggestion, setSuggestion] = useState<SuggestionProps<
     Partner,
     Choice
@@ -237,7 +239,7 @@ export const PrototypeMessageInput = forwardRef<
           id="message-mentions"
           className="prototype-mention-list absolute bottom-mention-offset left-0 z-3 m-0 max-h-mention-max-height w-mention-width list-none overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
           role="listbox"
-          aria-label="Mention a person"
+          aria-label={t("mentionPerson")}
         >
           {matches.map((person, index) => (
             <li

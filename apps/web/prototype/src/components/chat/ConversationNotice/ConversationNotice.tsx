@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 type ConversationNoticeProps =
   | {
       kind: "read-only";
@@ -14,6 +16,7 @@ type ConversationNoticeProps =
     };
 
 export function ConversationNotice(props: ConversationNoticeProps) {
+  const { t } = useTranslation("prototype");
   if (props.kind === "read-only") {
     return (
       <div
@@ -23,23 +26,21 @@ export function ConversationNotice(props: ConversationNoticeProps) {
         {(props.reported || props.blocked) && (
           <div className="flex items-center justify-between gap-3">
             <p>
-              {props.reported
-                ? `You reported and blocked ${props.name}.`
-                : `You blocked ${props.name}.`}
+              {t(props.reported ? "youReportedBlocked" : "youBlocked", {
+                name: props.name,
+              })}
             </p>
             <button
               type="button"
               className="shrink-0 rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
               onClick={props.onAction}
             >
-              {props.reported ? "View report" : "Unblock"}
+              {t(props.reported ? "viewReport" : "unblock")}
             </button>
           </div>
         )}
-        {props.blockedByPerson && (
-          <p>{props.name} blocked you. Only they can unblock you.</p>
-        )}
-        <p>Messages and reactions are unavailable.</p>
+        {props.blockedByPerson && <p>{t("blockedBy", { name: props.name })}</p>}
+        <p>{t("messagesUnavailable")}</p>
       </div>
     );
   }
@@ -51,39 +52,39 @@ export function ConversationNotice(props: ConversationNoticeProps) {
     >
       {props.kind === "incoming" ? (
         <>
-          <p>Accept this request to start chatting.</p>
+          <p>{t("acceptRequestPrompt")}</p>
           <div className="flex gap-2">
             <button
               type="button"
               className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(true)}
             >
-              Accept
+              {t("accept")}
             </button>
             <button
               type="button"
               className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(false)}
             >
-              Decline
+              {t("decline")}
             </button>
           </div>
         </>
       ) : props.kind === "declined" ? (
         <>
-          <p>You declined this request.</p>
+          <p>{t("requestDeclined")}</p>
           <div className="flex gap-2">
             <button
               type="button"
               className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(true)}
             >
-              Allow messages
+              {t("allowMessages")}
             </button>
           </div>
         </>
       ) : (
-        <p>Request sent. Awaiting a response from {props.name}.</p>
+        <p>{t("requestSent", { name: props.name })}</p>
       )}
     </div>
   );

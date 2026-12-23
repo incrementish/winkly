@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
 import { LogIn, UserRound, UserRoundPlus } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { LegalPageName } from "../../../../../src/legal";
 import { providerIcon } from "../../../../../src/components/ProviderIcons";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
@@ -91,6 +92,7 @@ export function SignInDialog({
   claimName?: string | null;
   initialView?: "options" | "signup";
 }) {
+  const { t } = useTranslation("prototype");
   const [view, setView] = useState<"options" | "login" | "signup">(initialView);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -111,24 +113,23 @@ export function SignInDialog({
       <DialogClose />
       <DialogTitle className="pr-10 text-section-title">
         {claimName
-          ? "Claim account"
+          ? t("claimAccount")
           : view === "signup"
-            ? "Create an account"
+            ? t("createAnAccount")
             : view === "login"
-              ? "Sign in"
+              ? t("signIn")
               : room
-                ? "Join room"
-                : "Sign in"}
+                ? t("joinRoom")
+                : t("signIn")}
       </DialogTitle>
       {view === "signup" && !claimName && (
         <p className="mt-2! mb-5! text-label text-text-muted">
-          Create your account with Google, Facebook, or a username and password.
+          {t("createAccountIntro")}
         </p>
       )}
       {claimName && (
         <p className="mt-2! mb-5! text-label text-text-muted">
-          Keep your guest identity, {claimName}, by adding a local login or
-          connecting a provider.
+          {t("claimAccountIntro", { name: claimName })}
         </p>
       )}
       {room && (
@@ -140,7 +141,7 @@ export function SignInDialog({
             icon={<LogIn size={22} aria-hidden="true" />}
             onClick={() => changeView(claimName ? "signup" : "login")}
           >
-            {claimName ? "Local login" : "Login"}
+            {t(claimName ? "localLogin" : "login")}
           </AuthProviderButton>
         )}
         {(["google", "facebook"] as const).map((provider) => {
@@ -150,7 +151,9 @@ export function SignInDialog({
             <AuthProviderButton
               key={provider}
               icon={<Icon className="size-5.5" aria-hidden="true" />}
-              label={`${claimName ? "Connect" : "Continue with"} ${name}`}
+              label={t(claimName ? "connectProvider" : "continueProvider", {
+                name,
+              })}
               onClick={() => onSignIn()}
             >
               {name}
@@ -160,21 +163,21 @@ export function SignInDialog({
       </div>
       {!claimName && view === "options" && (
         <>
-          <AuthDivider>or join anonymously</AuthDivider>
+          <AuthDivider>{t("joinAnonymously")}</AuthDivider>
           <form
             className="auth-form grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               const name = displayName.trim();
               if (!name) {
-                setError("Enter a display name.");
+                setError("enterDisplayName");
                 return;
               }
               onSignIn(name);
             }}
           >
             <AuthField>
-              Display name
+              {t("displayName")}
               <input
                 autoComplete="off"
                 required
@@ -187,12 +190,12 @@ export function SignInDialog({
             </AuthField>
             {error && (
               <p className="text-label text-dialog-error" role="alert">
-                {error}
+                {t(error)}
               </p>
             )}
             <AuthSubmit>
               <UserRound size={18} aria-hidden="true" />
-              Join as guest
+              {t("joinGuest")}
             </AuthSubmit>
           </form>
         </>
@@ -200,25 +203,25 @@ export function SignInDialog({
       {view !== "options" && (
         <>
           <AuthDivider>
-            {view === "signup" ? "or use a username and password" : "or"}
+            {t(view === "signup" ? "useCredentials" : "or")}
           </AuthDivider>
           <form
             className="auth-form grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
               if (view === "signup" && password !== confirmation) {
-                setError("Passwords do not match.");
+                setError("passwordMismatch");
                 return;
               }
               onSignIn();
             }}
           >
             <AuthField>
-              {view === "signup" ? "Username" : "Username or email"}
+              {t(view === "signup" ? "username" : "usernameOrEmail")}
               <input name="username" autoComplete="off" required />
             </AuthField>
             <AuthField>
-              Password
+              {t("password")}
               <input
                 type="password"
                 autoComplete="new-password"
@@ -233,7 +236,7 @@ export function SignInDialog({
             {view === "signup" && (
               <>
                 <AuthField>
-                  Confirm password
+                  {t("confirmPassword")}
                   <input
                     type="password"
                     autoComplete="new-password"
@@ -252,13 +255,13 @@ export function SignInDialog({
                     required
                   />
                   <span>
-                    I am 18 or older and accept the{" "}
+                    {t("acceptTermsPrefix")}{" "}
                     <AuthLink onClick={() => onLegal("terms")}>
-                      Terms of use
+                      {t("terms")}
                     </AuthLink>{" "}
-                    and{" "}
+                    {t("and")}{" "}
                     <AuthLink onClick={() => onLegal("privacy")}>
-                      Privacy policy
+                      {t("privacy")}
                     </AuthLink>
                     .
                   </span>
@@ -267,7 +270,7 @@ export function SignInDialog({
             )}
             {error && (
               <p className="text-label text-dialog-error" role="alert">
-                {error}
+                {t(error)}
               </p>
             )}
             <AuthSubmit>
@@ -277,10 +280,10 @@ export function SignInDialog({
                 <LogIn size={18} aria-hidden="true" />
               )}
               {claimName
-                ? "Claim account"
+                ? t("claimAccount")
                 : view === "signup"
-                  ? "Create account"
-                  : "Sign in"}
+                  ? t("createAccount")
+                  : t("signIn")}
             </AuthSubmit>
           </form>
         </>
@@ -289,13 +292,17 @@ export function SignInDialog({
         <div className="mt-5 grid gap-4 border-0 border-t border-solid border-dialog-divider pt-5 text-center text-label text-text-muted">
           {view === "signup" ? (
             <div className="flex flex-wrap items-baseline justify-center gap-1.5">
-              <span>Already have an account?</span>
-              <AuthLink onClick={() => changeView("login")}>Sign in</AuthLink>
+              <span>{t("alreadyAccount")}</span>
+              <AuthLink onClick={() => changeView("login")}>
+                {t("signIn")}
+              </AuthLink>
             </div>
           ) : (
             <div className="flex flex-wrap items-baseline justify-center gap-1.5">
-              <span>Don't have an account?</span>
-              <AuthLink onClick={() => changeView("signup")}>Sign up</AuthLink>
+              <span>{t("noAccount")}</span>
+              <AuthLink onClick={() => changeView("signup")}>
+                {t("signUp")}
+              </AuthLink>
             </div>
           )}
           {view !== "options" && (
@@ -304,7 +311,7 @@ export function SignInDialog({
               className="flex items-center justify-center rounded-lg border-0 bg-transparent p-1 text-text-link underline underline-offset-3 hover:brightness-115"
               onClick={() => changeView("options")}
             >
-              Continue without an account
+              {t("continueWithoutAccount")}
             </button>
           )}
         </div>

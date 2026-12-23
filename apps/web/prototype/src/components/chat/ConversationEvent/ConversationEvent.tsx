@@ -1,4 +1,5 @@
 import { Ban, Flag } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export type ConversationEventData = {
   kind:
@@ -22,15 +23,16 @@ export function ConversationEvent({
   event: ConversationEventData;
   name: string;
 }) {
+  const { t } = useTranslation("prototype");
   const labels: Record<ConversationEventData["kind"], string> = {
-    blocked: `You blocked ${name}.`,
-    unblocked: `You unblocked ${name}.`,
-    "blocked-by": `${name} blocked you.`,
-    "unblocked-by": `${name} unblocked you.`,
-    "person-reported": `You reported and blocked ${name}.`,
-    "message-reported": `You reported a message from ${name} and blocked them.`,
-    "person-report-withdrawn": `You withdrew your report about ${name} and unblocked them.`,
-    "message-report-withdrawn": `You withdrew your report about a message from ${name} and unblocked them.`,
+    blocked: t("youBlocked", { name }),
+    unblocked: t("youUnblocked", { name }),
+    "blocked-by": t("personBlockedYou", { name }),
+    "unblocked-by": t("personUnblockedYou", { name }),
+    "person-reported": t("youReportedBlocked", { name }),
+    "message-reported": t("reportedMessageAndBlocked", { name }),
+    "person-report-withdrawn": t("withdrewPersonReport", { name }),
+    "message-report-withdrawn": t("withdrewMessageReport", { name }),
   };
   const Icon = event.kind.includes("report") ? Flag : Ban;
 
@@ -45,7 +47,7 @@ export function ConversationEvent({
         <p className="m-0">{labels[event.kind]}</p>
         {event.sourceRoom && (
           <p className="m-0 mt-1! text-caption text-text-secondary">
-            From general chat: {event.sourceRoom}
+            {t("fromGeneralChat", { room: event.sourceRoom })}
           </p>
         )}
         {event.messageText && (

@@ -1,5 +1,6 @@
 import type { ComponentProps } from "react";
 import { Flag, Reply } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ReactionPicker } from "../ReactionPicker/ReactionPicker";
 
 function MessageActionButton({
@@ -36,6 +37,7 @@ export function MessageActions({
   onReply?: () => void;
   onReport: () => void;
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <div
       className={`message-actions invisible absolute right-0 bottom-message-actions-offset z-3 flex w-max rounded-xl border border-solid border-border-default bg-surface-base shadow-message-actions after:absolute after:inset-x-0 after:top-full after:h-1.5 ${readOnly && !own ? "flex-row items-center py-inset-minimal pr-1 pl-inline-compact" : "flex-col p-inset-minimal"}`}
@@ -51,9 +53,9 @@ export function MessageActions({
           className="message-action-controls flex items-center gap-0.5"
           data-bar
           role="group"
-          aria-label={
-            readOnly ? "Message actions" : "Message reactions and actions"
-          }
+          aria-label={t(
+            readOnly ? "messageActions" : "messageReactionsActions",
+          )}
         >
           {!readOnly && (
             <>
@@ -61,7 +63,7 @@ export function MessageActions({
                 <MessageActionButton
                   key={emoji}
                   tabIndex={-1}
-                  aria-label={`React with ${emoji}`}
+                  aria-label={t("reactWith", { name: emoji })}
                   aria-pressed={reactions.includes(emoji)}
                   onClick={() => onToggleReaction(emoji)}
                 >
@@ -75,8 +77,8 @@ export function MessageActions({
               {onReply && (
                 <MessageActionButton
                   tabIndex={-1}
-                  aria-label="Reply to message"
-                  title="Reply to message"
+                  aria-label={t("replyToMessage")}
+                  title={t("replyToMessage")}
                   onClick={onReply}
                 >
                   <Reply size={18} aria-hidden="true" />
@@ -86,8 +88,8 @@ export function MessageActions({
           )}
           <MessageActionButton
             tabIndex={-1}
-            aria-label="Report message"
-            title="Report message"
+            aria-label={t("reportMessage")}
+            title={t("reportMessage")}
             onClick={onReport}
           >
             <Flag size={18} aria-hidden="true" />

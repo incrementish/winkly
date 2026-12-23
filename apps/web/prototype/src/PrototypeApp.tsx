@@ -10,6 +10,8 @@ import {
   type ReactNode,
   type SyntheticEvent,
 } from "react";
+import { useTranslation } from "react-i18next";
+import { i18n as prototypeI18n } from "./i18n";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
 import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
@@ -35,7 +37,8 @@ import {
 } from "./components/chat/ChatActionMenu/ChatActionMenu";
 import { useRowNavigation } from "../../src/rowNavigation";
 import type { LegalPageName } from "../../src/legal";
-import { en as legalText } from "../../../admin/src/seed/legal/en";
+import { en as legalEn } from "../../../admin/src/seed/legal/en";
+import { da as legalDa } from "../../../admin/src/seed/legal/da";
 import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
 import { AccountControls } from "./components/auth/AccountControls/AccountControls";
 import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
@@ -133,6 +136,13 @@ type ChatNotification = {
   id: string;
   kind: "message" | "mention" | "reply" | "reaction" | "request";
   label: string;
+  labelKey?:
+    | "newMessage"
+    | "contactRequest"
+    | "reactionNotification"
+    | "replyNotification"
+    | "mentionNotification";
+  labelValues?: { name: string; emoji?: string };
   when: string;
   messageId?: string;
   read?: boolean;
@@ -592,6 +602,40 @@ function roomFullName(room: DiscoverRoom) {
   return `${section.title} · ${roomListName(room, section.title)}`;
 }
 
+function localizedRoomListName(room: DiscoverRoom, locale: string) {
+  const t = prototypeI18n.getFixedT(locale, "prototype");
+  return t(`roomNames.${roomListName(room, room.category)}`);
+}
+
+function localizedRoomFullName(room: DiscoverRoom, locale: string) {
+  const t = prototypeI18n.getFixedT(locale, "prototype");
+  const category =
+    room.category === "Men"
+      ? t("menSeekingMen")
+      : room.category === "Women"
+        ? t("womenSeekingWomen")
+        : t(`roomSections.${room.category}.title`);
+  return `${category} · ${localizedRoomListName(room, locale)}`;
+}
+
+function localizedRoomDescription(room: DiscoverRoom, locale: string) {
+  const t = prototypeI18n.getFixedT(locale, "prototype");
+  const key =
+    room.category === "Men" || room.category === "Women"
+      ? room.category.toLowerCase()
+      : room.category === "Trans & non-binary" &&
+          !["trans-men", "trans-women", "non-binary", "trans-dating"].includes(
+            room.id,
+          )
+        ? "trans"
+        : room.category === "Dating" && room.isRegion
+          ? "dating-region"
+          : room.id;
+  return t(`roomDescriptions.${key}`, {
+    name: localizedRoomListName(room, locale),
+  });
+}
+
 const roomMembers: Record<string, RoomMember[]> = {
   lounge: [
     {
@@ -962,6 +1006,8 @@ const initialChats: Chat[] = [
         id: "creative-reaction",
         kind: "reaction",
         label: "Avery reacted ❤️ to your message",
+        labelKey: "reactionNotification",
+        labelValues: { name: "Avery", emoji: "❤️" },
         when: "Today at 6:40",
         messageId: "creative-history-399",
       },
@@ -969,6 +1015,8 @@ const initialChats: Chat[] = [
         id: "creative-reply",
         kind: "reply",
         label: "Jules replied to you",
+        labelKey: "replyNotification",
+        labelValues: { name: "Jules" },
         when: "Today at 4:59",
         messageId: "creative-history-299",
       },
@@ -976,6 +1024,8 @@ const initialChats: Chat[] = [
         id: "creative-mention",
         kind: "mention",
         label: "Jules mentioned you",
+        labelKey: "mentionNotification",
+        labelValues: { name: "Jules" },
         when: "Today at 3:19",
         messageId: "creative-history-199",
       },
@@ -1458,6 +1508,7 @@ function initialChatNotifications(chat: Chat): ChatNotification[] {
         id: `message:${message.id ?? index}`,
         kind: "message",
         label: "New message",
+        labelKey: "newMessage",
         when: message.sentAt,
         messageId: message.id,
       }))
@@ -1469,6 +1520,7 @@ function initialChatNotifications(chat: Chat): ChatNotification[] {
         id: "contact-request",
         kind: "request",
         label: "Contact request",
+        labelKey: "contactRequest",
         when: chat.contact.sentAt,
         messageId: "contact-request",
       },
@@ -1542,24 +1594,94 @@ function personPath(id: string) {
 }
 
 function currentTimestamp() {
-  return new Date().toLocaleString(undefined, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return new Date().toISOString();
 }
 
-function relativeTime(timestamp: number, now: number) {
+function relativeTime(timestamp: number, now: number, locale: string) {
+  const t = prototypeI18n.getFixedT(locale, "prototype");
   const minutes = Math.floor(Math.max(0, now - timestamp) / 60_000);
-  if (minutes < 1) return "now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("now");
+  if (minutes < 60) return t("minutesAgo", { count: minutes });
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t("hoursAgo", { count: hours });
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} d ago`;
-  return new Date(timestamp).toLocaleDateString();
+  if (days < 7) return t("daysAgo", { count: days });
+  return new Date(timestamp).toLocaleDateString(locale);
+}
+
+function localizedStatus(status: string, locale: string) {
+  const t = prototypeI18n.getFixedT(locale, "prototype");
+  if (status === "Active now") return t("activeNow");
+  if (status === "Offline") return t("offline");
+  if (status === "Active yesterday") return t("activeYesterday");
+  const hours = /^Active (\d+) hours ago$/.exec(status);
+  return hours ? t("activeHoursAgo", { count: Number(hours[1]) }) : status;
+}
+
+function localizedFixtureTime(time: string, locale: string): string {
+  const t = prototypeI18n.getFixedT(locale, "prototype");
+  if (/^\d{4}-\d{2}-\d{2}T/.test(time)) {
+    return new Date(time).toLocaleString(locale, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  }
+  const exact: Record<string, string> = {
+    Today: t("today"),
+    Yesterday: t("yesterday"),
+    "Last week": t("lastWeek"),
+    "Last month": t("lastMonth"),
+    "Just now": t("justNow"),
+  };
+  if (time in exact) return exact[time];
+  const at =
+    /^(Today|Yesterday|Last week|Last month|\d+ days? ago) at (.+)$/.exec(time);
+  if (at)
+    return t("dateAt", {
+      date: localizedFixtureTime(at[1], locale),
+      time: at[2],
+    });
+  const days = /^(\d+) days? ago$/.exec(time);
+  return days ? t("contactDaysAgo", { count: Number(days[1]) }) : time;
+}
+
+function localizedPreview(chat: Chat, locale: string) {
+  const t = prototypeI18n.getFixedT(locale, "prototype");
+  if (!chat.messages.length && chat.preview === "Say hello")
+    return t("sayHelloShort");
+  if (!chat.messages.length && chat.preview === "No messages yet")
+    return t("noMessagesYet");
+  if (chat.contactState === "declined" && chat.preview === "Request declined")
+    return t("requestDeclinedPreview");
+  const last = chat.messages[chat.messages.length - 1];
+  if (last?.own && chat.preview === `You: ${last.text}`) {
+    return t("yourMessagePreview", { message: last.text });
+  }
+  if (
+    chat.contact?.initiator === "you" &&
+    chat.preview === `You: ${chat.contact.message}`
+  ) {
+    return t("yourMessagePreview", { message: chat.contact.message });
+  }
+  return chat.preview;
+}
+
+function localizedSourceRoom(sourceRoom: string | undefined, locale: string) {
+  const room = sourceRoom
+    ? discoverRooms.find((item) => roomFullName(item) === sourceRoom)
+    : undefined;
+  return room ? localizedRoomFullName(room, locale) : sourceRoom;
+}
+
+function localizedEvent(event: ConversationEventData, locale: string) {
+  return {
+    ...event,
+    sentAt: localizedFixtureTime(event.sentAt, locale),
+    sourceRoom: localizedSourceRoom(event.sourceRoom, locale),
+  };
 }
 
 type PrototypeSession = {
@@ -1621,6 +1743,8 @@ export function PrototypeApp({
   initialSignedIn?: boolean;
   persistSession?: boolean;
 }) {
+  const { t, i18n } = useTranslation("prototype");
+  const legalText = i18n.resolvedLanguage === "da" ? legalDa : legalEn;
   const [initialSession] = useState(() =>
     initialSignedIn === undefined
       ? readSession()
@@ -1828,7 +1952,9 @@ export function PrototypeApp({
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
   const selectedLabel =
-    selected.kind === "person" ? personLabel(selected.id) : selected.name;
+    selected.kind === "person"
+      ? personLabel(selected.id)
+      : localizedRoomFullName(roomForChat(selected.id), i18n.language);
   const profile = profileId ? personProfiles[profileId] : undefined;
   const profileName =
     profileId === "n7q2f6d4"
@@ -2069,7 +2195,7 @@ export function PrototypeApp({
     selected.kind === "person" &&
     !selected.contact &&
     selected.contactState !== "accepted";
-  const [selectedRoomCategory, selectedRoomTitle] =
+  const [selectedRoomCategory] =
     selected.kind === "room" ? selected.name.split(" · ", 2) : [];
   const roomPeople =
     selected.kind === "room"
@@ -2164,7 +2290,12 @@ export function PrototypeApp({
               (filter === "Favorites" && isFavorite(chat)));
       return (
         matchesFilter &&
-        chat.name.toLowerCase().includes(query.trim().toLowerCase())
+        (chat.kind === "room"
+          ? localizedRoomFullName(roomForChat(chat.id), i18n.language)
+          : chat.name
+        )
+          .toLocaleLowerCase(i18n.language)
+          .includes(query.trim().toLocaleLowerCase(i18n.language))
       );
     })
     .sort((a, b) => {
@@ -2787,9 +2918,21 @@ export function PrototypeApp({
                     key={chat.id}
                     id={chat.id}
                     name={
-                      chat.kind === "person" ? personLabel(chat.id) : chat.name
+                      chat.kind === "person"
+                        ? personLabel(chat.id)
+                        : localizedRoomFullName(
+                            roomForChat(chat.id),
+                            i18n.language,
+                          )
                     }
-                    dismissName={chat.name}
+                    dismissName={
+                      chat.kind === "room"
+                        ? localizedRoomFullName(
+                            roomForChat(chat.id),
+                            i18n.language,
+                          )
+                        : chat.name
+                    }
                     avatar={<ChatAvatar chat={chat} small />}
                     items={items.map((notification) => {
                       const messageText =
@@ -2801,6 +2944,13 @@ export function PrototypeApp({
                             )?.text;
                       return {
                         ...notification,
+                        label: notification.labelKey
+                          ? t(notification.labelKey, notification.labelValues)
+                          : notification.label,
+                        when: localizedFixtureTime(
+                          notification.when,
+                          i18n.language,
+                        ),
                         preview: messageText ? (
                           <MessageText
                             text={messageText}
@@ -2872,7 +3022,7 @@ export function PrototypeApp({
               <SidebarList
                 ref={chatListRef}
                 kind="chat"
-                label="Chat list"
+                label={t("chatList")}
                 onFocusedChange={setFocusedChatId}
               >
                 {visibleChats.map((chat, index) => (
@@ -2882,7 +3032,15 @@ export function PrototypeApp({
                         chatSection(visibleChats[index - 1]) !==
                           chatSection(chat)) && (
                         <h2 className="px-2.5 pt-3.5 pb-1.5 text-label font-bold text-text-muted">
-                          {chatSection(chat)}
+                          {t(
+                            (
+                              {
+                                Favorites: "favorites",
+                                Messages: "messages",
+                                Rooms: "rooms",
+                              } as const
+                            )[chatSection(chat)],
+                          )}
                         </h2>
                       )}
                     <SidebarListItem
@@ -2890,29 +3048,43 @@ export function PrototypeApp({
                       name={
                         chat.kind === "person"
                           ? personLabelAmong(chat, visibleChatPeople)
-                          : chat.name
+                          : localizedRoomFullName(
+                              roomForChat(chat.id),
+                              i18n.language,
+                            )
                       }
                       avatar={<ChatAvatar chat={chat} />}
-                      status={chat.kind === "person" ? chat.status : undefined}
+                      status={
+                        chat.kind === "person"
+                          ? localizedStatus(chat.status, i18n.language)
+                          : undefined
+                      }
                       time={
                         chat.kind === "person" && chat.activityAt !== undefined
-                          ? relativeTime(chat.activityAt, now)
+                          ? relativeTime(chat.activityAt, now, i18n.language)
                           : undefined
                       }
                       summary={
                         chat.kind === "room" ? (
                           <>
-                            {roomForChat(chat.id).people} here ·{" "}
+                            {t("here", { count: roomForChat(chat.id).people })}{" "}
+                            ·{" "}
                             {chat.activityAt !== undefined
-                              ? `You wrote ${relativeTime(chat.activityAt, now)}`
+                              ? t("youWrote", {
+                                  time: relativeTime(
+                                    chat.activityAt,
+                                    now,
+                                    i18n.language,
+                                  ),
+                                })
                               : favoriteUnjoinedRooms.some(
                                     (room) => room.id === chat.id,
                                   )
-                                ? "Not visited yet"
-                                : "Visited"}
+                                ? t("notVisited")
+                                : t("visited")}
                           </>
                         ) : (
-                          chat.preview
+                          localizedPreview(chat, i18n.language)
                         )
                       }
                       selected={!showRooms && selectedId === chat.id}
@@ -2972,7 +3144,10 @@ export function PrototypeApp({
                           )
                         ) : (
                           <RoomActionMenu
-                            name={chat.name}
+                            name={localizedRoomFullName(
+                              roomForChat(chat.id),
+                              i18n.language,
+                            )}
                             content={
                               <MoreHorizontal size={20} aria-hidden="true" />
                             }
@@ -3015,12 +3190,12 @@ export function PrototypeApp({
                 {visibleChats.length === 0 && (
                   <SidebarListEmpty>
                     {query.trim()
-                      ? "No chats found."
+                      ? t("noChats")
                       : filter === "Favorites"
-                        ? "No favorites yet."
+                        ? t("noFavorites")
                         : filter === "Blocked & reported"
-                          ? "No blocked or reported people."
-                          : "No chats found."}
+                          ? t("noBlockedPeople")
+                          : t("noChats")}
                   </SidebarListEmpty>
                 )}
               </SidebarList>
@@ -3049,80 +3224,100 @@ export function PrototypeApp({
                       />
                     }
                   >
-                    {roomSections.map(
-                      ({ category, title, description, icon: Icon }) => {
-                        const rooms = discoverRooms.filter(
-                          (room) => room.category === category,
-                        );
-                        const roomGroups = [
-                          rooms.filter((room) => !room.isRegion),
-                          rooms.filter((room) => room.isRegion),
-                        ];
-                        return (
-                          <RoomSection
-                            key={category}
-                            title={title}
-                            description={description}
-                            theme={roomThemes[category]}
-                            icon={<Icon size={20} aria-hidden="true" />}
-                          >
-                            {roomGroups.map(
-                              (group, index) =>
-                                group.length > 0 && (
-                                  <Fragment key={index}>
-                                    {index === 1 && (
-                                      <hr className="mx-section-inset my-0 border-0 border-t border-solid border-border-list-divider" />
-                                    )}
-                                    <div className="p-1.5">
-                                      {group.map((room) => {
-                                        const joined = chats.some(
-                                          (chat) => chat.id === room.id,
-                                        );
-                                        return (
-                                          <RoomListItem
-                                            key={room.id}
-                                            name={roomListName(room, title)}
-                                            fullName={roomFullName(room)}
-                                            description={room.description}
-                                            people={room.people}
-                                            joined={joined}
-                                            favorite={favoriteRooms.includes(
-                                              room.id,
-                                            )}
-                                            onOpen={() => openRoom(room)}
-                                          />
-                                        );
-                                      })}
-                                    </div>
-                                  </Fragment>
-                                ),
-                            )}
-                          </RoomSection>
-                        );
-                      },
-                    )}
+                    {roomSections.map(({ category, icon: Icon }) => {
+                      const rooms = discoverRooms.filter(
+                        (room) => room.category === category,
+                      );
+                      const roomGroups = [
+                        rooms.filter((room) => !room.isRegion),
+                        rooms.filter((room) => room.isRegion),
+                      ];
+                      return (
+                        <RoomSection
+                          key={category}
+                          title={t(`roomSections.${category}.title`)}
+                          description={t(
+                            `roomSections.${category}.description`,
+                          )}
+                          theme={roomThemes[category]}
+                          icon={<Icon size={20} aria-hidden="true" />}
+                        >
+                          {roomGroups.map(
+                            (group, index) =>
+                              group.length > 0 && (
+                                <Fragment key={index}>
+                                  {index === 1 && (
+                                    <hr className="mx-section-inset my-0 border-0 border-t border-solid border-border-list-divider" />
+                                  )}
+                                  <div className="p-1.5">
+                                    {group.map((room) => {
+                                      const joined = chats.some(
+                                        (chat) => chat.id === room.id,
+                                      );
+                                      return (
+                                        <RoomListItem
+                                          key={room.id}
+                                          name={localizedRoomListName(
+                                            room,
+                                            i18n.language,
+                                          )}
+                                          fullName={localizedRoomFullName(
+                                            room,
+                                            i18n.language,
+                                          )}
+                                          description={localizedRoomDescription(
+                                            room,
+                                            i18n.language,
+                                          )}
+                                          people={room.people}
+                                          joined={joined}
+                                          favorite={favoriteRooms.includes(
+                                            room.id,
+                                          )}
+                                          onOpen={() => openRoom(room)}
+                                        />
+                                      );
+                                    })}
+                                  </div>
+                                </Fragment>
+                              ),
+                          )}
+                        </RoomSection>
+                      );
+                    })}
                   </RoomsOverview>
                 ) : (
                   <Conversation>
                     <section
                       ref={conversationRef}
-                      aria-label={`Conversation with ${selectedLabel}`}
+                      aria-label={t("conversationWith", {
+                        name: selectedLabel,
+                      })}
                     >
                       <ConversationHeader
                         title={
                           selected.kind === "room"
-                            ? selectedRoomCategory
+                            ? selectedRoomCategory === "Men seeking men"
+                              ? t("menSeekingMen")
+                              : selectedRoomCategory === "Women seeking women"
+                                ? t("womenSeekingWomen")
+                                : t(
+                                    `roomSections.${roomForChat(selected.id).category}.title`,
+                                  )
                             : selectedLabel
                         }
                         roomTitle={
                           selected.kind === "room"
-                            ? selectedRoomTitle
+                            ? localizedRoomListName(
+                                roomForChat(selected.id),
+                                i18n.language,
+                              )
                             : undefined
                         }
                         roomTheme={chatRoomTheme(selected)}
                         personStatus={
                           selected.kind === "person"
-                            ? selected.status
+                            ? localizedStatus(selected.status, i18n.language)
                             : undefined
                         }
                         favorite={
@@ -3200,7 +3395,7 @@ export function PrototypeApp({
                             )
                           ) : (
                             <RoomActionMenu
-                              name={selected.name}
+                              name={selectedLabel}
                               content={
                                 <MoreHorizontal size={21} aria-hidden="true" />
                               }
@@ -3269,14 +3464,27 @@ export function PrototypeApp({
                             name={selectedLabel}
                             description={
                               selected.kind === "room"
-                                ? "A place for good conversations"
+                                ? t("roomIntro")
                                 : selected.contact
-                                  ? `${selected.contact.initiator === "you" ? "You" : selectedLabel} requested contact · ${selected.contact.when}`
+                                  ? t(
+                                      selected.contact.initiator === "you"
+                                        ? "youRequestedContact"
+                                        : "personRequestedContact",
+                                      {
+                                        name: selectedLabel,
+                                        time: localizedFixtureTime(
+                                          selected.contact.when,
+                                          i18n.language,
+                                        ),
+                                      },
+                                    )
                                   : chatReadOnly || declinedRequest
-                                    ? "You haven't exchanged messages."
+                                    ? t("noMessagesExchanged")
                                     : needsIntroduction
-                                      ? "Send a message request. You can chat after they accept."
-                                      : `Say hello to ${selected.name.split(" ")[0]}.`
+                                      ? t("requestIntroduction")
+                                      : t("sayHello", {
+                                          name: selected.name.split(" ")[0],
+                                        })
                             }
                             detail={selected.kind === "person"}
                             requestMessage={
@@ -3302,7 +3510,7 @@ export function PrototypeApp({
                             event.afterMessage === 0 ? (
                               <ConversationEvent
                                 key={index}
-                                event={event}
+                                event={localizedEvent(event, i18n.language)}
                                 name={selectedLabel}
                               />
                             ) : null,
@@ -3353,7 +3561,14 @@ export function PrototypeApp({
                             <Fragment key={messageKey}>
                               <MessageRow
                                 messageId={message.id}
-                                timestamp={message.time}
+                                timestamp={
+                                  message.time
+                                    ? localizedFixtureTime(
+                                        message.time,
+                                        i18n.language,
+                                      )
+                                    : undefined
+                                }
                                 own={message.own}
                                 continuation={!!continues}
                                 hasNext={!!followedBySame}
@@ -3432,7 +3647,10 @@ export function PrototypeApp({
                                       : -1
                                   }
                                   describedBy={`sent-at-${messageKey}`}
-                                  label={`Open private chat with ${personName}: ${message.replyTo ? `Replying to ${replyAuthorLabel(message.replyTo, roomPeople)}: ${message.replyTo.text}. ` : ""}${message.text}`}
+                                  label={t("openPrivateChat", {
+                                    name: personName,
+                                    message: `${message.replyTo ? t("replyContext", { author: replyAuthorLabel(message.replyTo, roomPeople), message: message.replyTo.text }) : ""}${message.text}`,
+                                  })}
                                   onOpen={
                                     selected.kind === "room" && !message.own
                                       ? () => openPersonChat(personId)
@@ -3454,7 +3672,10 @@ export function PrototypeApp({
                                   />
                                 </MessageBubble>
                                 <MessageActions
-                                  time={message.sentAt}
+                                  time={localizedFixtureTime(
+                                    message.sentAt,
+                                    i18n.language,
+                                  )}
                                   timeId={`sent-at-${messageKey}`}
                                   own={message.own ?? false}
                                   readOnly={chatReadOnly || senderBlocked}
@@ -3499,7 +3720,10 @@ export function PrototypeApp({
                                   event.afterMessage === originalIndex + 1 ? (
                                     <ConversationEvent
                                       key={eventIndex}
-                                      event={event}
+                                      event={localizedEvent(
+                                        event,
+                                        i18n.language,
+                                      )}
                                       name={selectedLabel}
                                     />
                                   ) : null,
@@ -3625,7 +3849,7 @@ export function PrototypeApp({
                     <SidebarList
                       ref={memberListRef}
                       kind="member"
-                      label="Room member list"
+                      label={t("roomMemberList")}
                       onFocusedChange={setFocusedMemberId}
                     >
                       {visibleMembers.map((member) => {
@@ -3645,7 +3869,7 @@ export function PrototypeApp({
                             kind="member"
                             moderator={member.moderator}
                             name={personLabelAmong(member, visibleMembers)}
-                            status={status}
+                            status={localizedStatus(status, i18n.language)}
                             tabIndex={member.id === memberStopId ? 0 : -1}
                             avatar={
                               <Avatar
@@ -3671,8 +3895,17 @@ export function PrototypeApp({
                               <MemberCategoryLabel>
                                 <Icon size={15} aria-hidden="true" />
                                 {member.moderator
-                                  ? "Moderator"
-                                  : member.gender}{" "}
+                                  ? t("moderator")
+                                  : t(
+                                      (
+                                        {
+                                          Woman: "woman",
+                                          Man: "man",
+                                          "Non-binary": "nonBinary",
+                                          Other: "other",
+                                        } as const
+                                      )[member.gender],
+                                    )}{" "}
                                 · {member.age}
                               </MemberCategoryLabel>
                             }
@@ -3697,7 +3930,7 @@ export function PrototypeApp({
                       })}
                       {visibleMembers.length === 0 && (
                         <SidebarListEmpty>
-                          No people match these filters.
+                          {t("noMatchingPeople")}
                         </SidebarListEmpty>
                       )}
                     </SidebarList>
@@ -3731,9 +3964,7 @@ export function PrototypeApp({
                         event.currentTarget.focus();
                       }}
                       aria-label={
-                        membersOpen
-                          ? "Collapse room members"
-                          : "Expand room members"
+                        membersOpen ? t("collapseMembers") : t("expandMembers")
                       }
                       aria-controls="room-members-sidebar"
                       aria-expanded={membersOpen}
@@ -3766,7 +3997,11 @@ export function PrototypeApp({
         <SignInDialog
           initialView={signInOpen}
           claimName={guestName}
-          room={pendingRoom}
+          room={
+            pendingRoom
+              ? { name: localizedRoomFullName(pendingRoom, i18n.language) }
+              : null
+          }
           onClose={() => {
             setSignInOpen(false);
             setPendingRoom(null);
@@ -3801,7 +4036,11 @@ export function PrototypeApp({
             ? personAvatar(profileName, profileId ?? undefined)
             : undefined
         }
-        status={profileStatus}
+        status={
+          profileStatus
+            ? localizedStatus(profileStatus, i18n.language)
+            : undefined
+        }
         presence={profileStatus ? statusColor(profileStatus) : undefined}
         profile={profile}
         age={profileAge}
@@ -3813,7 +4052,17 @@ export function PrototypeApp({
         open={reportId !== null}
         onClose={() => setReportId(null)}
         personName={reportId ? personLabel(reportId) : undefined}
-        reports={reportId ? reports[reportId] : undefined}
+        reports={
+          reportId
+            ? reports[reportId]?.map((report) => ({
+                ...report,
+                sourceRoom: localizedSourceRoom(
+                  report.sourceRoom,
+                  i18n.language,
+                ),
+              }))
+            : undefined
+        }
         onWithdraw={() => {
           if (!reportId) return;
           const personReports = reports[reportId];
@@ -3842,7 +4091,17 @@ export function PrototypeApp({
         open={reportDraft !== null}
         onClose={() => setReportDraft(null)}
         personName={reportDraft ? personLabel(reportDraft.personId) : undefined}
-        report={reportDraft}
+        report={
+          reportDraft
+            ? {
+                ...reportDraft,
+                sourceRoom: localizedSourceRoom(
+                  reportDraft.sourceRoom,
+                  i18n.language,
+                ),
+              }
+            : null
+        }
         onConfirm={(event) => {
           if (!reportDraft) return;
           const {

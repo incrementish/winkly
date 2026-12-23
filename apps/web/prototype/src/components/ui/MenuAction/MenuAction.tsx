@@ -28,15 +28,21 @@ export function MenuAction({
   icon,
   children,
   onClick,
+  current,
 }: {
   icon?: ReactNode;
   children: ReactNode;
   onClick?: MouseEventHandler<HTMLButtonElement>;
+  current?: boolean;
 }) {
   return (
     <MenuEntry>
       {() => (
-        <button type="button" onClick={onClick}>
+        <button
+          type="button"
+          onClick={onClick}
+          aria-current={current || undefined}
+        >
           {icon}
           {children}
         </button>

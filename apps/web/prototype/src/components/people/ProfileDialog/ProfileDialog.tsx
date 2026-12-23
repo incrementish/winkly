@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
+import { useTranslation } from "react-i18next";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 import { PresenceDot } from "../Avatar/Avatar";
 
@@ -14,6 +15,7 @@ type ProfileDetails = {
 };
 
 function InterestList({ title, items }: { title: string; items: string[] }) {
+  const { t, i18n } = useTranslation("prototype");
   return (
     <section>
       <h3 className="text-caption font-bold text-text-muted">{title}</h3>
@@ -23,7 +25,9 @@ function InterestList({ title, items }: { title: string; items: string[] }) {
             key={item}
             className="rounded-full bg-surface-tab-selected px-2.5 py-1.5 text-label text-text-tab-selected"
           >
-            {item}
+            {i18n.exists(`profileValues.${item}`, { ns: "prototype" })
+              ? t(`profileValues.${item}`)
+              : item}
           </li>
         ))}
       </ul>
@@ -56,6 +60,11 @@ export function ProfileDialog({
   genderIcon?: ReactNode;
   countryFlag?: ReactNode;
 }) {
+  const { t, i18n } = useTranslation("prototype");
+  const option = (value: string) =>
+    i18n.exists(`profileValues.${value}`, { ns: "prototype" })
+      ? t(`profileValues.${value}`)
+      : value;
   return (
     <DialogFrame
       open={open}
@@ -84,7 +93,9 @@ export function ProfileDialog({
       {profile && (
         <div className="profile-details mt-6 grid gap-5 text-left">
           <section>
-            <h3 className="text-caption font-bold text-text-muted">About</h3>
+            <h3 className="text-caption font-bold text-text-muted">
+              {t("about")}
+            </h3>
             <p className="mt-1.5! text-body leading-normal text-text-primary">
               {profile.about}
             </p>
@@ -92,38 +103,41 @@ export function ProfileDialog({
           <dl className="m-0 grid grid-cols-2 gap-4 [&_dt]:text-caption [&_dt]:font-bold [&_dt]:text-text-muted [&_dd]:m-0 [&_dd]:mt-1.5 [&_dd]:text-body [&_dd]:leading-dialog-fact">
             {age !== undefined && (
               <div>
-                <dt>Age</dt>
+                <dt>{t("age")}</dt>
                 <dd>{age}</dd>
               </div>
             )}
             {gender && genderIcon && (
               <div>
-                <dt>Gender</dt>
+                <dt>{t("gender")}</dt>
                 <dd className="flex items-center gap-inline-compact [&_svg]:shrink-0">
                   {genderIcon}
-                  {gender}
+                  {option(gender)}
                 </dd>
               </div>
             )}
             <div>
-              <dt>Country</dt>
+              <dt>{t("country")}</dt>
               <dd className="flex items-center gap-inline-compact [&_svg]:h-3 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:rounded-xs">
                 {countryFlag}
-                {profile.country}
+                {option(profile.country)}
               </dd>
             </div>
             <div>
-              <dt>Languages</dt>
-              <dd>{profile.languages.join(", ")}</dd>
+              <dt>{t("languages")}</dt>
+              <dd>{profile.languages.map(option).join(", ")}</dd>
             </div>
           </dl>
-          <InterestList title="Open to" items={profile.openTo} />
-          <InterestList title="Interested in" items={profile.interestedIn} />
+          <InterestList title={t("openTo")} items={profile.openTo} />
           <InterestList
-            title="Sexual interests"
+            title={t("interestedIn")}
+            items={profile.interestedIn}
+          />
+          <InterestList
+            title={t("sexualInterests")}
             items={profile.sexualInterests}
           />
-          <InterestList title="Hobbies" items={profile.hobbies} />
+          <InterestList title={t("hobbies")} items={profile.hobbies} />
         </div>
       )}
     </DialogFrame>

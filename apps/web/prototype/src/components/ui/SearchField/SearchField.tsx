@@ -1,4 +1,5 @@
 import { Search, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 export function ClearSearchButton({
   label,
@@ -30,6 +31,7 @@ export function SearchField({
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <label className="search mx-4 flex h-search-field items-center gap-inline rounded-composer bg-surface-search ps-3 pe-1.5 text-text-search-icon">
       <Search size={18} aria-hidden="true" />
@@ -41,7 +43,10 @@ export function SearchField({
         placeholder={label}
       />
       {value && (
-        <ClearSearchButton label="Clear search" onClick={() => onChange("")} />
+        <ClearSearchButton
+          label={t("clearSearch")}
+          onClick={() => onChange("")}
+        />
       )}
     </label>
   );

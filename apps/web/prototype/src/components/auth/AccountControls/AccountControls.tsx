@@ -6,6 +6,7 @@ import {
   UserRound,
   UserRoundPlus,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 import { MenuAction } from "../../ui/MenuAction/MenuAction";
 import { HeaderControl } from "../../layout/HeaderControl/HeaderControl";
@@ -27,10 +28,11 @@ export function AccountControls({
   onSignIn: () => void;
   onSignUp: () => void;
 }) {
+  const { t } = useTranslation("prototype");
   return signedIn ? (
     <Menu>
       <HeaderControl variant="profile">
-        <MenuButton aria-label="Profile">
+        <MenuButton aria-label={t("profile")}>
           {displayName.slice(0, 1).toUpperCase()}
         </MenuButton>
       </HeaderControl>
@@ -45,16 +47,16 @@ export function AccountControls({
           }
           onClick={onProfile}
         >
-          {isGuest ? "Claim account" : "Your profile"}
+          {t(isGuest ? "claimAccount" : "yourProfile")}
         </MenuAction>
         <MenuAction icon={<Settings size={18} aria-hidden="true" />}>
-          Settings
+          {t("settings")}
         </MenuAction>
         <MenuAction
           icon={<LogOut size={18} aria-hidden="true" />}
           onClick={onSignOut}
         >
-          Log out
+          {t("logOut")}
         </MenuAction>
       </MenuPanel>
     </Menu>
@@ -63,13 +65,13 @@ export function AccountControls({
       <HeaderControl variant="signup">
         <button type="button" onClick={onSignUp}>
           <UserRoundPlus size={20} aria-hidden="true" />
-          Sign up
+          {t("signUp")}
         </button>
       </HeaderControl>
       <HeaderControl variant="auth">
         <button type="button" onClick={onSignIn}>
           <LogIn size={20} aria-hidden="true" />
-          Sign in
+          {t("signIn")}
         </button>
       </HeaderControl>
     </>

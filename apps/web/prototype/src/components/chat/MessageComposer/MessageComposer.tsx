@@ -1,5 +1,6 @@
 import type { FormEventHandler, ReactNode, Ref } from "react";
 import { Send, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import type { Partner } from "../../../../../src/chat/direct";
 import { AttachmentPicker } from "../AttachmentPicker/AttachmentPicker";
 import {
@@ -34,6 +35,7 @@ export function MessageComposer({
   reply?: ReactNode;
   onCancelReply: () => void;
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <>
       {reply && (
@@ -42,7 +44,7 @@ export function MessageComposer({
           <button
             type="button"
             className="grid size-8 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-subtle hover:bg-surface-option-selected focus-visible:bg-surface-option-selected"
-            aria-label="Cancel reply"
+            aria-label={t("cancelReply")}
             onClick={onCancelReply}
           >
             <X size={18} aria-hidden="true" />
@@ -55,7 +57,7 @@ export function MessageComposer({
       >
         <AttachmentPicker key={conversationKey} onEmoji={onEmoji} />
         <label id="message-label" className="sr-only" htmlFor="message">
-          Message {name}
+          {t("messagePerson", { name })}
         </label>
         <PrototypeMessageInput
           key={`message-${conversationKey}`}
@@ -64,8 +66,8 @@ export function MessageComposer({
           onChange={onChange}
           placeholder={
             needsIntroduction
-              ? "Say hello or mention a shared interest..."
-              : "Write a message..."
+              ? t("introductionPlaceholder")
+              : t("messagePlaceholder")
           }
           labelForPerson={labelForPerson}
           people={people}
@@ -74,9 +76,7 @@ export function MessageComposer({
           type="submit"
           className="grid size-control place-items-center border-0 bg-transparent p-0 text-attachment-accent disabled:cursor-default disabled:opacity-40"
           disabled={!value.trim()}
-          aria-label={
-            needsIntroduction ? "Send message request" : "Send message"
-          }
+          aria-label={t(needsIntroduction ? "sendRequest" : "sendMessage")}
         >
           <Send size={20} />
         </button>

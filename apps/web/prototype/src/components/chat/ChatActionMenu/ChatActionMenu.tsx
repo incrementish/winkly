@@ -1,5 +1,6 @@
 import type { MouseEventHandler, ReactNode } from "react";
 import { Ban, Bell, Flag, ListMinus, Star, UserRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ActionMenu } from "../../ui/ActionMenu/ActionMenu";
 import { MenuAction } from "../../ui/MenuAction/MenuAction";
 
@@ -25,6 +26,7 @@ function FavoriteAction({
   favorite,
   onFavorite,
 }: Pick<ChatActions, "favorite" | "onFavorite">) {
+  const { t } = useTranslation("prototype");
   return (
     <MenuAction
       icon={
@@ -36,7 +38,7 @@ function FavoriteAction({
       }
       onClick={onFavorite}
     >
-      {favorite ? "Remove favorite" : "Add favorite"}
+      {t(favorite ? "removeFavorite" : "addFavorite")}
     </MenuAction>
   );
 }
@@ -45,6 +47,7 @@ function NotificationAction({
   notificationsOff,
   onToggleNotifications,
 }: Pick<ChatActions, "notificationsOff" | "onToggleNotifications">) {
+  const { t } = useTranslation("prototype");
   if (!onToggleNotifications) return null;
   return (
     <MenuAction
@@ -57,19 +60,20 @@ function NotificationAction({
       }
       onClick={onToggleNotifications}
     >
-      {notificationsOff ? "Turn on notifications" : "Turn off notifications"}
+      {t(notificationsOff ? "turnNotificationsOn" : "turnNotificationsOff")}
     </MenuAction>
   );
 }
 
 function RemoveAction({ onRemove }: Pick<ChatActions, "onRemove">) {
+  const { t } = useTranslation("prototype");
   if (!onRemove) return null;
   return (
     <MenuAction
       icon={<ListMinus size={18} aria-hidden="true" />}
       onClick={onRemove}
     >
-      Remove
+      {t("remove")}
     </MenuAction>
   );
 }
@@ -116,13 +120,14 @@ export function PersonActionMenu({
     onReport: () => void;
     onViewReport: () => void;
   }) {
+  const { t } = useTranslation("prototype");
   return (
     <ActionMenu {...trigger}>
       <MenuAction
         icon={<UserRound size={18} aria-hidden="true" />}
         onClick={onProfile}
       >
-        View profile
+        {t("viewProfile")}
       </MenuAction>
       {!blocked && !reported && (
         <>
@@ -139,7 +144,7 @@ export function PersonActionMenu({
           icon={<Flag size={18} aria-hidden="true" fill="currentColor" />}
           onClick={onViewReport}
         >
-          View report
+          {t("viewReport")}
         </MenuAction>
       ) : (
         <>
@@ -154,13 +159,13 @@ export function PersonActionMenu({
             }
             onClick={onBlock}
           >
-            {blocked ? "Unblock" : "Block"}
+            {t(blocked ? "unblock" : "block")}
           </MenuAction>
           <MenuAction
             icon={<Flag size={18} aria-hidden="true" fill="none" />}
             onClick={onReport}
           >
-            Report person
+            {t("reportPerson")}
           </MenuAction>
         </>
       )}

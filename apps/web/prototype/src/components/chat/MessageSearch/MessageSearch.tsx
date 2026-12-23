@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import { Search } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { ClearSearchButton } from "../../ui/SearchField/SearchField";
 import { IconButton } from "../../ui/IconButton/IconButton";
 
@@ -24,6 +25,7 @@ export function MessageSearch({
   inputRef?: Ref<HTMLInputElement>;
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
+  const { t } = useTranslation("prototype");
   return open ? (
     <div
       className="message-search flex h-control w-message-search-width min-w-0 items-center gap-inline rounded-filter bg-surface-hover ps-3 pe-1.5 text-text-secondary"
@@ -46,7 +48,7 @@ export function MessageSearch({
     >
       <Search size={18} aria-hidden="true" />
       <label className="sr-only" htmlFor="message-search">
-        Search in {name}
+        {t("searchIn", { name })}
       </label>
       <input
         id="message-search"
@@ -57,11 +59,11 @@ export function MessageSearch({
         onKeyDown={(event) => {
           if (event.key === "Escape") onClose();
         }}
-        placeholder="Search in chat"
+        placeholder={t("searchInChat")}
         autoComplete="off"
       />
       <ClearSearchButton
-        label="Close message search"
+        label={t("closeMessageSearch")}
         onClick={onClose}
         iconSize={18}
       />
@@ -72,7 +74,7 @@ export function MessageSearch({
         type="button"
         ref={buttonRef}
         onClick={onOpen}
-        aria-label="Search in chat"
+        aria-label={t("searchInChat")}
         aria-expanded={false}
       >
         <Search size={21} />

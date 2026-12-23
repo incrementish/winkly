@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Compass } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { SidebarContent } from "../../layout/SidebarContent/SidebarContent";
 import { SidebarHeading } from "../../layout/SidebarHeading/SidebarHeading";
 import { Sidebar } from "../../layout/Sidebar/Sidebar";
@@ -25,17 +26,18 @@ export function ChatSidebar({
   onFilterChange: (value: ChatFilter) => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation("prototype");
   return (
     <Sidebar>
       <aside
         id="chat-sidebar"
         className={`transition-sidebar-margin duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:ml-0 chat-mobile:[.show-chat_&]:hidden chat-mobile:[.sidebar-collapsed:not(.show-chat)_&]:flex ${hidden ? "-ml-sidebar" : ""}`}
-        aria-label="Chats"
+        aria-label={t("chats")}
         aria-hidden={hidden}
         inert={hidden}
       >
         <SidebarHeading>
-          <h1>Chats</h1>
+          <h1>{t("chats")}</h1>
           <button
             type="button"
             className={`browse-rooms-button inline-flex items-center gap-inline-compact rounded-lg border-0 px-inline-loose py-2 text-label! font-semibold! ${roomsSelected ? "bg-surface-tab-selected text-text-tab-selected" : "bg-surface-tab text-text-tab hover:bg-surface-hover"}`}
@@ -43,14 +45,14 @@ export function ChatSidebar({
             onClick={onBrowseRooms}
           >
             <Compass size={16} aria-hidden="true" />
-            Rooms
+            {t("rooms")}
           </button>
         </SidebarHeading>
         <SidebarContent
           controls={
             <>
               <SearchField
-                label="Search chats"
+                label={t("searchChats")}
                 value={query}
                 onChange={onQueryChange}
               />
