@@ -44,6 +44,7 @@
   --spacing-menu-min-width: min(175px, calc(100vw - 24px));
   --spacing-dialog-default: min(320px, calc(100vw - 32px));
   --spacing-dialog-profile: min(400px, calc(100vw - 32px));
+  --spacing-dialog-person-profile: min(600px, calc(100vw - 32px));
   --spacing-dialog-auth: min(420px, calc(100vw - 32px));
   --spacing-member-filter-panel: min(300px, calc(100vw - 24px));
   --spacing-floating-panel-width: calc(100vw - 24px);

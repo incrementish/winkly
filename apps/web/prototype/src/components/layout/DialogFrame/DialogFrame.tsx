@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import {
   CloseButton,
   Dialog,
@@ -21,7 +21,24 @@ export function DialogFrame({
   children: ReactNode;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} className="fixed inset-0 z-20">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      className="fixed inset-0 z-20"
+      onKeyDown={(event) => {
+        if (
+          event.key !== "Escape" ||
+          event.defaultPrevented ||
+          event.nativeEvent.isComposing ||
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        )
+          return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+    >
       <DialogBackdrop className="pointer-events-none fixed inset-0 bg-dialog-backdrop" />
       <DialogScrollArea>
         <DialogPanel
@@ -34,10 +51,20 @@ export function DialogFrame({
   );
 }
 
-export function DialogClose({ disabled = false }: { disabled?: boolean } = {}) {
+export function DialogClose({
+  disabled = false,
+  autoFocus = true,
+  ref,
+}: {
+  disabled?: boolean;
+  autoFocus?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+} = {}) {
   const { t } = useTranslation("prototype");
   return (
     <CloseButton
+      ref={ref}
+      data-autofocus={autoFocus || undefined}
       className="dialog-close absolute top-4 right-4 grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-white hover:bg-dialog-control-hover"
       aria-label={t("close")}
       disabled={disabled}

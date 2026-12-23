@@ -57,12 +57,18 @@ input[type="checkbox"]:focus-visible {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
-.profile-gallery-viewer .yarl__thumbnails_container {
-  justify-content: safe center;
-  overflow-x: auto;
+.profile-gallery-viewer {
+  --yarl__color_backdrop: transparent;
 }
-.profile-gallery-viewer .yarl__thumbnails_thumbnail_placeholder {
-  display: none;
+.profile-gallery-thumbnails {
+  justify-content: safe center;
+}
+.profile-gallery-thumbnail:not([aria-current="true"]) {
+  border-color: transparent;
+  opacity: 0.6;
+}
+.profile-gallery-thumbnail[aria-current="true"] {
+  border: 3px solid var(--color-accent);
 }
 .profile-gallery-viewer .yarl__slide .yarl__slide_image {
   zoom: 1.5;

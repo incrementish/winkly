@@ -872,12 +872,12 @@ export function OwnProfileEditor({
           </div>
         )}
       </section>
-      <div className="profile-details mt-6 grid gap-5 text-left">
+      <div className="profile-details @container mt-6 grid gap-5 border-0 border-t border-solid border-border-divider pt-5 text-left">
         <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0">
           <legend className="mb-2 p-0 text-caption font-bold text-text-muted">
             {t("avatarChoices")}
           </legend>
-          <div className="grid grid-cols-4 gap-2">
+          <div className="grid grid-cols-4 gap-2 @[480px]:grid-cols-8">
             <div className="relative">
               {images.includes("avatar.webp") ? (
                 <label className="block cursor-pointer">
@@ -970,7 +970,7 @@ export function OwnProfileEditor({
           <h3 className="text-caption font-bold text-text-muted">
             {t("gallery")} ({galleryImages.length}/5)
           </h3>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-3 @[480px]:grid-cols-5">
             {galleryImages.map((image, index) => (
               <div key={image.id} className="group/gallery relative">
                 <img
@@ -1093,7 +1093,7 @@ export function OwnProfileEditor({
             </div>
           )}
         </section>
-        <div className="grid gap-2">
+        <div className="grid gap-2 border-0 border-t border-solid border-border-divider pt-5">
           <label
             htmlFor={aboutId}
             className="text-caption font-bold text-text-muted"
@@ -1199,54 +1199,60 @@ export function OwnProfileEditor({
             )
           )}
         </fieldset>
-        <div className="grid content-start gap-2">
-          <span className="text-caption font-bold text-text-muted">
-            {t("gender")}
-          </span>
-          <ProfileSelect
-            label={t("gender")}
-            value={draft.gender}
-            options={genders.map((gender) => ({
-              value: gender,
-              label: t(`profileValues.${gender}`),
-              icon: memberCategoryIcons[gender],
-            }))}
-            onChange={(gender) => setDraft({ ...draft, gender })}
+        <div className="grid gap-5 @[480px]:grid-cols-2">
+          <div className="grid content-start gap-2">
+            <span className="text-caption font-bold text-text-muted">
+              {t("gender")}
+            </span>
+            <ProfileSelect
+              label={t("gender")}
+              value={draft.gender}
+              options={genders.map((gender) => ({
+                value: gender,
+                label: t(`profileValues.${gender}`),
+                icon: memberCategoryIcons[gender],
+              }))}
+              onChange={(gender) => setDraft({ ...draft, gender })}
+            />
+          </div>
+          <CountrySelect
+            value={draft.country}
+            onChange={(country) => setDraft({ ...draft, country })}
           />
+          <div className="@[480px]:col-span-2">
+            <ProfileMultiSelect
+              label={t("languages")}
+              options={languageOptions}
+              value={draft.languages}
+              onChange={(languages) => setDraft({ ...draft, languages })}
+            />
+          </div>
         </div>
-        <CountrySelect
-          value={draft.country}
-          onChange={(country) => setDraft({ ...draft, country })}
-        />
-        <ProfileMultiSelect
-          label={t("languages")}
-          options={languageOptions}
-          value={draft.languages}
-          onChange={(languages) => setDraft({ ...draft, languages })}
-        />
-        {choiceFields.map((field) => (
+        <div className="grid gap-5 border-0 border-t border-solid border-border-divider pt-5 @[480px]:grid-cols-2">
+          {choiceFields.map((field) => (
+            <ProfileMultiSelect
+              key={field}
+              label={t(field)}
+              options={choices[field].map((item) => ({
+                value: item,
+                label: i18n.exists(`profileValues.${item}`, { ns: "prototype" })
+                  ? t(`profileValues.${item}`)
+                  : item,
+                search: item,
+              }))}
+              value={draft[field]}
+              onChange={(value) => setDraft({ ...draft, [field]: value })}
+              allowCustom
+            />
+          ))}
           <ProfileMultiSelect
-            key={field}
-            label={t(field)}
-            options={choices[field].map((item) => ({
-              value: item,
-              label: i18n.exists(`profileValues.${item}`, { ns: "prototype" })
-                ? t(`profileValues.${item}`)
-                : item,
-              search: item,
-            }))}
-            value={draft[field]}
-            onChange={(value) => setDraft({ ...draft, [field]: value })}
+            label={t("hobbies")}
+            options={interestOptions}
+            value={draft.hobbies}
+            onChange={(hobbies) => setDraft({ ...draft, hobbies })}
             allowCustom
           />
-        ))}
-        <ProfileMultiSelect
-          label={t("hobbies")}
-          options={interestOptions}
-          value={draft.hobbies}
-          onChange={(hobbies) => setDraft({ ...draft, hobbies })}
-          allowCustom
-        />
+        </div>
         {(error || imageError || galleryLoadFailed) && (
           <p role="alert" className="text-red-400">
             {error || imageError || t("imageLoadError")}

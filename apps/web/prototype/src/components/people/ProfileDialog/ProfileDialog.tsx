@@ -15,9 +15,7 @@ import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import Lightbox, { ImageSlide, isImageSlide } from "yet-another-react-lightbox";
 import Inline from "yet-another-react-lightbox/plugins/inline";
-import Thumbnails from "yet-another-react-lightbox/plugins/thumbnails";
 import "yet-another-react-lightbox/styles.css";
-import "yet-another-react-lightbox/plugins/thumbnails.css";
 import { getCountryLabel } from "../../../countries";
 import { galleryThumbnailUrl } from "../../../galleryImages";
 import { findLanguageOption, getLanguageOptions } from "../../../languages";
@@ -35,10 +33,9 @@ type ProfileDetails = {
 };
 
 const profileFactClasses =
-  "m-0 grid grid-cols-2 gap-4 [&_dt]:text-caption [&_dt]:font-bold [&_dt]:text-text-muted [&_dd]:m-0 [&_dd]:mt-1.5 [&_dd]:text-body [&_dd]:leading-dialog-fact";
+  "m-0 grid grid-cols-2 gap-4 @[480px]:grid-cols-4 [&_dt]:text-caption [&_dt]:font-bold [&_dt]:text-text-muted [&_dd]:m-0 [&_dd]:mt-1.5 [&_dd]:text-body [&_dd]:leading-dialog-fact";
 
-const galleryPlugins = [Inline, Thumbnails];
-const singleImagePlugins = [Inline];
+const galleryPlugins = [Inline];
 
 export function ProfileHeader({
   avatarSrc,
@@ -131,6 +128,9 @@ export function ProfileDialog({
   const locale = i18n.resolvedLanguage ?? "en";
   const languageOptions = useMemo(() => getLanguageOptions(locale), [locale]);
   const [selectedImage, setSelectedImage] = useState<number | null>(null);
+  const [viewedImages, setViewedImages] = useState<Set<string>>(
+    () => new Set(),
+  );
   const slides = useMemo(
     () =>
       (gallery ?? []).map((image, index) => ({
@@ -140,14 +140,16 @@ export function ProfileDialog({
       })),
     [gallery, t],
   );
-  const editorRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const galleryGridRef = useRef<HTMLDivElement>(null);
   const galleryViewerRef = useRef<HTMLDivElement>(null);
+  const galleryKeyboardRef = useRef(false);
   const wasEditing = useRef(false);
   const editing = Boolean(editor);
   useLayoutEffect(() => {
     if (editing && !wasEditing.current)
-      editorRef.current?.focus({ preventScroll: true });
+      closeButtonRef.current?.focus({ preventScroll: true });
     else if (!editing && wasEditing.current)
       editButtonRef.current?.focus({ preventScroll: true });
     wasEditing.current = editing;
@@ -163,20 +165,28 @@ export function ProfileDialog({
     i18n.exists(`profileValues.${value}`, { ns: "prototype" })
       ? t(`profileValues.${value}`)
       : value;
+  const closeGallery = () => {
+    const index = selectedImage;
+    if (index !== null && slides[index]) {
+      const keyboard = galleryKeyboardRef.current;
+      requestAnimationFrame(() => {
+        if (galleryViewerRef.current) return;
+        if (keyboard)
+          galleryGridRef.current?.querySelectorAll("button")[index]?.focus();
+        else galleryGridRef.current?.focus({ preventScroll: true });
+      });
+    }
+    setSelectedImage(null);
+  };
   return (
     <DialogFrame
       open={open}
       onClose={onClose}
-      panelClassName="person-profile w-dialog-profile text-center wrap-anywhere"
+      panelClassName="person-profile w-dialog-person-profile text-center wrap-anywhere"
     >
-      <DialogClose disabled={saving} />
+      <DialogClose ref={closeButtonRef} autoFocus disabled={saving} />
       {editor ? (
-        <div
-          ref={editorRef}
-          tabIndex={-1}
-          role="group"
-          aria-label={t("editProfile")}
-        >
+        <div role="group" aria-label={t("editProfile")}>
           {editor}
         </div>
       ) : (
@@ -191,14 +201,18 @@ export function ProfileDialog({
             </DialogTitle>
           </ProfileHeader>
           {profile && (
-            <div className="profile-details mt-6 grid gap-5 text-left">
+            <div className="profile-details @container mt-6 grid gap-5 border-0 border-t border-solid border-border-divider pt-5 text-left">
               {(onEdit || (gallery && gallery.length > 0)) && (
                 <section>
                   <h3 className="text-caption font-bold text-text-muted">
                     {t("gallery")}
                   </h3>
                   {gallery && gallery.length > 0 ? (
-                    <div className="mt-2 grid grid-cols-3 gap-2">
+                    <div
+                      ref={galleryGridRef}
+                      tabIndex={-1}
+                      className="mt-2 grid grid-cols-3 gap-2 @[480px]:grid-cols-5"
+                    >
                       {gallery.map((image, index) => (
                         <button
                           key={image}
@@ -207,7 +221,11 @@ export function ProfileDialog({
                             number: index + 1,
                           })}
                           className="overflow-hidden rounded-lg border-0 bg-surface-base p-0 hover:brightness-115"
-                          onClick={() => setSelectedImage(index)}
+                          onClick={(event) => {
+                            galleryKeyboardRef.current = event.detail === 0;
+                            setViewedImages(new Set([image]));
+                            setSelectedImage(index);
+                          }}
                         >
                           <img
                             src={galleryThumbnailUrl(image)}
@@ -224,7 +242,13 @@ export function ProfileDialog({
                   )}
                 </section>
               )}
-              <section>
+              <section
+                className={
+                  onEdit || (gallery && gallery.length > 0)
+                    ? "border-0 border-t border-solid border-border-divider pt-5"
+                    : ""
+                }
+              >
                 <h3 className="text-caption font-bold text-text-muted">
                   {t("about")}
                 </h3>
@@ -271,16 +295,18 @@ export function ProfileDialog({
                   </dd>
                 </div>
               </dl>
-              <InterestList title={t("openTo")} items={profile.openTo} />
-              <InterestList
-                title={t("interestedIn")}
-                items={profile.interestedIn}
-              />
-              <InterestList
-                title={t("sexualInterests")}
-                items={profile.sexualInterests}
-              />
-              <InterestList title={t("hobbies")} items={profile.hobbies} />
+              <div className="grid gap-5 border-0 border-t border-solid border-border-divider pt-5 @[480px]:grid-cols-2">
+                <InterestList title={t("openTo")} items={profile.openTo} />
+                <InterestList
+                  title={t("interestedIn")}
+                  items={profile.interestedIn}
+                />
+                <InterestList
+                  title={t("sexualInterests")}
+                  items={profile.sexualInterests}
+                />
+                <InterestList title={t("hobbies")} items={profile.hobbies} />
+              </div>
               {onEdit && (
                 <button
                   ref={editButtonRef}
@@ -298,81 +324,141 @@ export function ProfileDialog({
       {selectedImage !== null && (
         <Dialog
           open={open}
-          onClose={() => setSelectedImage(null)}
+          onClose={closeGallery}
           className="fixed inset-0 z-30"
         >
           <DialogPanel
             ref={galleryViewerRef}
-            className="profile-gallery-viewer h-dvh w-full bg-black"
+            className="profile-gallery-viewer flex h-dvh w-full flex-col bg-black/80"
+            onPointerDownCapture={() => {
+              galleryKeyboardRef.current = false;
+            }}
+            onKeyDownCapture={() => {
+              galleryKeyboardRef.current = true;
+            }}
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault();
                 event.stopPropagation();
-                setSelectedImage(null);
+                closeGallery();
               }
             }}
           >
             <DialogTitle className="sr-only">{t("gallery")}</DialogTitle>
-            <Lightbox
-              index={selectedImage}
-              slides={slides}
-              plugins={slides.length > 1 ? galleryPlugins : singleImagePlugins}
-              carousel={{ finite: true, preload: slides.length - 1 }}
-              controller={{ closeOnEscape: false }}
-              on={{ view: ({ index }) => setSelectedImage(index) }}
-              labels={{
-                Previous: t("previousImage"),
-                Next: t("nextImage"),
-                Carousel: t("galleryCarousel"),
-                "Photo gallery": t("gallery"),
-                Slide: t("gallerySlide"),
-                Thumbnails: t("galleryThumbnails"),
-                "{index} of {total}": t("galleryImageCount", {
-                  index: "{index}",
-                  total: "{total}",
-                }),
-              }}
-              toolbar={{
-                buttons: [
-                  <CloseButton
-                    key="close"
-                    data-autofocus
-                    className="yarl__button"
-                    aria-label={t("close")}
+            <div className="relative min-h-0 flex-1">
+              <Lightbox
+                index={selectedImage}
+                slides={slides}
+                plugins={galleryPlugins}
+                carousel={{ preload: slides.length - 1 }}
+                controller={{ closeOnEscape: false }}
+                on={{
+                  view: ({ index }) => {
+                    setViewedImages((current) => {
+                      const image = slides[index]?.src;
+                      return !image || current.has(image)
+                        ? current
+                        : new Set([...current, image]);
+                    });
+                    setSelectedImage(index);
+                  },
+                }}
+                labels={{
+                  Previous: t("previousImage"),
+                  Next: t("nextImage"),
+                  Carousel: t("galleryCarousel"),
+                  "Photo gallery": t("gallery"),
+                  Slide: t("gallerySlide"),
+                  "{index} of {total}": t("galleryImageCount", {
+                    index: "{index}",
+                    total: "{total}",
+                  }),
+                }}
+                toolbar={{
+                  buttons: [
+                    <CloseButton
+                      key="close"
+                      data-autofocus
+                      className="yarl__button"
+                      aria-label={t("close")}
+                    >
+                      <X size={28} aria-hidden="true" />
+                    </CloseButton>,
+                  ],
+                }}
+                render={{
+                  slide: ({ slide, offset, rect }) =>
+                    offset !== 0 &&
+                    isImageSlide(slide) &&
+                    !viewedImages.has(slide.src) ? (
+                      <ImageSlide
+                        slide={{
+                          ...slide,
+                          src: galleryThumbnailUrl(slide.src),
+                        }}
+                        offset={offset}
+                        rect={rect}
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          maxWidth: "750px",
+                          maxHeight: "750px",
+                          objectFit: "contain",
+                          zoom: 1,
+                        }}
+                      />
+                    ) : undefined,
+                  ...(slides.length === 1
+                    ? { buttonPrev: () => null, buttonNext: () => null }
+                    : {}),
+                }}
+              />
+            </div>
+            {slides.length > 1 && (
+              <nav
+                aria-label={t("galleryThumbnails")}
+                className="profile-gallery-thumbnails flex shrink-0 gap-2 overflow-x-auto p-4"
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                    return;
+                  event.preventDefault();
+                  const direction = event.key === "ArrowRight" ? 1 : -1;
+                  const buttons =
+                    event.currentTarget.querySelectorAll("button");
+                  const focusedIndex = Array.from(buttons).findIndex(
+                    (button) => button === event.target,
+                  );
+                  const index =
+                    ((focusedIndex < 0 ? selectedImage : focusedIndex) +
+                      direction +
+                      slides.length) %
+                    slides.length;
+                  setSelectedImage(index);
+                  buttons[index]?.focus({ preventScroll: true });
+                }}
+              >
+                {slides.map((slide, index) => (
+                  <button
+                    key={slide.src}
+                    type="button"
+                    aria-label={t("galleryImageCount", {
+                      index: index + 1,
+                      total: slides.length,
+                    })}
+                    aria-current={index === selectedImage ? "true" : undefined}
+                    className="profile-gallery-thumbnail size-[74px] shrink-0 overflow-hidden rounded border border-solid border-transparent bg-black p-1"
+                    onClick={() => setSelectedImage(index)}
                   >
-                    <X size={28} aria-hidden="true" />
-                  </CloseButton>,
-                ],
-              }}
-              render={{
-                slide: ({ slide, offset, rect }) =>
-                  offset !== 0 && isImageSlide(slide) && slide.thumbnail ? (
-                    <ImageSlide
-                      slide={{ ...slide, src: slide.thumbnail }}
-                      offset={offset}
-                      rect={rect}
-                      style={{
-                        width: "100%",
-                        height: "100%",
-                        maxWidth: "100%",
-                        maxHeight: "100%",
-                        objectFit: "contain",
-                        zoom: 1,
-                      }}
+                    <img
+                      src={slide.thumbnail}
+                      alt=""
+                      draggable={false}
+                      className="size-full object-cover"
                     />
-                  ) : undefined,
-                ...(slides.length === 1
-                  ? { buttonPrev: () => null, buttonNext: () => null }
-                  : {}),
-              }}
-              thumbnails={{
-                width: 64,
-                height: 64,
-                gap: 8,
-                imageFit: "cover",
-                vignette: false,
-              }}
-            />
+                  </button>
+                ))}
+              </nav>
+            )}
           </DialogPanel>
         </Dialog>
       )}
