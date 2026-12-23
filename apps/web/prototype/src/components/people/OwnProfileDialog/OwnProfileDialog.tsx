@@ -754,7 +754,7 @@ export function OwnProfileEditor({
       </section>
       <div className="profile-details mt-6 grid gap-5 text-left">
         <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0">
-          <legend className="text-caption font-bold text-text-muted">
+          <legend className="mb-2 p-0 text-caption font-bold text-text-muted">
             {t("avatarChoices")}
           </legend>
           <div className="grid grid-cols-4 gap-2">
@@ -846,7 +846,7 @@ export function OwnProfileEditor({
             </button>
           </div>
         </fieldset>
-        <section className="grid gap-3">
+        <section className="grid gap-2">
           <h3 className="text-caption font-bold text-text-muted">
             {t("gallery")} ({galleryImages.length}/5)
           </h3>
@@ -997,7 +997,7 @@ export function OwnProfileEditor({
           </p>
         </div>
         <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
-          <legend className="text-caption font-bold text-text-muted">
+          <legend className="mb-2 p-0 text-caption font-bold text-text-muted">
             {t("birthDate")}
           </legend>
           <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_5rem_auto] items-center gap-2">
