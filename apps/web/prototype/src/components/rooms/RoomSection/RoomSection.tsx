@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useGridNavigation } from "../../../../../src/gridNavigation";
 
 export function RoomSection({
   title,
@@ -13,6 +14,8 @@ export function RoomSection({
   icon: ReactNode;
   children: ReactNode;
 }) {
+  const { ref, onFocus, onKeyDown } = useGridNavigation();
+
   return (
     <section
       className="rooms-section overflow-hidden rounded-room-section border border-solid border-room-section-border border-t-3 border-t-room-accent bg-room-section-surface"
@@ -28,7 +31,20 @@ export function RoomSection({
           {description}
         </p>
       </div>
-      {children}
+      <div
+        ref={ref}
+        role="toolbar"
+        aria-label={title}
+        aria-orientation="vertical"
+        onFocus={onFocus}
+        onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+            return;
+          onKeyDown(event);
+        }}
+      >
+        {children}
+      </div>
     </section>
   );
 }

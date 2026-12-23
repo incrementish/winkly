@@ -66,11 +66,6 @@ export function ChatFilters({
       role="toolbar"
       aria-label={t("filterChats")}
       onKeyDown={onFilterKey}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          setFocusedFilter(null);
-        }
-      }}
     >
       {filters.map((item) => (
         <button

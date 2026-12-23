@@ -19,7 +19,7 @@ export function SidebarList({
   ref?: Ref<HTMLDivElement>;
   kind: "chat" | "member";
   label: string;
-  onFocusedChange: (id: string | null) => void;
+  onFocusedChange: (id: string) => void;
   children: ReactNode;
 }) {
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -82,11 +82,6 @@ export function SidebarList({
         const id =
           kind === "chat" ? row?.dataset.chatId : row?.dataset.memberId;
         if (id) onFocusedChange(id);
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) {
-          onFocusedChange(null);
-        }
       }}
       onKeyDownCapture={onKeyDown}
     >

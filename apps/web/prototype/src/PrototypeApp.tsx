@@ -23,7 +23,6 @@ import {
   PanelRightClose,
   UsersRound,
   Venus,
-  X,
   type LucideIcon,
 } from "lucide-react";
 import { onMessageKey } from "../../src/messageKeys";
@@ -1985,6 +1984,9 @@ export function PrototypeApp({
   const messageSearchButtonRef = useRef<HTMLButtonElement>(null);
   const notificationButtonRef = useRef<HTMLButtonElement>(null);
   const membersToggleRef = useRef<HTMLButtonElement>(null);
+  const membersSidebarRef = useRef<HTMLElement>(null);
+  const focusMembersAfterOpen = useRef(false);
+  const focusMembersAfterClose = useRef(false);
   const focusChatAfterMemberOpen = useRef(false);
   const chatListRef = useRef<HTMLDivElement>(null);
   const memberListRef = useRef<HTMLDivElement>(null);
@@ -2194,6 +2196,17 @@ export function PrototypeApp({
   useLayoutEffect(() => {
     if (showMessageSearch) messageSearchRef.current?.focus();
   }, [showMessageSearch]);
+  useLayoutEffect(() => {
+    if (!membersOpen && focusMembersAfterClose.current) {
+      focusMembersAfterClose.current = false;
+      membersToggleRef.current?.focus({ preventScroll: true });
+    }
+    if (!membersOpen || !focusMembersAfterOpen.current) return;
+    focusMembersAfterOpen.current = false;
+    membersSidebarRef.current
+      ?.querySelector<HTMLButtonElement>("button:not(:disabled)")
+      ?.focus({ preventScroll: true });
+  }, [membersOpen]);
   useLayoutEffect(() => {
     if (!focusChatAfterMemberOpen.current || membersOpen) return;
     focusChatAfterMemberOpen.current = false;
@@ -2698,9 +2711,16 @@ export function PrototypeApp({
     const previous = rows[index - 1]?.querySelector<HTMLElement>(".chat-row");
     requestAnimationFrame(() => {
       if (row.isConnected || document.activeElement !== document.body) return;
-      const target = [next, previous, membersToggleRef.current].find(
-        (element) => element?.isConnected,
-      );
+      const target = [
+        next,
+        previous,
+        membersToggleRef.current?.getClientRects().length
+          ? membersToggleRef.current
+          : null,
+        membersSidebarRef.current?.querySelector<HTMLElement>(
+          "button:not(:disabled)",
+        ),
+      ].find((element) => element?.isConnected);
       target?.focus();
     });
   }
@@ -3514,12 +3534,68 @@ export function PrototypeApp({
                             />
                           )
                         }
+                        membersToggle={
+                          selected.kind === "room" ? (
+                            <IconButton>
+                              <button
+                                type="button"
+                                ref={membersToggleRef}
+                                className="members-toggle shrink-0"
+                                onPointerDown={(event) => {
+                                  if (
+                                    showMessageSearch &&
+                                    !messageQuery.trim()
+                                  ) {
+                                    event.preventDefault();
+                                  }
+                                }}
+                                onClick={(event) => {
+                                  if (
+                                    showMessageSearch &&
+                                    !messageQuery.trim()
+                                  ) {
+                                    setShowMessageSearch(false);
+                                  }
+                                  if (
+                                    !membersOpen &&
+                                    window.matchMedia(
+                                      "(min-width: 701px) and (max-width: 950px)",
+                                    ).matches
+                                  ) {
+                                    setSidebarCollapsed(true);
+                                  }
+                                  focusMembersAfterOpen.current = !membersOpen;
+                                  navigation.push(
+                                    roomPath(selected.id, !membersOpen),
+                                  );
+                                  setMembersOpen((open) => !open);
+                                  event.currentTarget.focus();
+                                }}
+                                aria-label={
+                                  membersOpen
+                                    ? t("collapseMembers")
+                                    : t("expandMembers")
+                                }
+                                aria-controls="room-members-sidebar"
+                                aria-expanded={membersOpen}
+                              >
+                                {membersOpen ? (
+                                  <PanelRightClose
+                                    size={21}
+                                    aria-hidden="true"
+                                  />
+                                ) : (
+                                  <UsersRound size={21} aria-hidden="true" />
+                                )}
+                              </button>
+                            </IconButton>
+                          ) : undefined
+                        }
                       />
                       <MessageList
                         name={selectedLabel}
                         viewportRef={messagesRef}
                         onFocus={messageNavigation.onFocus}
-                        onBlur={messageNavigation.onBlur}
                         onKeyDownCapture={(event) => {
                           if (
                             event.altKey ||
@@ -3942,8 +4018,14 @@ export function PrototypeApp({
                 )}
                 {!showRooms && selected.kind === "room" && (
                   <RoomMembersSidebar
+                    ref={membersSidebarRef}
                     open={membersOpen}
                     theme={chatRoomTheme(selected)}
+                    onClose={() => {
+                      focusMembersAfterClose.current = true;
+                      navigation.push(roomPath(selected.id, false));
+                      setMembersOpen(false);
+                    }}
                     filters={
                       <MemberFilters
                         selectedCategories={selectedMemberCategories}
@@ -4042,58 +4124,6 @@ export function PrototypeApp({
                       )}
                     </SidebarList>
                   </RoomMembersSidebar>
-                )}
-                {!showRooms && selected.kind === "room" && (
-                  <IconButton>
-                    <button
-                      type="button"
-                      ref={membersToggleRef}
-                      className={`members-toggle absolute top-7 z-1 transition-sidebar-toggle duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:top-inset-top chat-mobile:right-3.5 ${membersOpen ? "right-sidebar-toggle-open" : "right-reaction-button"} ${signedIn && !mobileChat ? "chat-mobile:hidden" : ""}`}
-                      onPointerDown={(event) => {
-                        if (showMessageSearch && !messageQuery.trim()) {
-                          event.preventDefault();
-                        }
-                      }}
-                      onClick={(event) => {
-                        if (showMessageSearch && !messageQuery.trim()) {
-                          setShowMessageSearch(false);
-                        }
-                        if (
-                          !membersOpen &&
-                          window.matchMedia(
-                            "(min-width: 701px) and (max-width: 950px)",
-                          ).matches
-                        ) {
-                          setSidebarCollapsed(true);
-                        }
-                        navigation.push(roomPath(selected.id, !membersOpen));
-                        setMembersOpen((open) => !open);
-                        event.currentTarget.focus();
-                      }}
-                      aria-label={
-                        membersOpen ? t("collapseMembers") : t("expandMembers")
-                      }
-                      aria-controls="room-members-sidebar"
-                      aria-expanded={membersOpen}
-                    >
-                      {membersOpen ? (
-                        <>
-                          <PanelRightClose
-                            className="members-collapse-desktop chat-mobile:hidden"
-                            size={21}
-                            aria-hidden="true"
-                          />
-                          <X
-                            className="members-close-mobile hidden chat-mobile:block"
-                            size={21}
-                            aria-hidden="true"
-                          />
-                        </>
-                      ) : (
-                        <UsersRound size={21} aria-hidden="true" />
-                      )}
-                    </button>
-                  </IconButton>
                 )}
               </div>
             </ConversationLayout>

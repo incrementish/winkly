@@ -23,7 +23,8 @@ export function RoomListItem({
   return (
     <button
       type="button"
-      className="room-list-row flex min-h-room-row w-full min-w-0 items-center gap-2.5 rounded-lg border-0 bg-transparent px-3 py-control-inset text-left text-inherit hover:bg-surface-room-hover"
+      data-grid-item
+      className="room-list-row flex min-h-room-row w-full min-w-0 items-center gap-2.5 rounded-option border-0 bg-transparent px-3 py-control-inset text-left text-inherit hover:bg-surface-option-selected focus-visible:bg-surface-option-selected focus-visible:outline-none!"
       onClick={onOpen}
       title={description}
     >
