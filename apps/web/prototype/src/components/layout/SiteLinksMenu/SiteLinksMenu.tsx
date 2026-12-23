@@ -1,17 +1,55 @@
 import { Menu, MenuButton } from "@headlessui/react";
-import { FileText, ShieldCheck } from "lucide-react";
+import { FileText, Settings, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { MenuLink } from "../../ui/MenuAction/MenuAction";
+import { MenuAction, MenuLink } from "../../ui/MenuAction/MenuAction";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 import { HeaderControl } from "../HeaderControl/HeaderControl";
+
+type SiteLinksProps = {
+  onNavigate: (page: "terms" | "privacy") => void;
+  titles: { terms: string; privacy: string };
+};
+
+export function SiteLinkItems({ onNavigate, titles }: SiteLinksProps) {
+  return (
+    <>
+      {(
+        [
+          { page: "terms", Icon: FileText },
+          { page: "privacy", Icon: ShieldCheck },
+        ] as const
+      ).map(({ page, Icon }) => (
+        <MenuLink
+          key={page}
+          href={`/${page}`}
+          icon={<Icon size={18} aria-hidden="true" />}
+          onClick={(event, close) => {
+            if (
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            ) {
+              return;
+            }
+            event.preventDefault();
+            close();
+            onNavigate(page);
+          }}
+        >
+          {titles[page]}
+        </MenuLink>
+      ))}
+    </>
+  );
+}
 
 export function SiteLinksMenu({
   onNavigate,
   titles,
-}: {
-  onNavigate: (page: "terms" | "privacy") => void;
-  titles: { terms: string; privacy: string };
-}) {
+  onSettings,
+}: SiteLinksProps & { onSettings: () => void }) {
   const { t } = useTranslation("prototype");
   return (
     <Menu>
@@ -33,34 +71,13 @@ export function SiteLinksMenu({
         </MenuButton>
       </HeaderControl>
       <MenuPanel anchor="bottom end">
-        {(
-          [
-            { page: "terms", Icon: FileText },
-            { page: "privacy", Icon: ShieldCheck },
-          ] as const
-        ).map(({ page, Icon }) => (
-          <MenuLink
-            key={page}
-            href={`/${page}`}
-            icon={<Icon size={18} aria-hidden="true" />}
-            onClick={(event, close) => {
-              if (
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              ) {
-                return;
-              }
-              event.preventDefault();
-              close();
-              onNavigate(page);
-            }}
-          >
-            {titles[page]}
-          </MenuLink>
-        ))}
+        <MenuAction
+          icon={<Settings size={18} aria-hidden="true" />}
+          onClick={onSettings}
+        >
+          {t("settings")}
+        </MenuAction>
+        <SiteLinkItems onNavigate={onNavigate} titles={titles} />
       </MenuPanel>
     </Menu>
   );

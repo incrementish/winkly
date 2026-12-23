@@ -2958,6 +2958,7 @@ export function PrototypeApp({
           setMembersOpen(false);
         }}
         onNavigate={openLegalPage}
+        onSettings={() => setSettingsOpen(true)}
         titles={{
           terms: legalText.terms.title,
           privacy: legalText.privacy.title,
@@ -3068,6 +3069,11 @@ export function PrototypeApp({
           onSignIn={() => setSignInOpen("options")}
           onSignUp={() => setSignInOpen("signup")}
           onSettings={() => setSettingsOpen(true)}
+          onNavigate={openLegalPage}
+          titles={{
+            terms: legalText.terms.title,
+            privacy: legalText.privacy.title,
+          }}
         />
       </SiteHeader>
       <AppLayout>

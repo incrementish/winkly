@@ -22,6 +22,7 @@ function HeaderExample({
         onToggleSidebar={() => setSidebarHidden((value) => !value)}
         onHome={() => setResult("Home")}
         onNavigate={(page) => setResult(page)}
+        onSettings={() => setResult("Settings")}
         titles={{ terms: "Terms of use", privacy: "Privacy policy" }}
       >
         {signedIn && (
@@ -35,6 +36,8 @@ function HeaderExample({
           isGuest={guest}
           onProfile={() => setResult(guest ? "Claim account" : "Your profile")}
           onSettings={() => setResult("Settings")}
+          onNavigate={(page) => setResult(page)}
+          titles={{ terms: "Terms of use", privacy: "Privacy policy" }}
           onSignOut={() => setSignedIn(false)}
           onSignIn={() => setSignedIn(true)}
           onSignUp={() => setSignedIn(true)}

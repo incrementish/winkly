@@ -34,8 +34,8 @@ Profile photos and up to five gallery images are saved immediately as WebP files
 `apps/web/prototype/local-images` folder. Gallery images retain their aspect ratio within 500×500 pixels; profile
 photos use the existing square crop. This development-server storage is shared by local browser sessions, has no
 account isolation, and is not included in production builds. Use only images suitable for a shared development folder.
-Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
-available from the grid-icon menu in the header, using local sample legal text without backend requests.
+Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`), Privacy policy (`/privacy`) and
+settings are in the account menu when signed in, or the grid-icon menu when signed out. Legal text is local sample data.
 Room discovery uses `/`; the old `/rooms` URL redirects there. Individual room URLs remain `/rooms/<room-id>`.
 Its full-width dark hero includes floating room icons on desktop, with reduced-motion support. Prototype fonts load before the interface renders to avoid layout shifts.
 Room section headings and descriptions target WCAG AAA text contrast (7:1); category icons target AA non-text contrast (3:1).

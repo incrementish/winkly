@@ -10,6 +10,7 @@ function SiteLinksExample() {
       <SiteLinksMenu
         titles={{ terms: "Terms of use", privacy: "Privacy policy" }}
         onNavigate={setPage}
+        onSettings={() => setPage("settings")}
       />
     </div>
   );

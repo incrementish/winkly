@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import { MenuPanel } from "../../ui/MenuPanel/MenuPanel";
 import { MenuAction } from "../../ui/MenuAction/MenuAction";
 import { HeaderControl } from "../../layout/HeaderControl/HeaderControl";
+import { SiteLinkItems } from "../../layout/SiteLinksMenu/SiteLinksMenu";
 
 export function AccountControls({
   signedIn,
@@ -18,6 +19,8 @@ export function AccountControls({
   isGuest,
   onProfile,
   onSettings,
+  onNavigate,
+  titles,
   onSignOut,
   onSignIn,
   onSignUp,
@@ -28,6 +31,8 @@ export function AccountControls({
   isGuest: boolean;
   onProfile: () => void;
   onSettings: () => void;
+  onNavigate: (page: "terms" | "privacy") => void;
+  titles: { terms: string; privacy: string };
   onSignOut: () => void;
   onSignIn: () => void;
   onSignUp: () => void;
@@ -67,6 +72,7 @@ export function AccountControls({
         >
           {t("settings")}
         </MenuAction>
+        <SiteLinkItems onNavigate={onNavigate} titles={titles} />
         <MenuAction
           icon={<LogOut size={18} aria-hidden="true" />}
           onClick={onSignOut}

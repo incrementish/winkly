@@ -3,7 +3,6 @@ import { MessagesSquare, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { SiteLinksMenu } from "../SiteLinksMenu/SiteLinksMenu";
 import { HeaderControl } from "../HeaderControl/HeaderControl";
-import { LanguageMenu } from "../LanguageMenu/LanguageMenu";
 
 export function SiteHeader({
   signedIn,
@@ -11,6 +10,7 @@ export function SiteHeader({
   onToggleSidebar,
   onHome,
   onNavigate,
+  onSettings,
   titles,
   children,
 }: {
@@ -19,6 +19,7 @@ export function SiteHeader({
   onToggleSidebar: () => void;
   onHome: () => void;
   onNavigate: (page: "terms" | "privacy") => void;
+  onSettings: () => void;
   titles: { terms: string; privacy: string };
   children: ReactNode;
 }) {
@@ -79,8 +80,13 @@ export function SiteHeader({
       <div
         className={`header-group flex items-center gap-inline ${signedIn ? "" : "compact-header:gap-1.5"}`}
       >
-        <SiteLinksMenu onNavigate={onNavigate} titles={titles} />
-        <LanguageMenu />
+        {!signedIn && (
+          <SiteLinksMenu
+            onNavigate={onNavigate}
+            titles={titles}
+            onSettings={onSettings}
+          />
+        )}
         {children}
       </div>
     </header>
