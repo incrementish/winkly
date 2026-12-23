@@ -58,6 +58,25 @@ for (const code of LANGUAGE_CODES) {
   });
 }
 
+export function getProfileListOptions(
+  field: "interests" | "languages",
+  locale: string,
+  translate: (key: string) => string,
+) {
+  const names = new Intl.DisplayNames([locale], { type: "language" });
+  return field === "languages"
+    ? [...LANGUAGES.values()].map(({ code, value, search }) => ({
+        value,
+        label: names.of(code) ?? value,
+        search,
+      }))
+    : INTERESTS.map((interest) => ({
+        value: translate(`members.interestOptions.${interest}`),
+        label: translate(`members.interestOptions.${interest}`),
+        search: interest,
+      }));
+}
+
 export function ProfileListField({
   field,
   value,
@@ -73,20 +92,10 @@ export function ProfileListField({
   const id = useId();
   const [query, setQuery] = useState("");
   const locale = i18n.resolvedLanguage ?? "en";
-  const options = useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: "language" });
-    return field === "languages"
-      ? [...LANGUAGES.values()].map(({ code, value, search }) => ({
-          value,
-          label: names.of(code) ?? value,
-          search,
-        }))
-      : INTERESTS.map((interest) => ({
-          value: t(`members.interestOptions.${interest}`),
-          label: t(`members.interestOptions.${interest}`),
-          search: interest,
-        }));
-  }, [field, locale, t]);
+  const options = useMemo(
+    () => getProfileListOptions(field, locale, (key) => t(key)),
+    [field, locale, t],
+  );
   const labelFor = (item: string) =>
     options.find((option) => fold(option.value) === fold(item))?.label ?? item;
   const selected = new Set(value.map(fold));

@@ -1,18 +1,11 @@
-import {
-  Combobox,
-  ComboboxInput,
-  ComboboxLabel,
-  ComboboxOption,
-  ComboboxOptions,
-  DialogTitle,
-} from "@headlessui/react";
-import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { DialogTitle } from "@headlessui/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { useTranslation } from "react-i18next";
 import { cropProfilePhoto } from "../../../../../src/profilePhotoCrop";
-import { ProfileListField } from "../../../../../src/components/ProfileListField";
+import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
+import { ProfileMultiSelect } from "./ProfileMultiSelect";
 
 export type OwnProfile = {
   about: string;
@@ -55,104 +48,6 @@ const choices = {
   ],
 } as const;
 const choiceFields = ["openTo", "interestedIn", "sexualInterests"] as const;
-
-function ProfileTagsField({
-  field,
-  value,
-  onChange,
-}: {
-  field: keyof typeof choices;
-  value: string[];
-  onChange: (value: string[]) => void;
-}) {
-  const { t, i18n } = useTranslation("prototype");
-  const [query, setQuery] = useState("");
-  const label = (item: string) =>
-    i18n.exists(`profileValues.${item}`, { ns: "prototype" })
-      ? t(`profileValues.${item}`)
-      : item;
-  const normalized = (item: string) => item.trim().toLocaleLowerCase();
-  const available = choices[field].filter(
-    (item) =>
-      !value.some((selected) => normalized(selected) === normalized(item)) &&
-      normalized(label(item)).includes(normalized(query)),
-  );
-  const custom = query.trim().slice(0, 40);
-  const offerCustom =
-    custom &&
-    !value.some((item) => normalized(item) === normalized(custom)) &&
-    !choices[field].some(
-      (item) =>
-        normalized(item) === normalized(custom) ||
-        normalized(label(item)) === normalized(custom),
-    );
-  return (
-    <div className="grid gap-2">
-      <Combobox
-        multiple
-        value={value}
-        onChange={(next) => {
-          if (next.length <= 10) onChange(next);
-          setQuery("");
-        }}
-        onClose={() => setQuery("")}
-      >
-        <ComboboxLabel>{t(field)}</ComboboxLabel>
-        <div className="flex flex-wrap gap-2">
-          {value.map((item) => (
-            <span
-              key={item}
-              className="inline-flex items-center gap-1 rounded-full bg-surface-tab-selected px-3 py-1 text-label"
-            >
-              {label(item)}
-              <button
-                type="button"
-                className="grid size-6 place-items-center rounded-full border-0 bg-transparent text-inherit hover:bg-dialog-control-hover"
-                aria-label={t("removeProfileItem", { item: label(item) })}
-                onClick={() =>
-                  onChange(value.filter((selected) => selected !== item))
-                }
-              >
-                <X size={14} aria-hidden="true" />
-              </button>
-            </span>
-          ))}
-        </div>
-        <ComboboxInput
-          className={fieldClass}
-          value={query}
-          maxLength={40}
-          disabled={value.length >= 10}
-          placeholder={t("addProfileItem")}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-        <ComboboxOptions
-          modal={false}
-          anchor="bottom start"
-          className="z-30 max-h-52 w-(--input-width) overflow-auto rounded-lg border border-solid border-border-default bg-surface-raised p-1 empty:invisible"
-        >
-          {available.map((item) => (
-            <ComboboxOption
-              key={item}
-              value={item}
-              className="cursor-pointer rounded-lg px-3 py-2 data-focus:bg-surface-active"
-            >
-              {label(item)}
-            </ComboboxOption>
-          ))}
-          {offerCustom && (
-            <ComboboxOption
-              value={custom}
-              className="cursor-pointer rounded-lg px-3 py-2 data-focus:bg-surface-active"
-            >
-              {t("addCustomItem", { item: custom })}
-            </ComboboxOption>
-          )}
-        </ComboboxOptions>
-      </Combobox>
-    </div>
-  );
-}
 
 async function optimizeImage(file: File) {
   if (
@@ -207,7 +102,16 @@ export function OwnProfileDialog({
   imageError: string;
   onImagesChanged: () => Promise<void>;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t, i18n } = useTranslation("prototype");
+  const locale = i18n.resolvedLanguage ?? "en";
+  const languageOptions = useMemo(
+    () => getProfileListOptions("languages", locale, (key) => t(key)),
+    [locale, t],
+  );
+  const interestOptions = useMemo(
+    () => getProfileListOptions("interests", locale, (key) => t(key)),
+    [locale, t],
+  );
   const [draftName, setDraftName] = useState(name);
   const [draft, setDraft] = useState(profile);
   const [busy, setBusy] = useState(false);
@@ -441,30 +345,35 @@ export function OwnProfileDialog({
             }
           />
         </label>
-        <div className="[&_.control-field]:w-full [&_.control-field]:rounded-lg [&_.control-field]:border [&_.control-field]:border-solid [&_.control-field]:border-surface-active [&_.control-field]:bg-surface-base [&_.control-field]:px-3 [&_.control-field]:py-2 [&_.control-field]:text-white">
-          <ProfileListField
-            field="languages"
-            value={draft.languages}
-            disabled={false}
-            onChange={(languages) => setDraft({ ...draft, languages })}
-          />
-        </div>
+        <ProfileMultiSelect
+          label={t("languages")}
+          options={languageOptions}
+          value={draft.languages}
+          onChange={(languages) => setDraft({ ...draft, languages })}
+        />
         {choiceFields.map((field) => (
-          <ProfileTagsField
+          <ProfileMultiSelect
             key={field}
-            field={field}
+            label={t(field)}
+            options={choices[field].map((item) => ({
+              value: item,
+              label: i18n.exists(`profileValues.${item}`, { ns: "prototype" })
+                ? t(`profileValues.${item}`)
+                : item,
+              search: item,
+            }))}
             value={draft[field]}
             onChange={(value) => setDraft({ ...draft, [field]: value })}
+            allowCustom
           />
         ))}
-        <div className="[&_.control-field]:w-full [&_.control-field]:rounded-lg [&_.control-field]:border [&_.control-field]:border-solid [&_.control-field]:border-surface-active [&_.control-field]:bg-surface-base [&_.control-field]:px-3 [&_.control-field]:py-2 [&_.control-field]:text-white">
-          <ProfileListField
-            field="interests"
-            value={draft.hobbies}
-            disabled={false}
-            onChange={(hobbies) => setDraft({ ...draft, hobbies })}
-          />
-        </div>
+        <ProfileMultiSelect
+          label={t("members.interests")}
+          options={interestOptions}
+          value={draft.hobbies}
+          onChange={(hobbies) => setDraft({ ...draft, hobbies })}
+          allowCustom
+        />
         <section className="grid gap-3">
           <h3 className="text-body font-bold">
             {t("gallery")} (
