@@ -59,7 +59,7 @@ export function ConversationHeader({
         >
           {title}
         </h2>
-        <p className="chat-status mt-1 flex items-center gap-1.5 text-caption text-text-status">
+        <p className="chat-status mt-0.5! flex items-center gap-1.5 text-caption text-text-status">
           {isRoom && (
             <span className="room-header-title min-w-0 truncate">
               {roomTitle}
