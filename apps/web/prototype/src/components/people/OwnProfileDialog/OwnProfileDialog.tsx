@@ -64,6 +64,37 @@ export type OwnProfile = {
 };
 
 const imageRoute = "/__prototype-images";
+type GallerySnapshot = { name: string; revision: string }[];
+type GalleryDraftImage = { id: string; name?: string; src: string };
+
+function isGallerySnapshot(value: unknown): value is GallerySnapshot {
+  return (
+    Array.isArray(value) &&
+    value.length <= 5 &&
+    value.every(
+      (item) =>
+        item &&
+        typeof item === "object" &&
+        typeof item.name === "string" &&
+        /^[1-5]\.webp$/.test(item.name) &&
+        typeof item.revision === "string" &&
+        /^[a-f0-9]{64}$/.test(item.revision),
+    )
+  );
+}
+
+function imageDataUrl(blob: Blob) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () =>
+      typeof reader.result === "string"
+        ? resolve(reader.result)
+        : reject(new Error("Could not read image"));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
 const maxAboutLength = 1000;
 const fieldClass =
   "w-full rounded-lg border border-solid border-surface-active bg-surface-base px-3 py-2 text-white";
@@ -401,6 +432,7 @@ export function OwnProfileEditor({
   imageVersion,
   imageError,
   onImagesChanged,
+  onSavingChange,
 }: {
   name: string;
   profile: OwnProfile;
@@ -413,6 +445,7 @@ export function OwnProfileEditor({
   imageVersion: number;
   imageError: string;
   onImagesChanged: () => Promise<void>;
+  onSavingChange: (saving: boolean) => void;
 }) {
   const { t, i18n } = useTranslation("prototype");
   const locale = i18n.resolvedLanguage ?? "en";
@@ -479,6 +512,10 @@ export function OwnProfileEditor({
   const [galleryUrl, setGalleryUrl] = useState<string>();
   const [galleryCrop, setGalleryCrop] = useState<PercentCrop>(fullImage);
   const [galleryLoaded, setGalleryLoaded] = useState(false);
+  const [galleryOriginal, setGalleryOriginal] = useState<GallerySnapshot>();
+  const [galleryImages, setGalleryImages] = useState<GalleryDraftImage[]>([]);
+  const [galleryLoadFailed, setGalleryLoadFailed] = useState(false);
+  const [galleryInitialVersion] = useState(imageVersion);
   const [avatars, setAvatars] = useState(() =>
     avatarSrc &&
     (images.includes("generated.webp") || !images.includes("avatar.webp"))
@@ -494,8 +531,37 @@ export function OwnProfileEditor({
   const avatarInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const galleryImage = useRef<HTMLImageElement>(null);
+  const nextGalleryId = useRef(0);
   const aboutInput = useRef<HTMLTextAreaElement>(null);
-  const galleryImages = images.filter((image) => /^[1-5]\.webp$/.test(image));
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch(`${imageRoute}/gallery`, {
+          cache: "no-store",
+          signal: controller.signal,
+        });
+        if (!response.ok)
+          throw new Error(`Gallery storage returned ${response.status}`);
+        const snapshot: unknown = await response.json();
+        if (!isGallerySnapshot(snapshot))
+          throw new Error("Invalid gallery response");
+        setGalleryOriginal(snapshot);
+        setGalleryImages(
+          snapshot.map(({ name }) => ({
+            id: name,
+            name,
+            src: `${imageRoute}/${name}?v=${galleryInitialVersion}`,
+          })),
+        );
+      } catch (cause) {
+        if (controller.signal.aborted) return;
+        console.error("Could not load gallery:", cause);
+        setGalleryLoadFailed(true);
+      }
+    })();
+    return () => controller.abort();
+  }, [galleryInitialVersion]);
   const resizeAbout = useCallback(() => {
     const textarea = aboutInput.current;
     if (!textarea) return;
@@ -561,10 +627,7 @@ export function OwnProfileEditor({
 
   async function addGallery() {
     if (!galleryImage.current || !galleryLoaded) return;
-    const slot = [1, 2, 3, 4, 5].find(
-      (item) => !images.includes(`${item}.webp`),
-    );
-    if (!slot) {
+    if (galleryImages.length >= 5) {
       setError(t("galleryFull"));
       return;
     }
@@ -572,7 +635,10 @@ export function OwnProfileEditor({
     setError("");
     try {
       const blob = await cropGalleryImage(galleryImage.current, galleryCrop);
-      if (await changeImage(`${slot}.webp`, blob)) setGalleryFile(undefined);
+      const src = await imageDataUrl(blob);
+      const id = `draft-${nextGalleryId.current++}`;
+      setGalleryImages((current) => [...current, { id, src }]);
+      setGalleryFile(undefined);
     } catch (cause) {
       console.error("Could not process image:", cause);
       setError(t("imageInvalid"));
@@ -590,15 +656,7 @@ export function OwnProfileEditor({
     if (!response.ok)
       throw new Error(`Could not load current avatar: ${response.status}`);
     const blob = await response.blob();
-    const src = await new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () =>
-        typeof reader.result === "string"
-          ? resolve(reader.result)
-          : reject(new Error("Could not read current avatar"));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsDataURL(blob);
-    });
+    const src = await imageDataUrl(blob);
     setAvatars((options) =>
       options.map((option) =>
         option.id === "current" ? { ...option, src } : option,
@@ -646,13 +704,70 @@ export function OwnProfileEditor({
           setBirthDateError(true);
           return;
         }
-        onSave(cleaned, {
-          ...draft,
-          ...(birthDateTouched
-            ? { birthDate: birthDate.birthDate, age: birthDate.age }
-            : {}),
-        });
-        onClose();
+        if (
+          (!galleryOriginal && !galleryLoadFailed) ||
+          busy ||
+          galleryFile ||
+          cropFile
+        )
+          return;
+        void (async () => {
+          setBusy(true);
+          onSavingChange(true);
+          setError("");
+          try {
+            const changed =
+              galleryOriginal &&
+              (galleryImages.length !== galleryOriginal.length ||
+                galleryImages.some(
+                  (image, index) => image.name !== galleryOriginal[index]?.name,
+                ));
+            if (changed && galleryOriginal) {
+              const response = await fetch(`${imageRoute}/gallery`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                  expected: galleryOriginal,
+                  images: galleryImages.map((image) =>
+                    image.name ? { name: image.name } : { data: image.src },
+                  ),
+                }),
+              });
+              if (response.status === 409) {
+                await onImagesChanged();
+                setError(t("galleryChanged"));
+                return;
+              }
+              if (!response.ok)
+                throw new Error(`Gallery storage returned ${response.status}`);
+              const snapshot: unknown = await response.json();
+              if (!isGallerySnapshot(snapshot))
+                throw new Error("Invalid gallery response");
+              setGalleryOriginal(snapshot);
+              setGalleryImages(
+                snapshot.map(({ name }) => ({
+                  id: name,
+                  name,
+                  src: `${imageRoute}/${name}?v=${Date.now()}`,
+                })),
+              );
+              await onImagesChanged();
+            }
+            onSave(cleaned, {
+              ...draft,
+              ...(birthDateTouched
+                ? { birthDate: birthDate.birthDate, age: birthDate.age }
+                : {}),
+            });
+            onClose();
+          } catch (cause) {
+            console.error("Could not save gallery:", cause);
+            setError(t("imageSaveError"));
+          } finally {
+            setBusy(false);
+            onSavingChange(false);
+          }
+        })();
       }}
     >
       <DialogTitle className="sr-only">{t("editProfile")}</DialogTitle>
@@ -856,10 +971,10 @@ export function OwnProfileEditor({
           </h3>
           <div className="grid grid-cols-3 gap-3">
             {galleryImages.map((image, index) => (
-              <div key={image} className="group/gallery relative">
+              <div key={image.id} className="group/gallery relative">
                 <img
                   className="aspect-square w-full rounded-lg bg-surface-base object-contain"
-                  src={`${imageRoute}/${image}?v=${imageVersion}`}
+                  src={image.src}
                   alt={t("galleryImage")}
                 />
                 <button
@@ -867,8 +982,12 @@ export function OwnProfileEditor({
                   className="pointer-events-none absolute top-1 right-1 grid size-8 place-items-center rounded-full border-0 bg-surface-selected p-0 text-white opacity-0 shadow-sidebar-action hover:bg-surface-dismiss-hover group-hover/gallery:pointer-events-auto group-hover/gallery:opacity-100 group-has-[:focus-visible]/gallery:pointer-events-auto group-has-[:focus-visible]/gallery:opacity-100 touch-or-chat:pointer-events-auto touch-or-chat:opacity-100 disabled:opacity-50"
                   aria-label={t("removeGalleryImage", { number: index + 1 })}
                   title={t("removeGalleryImage", { number: index + 1 })}
-                  disabled={busy}
-                  onClick={() => void changeImage(image)}
+                  disabled={busy || !galleryOriginal}
+                  onClick={() =>
+                    setGalleryImages((current) =>
+                      current.filter((_, position) => position !== index),
+                    )
+                  }
                 >
                   <X size={16} aria-hidden="true" />
                 </button>
@@ -878,7 +997,9 @@ export function OwnProfileEditor({
               <button
                 type="button"
                 className="flex aspect-square w-full flex-col items-center justify-center gap-2 self-start rounded-lg border border-dashed border-border-dropzone bg-surface-dropzone p-2 text-center text-text-primary hover:border-accent hover:bg-surface-dropzone-hover disabled:opacity-50"
-                disabled={busy || !!imageError || !!galleryFile}
+                disabled={
+                  busy || !!imageError || !galleryOriginal || !!galleryFile
+                }
                 onClick={() => galleryInput.current?.click()}
               >
                 <Plus size={24} aria-hidden="true" />
@@ -1125,9 +1246,9 @@ export function OwnProfileEditor({
           onChange={(hobbies) => setDraft({ ...draft, hobbies })}
           allowCustom
         />
-        {(error || imageError) && (
+        {(error || imageError || galleryLoadFailed) && (
           <p role="alert" className="text-red-400">
-            {error || imageError}
+            {error || imageError || t("imageLoadError")}
           </p>
         )}
         <div className="flex gap-2">
@@ -1135,13 +1256,19 @@ export function OwnProfileEditor({
             type="button"
             className={`${buttonClass} flex-1`}
             onClick={onClose}
+            disabled={busy}
           >
             {t("cancel")}
           </button>
           <button
             type="submit"
             className="flex-1 rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
-            disabled={busy || !!galleryFile || !!cropFile}
+            disabled={
+              busy ||
+              (!galleryOriginal && !galleryLoadFailed) ||
+              !!galleryFile ||
+              !!cropFile
+            }
           >
             {t("save")}
           </button>

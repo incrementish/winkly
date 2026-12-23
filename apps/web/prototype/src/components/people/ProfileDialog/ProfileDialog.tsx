@@ -94,6 +94,7 @@ export function ProfileDialog({
   gallery,
   onEdit,
   editor,
+  saving = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -109,6 +110,7 @@ export function ProfileDialog({
   gallery?: string[];
   onEdit?: () => void;
   editor?: ReactNode;
+  saving?: boolean;
 }) {
   const { t, i18n } = useTranslation("prototype");
   const locale = i18n.resolvedLanguage ?? "en";
@@ -135,7 +137,7 @@ export function ProfileDialog({
       onClose={onClose}
       panelClassName="person-profile w-dialog-profile text-center wrap-anywhere"
     >
-      <DialogClose />
+      <DialogClose disabled={saving} />
       {editor ? (
         <div
           ref={editorRef}

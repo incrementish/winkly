@@ -40,6 +40,7 @@
   "openGalleryImage": "Åbn galleribillede {number}",
   "addImage": "Tilføj billede",
   "galleryFull": "Galleriet er fuldt. Fjern et billede for at tilføje et nyt.",
+  "galleryChanged": "Galleriet er ændret et andet sted. Annuller og åbn redigeringen igen før du gemmer.",
   "galleryCropHelp": "Træk i kanterne for at vælge den del, der skal beholdes, og anvend eller annuller derefter.",
   "cropSelection": "Flyt beskæringen med piletasterne",
   "cropHandle": "Juster beskæringen fra {edge} med piletasterne",

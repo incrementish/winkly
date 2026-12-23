@@ -1928,6 +1928,7 @@ export function PrototypeApp({
   const reportedPeople = Object.keys(reports);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [ownProfile, setOwnProfile] = useState<OwnProfile>(() => {
     const member = roomMembers.lounge.find((item) => item.own);
@@ -4132,6 +4133,7 @@ export function PrototypeApp({
       <ProfileDialog
         open={profileId !== null}
         onClose={() => {
+          if (savingProfile) return;
           if (editingProfile) setEditingProfile(false);
           else setProfileId(null);
         }}
@@ -4151,6 +4153,7 @@ export function PrototypeApp({
         onEdit={
           profileId === "n7q2f6d4" ? () => setEditingProfile(true) : undefined
         }
+        saving={savingProfile}
         gallery={
           profileId === "n7q2f6d4"
             ? localImages
@@ -4180,6 +4183,7 @@ export function PrototypeApp({
                     )
               }
               onImagesChanged={refreshLocalImages}
+              onSavingChange={setSavingProfile}
               onSave={(name, next) => {
                 setAccountDisplayName(name);
                 setOwnProfile(next);
