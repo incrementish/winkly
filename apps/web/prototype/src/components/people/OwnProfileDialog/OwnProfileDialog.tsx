@@ -38,6 +38,7 @@ export type OwnProfile = {
 };
 
 const imageRoute = "/__prototype-images";
+const maxAboutLength = 1000;
 const fieldClass =
   "w-full rounded-lg border border-solid border-surface-active bg-surface-base px-3 py-2 text-white";
 const buttonClass =
@@ -264,6 +265,8 @@ export function OwnProfileEditor({
   const [birthDateTouched, setBirthDateTouched] = useState(false);
   const [birthDateError, setBirthDateError] = useState(false);
   const birthDateHintId = useId();
+  const aboutId = useId();
+  const aboutCountId = useId();
   const hasBirthDate = Object.values(birthDateParts).some(Boolean);
   const birthDateText = hasBirthDate
     ? `${birthDateParts.year}-${birthDateParts.month}-${birthDateParts.day ? birthDateParts.day.padStart(2, "0") : ""}`
@@ -773,20 +776,34 @@ export function OwnProfileEditor({
             </div>
           )}
         </section>
-        <label className="grid gap-2">
-          <span className="text-caption font-bold text-text-muted">
+        <div className="grid gap-2">
+          <label
+            htmlFor={aboutId}
+            className="text-caption font-bold text-text-muted"
+          >
             {t("about")}
-          </span>
+          </label>
           <textarea
+            id={aboutId}
+            aria-describedby={aboutCountId}
             className={`${fieldClass} focus:outline-none`}
             value={draft.about}
-            maxLength={1000}
+            maxLength={maxAboutLength}
             rows={3}
             onChange={(event) =>
               setDraft({ ...draft, about: event.target.value })
             }
           />
-        </label>
+          <p
+            id={aboutCountId}
+            className="text-right text-caption text-text-muted"
+          >
+            {t("characterCount", {
+              count: draft.about.length,
+              max: maxAboutLength,
+            })}
+          </p>
+        </div>
         <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
           <legend className="text-caption font-bold text-text-muted">
             {t("birthDate")}

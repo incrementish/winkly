@@ -197,6 +197,7 @@
   "minimumAge": "Minimumsalder",
   "maximumAge": "Maksimumsalder",
   "about": "Om",
+  "characterCount": "{count}/{max} tegn",
   "gender": "Køn",
   "country": "Land",
   "languages": "Sprog",

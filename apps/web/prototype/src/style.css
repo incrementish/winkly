@@ -22,13 +22,15 @@
   --os-padding-perpendicular: 2px;
   --os-padding-axis: 2px;
   --os-track-bg: transparent;
-  --os-handle-bg: #5c5c5c;
-  --os-handle-bg-hover: #8a8a8a;
-  --os-handle-bg-active: #8a8a8a;
+  --os-handle-bg: var(--scrollbar-thumb);
+  --os-handle-bg-hover: var(--scrollbar-thumb-hover);
+  --os-handle-bg-active: var(--scrollbar-thumb-hover);
   --os-handle-border-radius: 9999px;
 }
 
 :root {
+  --scrollbar-thumb: #5c5c5c;
+  --scrollbar-thumb-hover: #8a8a8a;
   font-family: "Roboto Variable", sans-serif;
   color: var(--color-text-primary);
   background: var(--color-surface-canvas);
@@ -37,6 +39,8 @@
 
 * {
   box-sizing: border-box;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+  scrollbar-width: thin;
 }
 body {
   margin: 0;

@@ -197,6 +197,7 @@
   "minimumAge": "Minimum age",
   "maximumAge": "Maximum age",
   "about": "About",
+  "characterCount": "{count}/{max} characters",
   "gender": "Gender",
   "country": "Country",
   "languages": "Languages",
