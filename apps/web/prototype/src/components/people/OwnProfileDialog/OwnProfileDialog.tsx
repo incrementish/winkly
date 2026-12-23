@@ -1,11 +1,17 @@
-import { DialogTitle } from "@headlessui/react";
+import {
+  DialogTitle,
+  Listbox,
+  ListboxButton,
+  ListboxOption,
+  ListboxOptions,
+} from "@headlessui/react";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import critters from "@dicebear/styles/critters.json";
 import lorelei from "@dicebear/styles/lorelei.json";
 import pixelArt from "@dicebear/styles/pixel-art.json";
 import thumbs from "@dicebear/styles/thumbs.json";
-import { Camera, Plus, Shuffle, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Camera, Check, ChevronDown, Plus, Shuffle, X } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { ReactCrop, type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
@@ -13,10 +19,15 @@ import { useTranslation } from "react-i18next";
 import { cropProfilePhoto } from "../../../../../src/profilePhotoCrop";
 import { randomPictures } from "../../../../../src/chat/picture";
 import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
+import { MAX_AGE, MIN_AGE, readBirthDate } from "../../../../../src/profile";
+import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { ProfileHeader } from "../ProfileDialog/ProfileDialog";
 import { ProfileMultiSelect } from "./ProfileMultiSelect";
 
 export type OwnProfile = {
+  age?: number;
+  birthDate?: string;
+  gender: "Woman" | "Man" | "Non-binary" | "Other";
   about: string;
   country: string;
   languages: string[];
@@ -70,6 +81,64 @@ const avatarStyles = [
   new Style(critters),
   new Style(thumbs),
 ];
+const genders = ["Woman", "Man", "Non-binary", "Other"] as const;
+
+function ProfileSelect<T extends string>({
+  label,
+  value,
+  placeholder,
+  options,
+  onChange,
+  invalid,
+  describedBy,
+}: {
+  label: string;
+  value: T;
+  placeholder?: string;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  invalid?: boolean;
+  describedBy?: string;
+}) {
+  return (
+    <Listbox value={value} onChange={onChange}>
+      <ListboxButton
+        aria-label={label}
+        aria-invalid={invalid}
+        aria-describedby={describedBy}
+        className={`${fieldClass} flex min-h-11 min-w-0 items-center justify-between gap-1 text-left`}
+      >
+        <span className="truncate">
+          {options.find((option) => option.value === value)?.label ??
+            placeholder}
+        </span>
+        <ChevronDown size={16} className="shrink-0" aria-hidden="true" />
+      </ListboxButton>
+      <ListboxOptions
+        anchor="bottom start"
+        modal={false}
+        className="z-30 w-(--button-width) min-w-36 rounded-lg border border-solid border-border-default bg-surface-canvas p-1 shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
+      >
+        <ScrollArea className="max-h-52 overflow-y-auto">
+          {options.map((option) => (
+            <ListboxOption
+              key={option.value}
+              value={option.value}
+              className="group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-label data-focus:bg-surface-active"
+            >
+              <span className="min-w-0 flex-1">{option.label}</span>
+              <Check
+                size={16}
+                className="invisible shrink-0 group-data-selected:visible"
+                aria-hidden="true"
+              />
+            </ListboxOption>
+          ))}
+        </ScrollArea>
+      </ListboxOptions>
+    </Listbox>
+  );
+}
 
 function randomAvatars(count: number) {
   return randomPictures(count).map((id, index) => ({
@@ -156,9 +225,6 @@ export function OwnProfileEditor({
   avatarSrc,
   status,
   presence,
-  age,
-  gender,
-  genderIcon,
   onSave,
   onClose,
   images,
@@ -171,9 +237,6 @@ export function OwnProfileEditor({
   avatarSrc?: string;
   status?: string;
   presence?: "online" | "inactive" | "offline";
-  age?: number;
-  gender?: string;
-  genderIcon?: ReactNode;
   onSave: (name: string, profile: OwnProfile) => void;
   onClose: () => void;
   images: string[];
@@ -193,6 +256,43 @@ export function OwnProfileEditor({
   );
   const [draftName, setDraftName] = useState(name);
   const [draft, setDraft] = useState(profile);
+  const [birthDateParts, setBirthDateParts] = useState(() => {
+    const [year = "", month = "", day = ""] =
+      profile.birthDate?.split("-") ?? [];
+    return { day, month, year };
+  });
+  const [birthDateTouched, setBirthDateTouched] = useState(false);
+  const [birthDateError, setBirthDateError] = useState(false);
+  const birthDateHintId = useId();
+  const hasBirthDate = Object.values(birthDateParts).some(Boolean);
+  const birthDateText = hasBirthDate
+    ? `${birthDateParts.year}-${birthDateParts.month}-${birthDateParts.day ? birthDateParts.day.padStart(2, "0") : ""}`
+    : "";
+  const birthDate = readBirthDate(birthDateText);
+  const displayedAge = hasBirthDate
+    ? birthDate.ok
+      ? birthDate.age
+      : undefined
+    : birthDateTouched
+      ? undefined
+      : profile.age;
+  const invalidBirthDate = birthDateError && !birthDate.ok;
+  const birthDateDescription =
+    invalidBirthDate || displayedAge !== undefined
+      ? birthDateHintId
+      : undefined;
+  const monthFormat = new Intl.DateTimeFormat(locale, {
+    month: "long",
+    timeZone: "UTC",
+  });
+  const months = Array.from({ length: 12 }, (_, index) => ({
+    value: String(index + 1).padStart(2, "0"),
+    label: monthFormat.format(new Date(Date.UTC(2000, index, 1))),
+  }));
+  function updateBirthDate(parts: typeof birthDateParts) {
+    setBirthDateParts(parts);
+    setBirthDateTouched(true);
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [cropFile, setCropFile] = useState<File>();
@@ -344,7 +444,16 @@ export function OwnProfileEditor({
         event.preventDefault();
         const cleaned = draftName.trim();
         if (!cleaned) return;
-        onSave(cleaned, draft);
+        if (!birthDate.ok) {
+          setBirthDateError(true);
+          return;
+        }
+        onSave(cleaned, {
+          ...draft,
+          ...(birthDateTouched
+            ? { birthDate: birthDate.birthDate, age: birthDate.age }
+            : {}),
+        });
         onClose();
       }}
     >
@@ -678,28 +787,98 @@ export function OwnProfileEditor({
             }
           />
         </label>
+        <fieldset className="m-0 grid min-w-0 gap-2 border-0 p-0">
+          <legend className="text-caption font-bold text-text-muted">
+            {t("birthDate")}
+          </legend>
+          <div className="grid grid-cols-[3.5rem_minmax(0,1fr)_5rem_auto] items-center gap-2">
+            <input
+              className={`${fieldClass} min-h-11 min-w-0`}
+              aria-label={t("birthDay")}
+              aria-invalid={invalidBirthDate}
+              aria-describedby={birthDateDescription}
+              inputMode="numeric"
+              autoComplete="bday-day"
+              placeholder={t("birthDay")}
+              maxLength={2}
+              value={birthDateParts.day}
+              onChange={(event) =>
+                updateBirthDate({
+                  ...birthDateParts,
+                  day: event.target.value.replace(/\D/g, "").slice(0, 2),
+                })
+              }
+            />
+            <ProfileSelect
+              label={t("birthMonth")}
+              value={birthDateParts.month}
+              placeholder={t("birthMonth")}
+              options={months}
+              invalid={invalidBirthDate}
+              describedBy={birthDateDescription}
+              onChange={(month) =>
+                updateBirthDate({ ...birthDateParts, month })
+              }
+            />
+            <input
+              className={`${fieldClass} min-h-11 min-w-0`}
+              aria-label={t("birthYear")}
+              aria-invalid={invalidBirthDate}
+              aria-describedby={birthDateDescription}
+              inputMode="numeric"
+              autoComplete="bday-year"
+              placeholder={t("birthYear")}
+              maxLength={4}
+              value={birthDateParts.year}
+              onChange={(event) =>
+                updateBirthDate({
+                  ...birthDateParts,
+                  year: event.target.value.replace(/\D/g, "").slice(0, 4),
+                })
+              }
+            />
+            <button
+              type="button"
+              className="grid size-11 place-items-center rounded-lg border-0 bg-surface-tab text-white hover:bg-surface-hover disabled:opacity-50"
+              aria-label={t("clearBirthDate")}
+              title={t("clearBirthDate")}
+              disabled={!hasBirthDate && displayedAge === undefined}
+              onClick={() => updateBirthDate({ day: "", month: "", year: "" })}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          </div>
+          {invalidBirthDate ? (
+            <p
+              id={birthDateHintId}
+              role="alert"
+              className="text-label text-red-400"
+            >
+              {t("birthDateInvalid", { min: MIN_AGE, max: MAX_AGE })}
+            </p>
+          ) : (
+            displayedAge !== undefined && (
+              <p id={birthDateHintId} className="text-label text-text-muted">
+                {t("profileYears", { count: displayedAge })}
+              </p>
+            )
+          )}
+        </fieldset>
+        <div className="grid content-start gap-2">
+          <span className="text-caption font-bold text-text-muted">
+            {t("gender")}
+          </span>
+          <ProfileSelect
+            label={t("gender")}
+            value={draft.gender}
+            options={genders.map((gender) => ({
+              value: gender,
+              label: t(`profileValues.${gender}`),
+            }))}
+            onChange={(gender) => setDraft({ ...draft, gender })}
+          />
+        </div>
         <div className="grid grid-cols-2 gap-4">
-          {age !== undefined && (
-            <div>
-              <p className="text-caption font-bold text-text-muted">
-                {t("age")}
-              </p>
-              <p className="mt-1.5! text-body leading-dialog-fact">{age}</p>
-            </div>
-          )}
-          {gender && genderIcon && (
-            <div>
-              <p className="text-caption font-bold text-text-muted">
-                {t("gender")}
-              </p>
-              <p className="mt-1.5! flex items-center gap-inline-compact text-body leading-dialog-fact">
-                {genderIcon}
-                {i18n.exists(`profileValues.${gender}`, { ns: "prototype" })
-                  ? t(`profileValues.${gender}`)
-                  : gender}
-              </p>
-            </div>
-          )}
           <label className="grid content-start gap-2">
             <span className="text-caption font-bold text-text-muted">
               {t("country")}

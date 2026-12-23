@@ -28,6 +28,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { onMessageKey } from "../../src/messageKeys";
+import { ageFromBirthDate } from "../../src/profile";
 import type { Partner } from "../../src/chat/direct";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
 import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
@@ -1939,9 +1940,15 @@ export function PrototypeApp({
   const [profileId, setProfileId] = useState<string | null>(null);
   const [editingProfile, setEditingProfile] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [ownProfile, setOwnProfile] = useState<OwnProfile>(
-    () => personProfiles.n7q2f6d4!,
-  );
+  const [ownProfile, setOwnProfile] = useState<OwnProfile>(() => {
+    const member = roomMembers.lounge.find((item) => item.own);
+    if (!member) throw new Error("Missing own profile fixture");
+    return {
+      ...personProfiles.n7q2f6d4!,
+      age: member.age,
+      gender: member.gender,
+    };
+  });
   const [localImages, setLocalImages] = useState<string[]>([]);
   const [imageVersion, setImageVersion] = useState(0);
   const [imageStatus, setImageStatus] = useState<"loading" | "error" | "ready">(
@@ -2015,10 +2022,19 @@ export function PrototypeApp({
         .flat()
         .find((member) => member.id === profileId)
     : undefined;
-  const profileAge = profileId ? personAge(profileId) : undefined;
+  const profileAge =
+    profileId === "n7q2f6d4"
+      ? ownProfile.birthDate
+        ? ageFromBirthDate(ownProfile.birthDate)
+        : ownProfile.age
+      : profileId
+        ? personAge(profileId)
+        : undefined;
   const profileGender =
-    profileMember?.gender ??
-    (profileId ? personProfiles[profileId]?.gender : undefined);
+    profileId === "n7q2f6d4"
+      ? ownProfile.gender
+      : (profileMember?.gender ??
+        (profileId ? personProfiles[profileId]?.gender : undefined));
   const GenderIcon = profileGender
     ? memberCategoryIcons[profileGender]
     : undefined;
@@ -4165,11 +4181,6 @@ export function PrototypeApp({
               avatarSrc={profileAvatar}
               status={profileStatusLabel}
               presence={profilePresence}
-              age={profileAge}
-              gender={profileGender}
-              genderIcon={
-                GenderIcon && <GenderIcon size={16} aria-hidden="true" />
-              }
               images={localImages}
               imageVersion={imageVersion}
               imageError={
