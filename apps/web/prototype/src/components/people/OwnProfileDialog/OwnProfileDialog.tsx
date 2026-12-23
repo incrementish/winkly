@@ -4,13 +4,24 @@ import {
   ListboxButton,
   ListboxOption,
   ListboxOptions,
+  Popover,
+  PopoverButton,
+  PopoverPanel,
 } from "@headlessui/react";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import critters from "@dicebear/styles/critters.json";
 import lorelei from "@dicebear/styles/lorelei.json";
 import pixelArt from "@dicebear/styles/pixel-art.json";
 import thumbs from "@dicebear/styles/thumbs.json";
-import { Camera, Check, ChevronDown, Plus, Shuffle, X } from "lucide-react";
+import {
+  Camera,
+  Check,
+  ChevronDown,
+  Plus,
+  Shuffle,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -28,7 +39,9 @@ import { cropProfilePhoto } from "../../../../../src/profilePhotoCrop";
 import { randomPictures } from "../../../../../src/chat/picture";
 import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
 import { MAX_AGE, MIN_AGE, readBirthDate } from "../../../../../src/profile";
+import { getCountryFlag, getCountryOptions } from "../../../countries";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
+import { memberCategoryIcons } from "../MemberFilters/MemberFilters";
 import { ProfileHeader } from "../ProfileDialog/ProfileDialog";
 import { ProfileMultiSelect } from "./ProfileMultiSelect";
 
@@ -104,11 +117,13 @@ function ProfileSelect<T extends string>({
   label: string;
   value: T;
   placeholder?: string;
-  options: { value: T; label: string }[];
+  options: { value: T; label: string; icon?: LucideIcon }[];
   onChange: (value: T) => void;
   invalid?: boolean;
   describedBy?: string;
 }) {
+  const selected = options.find((option) => option.value === value);
+  const SelectedIcon = selected?.icon;
   return (
     <Listbox value={value} onChange={onChange}>
       <ListboxButton
@@ -117,9 +132,9 @@ function ProfileSelect<T extends string>({
         aria-describedby={describedBy}
         className={`${fieldClass} flex min-h-11 min-w-0 items-center justify-between gap-1 text-left`}
       >
-        <span className="truncate">
-          {options.find((option) => option.value === value)?.label ??
-            placeholder}
+        <span className="flex min-w-0 items-center gap-2">
+          {SelectedIcon && <SelectedIcon size={16} aria-hidden="true" />}
+          <span className="truncate">{selected?.label ?? placeholder}</span>
         </span>
         <ChevronDown size={16} className="shrink-0" aria-hidden="true" />
       </ListboxButton>
@@ -135,6 +150,7 @@ function ProfileSelect<T extends string>({
               value={option.value}
               className="group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-label data-focus:bg-surface-active"
             >
+              {option.icon && <option.icon size={16} aria-hidden="true" />}
               <span className="min-w-0 flex-1">{option.label}</span>
               <Check
                 size={16}
@@ -146,6 +162,114 @@ function ProfileSelect<T extends string>({
         </ScrollArea>
       </ListboxOptions>
     </Listbox>
+  );
+}
+
+function CountrySelect({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const { t, i18n } = useTranslation("prototype");
+  const locale = i18n.resolvedLanguage ?? "en";
+  const options = useMemo(() => getCountryOptions(locale), [locale]);
+  const [query, setQuery] = useState("");
+  const search = query.trim().toLocaleLowerCase(locale);
+  const matching = options.filter((option) =>
+    `${option.label} ${option.value} ${option.code}`
+      .toLocaleLowerCase(locale)
+      .includes(search),
+  );
+  const label = t("country");
+  const selected = options.find((option) => option.value === value);
+  const SelectedFlag = selected && getCountryFlag(selected.code);
+
+  return (
+    <div className="grid gap-2">
+      <span className="text-caption font-bold text-text-muted">{label}</span>
+      <Popover>
+        <PopoverButton
+          aria-label={label}
+          className={`${fieldClass} flex min-h-11 items-center justify-between gap-1 text-left`}
+          onClick={() => setQuery("")}
+        >
+          <span className="flex min-w-0 items-center gap-2">
+            {SelectedFlag && (
+              <SelectedFlag
+                className="h-3 w-5 shrink-0 rounded-xs"
+                aria-hidden="true"
+              />
+            )}
+            <span className="truncate">{selected?.label ?? value}</span>
+          </span>
+          <ChevronDown size={16} className="shrink-0" aria-hidden="true" />
+        </PopoverButton>
+        <PopoverPanel
+          anchor="bottom start"
+          className="z-30 flex max-h-floating-panel-height w-(--button-width) flex-col rounded-lg border border-solid border-border-default bg-surface-canvas shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
+        >
+          {({ close }) => (
+            <>
+              <div className="shrink-0 p-2">
+                <input
+                  className={fieldClass}
+                  aria-label={t("searchProfileOptions", { field: label })}
+                  placeholder={t("searchProfileOptions", { field: label })}
+                  autoComplete="off"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") event.preventDefault();
+                  }}
+                />
+              </div>
+              <ScrollArea className="min-h-0 max-h-52 overflow-y-auto px-1">
+                {matching.map((option) => {
+                  const Flag = getCountryFlag(option.code);
+                  return (
+                    <button
+                      key={option.code}
+                      type="button"
+                      aria-pressed={option.value === value}
+                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-label text-white hover:bg-surface-active focus-visible:bg-surface-active"
+                      onClick={() => {
+                        onChange(option.value);
+                        close();
+                      }}
+                    >
+                      {Flag && (
+                        <Flag
+                          className="h-3 w-5 shrink-0 rounded-xs"
+                          aria-hidden="true"
+                        />
+                      )}
+                      <span className="min-w-0 flex-1">{option.label}</span>
+                      {option.value === value && (
+                        <Check
+                          size={16}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+                {!matching.length && (
+                  <p
+                    className="px-3 py-2 text-label text-text-muted"
+                    role="status"
+                  >
+                    {t("members.noOptions")}
+                  </p>
+                )}
+              </ScrollArea>
+            </>
+          )}
+        </PopoverPanel>
+      </Popover>
+    </div>
   );
 }
 
@@ -923,23 +1047,15 @@ export function OwnProfileEditor({
             options={genders.map((gender) => ({
               value: gender,
               label: t(`profileValues.${gender}`),
+              icon: memberCategoryIcons[gender],
             }))}
             onChange={(gender) => setDraft({ ...draft, gender })}
           />
         </div>
-        <label className="grid content-start gap-2">
-          <span className="text-caption font-bold text-text-muted">
-            {t("country")}
-          </span>
-          <input
-            className={fieldClass}
-            value={draft.country}
-            maxLength={40}
-            onChange={(event) =>
-              setDraft({ ...draft, country: event.target.value })
-            }
-          />
-        </label>
+        <CountrySelect
+          value={draft.country}
+          onChange={(country) => setDraft({ ...draft, country })}
+        />
         <ProfileMultiSelect
           label={t("languages")}
           options={languageOptions}

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
 import { useTranslation } from "react-i18next";
+import { getCountryLabel } from "../../../countries";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 import { PresenceDot } from "../Avatar/Avatar";
 
@@ -208,7 +209,10 @@ export function ProfileDialog({
                   <dt>{t("country")}</dt>
                   <dd className="flex items-center gap-inline-compact [&_svg]:h-3 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:rounded-xs">
                     {countryFlag}
-                    {option(profile.country)}
+                    {getCountryLabel(
+                      profile.country,
+                      i18n.resolvedLanguage ?? "en",
+                    )}
                   </dd>
                 </div>
                 <div>

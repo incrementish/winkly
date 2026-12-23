@@ -14,7 +14,6 @@ import { useTranslation } from "react-i18next";
 import { i18n as prototypeI18n } from "./i18n";
 import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
 import lorelei from "@dicebear/styles/lorelei.json";
-import { AU, CA, DK, ES, FR, GB, KR, NO } from "country-flag-icons/react/3x2";
 import {
   Flame,
   Heart,
@@ -29,6 +28,7 @@ import {
 } from "lucide-react";
 import { onMessageKey } from "../../src/messageKeys";
 import { ageFromBirthDate } from "../../src/profile";
+import { getCountryCode, getCountryFlag } from "./countries";
 import type { Partner } from "../../src/chat/direct";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
 import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
@@ -732,21 +732,10 @@ const roomMembers: Record<string, RoomMember[]> = {
   ],
 };
 
-const countryFlags = {
-  Australia: AU,
-  Canada: CA,
-  Denmark: DK,
-  France: FR,
-  Norway: NO,
-  "South Korea": KR,
-  Spain: ES,
-  "United Kingdom": GB,
-};
-
 type PersonProfile = {
   age?: number;
   gender?: RoomMember["gender"];
-  country: keyof typeof countryFlags;
+  country: string;
   languages: string[];
   hobbies: string[];
   openTo: string[];
@@ -2013,9 +2002,7 @@ export function PrototypeApp({
         ? personById(profileId).name
         : null;
   const CountryFlag = profile
-    ? Object.entries(countryFlags).find(
-        ([name]) => name === profile.country,
-      )?.[1]
+    ? getCountryFlag(getCountryCode(profile.country) ?? "")
     : undefined;
   const profileMember = profileId
     ? Object.values(roomMembers)
