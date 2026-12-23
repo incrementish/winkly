@@ -53,13 +53,13 @@ export function ConversationHeader({
         </button>
       </IconButton>
       {avatar}
-      <div className="header-name min-w-0 flex-1">
+      <div className="header-name flex min-w-0 flex-1 flex-col gap-inline-tight">
         <h2
           className={`text-copy ${isRoom ? "room-header-category truncate text-room-accent" : ""}`}
         >
           {title}
         </h2>
-        <p className="chat-status mt-0.5! flex items-center gap-1.5 text-caption text-text-status">
+        <p className="chat-status flex items-center gap-1.5 text-caption text-text-status">
           {isRoom && (
             <span className="room-header-title min-w-0 truncate">
               {roomTitle}
