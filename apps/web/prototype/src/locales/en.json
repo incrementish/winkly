@@ -36,6 +36,7 @@
   "gallery": "Gallery",
   "noGalleryImages": "No photos yet.",
   "galleryImage": "Gallery image",
+  "removeGalleryImage": "Remove gallery image {number}",
   "openGalleryImage": "Open gallery image {number}",
   "addImage": "Add image",
   "galleryFull": "The gallery is full. Remove an image before adding another.",

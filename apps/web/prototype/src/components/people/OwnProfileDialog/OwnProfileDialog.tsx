@@ -4,7 +4,7 @@ import critters from "@dicebear/styles/critters.json";
 import lorelei from "@dicebear/styles/lorelei.json";
 import pixelArt from "@dicebear/styles/pixel-art.json";
 import thumbs from "@dicebear/styles/thumbs.json";
-import { Camera, Shuffle } from "lucide-react";
+import { Camera, Plus, Shuffle, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { ReactCrop, type PercentCrop } from "react-image-crop";
@@ -544,48 +544,41 @@ export function OwnProfileEditor({
           </div>
         </fieldset>
         <section className="grid gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-caption font-bold text-text-muted">
-              {t("gallery")} ({galleryImages.length}/5)
-            </h3>
-            <button
-              type="button"
-              className="rounded-lg border-0 bg-surface-notification px-3 py-1 text-label text-white hover:brightness-115 disabled:opacity-50"
-              disabled={
-                busy ||
-                !!imageError ||
-                galleryImages.length >= 5 ||
-                !!galleryFile
-              }
-              onClick={() => galleryInput.current?.click()}
-            >
-              {t("addImage")}
-            </button>
+          <h3 className="text-caption font-bold text-text-muted">
+            {t("gallery")} ({galleryImages.length}/5)
+          </h3>
+          <div className="grid grid-cols-3 gap-3">
+            {galleryImages.map((image, index) => (
+              <div key={image} className="group/gallery relative">
+                <img
+                  className="aspect-square w-full rounded-lg bg-surface-base object-contain"
+                  src={`${imageRoute}/${image}?v=${imageVersion}`}
+                  alt={t("galleryImage")}
+                />
+                <button
+                  type="button"
+                  className="pointer-events-none absolute top-1 right-1 grid size-8 place-items-center rounded-full border-0 bg-surface-selected p-0 text-white opacity-0 shadow-sidebar-action hover:bg-surface-dismiss-hover group-hover/gallery:pointer-events-auto group-hover/gallery:opacity-100 group-has-[:focus-visible]/gallery:pointer-events-auto group-has-[:focus-visible]/gallery:opacity-100 touch-or-chat:pointer-events-auto touch-or-chat:opacity-100 disabled:opacity-50"
+                  aria-label={t("removeGalleryImage", { number: index + 1 })}
+                  title={t("removeGalleryImage", { number: index + 1 })}
+                  disabled={busy}
+                  onClick={() => void changeImage(image)}
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+            {galleryImages.length < 5 && (
+              <button
+                type="button"
+                className="flex aspect-square w-full flex-col items-center justify-center gap-2 self-start rounded-lg border border-dashed border-border-dropzone bg-surface-dropzone p-2 text-center text-text-primary hover:border-accent hover:bg-surface-dropzone-hover disabled:opacity-50"
+                disabled={busy || !!imageError || !!galleryFile}
+                onClick={() => galleryInput.current?.click()}
+              >
+                <Plus size={24} aria-hidden="true" />
+                <span className="text-label">{t("addImage")}</span>
+              </button>
+            )}
           </div>
-          {!galleryImages.length && (
-            <p className="text-label text-text-muted">{t("noGalleryImages")}</p>
-          )}
-          {galleryImages.length > 0 && (
-            <div className="grid grid-cols-3 gap-3">
-              {galleryImages.map((image) => (
-                <div key={image} className="grid gap-2">
-                  <img
-                    className="aspect-square w-full rounded-lg bg-surface-base object-contain"
-                    src={`${imageRoute}/${image}?v=${imageVersion}`}
-                    alt={t("galleryImage")}
-                  />
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={busy}
-                    onClick={() => void changeImage(image)}
-                  >
-                    {t("remove")}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
           <input
             ref={galleryInput}
             type="file"

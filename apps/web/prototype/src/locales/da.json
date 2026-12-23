@@ -36,6 +36,7 @@
   "gallery": "Galleri",
   "noGalleryImages": "Ingen billeder endnu.",
   "galleryImage": "Galleribillede",
+  "removeGalleryImage": "Fjern galleribillede {number}",
   "openGalleryImage": "Åbn galleribillede {number}",
   "addImage": "Tilføj billede",
   "galleryFull": "Galleriet er fuldt. Fjern et billede for at tilføje et nyt.",
