@@ -676,7 +676,7 @@ export function OwnProfileEditor({
             {t("about")}
           </span>
           <textarea
-            className={fieldClass}
+            className={`${fieldClass} focus:outline-none`}
             value={draft.about}
             maxLength={1000}
             rows={3}
