@@ -1953,10 +1953,6 @@ export function PrototypeApp({
   const memberListRef = useRef<HTMLDivElement>(null);
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
-  const selectedLabel =
-    selected.kind === "person"
-      ? personLabel(selected.id)
-      : localizedRoomFullName(roomForChat(selected.id), i18n.language);
   const profile = profileId ? personProfiles[profileId] : undefined;
   const profileName =
     profileId === "n7q2f6d4"
@@ -2322,6 +2318,13 @@ export function PrototypeApp({
   const visibleChatPeople = visibleChats.filter(
     (chat) => chat.kind === "person",
   );
+  const selectedLabel =
+    selected.kind === "person"
+      ? personLabelAmong(selected, [
+          ...visibleChatPeople.filter((chat) => chat.id !== selected.id),
+          selected,
+        ])
+      : localizedRoomFullName(roomForChat(selected.id), i18n.language);
   const chatStopId = visibleChats.some((chat) => chat.id === focusedChatId)
     ? focusedChatId
     : (visibleChats.find((chat) => chat.id === selectedId)?.id ??
