@@ -15,12 +15,14 @@ function Options({
   value,
   onChange,
   allowCustom,
+  keyboardFocus,
 }: {
   label: string;
   options: Option[];
   value: string[];
   onChange: (value: string[]) => void;
   allowCustom: boolean;
+  keyboardFocus: boolean;
 }) {
   const { t, i18n } = useTranslation("prototype");
   const [query, setQuery] = useState("");
@@ -56,7 +58,8 @@ function Options({
     <>
       <div className="shrink-0 p-2">
         <input
-          className="w-full rounded-lg border border-solid border-surface-active bg-surface-base px-3 py-2 text-white"
+          className="profile-option-search w-full rounded-lg border border-solid border-surface-active bg-surface-base px-3 py-2 text-white"
+          data-keyboard-focus={keyboardFocus}
           aria-label={t("searchProfileOptions", { field: label })}
           placeholder={t("searchProfileOptions", { field: label })}
           autoComplete="off"
@@ -135,8 +138,20 @@ export function ProfileMultiSelect({
   const { t } = useTranslation("prototype");
   const labelId = useId();
   const selectedId = useId();
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
   return (
-    <div className="grid gap-2">
+    <div
+      className="grid gap-2"
+      onPointerDownCapture={() => setKeyboardFocus(false)}
+      onKeyDownCapture={(event) => {
+        if (
+          event.key === "Tab" ||
+          ((event.key === "Enter" || event.key === " ") &&
+            event.target instanceof HTMLButtonElement)
+        )
+          setKeyboardFocus(true);
+      }}
+    >
       <span id={labelId} className="text-caption font-bold text-text-muted">
         {label}
       </span>
@@ -170,6 +185,7 @@ export function ProfileMultiSelect({
         </PopoverButton>
         <PopoverPanel
           anchor="bottom start"
+          focus
           className="z-30 flex max-h-floating-panel-height w-(--button-width) min-w-[min(18rem,calc(100vw-16px))] max-w-[calc(100vw-16px)] flex-col rounded-lg border border-solid border-border-default bg-surface-canvas shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
         >
           <Options
@@ -178,6 +194,7 @@ export function ProfileMultiSelect({
             value={value}
             onChange={onChange}
             allowCustom={allowCustom}
+            keyboardFocus={keyboardFocus}
           />
         </PopoverPanel>
       </Popover>

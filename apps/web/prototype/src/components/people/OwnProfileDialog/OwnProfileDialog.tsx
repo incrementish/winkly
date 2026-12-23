@@ -176,6 +176,7 @@ function CountrySelect({
   const locale = i18n.resolvedLanguage ?? "en";
   const options = useMemo(() => getCountryOptions(locale), [locale]);
   const [query, setQuery] = useState("");
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
   const search = query.trim().toLocaleLowerCase(locale);
   const matching = options.filter((option) =>
     `${option.label} ${option.value} ${option.code}`
@@ -187,13 +188,27 @@ function CountrySelect({
   const SelectedFlag = selected && getCountryFlag(selected.code);
 
   return (
-    <div className="grid gap-2">
+    <div
+      className="grid gap-2"
+      onPointerDownCapture={() => setKeyboardFocus(false)}
+      onKeyDownCapture={(event) => {
+        if (
+          event.key === "Tab" ||
+          ((event.key === "Enter" || event.key === " ") &&
+            event.target instanceof HTMLButtonElement)
+        )
+          setKeyboardFocus(true);
+      }}
+    >
       <span className="text-caption font-bold text-text-muted">{label}</span>
       <Popover>
         <PopoverButton
           aria-label={label}
           className={`${fieldClass} flex min-h-11 items-center justify-between gap-1 text-left`}
           onClick={() => setQuery("")}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") setQuery("");
+          }}
         >
           <span className="flex min-w-0 items-center gap-2">
             {SelectedFlag && (
@@ -208,13 +223,15 @@ function CountrySelect({
         </PopoverButton>
         <PopoverPanel
           anchor="bottom start"
+          focus
           className="z-30 flex max-h-floating-panel-height w-(--button-width) flex-col rounded-lg border border-solid border-border-default bg-surface-canvas shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
         >
           {({ close }) => (
             <>
               <div className="shrink-0 p-2">
                 <input
-                  className={fieldClass}
+                  className={`${fieldClass} profile-option-search`}
+                  data-keyboard-focus={keyboardFocus}
                   aria-label={t("searchProfileOptions", { field: label })}
                   placeholder={t("searchProfileOptions", { field: label })}
                   autoComplete="off"

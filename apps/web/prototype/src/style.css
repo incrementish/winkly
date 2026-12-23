@@ -60,6 +60,10 @@ input[type="checkbox"]:focus-visible {
 input:not([type="checkbox"]):focus {
   outline: none;
 }
+input.profile-option-search[data-keyboard-focus="true"]:focus {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
 .sr-only {
   position: absolute;
   width: 1px;
