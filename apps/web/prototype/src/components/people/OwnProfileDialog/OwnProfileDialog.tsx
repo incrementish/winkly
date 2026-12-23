@@ -11,7 +11,15 @@ import lorelei from "@dicebear/styles/lorelei.json";
 import pixelArt from "@dicebear/styles/pixel-art.json";
 import thumbs from "@dicebear/styles/thumbs.json";
 import { Camera, Check, ChevronDown, Plus, Shuffle, X } from "lucide-react";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { ReactCrop, type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
@@ -322,7 +330,30 @@ export function OwnProfileEditor({
   const avatarInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const galleryImage = useRef<HTMLImageElement>(null);
+  const aboutInput = useRef<HTMLTextAreaElement>(null);
   const galleryImages = images.filter((image) => /^[1-5]\.webp$/.test(image));
+  const resizeAbout = useCallback(() => {
+    const textarea = aboutInput.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    const border = textarea.offsetHeight - textarea.clientHeight;
+    textarea.style.height = `${textarea.scrollHeight + border}px`;
+  }, []);
+  useLayoutEffect(() => {
+    resizeAbout();
+  }, [draft.about, resizeAbout]);
+  useLayoutEffect(() => {
+    const textarea = aboutInput.current;
+    if (!textarea) return;
+    let width = textarea.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (width === textarea.clientWidth) return;
+      width = textarea.clientWidth;
+      resizeAbout();
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, [resizeAbout]);
   useEffect(() => {
     if (!cropFile) return;
     const url = URL.createObjectURL(cropFile);
@@ -784,9 +815,10 @@ export function OwnProfileEditor({
             {t("about")}
           </label>
           <textarea
+            ref={aboutInput}
             id={aboutId}
             aria-describedby={aboutCountId}
-            className={`${fieldClass} focus:outline-none`}
+            className={`${fieldClass} min-h-16 max-h-48 resize-none overflow-y-auto focus:outline-none`}
             value={draft.about}
             maxLength={maxAboutLength}
             rows={3}
@@ -895,27 +927,25 @@ export function OwnProfileEditor({
             onChange={(gender) => setDraft({ ...draft, gender })}
           />
         </div>
-        <div className="grid grid-cols-2 gap-4">
-          <label className="grid content-start gap-2">
-            <span className="text-caption font-bold text-text-muted">
-              {t("country")}
-            </span>
-            <input
-              className={fieldClass}
-              value={draft.country}
-              maxLength={40}
-              onChange={(event) =>
-                setDraft({ ...draft, country: event.target.value })
-              }
-            />
-          </label>
-          <ProfileMultiSelect
-            label={t("languages")}
-            options={languageOptions}
-            value={draft.languages}
-            onChange={(languages) => setDraft({ ...draft, languages })}
+        <label className="grid content-start gap-2">
+          <span className="text-caption font-bold text-text-muted">
+            {t("country")}
+          </span>
+          <input
+            className={fieldClass}
+            value={draft.country}
+            maxLength={40}
+            onChange={(event) =>
+              setDraft({ ...draft, country: event.target.value })
+            }
           />
-        </div>
+        </label>
+        <ProfileMultiSelect
+          label={t("languages")}
+          options={languageOptions}
+          value={draft.languages}
+          onChange={(languages) => setDraft({ ...draft, languages })}
+        />
         {choiceFields.map((field) => (
           <ProfileMultiSelect
             key={field}
