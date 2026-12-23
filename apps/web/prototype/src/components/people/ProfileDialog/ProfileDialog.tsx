@@ -79,7 +79,7 @@ export function ProfileDialog({
       <DialogClose />
       <div className="flex items-center gap-4 pr-11 text-left">
         {avatarSrc && (
-          <span className="profile-avatar relative block size-avatar-large shrink-0 [&_.status-dot]:size-4 [&_.status-dot]:border-surface-raised">
+          <span className="profile-avatar relative block size-avatar-large shrink-0 [&_.status-dot]:border-surface-raised">
             <img
               className="size-avatar-large rounded-full bg-avatar-placeholder"
               src={avatarSrc}

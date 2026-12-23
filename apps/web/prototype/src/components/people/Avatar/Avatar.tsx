@@ -13,7 +13,7 @@ type AvatarProps = {
 export function PresenceDot({ presence }: { presence: Presence }) {
   return (
     <span
-      className={`status-dot ${presence} absolute right-0 bottom-0 size-3 rounded-full border-2 border-solid border-surface-base data-[presence=online]:bg-status-online data-[presence=inactive]:bg-status-inactive data-[presence=offline]:bg-status-offline`}
+      className={`status-dot ${presence} absolute right-[2%] bottom-[2%] size-1/4 min-h-3 min-w-3 rounded-full border-2 border-solid border-surface-base data-[presence=online]:bg-status-online data-[presence=inactive]:bg-status-inactive data-[presence=offline]:bg-status-offline`}
       data-presence={presence}
       aria-hidden="true"
     />

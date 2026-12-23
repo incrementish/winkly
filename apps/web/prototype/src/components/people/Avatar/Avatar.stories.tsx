@@ -22,6 +22,13 @@ export const Online: Story = {};
 export const Inactive: Story = { args: { presence: "inactive" } };
 export const Offline: Story = { args: { presence: "offline" } };
 export const Small: Story = { args: { small: true } };
+export const Large: Story = {
+  render: (args) => (
+    <div className="[&_.avatar]:size-avatar-large">
+      <Avatar {...args} />
+    </div>
+  ),
+};
 export const Moderator: Story = { args: { color: "moderator-avatar" } };
 export const Room: Story = {
   args: { kind: "room", color: "lavender", theme: "casual" },
