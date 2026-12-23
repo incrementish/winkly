@@ -2324,6 +2324,15 @@ export function PrototypeApp({
       const blocked =
         chat.kind === "person" &&
         (blockedPeople.includes(chat.id) || reportedPeople.includes(chat.id));
+      const hasInteraction =
+        chat.kind === "room" ||
+        isFavorite(chat) ||
+        blocked ||
+        Boolean(chat.contact) ||
+        chat.contactState !== undefined ||
+        chat.messages.length > 0 ||
+        (chat.events?.length ?? 0) > 0 ||
+        (chat.notifications?.length ?? 0) > 0;
       const matchesFilter =
         filter === "Blocked & reported"
           ? blocked
@@ -2337,6 +2346,7 @@ export function PrototypeApp({
               (filter === "People" && chat.kind === "person") ||
               (filter === "Favorites" && isFavorite(chat)));
       return (
+        hasInteraction &&
         matchesFilter &&
         (chat.kind === "room"
           ? localizedRoomFullName(roomForChat(chat.id), i18n.language)

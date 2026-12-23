@@ -25,6 +25,8 @@ For the standalone chat prototype, run `npm run dev:prototype` and open
 http://localhost:5174. It uses mock data and needs no backend; chat changes disappear on reload. Its source is in
 [`apps/web/prototype`](apps/web/prototype). Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
+Opening an empty private conversation does not add it to the chat list. Sent or received messages, requests and
+conversation events do; favorites and blocked or reported people remain available in their respective filters.
 Run `npm run storybook` and open http://localhost:6006 to explore the prototype screens and extracted components.
 Stories use local mock state and do not connect to the backend. New reusable prototype components keep their stories
 beside the component; the remaining prototype is being extracted incrementally.
