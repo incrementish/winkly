@@ -12,7 +12,7 @@ export function ClearSearchButton({
   return (
     <button
       type="button"
-      className="clear-search grid place-items-center border-0 bg-transparent p-0.5 text-text-clear-icon"
+      className="clear-search grid size-6 shrink-0 place-items-center rounded-full border-0 bg-transparent p-0 text-text-clear-icon hover:bg-surface-active focus-visible:bg-surface-active"
       onClick={onClick}
       aria-label={label}
     >
