@@ -1956,7 +1956,8 @@ export function PrototypeApp({
       !Array.isArray(value) ||
       !value.every(
         (item) =>
-          typeof item === "string" && /^(avatar|[1-5])\.webp$/.test(item),
+          typeof item === "string" &&
+          /^(avatar|generated|[1-5])\.webp$/.test(item),
       )
     ) {
       throw new Error("Invalid image storage response");
@@ -2024,9 +2025,14 @@ export function PrototypeApp({
   const profileStatus = chats.find(
     (chat) => chat.kind === "person" && chat.id === profileId,
   )?.status;
-  const profileAvatar =
-    profileId === "n7q2f6d4" && localImages.includes("avatar.webp")
+  const localAvatar = localImages.includes("generated.webp")
+    ? `/__prototype-images/generated.webp?v=${imageVersion}`
+    : localImages.includes("avatar.webp")
       ? `/__prototype-images/avatar.webp?v=${imageVersion}`
+      : undefined;
+  const profileAvatar =
+    profileId === "n7q2f6d4" && localAvatar
+      ? localAvatar
       : profileName
         ? personAvatar(profileName, profileId ?? undefined)
         : undefined;
@@ -3071,11 +3077,7 @@ export function PrototypeApp({
         <AccountControls
           signedIn={signedIn}
           displayName={guestName ?? accountDisplayName}
-          avatarSrc={
-            !guestName && localImages.includes("avatar.webp")
-              ? `/__prototype-images/avatar.webp?v=${imageVersion}`
-              : undefined
-          }
+          avatarSrc={!guestName && localAvatar ? localAvatar : undefined}
           isGuest={!!guestName}
           onProfile={() =>
             guestName ? setSignInOpen("options") : setProfileId("n7q2f6d4")
@@ -4149,7 +4151,7 @@ export function PrototypeApp({
         gallery={
           profileId === "n7q2f6d4"
             ? localImages
-                .filter((image) => image !== "avatar.webp")
+                .filter((image) => /^[1-5]\.webp$/.test(image))
                 .map(
                   (image) => `/__prototype-images/${image}?v=${imageVersion}`,
                 )

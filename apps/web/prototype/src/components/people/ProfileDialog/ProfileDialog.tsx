@@ -21,13 +21,11 @@ export function ProfileHeader({
   avatarSrc,
   presence,
   status,
-  avatarAction,
   children,
 }: {
   avatarSrc?: string;
   presence?: "online" | "inactive" | "offline";
   status?: string;
-  avatarAction?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -40,7 +38,6 @@ export function ProfileHeader({
             alt=""
           />
           {presence && <PresenceDot presence={presence} />}
-          {avatarAction}
         </span>
       )}
       <div className="min-w-0 flex-1">

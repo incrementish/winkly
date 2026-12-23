@@ -1,11 +1,17 @@
 import { DialogTitle } from "@headlessui/react";
-import { Camera } from "lucide-react";
+import { Avatar as DiceBearAvatar, Style } from "@dicebear/core";
+import critters from "@dicebear/styles/critters.json";
+import lorelei from "@dicebear/styles/lorelei.json";
+import pixelArt from "@dicebear/styles/pixel-art.json";
+import thumbs from "@dicebear/styles/thumbs.json";
+import { Camera, Shuffle } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Cropper, { type Area } from "react-easy-crop";
 import { ReactCrop, type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { useTranslation } from "react-i18next";
 import { cropProfilePhoto } from "../../../../../src/profilePhotoCrop";
+import { randomPictures } from "../../../../../src/chat/picture";
 import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
 import { ProfileHeader } from "../ProfileDialog/ProfileDialog";
 import { ProfileMultiSelect } from "./ProfileMultiSelect";
@@ -58,6 +64,40 @@ const fullImage: PercentCrop = {
   width: 100,
   height: 100,
 };
+const avatarStyles = [
+  new Style(lorelei),
+  new Style(pixelArt),
+  new Style(critters),
+  new Style(thumbs),
+];
+
+function randomAvatars(count: number) {
+  return randomPictures(count).map((id, index) => ({
+    id,
+    src: new DiceBearAvatar(avatarStyles[index % avatarStyles.length], {
+      seed: id.split(":")[1],
+      size: 500,
+    }).toDataUri(),
+  }));
+}
+
+async function avatarImage(src: string) {
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = 500;
+  canvas.height = 500;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create avatar canvas");
+  context.drawImage(image, 0, 0, 500, 500);
+  const blob = await new Promise<Blob | null>((resolve) =>
+    canvas.toBlob(resolve, "image/webp", 0.85),
+  );
+  if (!blob || blob.type !== "image/webp")
+    throw new Error("Could not encode avatar");
+  return blob;
+}
 
 function validImage(file: File) {
   return (
@@ -164,10 +204,22 @@ export function OwnProfileEditor({
   const [galleryUrl, setGalleryUrl] = useState<string>();
   const [galleryCrop, setGalleryCrop] = useState<PercentCrop>(fullImage);
   const [galleryLoaded, setGalleryLoaded] = useState(false);
+  const [avatars, setAvatars] = useState(() =>
+    avatarSrc &&
+    (images.includes("generated.webp") || !images.includes("avatar.webp"))
+      ? [{ id: "current", src: avatarSrc }, ...randomAvatars(6)]
+      : randomAvatars(7),
+  );
+  const [selectedAvatar, setSelectedAvatar] = useState<string | undefined>(
+    () =>
+      images.includes("generated.webp") || !images.includes("avatar.webp")
+        ? "current"
+        : undefined,
+  );
   const avatarInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const galleryImage = useRef<HTMLImageElement>(null);
-  const galleryImages = images.filter((image) => image !== "avatar.webp");
+  const galleryImages = images.filter((image) => /^[1-5]\.webp$/.test(image));
   useEffect(() => {
     if (!cropFile) return;
     const url = URL.createObjectURL(cropFile);
@@ -231,6 +283,61 @@ export function OwnProfileEditor({
     }
   }
 
+  async function preserveCurrentAvatar() {
+    const current = avatars.find(
+      (avatar) => avatar.id === "current" && avatar.src.startsWith(imageRoute),
+    );
+    if (!current) return;
+    const response = await fetch(current.src);
+    if (!response.ok)
+      throw new Error(`Could not load current avatar: ${response.status}`);
+    const blob = await response.blob();
+    const src = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () =>
+        typeof reader.result === "string"
+          ? resolve(reader.result)
+          : reject(new Error("Could not read current avatar"));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
+    setAvatars((options) =>
+      options.map((option) =>
+        option.id === "current" ? { ...option, src } : option,
+      ),
+    );
+  }
+
+  async function selectAvatar(avatar: { id: string; src: string }) {
+    setBusy(true);
+    setError("");
+    try {
+      const blob = await avatarImage(avatar.src);
+      await preserveCurrentAvatar();
+      if (await changeImage("generated.webp", blob))
+        setSelectedAvatar(avatar.id);
+    } catch (cause) {
+      console.error("Could not generate avatar:", cause);
+      setError(t("imageSaveError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function selectPhoto() {
+    setBusy(true);
+    setError("");
+    try {
+      await preserveCurrentAvatar();
+      if (await changeImage("generated.webp")) setSelectedAvatar(undefined);
+    } catch (cause) {
+      console.error("Could not select profile photo:", cause);
+      setError(t("imageSaveError"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <form
       onSubmit={(event) => {
@@ -242,22 +349,7 @@ export function OwnProfileEditor({
       }}
     >
       <DialogTitle className="sr-only">{t("editProfile")}</DialogTitle>
-      <ProfileHeader
-        avatarSrc={avatarSrc}
-        status={status}
-        presence={presence}
-        avatarAction={
-          <button
-            type="button"
-            className="absolute top-0 right-0 grid size-8 place-items-center rounded-full border border-solid border-border-default bg-surface-raised text-white hover:bg-surface-hover disabled:opacity-50"
-            aria-label={t("chooseAvatar")}
-            disabled={busy || !!imageError}
-            onClick={() => avatarInput.current?.click()}
-          >
-            <Camera size={16} aria-hidden="true" />
-          </button>
-        }
-      >
+      <ProfileHeader avatarSrc={avatarSrc} status={status} presence={presence}>
         <label>
           <span className="sr-only">{t("displayName")}</span>
           <input
@@ -268,28 +360,8 @@ export function OwnProfileEditor({
             onChange={(event) => setDraftName(event.target.value)}
           />
         </label>
-        {images.includes("avatar.webp") && (
-          <button
-            type="button"
-            className="mt-1 border-0 bg-transparent p-0 text-caption text-text-muted hover:text-white disabled:opacity-50"
-            disabled={busy}
-            onClick={() => void changeImage("avatar.webp")}
-          >
-            {t("removeAvatar")}
-          </button>
-        )}
       </ProfileHeader>
       <section className="grid gap-3">
-        {!avatarSrc && (
-          <button
-            type="button"
-            className={buttonClass}
-            disabled={busy || !!imageError}
-            onClick={() => avatarInput.current?.click()}
-          >
-            {t("chooseAvatar")}
-          </button>
-        )}
         <input
           ref={avatarInput}
           type="file"
@@ -347,8 +419,16 @@ export function OwnProfileEditor({
                     if (!cropArea) return;
                     try {
                       const blob = await cropProfilePhoto(cropUrl, cropArea);
-                      if (await changeImage("avatar.webp", blob))
+                      await preserveCurrentAvatar();
+                      if (await changeImage("avatar.webp", blob)) {
+                        if (
+                          images.includes("generated.webp") &&
+                          !(await changeImage("generated.webp"))
+                        )
+                          return;
+                        setSelectedAvatar(undefined);
                         setCropFile(undefined);
+                      }
                     } catch (cause) {
                       console.error("Could not crop avatar:", cause);
                       setError(t("imageInvalid"));
@@ -370,6 +450,95 @@ export function OwnProfileEditor({
         )}
       </section>
       <div className="profile-details mt-6 grid gap-5 text-left">
+        <fieldset className="m-0 grid min-w-0 gap-3 border-0 p-0">
+          <legend className="text-caption font-bold text-text-muted">
+            {t("avatarChoices")}
+          </legend>
+          <div className="grid grid-cols-4 gap-2">
+            <div className="relative">
+              {images.includes("avatar.webp") ? (
+                <label className="block cursor-pointer">
+                  <input
+                    type="radio"
+                    name="generated-avatar"
+                    className="peer sr-only"
+                    checked={selectedAvatar === undefined}
+                    disabled={busy || !!imageError || !!cropFile}
+                    onChange={() => void selectPhoto()}
+                    aria-label={t("selectPhoto")}
+                  />
+                  <span className="block rounded-full border-2 border-solid border-transparent p-0.5 peer-checked:border-indigo-400 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400 peer-disabled:opacity-50">
+                    <img
+                      className="aspect-square w-full rounded-full bg-avatar-placeholder object-cover"
+                      src={`${imageRoute}/avatar.webp?v=${imageVersion}`}
+                      alt=""
+                    />
+                  </span>
+                </label>
+              ) : (
+                <button
+                  type="button"
+                  className="grid aspect-square w-full place-items-center rounded-full border-2 border-dashed border-border-default bg-surface-base text-text-muted hover:text-white disabled:opacity-50"
+                  disabled={busy || !!imageError}
+                  aria-label={t("chooseAvatar")}
+                  onClick={() => avatarInput.current?.click()}
+                >
+                  <Camera size={24} aria-hidden="true" />
+                </button>
+              )}
+              {images.includes("avatar.webp") && (
+                <button
+                  type="button"
+                  className="absolute right-0 bottom-0 grid size-8 place-items-center rounded-full border border-solid border-border-default bg-surface-raised text-white hover:bg-surface-hover disabled:opacity-50"
+                  disabled={busy || !!imageError}
+                  aria-label={t("chooseAvatar")}
+                  onClick={() => avatarInput.current?.click()}
+                >
+                  <Camera size={16} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            {avatars.map((avatar, index) => (
+              <label key={avatar.id} className="cursor-pointer">
+                <input
+                  type="radio"
+                  name="generated-avatar"
+                  className="peer sr-only"
+                  checked={selectedAvatar === avatar.id}
+                  disabled={busy || !!imageError || !!cropFile}
+                  onChange={() => void selectAvatar(avatar)}
+                  aria-label={t("avatarChoice", { number: index + 1 })}
+                />
+                <span className="block rounded-full border-2 border-solid border-transparent p-0.5 peer-checked:border-indigo-400 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400 peer-disabled:opacity-50">
+                  <img
+                    className="aspect-square w-full rounded-full bg-avatar-placeholder object-cover"
+                    src={avatar.src}
+                    alt=""
+                  />
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-label text-text-muted underline hover:text-white disabled:opacity-50"
+              disabled={busy || !!imageError || !!cropFile}
+              onClick={() => {
+                const selected = avatars.find(
+                  (avatar) => avatar.id === selectedAvatar,
+                );
+                setAvatars([
+                  ...(selected ? [selected] : []),
+                  ...randomAvatars(selected ? 6 : 7),
+                ]);
+              }}
+            >
+              <Shuffle size={16} aria-hidden="true" />
+              {t("shuffleAvatars")}
+            </button>
+          </div>
+        </fieldset>
         <section className="grid gap-3">
           <div className="flex items-center justify-between gap-2">
             <h3 className="text-caption font-bold text-text-muted">
@@ -593,7 +762,7 @@ export function OwnProfileEditor({
           <button
             type="submit"
             className="flex-1 rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
-            disabled={busy || !!galleryFile}
+            disabled={busy || !!galleryFile || !!cropFile}
           >
             {t("save")}
           </button>

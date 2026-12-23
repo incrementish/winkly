@@ -7,7 +7,7 @@ import sharp from "sharp";
 
 const directory = fileURLToPath(new URL("./local-images/", import.meta.url));
 const route = "/__prototype-images";
-const imageName = /^(avatar|[1-5])\.webp$/;
+const imageName = /^(avatar|generated|[1-5])\.webp$/;
 const limit = 1_000_000;
 
 async function handle(request: IncomingMessage, response: ServerResponse) {
@@ -103,7 +103,9 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
     await writeFile(
       path,
       optimized,
-      name === "avatar.webp" ? undefined : { flag: "wx" },
+      name === "avatar.webp" || name === "generated.webp"
+        ? undefined
+        : { flag: "wx" },
     );
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
