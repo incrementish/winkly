@@ -16,7 +16,7 @@ export function LanguageMenu() {
         </MenuButton>
       </HeaderControl>
       <MenuPanel anchor="bottom end">
-        {LANGUAGES.map(({ code, label }) => (
+        {LANGUAGES.map(({ code, labelKey }) => (
           <MenuAction
             key={code}
             current={i18n.resolvedLanguage === code}
@@ -29,7 +29,7 @@ export function LanguageMenu() {
             }
             onClick={() => setLanguage(code)}
           >
-            {label}
+            {t(labelKey)}
           </MenuAction>
         ))}
       </MenuPanel>

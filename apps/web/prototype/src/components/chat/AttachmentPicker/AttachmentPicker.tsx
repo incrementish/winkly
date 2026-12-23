@@ -15,7 +15,7 @@ import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { emojiOptions } from "../emojiOptions";
 import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
 
-const gifExamples = ["Hello!", "Happy dance", "High five", "Thank you"];
+const gifExamples = ["hello", "happyDance", "highFive", "thankYou"] as const;
 export function AttachmentPicker({
   onEmoji,
 }: {
@@ -31,7 +31,9 @@ export function AttachmentPicker({
       .includes(emojiQuery.trim().toLocaleLowerCase()),
   );
   const gifs = gifExamples.filter((name) =>
-    name.toLowerCase().includes(gifQuery.trim().toLowerCase()),
+    t(`gifExamples.${name}`)
+      .toLocaleLowerCase()
+      .includes(gifQuery.trim().toLocaleLowerCase()),
   );
 
   return (
@@ -63,14 +65,16 @@ export function AttachmentPicker({
                 className="flex shrink-0 gap-1 border-0 border-b border-solid border-border-shell px-inline"
                 aria-label={t("attachmentType")}
               >
-                {[t("emoji"), t("image"), "GIF", "YouTube"].map((label) => (
-                  <Tab
-                    key={label}
-                    className="border-0 border-b-2 border-solid border-transparent bg-transparent px-2.5 pt-inset-top pb-inline-loose text-label! font-tab! text-text-muted data-selected:border-accent data-selected:text-white"
-                  >
-                    {label}
-                  </Tab>
-                ))}
+                {(["emoji", "image", "gif", "youtube"] as const).map(
+                  (label) => (
+                    <Tab
+                      key={label}
+                      className="border-0 border-b-2 border-solid border-transparent bg-transparent px-2.5 pt-inset-top pb-inline-loose text-label! font-tab! text-text-muted data-selected:border-accent data-selected:text-white"
+                    >
+                      {t(label)}
+                    </Tab>
+                  ),
+                )}
               </TabList>
               <TabPanels className="flex min-h-0 flex-1 flex-col">
                 <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
@@ -139,14 +143,14 @@ export function AttachmentPicker({
                   />
                   <ScrollArea
                     className="gif-grid min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:grid [&_.scroll-content]:grid-cols-2 [&_.scroll-content]:gap-2"
-                    aria-label="GIFs"
+                    aria-label={t("gifs")}
                   >
                     {gifs.map((name) => (
                       <div
                         key={name}
                         className="grid min-h-gif-tile place-items-center rounded-lg p-2.5 text-center text-body font-bold text-white nth-[4n+1]:bg-gif-plum nth-[4n+2]:bg-gif-rose nth-[4n+3]:bg-gif-teal nth-[4n+4]:bg-gif-slate"
                       >
-                        {name}
+                        {t(`gifExamples.${name}`)}
                       </div>
                     ))}
                     {gifs.length === 0 && (
@@ -170,7 +174,7 @@ export function AttachmentPicker({
                     inputMode="url"
                     value={videoUrl}
                     onChange={(event) => setVideoUrl(event.target.value)}
-                    placeholder="https://www.youtube.com/watch?v=..."
+                    placeholder={t("youtubeExampleUrl")}
                   />
                 </TabPanel>
               </TabPanels>

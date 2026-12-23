@@ -5,8 +5,8 @@ import prototypeEn from "./locales/en.json";
 import prototypeDa from "./locales/da.json";
 
 export const LANGUAGES = [
-  { code: "en", label: "English" },
-  { code: "da", label: "Dansk" },
+  { code: "en", labelKey: "languageEnglish" },
+  { code: "da", labelKey: "languageDanish" },
 ] as const;
 
 const storageKey = "chatter.language";

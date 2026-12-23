@@ -27,7 +27,7 @@ export function SiteHeader({
     <header
       className={`site-header relative z-2 flex flex-none basis-site-header items-center justify-between border-0 border-b border-solid border-border-shell bg-surface-raised px-4 ${signedIn ? "" : "compact-header:px-3"}`}
       role="banner"
-      aria-label="Winkly"
+      aria-label={t("brandName")}
     >
       <div
         className={`header-group flex items-center gap-inline ${signedIn ? "" : "compact-header:gap-1.5"}`}
@@ -52,7 +52,7 @@ export function SiteHeader({
         <a
           href="/"
           className={`brand-link flex items-center gap-inline rounded-filter pr-2.5 text-inherit no-underline hover:bg-surface-brand-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${signedIn ? "" : "compact-header:pr-0"}`}
-          aria-label={t("home")}
+          aria-label={t("home", { name: t("brandName") })}
           onClick={(event) => {
             if (
               event.button !== 0 ||
@@ -72,7 +72,7 @@ export function SiteHeader({
           <span
             className={`brand-name text-base font-bold tracking-brand ${signedIn ? "" : "compact-header:hidden"}`}
           >
-            Winkly
+            {t("brandName")}
           </span>
         </a>
       </div>

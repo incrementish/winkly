@@ -146,7 +146,7 @@ export function SignInDialog({
         )}
         {(["google", "facebook"] as const).map((provider) => {
           const Icon = providerIcon(provider);
-          const name = provider === "google" ? "Google" : "Facebook";
+          const name = t(provider);
           return (
             <AuthProviderButton
               key={provider}
