@@ -1,7 +1,11 @@
 import type { ReactNode } from "react";
-import { ArrowLeft, Bell, BellOff } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { FavoriteTag, SafetyTags } from "../../people/PersonTags/PersonTags";
+import {
+  FavoriteTag,
+  MutedTag,
+  SafetyTags,
+} from "../../people/PersonTags/PersonTags";
 import { IconButton } from "../../ui/IconButton/IconButton";
 
 export function ConversationHeader({
@@ -66,25 +70,16 @@ export function ConversationHeader({
             </span>
           )}
           {favorite && <FavoriteTag />}
-          <span
-            role="img"
-            className="inline-flex shrink-0"
-            aria-label={t(muted ? "notificationsOff" : "notificationsOn")}
-            title={t(muted ? "notificationsOff" : "notificationsOn")}
-          >
-            {muted ? (
-              <BellOff size={14} aria-hidden="true" />
-            ) : (
-              <Bell size={14} aria-hidden="true" />
-            )}
-          </span>
+          {muted && <MutedTag />}
           {!isRoom && (
             <>
               <SafetyTags blocked={blocked} reported={reported} />
-              <span
-                className="h-3 w-px bg-status-separator"
-                aria-hidden="true"
-              />
+              {(favorite || muted || blocked || reported) && personStatus && (
+                <span
+                  className="h-3 w-px bg-status-separator"
+                  aria-hidden="true"
+                />
+              )}
               <span>{personStatus}</span>
             </>
           )}

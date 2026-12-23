@@ -48,10 +48,24 @@ type Story = StoryObj<typeof meta>;
 export const Person: Story = {};
 export const Selected: Story = { args: { selected: true } };
 export const UnreadFavorite: Story = {
-  args: { highlighted: true, unreadLabel: "Unread", badges: <FavoriteTag /> },
+  args: {
+    highlighted: true,
+    unreadLabel: "Unread",
+    leadingBadges: <FavoriteTag />,
+  },
 };
 export const MutedUnread: Story = {
-  args: { unreadLabel: "Unread", badges: <MutedTag /> },
+  args: { unreadLabel: "Unread", leadingBadges: <MutedTag /> },
+};
+export const FavoriteAndMuted: Story = {
+  args: {
+    leadingBadges: (
+      <>
+        <FavoriteTag />
+        <MutedTag />
+      </>
+    ),
+  },
 };
 export const Blocked: Story = {
   args: { badges: <SafetyTags blocked reported={false} /> },

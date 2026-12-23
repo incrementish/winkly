@@ -11,6 +11,7 @@ type SidebarListItemProps = {
   status?: string;
   time?: string;
   nameBadges?: ReactNode;
+  leadingBadges?: ReactNode;
   badges?: ReactNode;
   actions?: ReactNode;
   selected?: boolean;
@@ -30,6 +31,7 @@ export function SidebarListItem({
   status,
   time,
   nameBadges,
+  leadingBadges,
   badges,
   actions,
   selected = false,
@@ -79,7 +81,12 @@ export function SidebarListItem({
             )}
           </span>
           <span className="row-bottom mt-inline-tight flex items-center justify-between gap-inline-compact text-caption text-text-muted">
-            <span className="truncate">{summary}</span>
+            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="inline-flex shrink-0 items-center gap-1.5 after:block after:h-3 after:w-px after:bg-status-separator empty:hidden">
+                {leadingBadges}
+              </span>
+              <span className="truncate">{summary}</span>
+            </span>
             <span className="row-badges inline-flex shrink-0 items-center gap-inline-tight empty:hidden">
               {badges}
             </span>

@@ -10,7 +10,15 @@ import { ConversationHeader } from "./ConversationHeader";
 const portrait =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b3a5cc'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f8f3ff'/%3E%3Cpath d='M5 30c1-8 21-8 22 0' fill='%23f8f3ff'/%3E%3C/svg%3E";
 
-function HeaderExample({ room, muted }: { room: boolean; muted: boolean }) {
+function HeaderExample({
+  room,
+  muted,
+  favorite,
+}: {
+  room: boolean;
+  muted: boolean;
+  favorite: boolean;
+}) {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -25,7 +33,7 @@ function HeaderExample({ room, muted }: { room: boolean; muted: boolean }) {
         roomTitle={room ? "Lounge" : undefined}
         roomTheme={room ? "casual" : undefined}
         personStatus={room ? undefined : "Active now"}
-        favorite
+        favorite={favorite}
         muted={muted}
         blocked={false}
         reported={false}
@@ -81,7 +89,7 @@ const meta = {
   title: "Chat/Conversation header",
   component: HeaderExample,
   parameters: { layout: "fullscreen" },
-  args: { room: false, muted: false },
+  args: { room: false, muted: false, favorite: true },
 } satisfies Meta<typeof HeaderExample>;
 
 export default meta;
@@ -89,3 +97,4 @@ type Story = StoryObj<typeof meta>;
 export const Person: Story = {};
 export const Room: Story = { args: { room: true } };
 export const Muted: Story = { args: { muted: true } };
+export const Plain: Story = { args: { favorite: false } };

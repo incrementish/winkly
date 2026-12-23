@@ -46,6 +46,7 @@ Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the r
 Guests can choose Claim account in the profile menu to add local login details or connect Google/Facebook,
 keeping their display name and current chat in the simulation.
 Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
+Favorite and muted indicators appear below the chat name in the conversation header and sidebar; the notification indicator appears only when notifications are off.
 The notification panel groups mock activity by chat, excluding muted and removed chats. Groups with multiple items expand to show activity labels, icons, one-line message previews, read status and timestamps for messages, contact requests, mentions, replies and reactions. Opening a chat or room marks its notifications as read while keeping up to three per private chat and ten per room; dismissing removes an individual notification. Room notifications also expire with their target messages. Blocking and reporting do not create notifications. Notification state is in-memory.
 The header bell is filled and displays the total unread notification count (capped at `10+` above ten) when notifications are available; otherwise it is outlined without a badge.
 Room rows highlight and appear in the Unread filter only for unread notifications, not ordinary room messages.

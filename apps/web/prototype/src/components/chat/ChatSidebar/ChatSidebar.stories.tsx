@@ -114,7 +114,7 @@ function ChatSidebarExample({
                   unreadLabel={chat.unread ? "Unread" : undefined}
                   selected={!roomsSelected && selected === chat.id}
                   tabIndex={chat.id === stopId ? 0 : -1}
-                  badges={chat.favorite ? <FavoriteTag /> : undefined}
+                  leadingBadges={chat.favorite ? <FavoriteTag /> : undefined}
                   onOpen={() => {
                     setSelected(chat.id);
                     setRoomsSelected(false);

@@ -3111,7 +3111,7 @@ export function PrototypeApp({
                             : undefined
                       }
                       tabIndex={chat.id === chatStopId ? 0 : -1}
-                      badges={
+                      leadingBadges={
                         <>
                           {(chat.kind === "person"
                             ? favorites.includes(chat.id)
@@ -3119,16 +3119,18 @@ export function PrototypeApp({
                             <FavoriteTag />
                           )}
                           {notificationsOff(chat.id) && <MutedTag />}
-                          {chat.kind === "person" && (
-                            <SafetyTags
-                              blocked={
-                                blockedPeople.includes(chat.id) ||
-                                reportedPeople.includes(chat.id)
-                              }
-                              reported={reportedPeople.includes(chat.id)}
-                            />
-                          )}
                         </>
+                      }
+                      badges={
+                        chat.kind === "person" ? (
+                          <SafetyTags
+                            blocked={
+                              blockedPeople.includes(chat.id) ||
+                              reportedPeople.includes(chat.id)
+                            }
+                            reported={reportedPeople.includes(chat.id)}
+                          />
+                        ) : undefined
                       }
                       onOpen={() => {
                         const room = favoriteUnjoinedRooms.some(
