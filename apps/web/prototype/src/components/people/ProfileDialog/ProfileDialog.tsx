@@ -13,12 +13,13 @@ import {
 } from "@headlessui/react";
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import Lightbox from "yet-another-react-lightbox";
+import Lightbox, { ImageSlide, isImageSlide } from "yet-another-react-lightbox";
 import Inline from "yet-another-react-lightbox/plugins/inline";
 import Thumbnails from "yet-another-react-lightbox/plugins/thumbnails";
 import "yet-another-react-lightbox/styles.css";
 import "yet-another-react-lightbox/plugins/thumbnails.css";
 import { getCountryLabel } from "../../../countries";
+import { galleryThumbnailUrl } from "../../../galleryImages";
 import { findLanguageOption, getLanguageOptions } from "../../../languages";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 import { PresenceDot } from "../Avatar/Avatar";
@@ -134,6 +135,7 @@ export function ProfileDialog({
     () =>
       (gallery ?? []).map((image, index) => ({
         src: image,
+        thumbnail: galleryThumbnailUrl(image),
         alt: t("galleryImageNumber", { number: index + 1 }),
       })),
     [gallery, t],
@@ -208,7 +210,7 @@ export function ProfileDialog({
                           onClick={() => setSelectedImage(index)}
                         >
                           <img
-                            src={image}
+                            src={galleryThumbnailUrl(image)}
                             alt=""
                             className="aspect-square w-full object-contain"
                           />
@@ -342,11 +344,27 @@ export function ProfileDialog({
                   </CloseButton>,
                 ],
               }}
-              render={
-                slides.length === 1
+              render={{
+                slide: ({ slide, offset, rect }) =>
+                  offset !== 0 && isImageSlide(slide) && slide.thumbnail ? (
+                    <ImageSlide
+                      slide={{ ...slide, src: slide.thumbnail }}
+                      offset={offset}
+                      rect={rect}
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        maxWidth: "100%",
+                        maxHeight: "100%",
+                        objectFit: "contain",
+                        zoom: 1,
+                      }}
+                    />
+                  ) : undefined,
+                ...(slides.length === 1
                   ? { buttonPrev: () => null, buttonNext: () => null }
-                  : undefined
-              }
+                  : {}),
+              }}
               thumbnails={{
                 width: 64,
                 height: 64,

@@ -214,7 +214,15 @@ async function handle(request: IncomingMessage, response: ServerResponse) {
   const path = join(directory, name);
   if (request.method === "GET") {
     try {
-      const data = await readFile(path);
+      let data = await readFile(path);
+      if (
+        galleryName.test(name) &&
+        url.searchParams.get("size") === "thumbnail"
+      )
+        data = await sharp(data)
+          .resize(256, 256, { fit: "inside", withoutEnlargement: true })
+          .webp({ quality: 75 })
+          .toBuffer();
       response.writeHead(200, {
         "Content-Type": "image/webp",
         "Cache-Control": "no-store",

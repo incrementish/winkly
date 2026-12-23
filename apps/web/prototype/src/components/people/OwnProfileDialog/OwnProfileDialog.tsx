@@ -44,6 +44,7 @@ import { randomPictures } from "../../../../../src/chat/picture";
 import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
 import { MAX_AGE, MIN_AGE, readBirthDate } from "../../../../../src/profile";
 import { getCountryFlag, getCountryOptions } from "../../../countries";
+import { galleryThumbnailUrl } from "../../../galleryImages";
 import { findLanguageOption, getLanguageOptions } from "../../../languages";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { memberCategoryIcons } from "../MemberFilters/MemberFilters";
@@ -974,7 +975,7 @@ export function OwnProfileEditor({
               <div key={image.id} className="group/gallery relative">
                 <img
                   className="aspect-square w-full rounded-lg bg-surface-base object-contain"
-                  src={image.src}
+                  src={image.name ? galleryThumbnailUrl(image.src) : image.src}
                   alt={t("galleryImage")}
                 />
                 <button
