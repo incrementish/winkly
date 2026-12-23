@@ -44,6 +44,7 @@ import { randomPictures } from "../../../../../src/chat/picture";
 import { getProfileListOptions } from "../../../../../src/components/ProfileListField";
 import { MAX_AGE, MIN_AGE, readBirthDate } from "../../../../../src/profile";
 import { getCountryFlag, getCountryOptions } from "../../../countries";
+import { findLanguageOption, getLanguageOptions } from "../../../languages";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { memberCategoryIcons } from "../MemberFilters/MemberFilters";
 import { ProfileHeader } from "../ProfileDialog/ProfileDialog";
@@ -415,16 +416,19 @@ export function OwnProfileEditor({
 }) {
   const { t, i18n } = useTranslation("prototype");
   const locale = i18n.resolvedLanguage ?? "en";
-  const languageOptions = useMemo(
-    () => getProfileListOptions("languages", locale, (key) => t(key)),
-    [locale, t],
-  );
+  const languageOptions = useMemo(() => getLanguageOptions(locale), [locale]);
   const interestOptions = useMemo(
     () => getProfileListOptions("interests", locale, (key) => t(key)),
     [locale, t],
   );
   const [draftName, setDraftName] = useState(name);
-  const [draft, setDraft] = useState(profile);
+  const [draft, setDraft] = useState(() => ({
+    ...profile,
+    languages: profile.languages.map(
+      (language) =>
+        findLanguageOption(languageOptions, language)?.value ?? language,
+    ),
+  }));
   const [birthDateParts, setBirthDateParts] = useState(() => {
     const [year = "", month = "", day = ""] =
       profile.birthDate?.split("-") ?? [];

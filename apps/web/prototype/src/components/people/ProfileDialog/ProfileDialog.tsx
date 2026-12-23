@@ -1,7 +1,14 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { DialogTitle } from "@headlessui/react";
 import { useTranslation } from "react-i18next";
 import { getCountryLabel } from "../../../countries";
+import { findLanguageOption, getLanguageOptions } from "../../../languages";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 import { PresenceDot } from "../Avatar/Avatar";
 
@@ -104,6 +111,8 @@ export function ProfileDialog({
   editor?: ReactNode;
 }) {
   const { t, i18n } = useTranslation("prototype");
+  const locale = i18n.resolvedLanguage ?? "en";
+  const languageOptions = useMemo(() => getLanguageOptions(locale), [locale]);
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const editorRef = useRef<HTMLDivElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
@@ -217,7 +226,15 @@ export function ProfileDialog({
                 </div>
                 <div>
                   <dt>{t("languages")}</dt>
-                  <dd>{profile.languages.map(option).join(", ")}</dd>
+                  <dd>
+                    {profile.languages
+                      .map(
+                        (language) =>
+                          findLanguageOption(languageOptions, language)
+                            ?.label ?? option(language),
+                      )
+                      .join(", ")}
+                  </dd>
                 </div>
               </dl>
               <InterestList title={t("openTo")} items={profile.openTo} />
