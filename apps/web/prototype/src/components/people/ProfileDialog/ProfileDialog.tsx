@@ -5,8 +5,19 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { DialogTitle } from "@headlessui/react";
+import {
+  CloseButton,
+  Dialog,
+  DialogPanel,
+  DialogTitle,
+} from "@headlessui/react";
+import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import Lightbox from "yet-another-react-lightbox";
+import Inline from "yet-another-react-lightbox/plugins/inline";
+import Thumbnails from "yet-another-react-lightbox/plugins/thumbnails";
+import "yet-another-react-lightbox/styles.css";
+import "yet-another-react-lightbox/plugins/thumbnails.css";
 import { getCountryLabel } from "../../../countries";
 import { findLanguageOption, getLanguageOptions } from "../../../languages";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
@@ -24,6 +35,9 @@ type ProfileDetails = {
 
 const profileFactClasses =
   "m-0 grid grid-cols-2 gap-4 [&_dt]:text-caption [&_dt]:font-bold [&_dt]:text-text-muted [&_dd]:m-0 [&_dd]:mt-1.5 [&_dd]:text-body [&_dd]:leading-dialog-fact";
+
+const galleryPlugins = [Inline, Thumbnails];
+const singleImagePlugins = [Inline];
 
 export function ProfileHeader({
   avatarSrc,
@@ -115,7 +129,15 @@ export function ProfileDialog({
   const { t, i18n } = useTranslation("prototype");
   const locale = i18n.resolvedLanguage ?? "en";
   const languageOptions = useMemo(() => getLanguageOptions(locale), [locale]);
-  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [selectedImage, setSelectedImage] = useState<number | null>(null);
+  const slides = useMemo(
+    () =>
+      (gallery ?? []).map((image, index) => ({
+        src: image,
+        alt: t("galleryImageNumber", { number: index + 1 }),
+      })),
+    [gallery, t],
+  );
   const editorRef = useRef<HTMLDivElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
@@ -175,7 +197,7 @@ export function ProfileDialog({
                             number: index + 1,
                           })}
                           className="overflow-hidden rounded-lg border-0 bg-surface-base p-0 hover:brightness-115"
-                          onClick={() => setSelectedImage(image)}
+                          onClick={() => setSelectedImage(index)}
                         >
                           <img
                             src={image}
@@ -263,22 +285,69 @@ export function ProfileDialog({
           )}
         </>
       )}
-      {selectedImage && (
-        <DialogFrame
-          open
+      {selectedImage !== null && (
+        <Dialog
+          open={open}
           onClose={() => setSelectedImage(null)}
-          panelClassName="w-dialog-profile text-left"
+          className="fixed inset-0 z-30"
         >
-          <DialogClose />
-          <DialogTitle className="pr-10 text-section-title">
-            {t("galleryImage")}
-          </DialogTitle>
-          <img
-            src={selectedImage}
-            alt={t("galleryImage")}
-            className="mt-4 max-h-[70vh] w-full object-contain"
-          />
-        </DialogFrame>
+          <DialogPanel
+            className="h-dvh w-full bg-black"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setSelectedImage(null);
+              }
+            }}
+          >
+            <DialogTitle className="sr-only">{t("gallery")}</DialogTitle>
+            <Lightbox
+              index={selectedImage}
+              slides={slides}
+              plugins={slides.length > 1 ? galleryPlugins : singleImagePlugins}
+              carousel={{ finite: true }}
+              controller={{ closeOnEscape: false }}
+              on={{ view: ({ index }) => setSelectedImage(index) }}
+              labels={{
+                Previous: t("previousImage"),
+                Next: t("nextImage"),
+                Carousel: t("galleryCarousel"),
+                "Photo gallery": t("gallery"),
+                Slide: t("gallerySlide"),
+                Thumbnails: t("galleryThumbnails"),
+                "{index} of {total}": t("galleryImageCount", {
+                  index: "{index}",
+                  total: "{total}",
+                }),
+              }}
+              toolbar={{
+                buttons: [
+                  <CloseButton
+                    key="close"
+                    data-autofocus
+                    className="yarl__button"
+                    aria-label={t("close")}
+                  >
+                    <X size={28} aria-hidden="true" />
+                  </CloseButton>,
+                ],
+              }}
+              render={
+                slides.length === 1
+                  ? { buttonPrev: () => null, buttonNext: () => null }
+                  : undefined
+              }
+              thumbnails={{
+                width: 64,
+                height: 64,
+                gap: 8,
+                imageFit: "cover",
+                vignette: false,
+              }}
+            />
+          </DialogPanel>
+        </Dialog>
       )}
     </DialogFrame>
   );
