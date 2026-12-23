@@ -467,7 +467,9 @@ export function OwnProfileEditor({
                     onChange={() => void selectPhoto()}
                     aria-label={t("selectPhoto")}
                   />
-                  <span className="block rounded-full border-2 border-solid border-transparent p-0.5 peer-checked:border-indigo-400 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400 peer-disabled:opacity-50">
+                  <span
+                    className={`block rounded-full border-2 border-solid border-transparent p-0.5 peer-checked:border-indigo-400 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400 ${imageError || cropFile ? "opacity-50" : ""}`}
+                  >
                     <img
                       className="aspect-square w-full rounded-full bg-avatar-placeholder object-cover"
                       src={`${imageRoute}/avatar.webp?v=${imageVersion}`}
@@ -478,7 +480,7 @@ export function OwnProfileEditor({
               ) : (
                 <button
                   type="button"
-                  className="grid aspect-square w-full place-items-center rounded-full border-2 border-dashed border-border-default bg-surface-base text-text-muted hover:text-white disabled:opacity-50"
+                  className={`grid aspect-square w-full place-items-center rounded-full border-2 border-dashed border-border-default bg-surface-base text-text-muted hover:text-white ${imageError ? "opacity-50" : ""}`}
                   disabled={busy || !!imageError}
                   aria-label={t("chooseAvatar")}
                   onClick={() => avatarInput.current?.click()}
@@ -489,7 +491,7 @@ export function OwnProfileEditor({
               {images.includes("avatar.webp") && (
                 <button
                   type="button"
-                  className="absolute right-0 bottom-0 grid size-8 place-items-center rounded-full border border-solid border-border-default bg-surface-raised text-white hover:bg-surface-hover disabled:opacity-50"
+                  className={`absolute right-0 bottom-0 grid size-8 place-items-center rounded-full border border-solid border-border-default bg-surface-raised text-white hover:bg-surface-hover ${imageError ? "opacity-50" : ""}`}
                   disabled={busy || !!imageError}
                   aria-label={t("chooseAvatar")}
                   onClick={() => avatarInput.current?.click()}
@@ -509,7 +511,9 @@ export function OwnProfileEditor({
                   onChange={() => void selectAvatar(avatar)}
                   aria-label={t("avatarChoice", { number: index + 1 })}
                 />
-                <span className="block rounded-full border-2 border-solid border-transparent p-0.5 peer-checked:border-indigo-400 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400 peer-disabled:opacity-50">
+                <span
+                  className={`block rounded-full border-2 border-solid border-transparent p-0.5 peer-checked:border-indigo-400 peer-focus-visible:outline-2 peer-focus-visible:outline-indigo-400 ${imageError || cropFile ? "opacity-50" : ""}`}
+                >
                   <img
                     className="aspect-square w-full rounded-full bg-avatar-placeholder object-cover"
                     src={avatar.src}
@@ -522,7 +526,7 @@ export function OwnProfileEditor({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <button
               type="button"
-              className="inline-flex items-center gap-1 border-0 bg-transparent p-0 text-label text-text-muted underline hover:text-white disabled:opacity-50"
+              className={`inline-flex items-center gap-1 border-0 bg-transparent p-0 text-label text-text-muted underline hover:text-white ${imageError || cropFile ? "opacity-50" : ""}`}
               disabled={busy || !!imageError || !!cropFile}
               onClick={() => {
                 const selected = avatars.find(
