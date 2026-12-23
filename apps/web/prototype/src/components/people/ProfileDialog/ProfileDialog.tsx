@@ -140,6 +140,7 @@ export function ProfileDialog({
   );
   const editorRef = useRef<HTMLDivElement>(null);
   const editButtonRef = useRef<HTMLButtonElement>(null);
+  const galleryViewerRef = useRef<HTMLDivElement>(null);
   const wasEditing = useRef(false);
   const editing = Boolean(editor);
   useLayoutEffect(() => {
@@ -149,6 +150,13 @@ export function ProfileDialog({
       editButtonRef.current?.focus({ preventScroll: true });
     wasEditing.current = editing;
   }, [editing]);
+  useLayoutEffect(() => {
+    if (selectedImage !== null) {
+      galleryViewerRef.current
+        ?.querySelector('[aria-current="true"]')
+        ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }, [selectedImage]);
   const option = (value: string) =>
     i18n.exists(`profileValues.${value}`, { ns: "prototype" })
       ? t(`profileValues.${value}`)
@@ -292,7 +300,8 @@ export function ProfileDialog({
           className="fixed inset-0 z-30"
         >
           <DialogPanel
-            className="h-dvh w-full bg-black"
+            ref={galleryViewerRef}
+            className="profile-gallery-viewer h-dvh w-full bg-black"
             onKeyDown={(event) => {
               if (event.key === "Escape") {
                 event.preventDefault();
@@ -306,7 +315,7 @@ export function ProfileDialog({
               index={selectedImage}
               slides={slides}
               plugins={slides.length > 1 ? galleryPlugins : singleImagePlugins}
-              carousel={{ finite: true }}
+              carousel={{ finite: true, preload: slides.length - 1 }}
               controller={{ closeOnEscape: false }}
               on={{ view: ({ index }) => setSelectedImage(index) }}
               labels={{
