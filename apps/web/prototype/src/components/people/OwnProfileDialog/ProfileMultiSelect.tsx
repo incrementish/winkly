@@ -170,7 +170,7 @@ export function ProfileMultiSelect({
         </PopoverButton>
         <PopoverPanel
           anchor="bottom start"
-          className="z-30 flex max-h-floating-panel-height w-(--button-width) min-w-[min(18rem,calc(100vw-16px))] max-w-[calc(100vw-16px)] flex-col rounded-lg border border-solid border-border-default bg-surface-raised shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
+          className="z-30 flex max-h-floating-panel-height w-(--button-width) min-w-[min(18rem,calc(100vw-16px))] max-w-[calc(100vw-16px)] flex-col rounded-lg border border-solid border-border-default bg-surface-canvas shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
         >
           <Options
             label={label}
