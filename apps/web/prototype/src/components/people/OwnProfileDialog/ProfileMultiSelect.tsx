@@ -1,5 +1,13 @@
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
-import { ChevronDown } from "lucide-react";
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxOption,
+  ComboboxOptions,
+  Popover,
+  PopoverButton,
+  PopoverPanel,
+} from "@headlessui/react";
+import { Check, ChevronDown } from "lucide-react";
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
@@ -16,6 +24,7 @@ function Options({
   onChange,
   allowCustom,
   keyboardFocus,
+  onClose,
 }: {
   label: string;
   options: Option[];
@@ -23,6 +32,7 @@ function Options({
   onChange: (value: string[]) => void;
   allowCustom: boolean;
   keyboardFocus: boolean;
+  onClose: () => void;
 }) {
   const { t, i18n } = useTranslation("prototype");
   const [query, setQuery] = useState("");
@@ -55,9 +65,17 @@ function Options({
     : matching;
 
   return (
-    <>
+    <Combobox
+      value={value}
+      onChange={onChange}
+      by={(a, b) =>
+        typeof a === "string" && typeof b === "string" && fold(a) === fold(b)
+      }
+      multiple
+      immediate
+    >
       <div className="shrink-0 p-2">
-        <input
+        <ComboboxInput
           className="profile-option-search w-full rounded-lg border border-solid border-surface-active bg-surface-base px-3 py-2 text-white"
           data-keyboard-focus={keyboardFocus}
           aria-label={t("searchProfileOptions", { field: label })}
@@ -66,42 +84,49 @@ function Options({
           maxLength={40}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
+          onKeyDownCapture={(event) => {
+            if (event.key === "Tab") event.stopPropagation();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              onClose();
+            }
+          }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") event.preventDefault();
+            if (
+              event.key === "Enter" &&
+              !event.currentTarget.getAttribute("aria-activedescendant")
+            )
+              event.preventDefault();
           }}
         />
       </div>
       <ScrollArea className="min-h-0 max-h-52 overflow-y-auto px-1">
-        {visible.map((option) => {
-          const checked = selected.has(fold(option.value));
-          return (
-            <label
-              key={option.value}
-              className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-label hover:bg-surface-active has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
-            >
-              <input
-                type="checkbox"
-                className="m-0 size-4 shrink-0 accent-focus-ring"
-                checked={checked}
+        <ComboboxOptions static modal={false}>
+          {visible.map((option) => {
+            const checked = selected.has(fold(option.value));
+            return (
+              <ComboboxOption
+                key={option.value}
+                value={option.value}
                 disabled={full && !checked}
-                onChange={() =>
-                  onChange(
-                    checked
-                      ? value.filter(
-                          (item) => fold(item) !== fold(option.value),
-                        )
-                      : [...value, option.value],
-                  )
-                }
-              />
-              <span className="min-w-0 wrap-anywhere">
-                {offerCustom && option.value === custom
-                  ? t("addCustomItem", { item: custom })
-                  : option.label}
-              </span>
-            </label>
-          );
-        })}
+                className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-label data-focus:bg-surface-active data-disabled:cursor-not-allowed data-disabled:opacity-50"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`grid size-4 shrink-0 place-items-center rounded-sm border border-solid ${checked ? "border-focus-ring bg-focus-ring text-white" : "border-surface-active bg-surface-base"}`}
+                >
+                  {checked && <Check size={12} />}
+                </span>
+                <span className="min-w-0 wrap-anywhere">
+                  {offerCustom && option.value === custom
+                    ? t("addCustomItem", { item: custom })
+                    : option.label}
+                </span>
+              </ComboboxOption>
+            );
+          })}
+        </ComboboxOptions>
         {!visible.length && (
           <p className="px-3 py-2 text-label text-text-muted" role="status">
             {t("members.noOptions")}
@@ -118,7 +143,7 @@ function Options({
           {t("done")}
         </PopoverButton>
       </div>
-    </>
+    </Combobox>
   );
 }
 
@@ -188,14 +213,17 @@ export function ProfileMultiSelect({
           focus
           className="z-30 flex max-h-floating-panel-height w-(--button-width) min-w-[min(18rem,calc(100vw-16px))] max-w-[calc(100vw-16px)] flex-col rounded-lg border border-solid border-border-default bg-surface-canvas shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
         >
-          <Options
-            label={label}
-            options={options}
-            value={value}
-            onChange={onChange}
-            allowCustom={allowCustom}
-            keyboardFocus={keyboardFocus}
-          />
+          {({ close }) => (
+            <Options
+              label={label}
+              options={options}
+              value={value}
+              onChange={onChange}
+              allowCustom={allowCustom}
+              keyboardFocus={keyboardFocus}
+              onClose={close}
+            />
+          )}
         </PopoverPanel>
       </Popover>
     </div>

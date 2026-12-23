@@ -1,4 +1,8 @@
 import {
+  Combobox,
+  ComboboxInput,
+  ComboboxOption,
+  ComboboxOptions,
   DialogTitle,
   Listbox,
   ListboxButton,
@@ -227,9 +231,17 @@ function CountrySelect({
           className="z-30 flex max-h-floating-panel-height w-(--button-width) flex-col rounded-lg border border-solid border-border-default bg-surface-canvas shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
         >
           {({ close }) => (
-            <>
+            <Combobox
+              value={value}
+              immediate
+              onChange={(country) => {
+                if (country === null) return;
+                onChange(country);
+                close();
+              }}
+            >
               <div className="shrink-0 p-2">
-                <input
+                <ComboboxInput
                   className={`${fieldClass} profile-option-search`}
                   data-keyboard-focus={keyboardFocus}
                   aria-label={t("searchProfileOptions", { field: label })}
@@ -237,42 +249,49 @@ function CountrySelect({
                   autoComplete="off"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
+                  onKeyDownCapture={(event) => {
+                    if (event.key === "Tab") event.stopPropagation();
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      close();
+                    }
+                  }}
                   onKeyDown={(event) => {
-                    if (event.key === "Enter") event.preventDefault();
+                    if (
+                      event.key === "Enter" &&
+                      !event.currentTarget.getAttribute("aria-activedescendant")
+                    )
+                      event.preventDefault();
                   }}
                 />
               </div>
               <ScrollArea className="min-h-0 max-h-52 overflow-y-auto px-1">
-                {matching.map((option) => {
-                  const Flag = getCountryFlag(option.code);
-                  return (
-                    <button
-                      key={option.code}
-                      type="button"
-                      aria-pressed={option.value === value}
-                      className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-label text-white hover:bg-surface-active focus-visible:bg-surface-active"
-                      onClick={() => {
-                        onChange(option.value);
-                        close();
-                      }}
-                    >
-                      {Flag && (
-                        <Flag
-                          className="h-3 w-5 shrink-0 rounded-xs"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="min-w-0 flex-1">{option.label}</span>
-                      {option.value === value && (
+                <ComboboxOptions static modal={false}>
+                  {matching.map((option) => {
+                    const Flag = getCountryFlag(option.code);
+                    return (
+                      <ComboboxOption
+                        key={option.code}
+                        value={option.value}
+                        className="group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-label text-white data-focus:bg-surface-active"
+                      >
+                        {Flag && (
+                          <Flag
+                            className="h-3 w-5 shrink-0 rounded-xs"
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span className="min-w-0 flex-1">{option.label}</span>
                         <Check
                           size={16}
-                          className="shrink-0"
+                          className="invisible shrink-0 group-data-selected:visible"
                           aria-hidden="true"
                         />
-                      )}
-                    </button>
-                  );
-                })}
+                      </ComboboxOption>
+                    );
+                  })}
+                </ComboboxOptions>
                 {!matching.length && (
                   <p
                     className="px-3 py-2 text-label text-text-muted"
@@ -282,7 +301,7 @@ function CountrySelect({
                   </p>
                 )}
               </ScrollArea>
-            </>
+            </Combobox>
           )}
         </PopoverPanel>
       </Popover>
