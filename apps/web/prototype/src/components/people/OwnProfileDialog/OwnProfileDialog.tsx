@@ -466,15 +466,22 @@ export function OwnProfileEditor({
             {error || imageError}
           </p>
         )}
-        <p className="text-label text-text-muted">{t("profileLocalNotice")}</p>
-        <p className="text-caption text-text-muted">{t("galleryHint")}</p>
-        <button
-          type="submit"
-          className="rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
-          disabled={busy}
-        >
-          {t("save")}
-        </button>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className={`${buttonClass} flex-1`}
+            onClick={onClose}
+          >
+            {t("cancel")}
+          </button>
+          <button
+            type="submit"
+            className="flex-1 rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
+            disabled={busy}
+          >
+            {t("save")}
+          </button>
+        </div>
       </div>
     </form>
   );
