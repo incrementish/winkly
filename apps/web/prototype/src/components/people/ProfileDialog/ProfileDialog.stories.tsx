@@ -52,3 +52,6 @@ export const FullProfile: Story = {};
 export const IdentityOnly: Story = {
   args: { profile: undefined, status: undefined, presence: undefined },
 };
+export const Gallery: Story = {
+  args: { gallery: [portrait] },
+};

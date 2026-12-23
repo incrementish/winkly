@@ -14,16 +14,20 @@ import { HeaderControl } from "../../layout/HeaderControl/HeaderControl";
 export function AccountControls({
   signedIn,
   displayName,
+  avatarSrc,
   isGuest,
   onProfile,
+  onSettings,
   onSignOut,
   onSignIn,
   onSignUp,
 }: {
   signedIn: boolean;
   displayName: string;
+  avatarSrc?: string;
   isGuest: boolean;
   onProfile: () => void;
+  onSettings: () => void;
   onSignOut: () => void;
   onSignIn: () => void;
   onSignUp: () => void;
@@ -33,7 +37,15 @@ export function AccountControls({
     <Menu>
       <HeaderControl variant="profile">
         <MenuButton aria-label={t("profile")}>
-          {displayName.slice(0, 1).toUpperCase()}
+          {avatarSrc ? (
+            <img
+              src={avatarSrc}
+              alt=""
+              className="size-10 rounded-full object-cover"
+            />
+          ) : (
+            displayName.slice(0, 1).toUpperCase()
+          )}
         </MenuButton>
       </HeaderControl>
       <MenuPanel anchor="bottom end">
@@ -49,7 +61,10 @@ export function AccountControls({
         >
           {t(isGuest ? "claimAccount" : "yourProfile")}
         </MenuAction>
-        <MenuAction icon={<Settings size={18} aria-hidden="true" />}>
+        <MenuAction
+          icon={<Settings size={18} aria-hidden="true" />}
+          onClick={onSettings}
+        >
           {t("settings")}
         </MenuAction>
         <MenuAction

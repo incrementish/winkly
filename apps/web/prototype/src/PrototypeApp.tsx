@@ -100,6 +100,11 @@ import {
 } from "./components/layout/Conversation/Conversation";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import {
+  OwnProfileDialog,
+  type OwnProfile,
+} from "./components/people/OwnProfileDialog/OwnProfileDialog";
+import { SettingsDialog } from "./components/people/SettingsDialog/SettingsDialog";
+import {
   FavoriteTag,
   MutedTag,
   SafetyTags,
@@ -1932,6 +1937,40 @@ export function PrototypeApp({
   });
   const reportedPeople = Object.keys(reports);
   const [profileId, setProfileId] = useState<string | null>(null);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [ownProfile, setOwnProfile] = useState<OwnProfile>(
+    () => personProfiles.n7q2f6d4!,
+  );
+  const [localImages, setLocalImages] = useState<string[]>([]);
+  const [imageVersion, setImageVersion] = useState(0);
+  const [imageStatus, setImageStatus] = useState<"loading" | "error" | "ready">(
+    "loading",
+  );
+  async function refreshLocalImages() {
+    const response = await fetch("/__prototype-images", { cache: "no-store" });
+    if (!response.ok)
+      throw new Error(`Image storage returned ${response.status}`);
+    const value: unknown = await response.json();
+    if (
+      !Array.isArray(value) ||
+      !value.every(
+        (item) =>
+          typeof item === "string" && /^(avatar|[1-5])\.webp$/.test(item),
+      )
+    ) {
+      throw new Error("Invalid image storage response");
+    }
+    setLocalImages(value.sort());
+    setImageVersion((current) => current + 1);
+    setImageStatus("ready");
+  }
+  useEffect(() => {
+    void refreshLocalImages().catch((error: unknown) => {
+      console.error("Could not load local images:", error);
+      setImageStatus("error");
+    });
+  }, []);
   const [reportId, setReportId] = useState<string | null>(null);
   const [reportDraft, setReportDraft] = useState<
     | ({
@@ -1953,21 +1992,32 @@ export function PrototypeApp({
   const memberListRef = useRef<HTMLDivElement>(null);
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
-  const profile = profileId ? personProfiles[profileId] : undefined;
+  const profile =
+    profileId === "n7q2f6d4"
+      ? ownProfile
+      : profileId
+        ? personProfiles[profileId]
+        : undefined;
   const profileName =
     profileId === "n7q2f6d4"
       ? accountDisplayName
       : profileId
         ? personById(profileId).name
         : null;
-  const CountryFlag = profile ? countryFlags[profile.country] : undefined;
+  const CountryFlag = profile
+    ? Object.entries(countryFlags).find(
+        ([name]) => name === profile.country,
+      )?.[1]
+    : undefined;
   const profileMember = profileId
     ? Object.values(roomMembers)
         .flat()
         .find((member) => member.id === profileId)
     : undefined;
   const profileAge = profileId ? personAge(profileId) : undefined;
-  const profileGender = profileMember?.gender ?? profile?.gender;
+  const profileGender =
+    profileMember?.gender ??
+    (profileId ? personProfiles[profileId]?.gender : undefined);
   const GenderIcon = profileGender
     ? memberCategoryIcons[profileGender]
     : undefined;
@@ -2998,6 +3048,11 @@ export function PrototypeApp({
         <AccountControls
           signedIn={signedIn}
           displayName={guestName ?? accountDisplayName}
+          avatarSrc={
+            !guestName && localImages.includes("avatar.webp")
+              ? `/__prototype-images/avatar.webp?v=${imageVersion}`
+              : undefined
+          }
           isGuest={!!guestName}
           onProfile={() =>
             guestName ? setSignInOpen("options") : setProfileId("n7q2f6d4")
@@ -3012,6 +3067,7 @@ export function PrototypeApp({
           }}
           onSignIn={() => setSignInOpen("options")}
           onSignUp={() => setSignInOpen("signup")}
+          onSettings={() => setSettingsOpen(true)}
         />
       </SiteHeader>
       <AppLayout>
@@ -4041,7 +4097,7 @@ export function PrototypeApp({
         />
       )}
       <ProfileDialog
-        open={profileId !== null}
+        open={profileId !== null && !editingProfile}
         onClose={() => setProfileId(null)}
         displayName={
           profileId
@@ -4049,9 +4105,11 @@ export function PrototypeApp({
             : undefined
         }
         avatarSrc={
-          profileName
-            ? personAvatar(profileName, profileId ?? undefined)
-            : undefined
+          profileId === "n7q2f6d4" && localImages.includes("avatar.webp")
+            ? `/__prototype-images/avatar.webp?v=${imageVersion}`
+            : profileName
+              ? personAvatar(profileName, profileId ?? undefined)
+              : undefined
         }
         status={
           profileStatus
@@ -4064,7 +4122,45 @@ export function PrototypeApp({
         gender={profileGender}
         genderIcon={GenderIcon && <GenderIcon size={16} aria-hidden="true" />}
         countryFlag={CountryFlag && <CountryFlag aria-hidden="true" />}
+        onEdit={
+          profileId === "n7q2f6d4" ? () => setEditingProfile(true) : undefined
+        }
+        gallery={
+          profileId === "n7q2f6d4"
+            ? localImages
+                .filter((image) => image !== "avatar.webp")
+                .map(
+                  (image) => `/__prototype-images/${image}?v=${imageVersion}`,
+                )
+            : undefined
+        }
       />
+      {editingProfile && (
+        <OwnProfileDialog
+          name={accountDisplayName}
+          profile={ownProfile}
+          images={localImages}
+          imageVersion={imageVersion}
+          imageError={
+            imageStatus === "ready"
+              ? ""
+              : t(
+                  imageStatus === "loading"
+                    ? "imagesLoading"
+                    : "imageLoadError",
+                )
+          }
+          onImagesChanged={refreshLocalImages}
+          onSave={(name, next) => {
+            setAccountDisplayName(name);
+            setOwnProfile(next);
+          }}
+          onClose={() => setEditingProfile(false)}
+        />
+      )}
+      {settingsOpen && (
+        <SettingsDialog onClose={() => setSettingsOpen(false)} />
+      )}
       <ReportDetailsDialog
         open={reportId !== null}
         onClose={() => setReportId(null)}

@@ -34,6 +34,7 @@ function HeaderExample({
           displayName="Alex"
           isGuest={guest}
           onProfile={() => setResult(guest ? "Claim account" : "Your profile")}
+          onSettings={() => setResult("Settings")}
           onSignOut={() => setSignedIn(false)}
           onSignIn={() => setSignedIn(true)}
           onSignUp={() => setSignedIn(true)}

@@ -28,6 +28,12 @@ conversation; notifications and profile are visual placeholders.
 Run `npm run storybook` and open http://localhost:6006 to explore the prototype screens and extracted components.
 Stories use local mock state and do not connect to the backend. New reusable prototype components keep their stories
 beside the component; the remaining prototype is being extracted incrementally.
+The profile menu offers a mock profile editor and settings. Display names persist in the current browser tab; other
+profile text lasts until reload. Language changes persist in the browser. Other settings are visual previews.
+Profile photos and up to five gallery images are saved immediately as WebP files in the Git-ignored
+`apps/web/prototype/local-images` folder. Gallery images retain their aspect ratio within 500×500 pixels; profile
+photos use the existing square crop. This development-server storage is shared by local browser sessions, has no
+account isolation, and is not included in production builds. Use only images suitable for a shared development folder.
 Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`) and Privacy policy (`/privacy`) are
 available from the grid-icon menu in the header, using local sample legal text without backend requests.
 Room discovery uses `/`; the old `/rooms` URL redirects there. Individual room URLs remain `/rooms/<room-id>`.

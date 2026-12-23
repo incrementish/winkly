@@ -2,8 +2,10 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { fileURLToPath } from "node:url";
+import { localImages } from "./localImages";
 
 export default defineConfig({
   envDir: fileURLToPath(new URL("..", import.meta.url)),
-  plugins: [react(), tailwindcss()],
+  server: { watch: { ignored: ["**/local-images/**"] } },
+  plugins: [react(), tailwindcss(), localImages()],
 });

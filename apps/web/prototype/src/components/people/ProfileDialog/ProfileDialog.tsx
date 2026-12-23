@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
 import { useTranslation } from "react-i18next";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
@@ -47,6 +47,8 @@ export function ProfileDialog({
   gender,
   genderIcon,
   countryFlag,
+  gallery,
+  onEdit,
 }: {
   open: boolean;
   onClose: () => void;
@@ -59,8 +61,11 @@ export function ProfileDialog({
   gender?: string;
   genderIcon?: ReactNode;
   countryFlag?: ReactNode;
+  gallery?: string[];
+  onEdit?: () => void;
 }) {
   const { t, i18n } = useTranslation("prototype");
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
   const option = (value: string) =>
     i18n.exists(`profileValues.${value}`, { ns: "prototype" })
       ? t(`profileValues.${value}`)
@@ -92,6 +97,39 @@ export function ProfileDialog({
       </div>
       {profile && (
         <div className="profile-details mt-6 grid gap-5 text-left">
+          {onEdit && (
+            <button
+              type="button"
+              className="rounded-lg border-0 bg-surface-notification px-4 py-2 text-white hover:brightness-115"
+              onClick={onEdit}
+            >
+              {t("editProfile")}
+            </button>
+          )}
+          {gallery && gallery.length > 0 && (
+            <section>
+              <h3 className="text-caption font-bold text-text-muted">
+                {t("gallery")}
+              </h3>
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                {gallery.map((image, index) => (
+                  <button
+                    key={image}
+                    type="button"
+                    aria-label={t("openGalleryImage", { number: index + 1 })}
+                    className="overflow-hidden rounded-lg border-0 bg-surface-base p-0 hover:brightness-115"
+                    onClick={() => setSelectedImage(image)}
+                  >
+                    <img
+                      src={image}
+                      alt=""
+                      className="aspect-square w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
           <section>
             <h3 className="text-caption font-bold text-text-muted">
               {t("about")}
@@ -139,6 +177,23 @@ export function ProfileDialog({
           />
           <InterestList title={t("hobbies")} items={profile.hobbies} />
         </div>
+      )}
+      {selectedImage && (
+        <DialogFrame
+          open
+          onClose={() => setSelectedImage(null)}
+          panelClassName="w-dialog-profile text-left"
+        >
+          <DialogClose />
+          <DialogTitle className="pr-10 text-section-title">
+            {t("galleryImage")}
+          </DialogTitle>
+          <img
+            src={selectedImage}
+            alt={t("galleryImage")}
+            className="mt-4 max-h-[70vh] w-full object-contain"
+          />
+        </DialogFrame>
       )}
     </DialogFrame>
   );

@@ -43,3 +43,6 @@ storybook-static/
 # Playwright output
 test-results/
 playwright-report/
+
+# Local prototype uploads
+apps/web/prototype/local-images/

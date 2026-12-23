@@ -31,6 +31,7 @@ void i18n
           gif: legacyEn.gif,
           youtube: legacyEn.youtube,
           picker: legacyEn.picker,
+          members: legacyEn.members,
         },
       },
       da: {
@@ -39,6 +40,7 @@ void i18n
           gif: legacyDa.gif,
           youtube: legacyDa.youtube,
           picker: legacyDa.picker,
+          members: legacyDa.members,
         },
       },
     },
