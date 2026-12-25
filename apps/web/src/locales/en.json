@@ -830,7 +830,8 @@
   "humanCheck": {
     "label": "Human verification",
     "retry": "Retry verification",
-    "localhost": "Unavailable on localhost"
+    "localhost": "Unavailable on localhost",
+    "unavailable": "Human verification could not load. Retry to continue."
   },
   "identity": {
     "publicTag": "Public tag",

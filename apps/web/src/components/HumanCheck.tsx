@@ -35,13 +35,27 @@ export function HumanCheck({
 
   useEffect(() => {
     let cancelled = false;
-    if (active)
+    if (active) {
       void fetchAuthConfiguration().then((config) => {
         if (cancelled) return;
-        setSiteKey(config?.turnstileSiteKey);
-        setFailed(!config);
-        onToken(config?.turnstileSiteKey === null ? "" : null);
+        const key = config?.turnstileSiteKey;
+        const localPreview =
+          import.meta.env.DEV &&
+          ["localhost", "127.0.0.1", "[::1]"].includes(
+            window.location.hostname,
+          ) &&
+          (!config || key === null);
+        if (localPreview) {
+          setSiteKey(null);
+          setFailed(false);
+          onToken("");
+        } else {
+          setSiteKey(key);
+          setFailed(!config);
+          onToken(key === null ? "" : null);
+        }
       });
+    }
     return () => {
       cancelled = true;
     };
@@ -73,6 +87,31 @@ export function HumanCheck({
   function fail() {
     onToken(null);
     setFailed(true);
+  }
+
+  if (failed) {
+    return (
+      <div
+        role="group"
+        aria-label={t("humanCheck.label")}
+        className="grid gap-3 rounded-lg border border-solid border-red-500/40 bg-red-500/10 p-3"
+      >
+        <p
+          role="alert"
+          className="m-0! text-sm leading-room-description text-red-100"
+        >
+          {t("humanCheck.unavailable")}
+        </p>
+        <Button
+          type="button"
+          icon={RefreshCw}
+          onClick={() => window.location.reload()}
+          className="justify-self-start"
+        >
+          {t("humanCheck.retry")}
+        </Button>
+      </div>
+    );
   }
 
   return (

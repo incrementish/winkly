@@ -1,9 +1,18 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { DialogTitle } from "@headlessui/react";
 import { LogIn, UserRound, UserRoundPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { LegalPageName } from "../../../../../src/legal";
+import {
+  authStartUrl,
+  fetchAuthProviders,
+  signInPassword,
+  SignInError,
+  type AccountSession,
+  type PasswordClaim,
+} from "../../../../../src/api";
 import { providerIcon } from "../../../../../src/components/ProviderIcons";
+import { HumanCheck } from "../../../../../src/components/HumanCheck";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
 function AuthProviderButton({
@@ -66,10 +75,17 @@ function AuthLink({
   );
 }
 
-function AuthSubmit({ children }: { children: ReactNode }) {
+function AuthSubmit({
+  children,
+  disabled,
+}: {
+  children: ReactNode;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="submit"
+      disabled={disabled}
       className="flex items-center justify-center gap-2 rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
     >
       {children}
@@ -77,9 +93,21 @@ function AuthSubmit({ children }: { children: ReactNode }) {
   );
 }
 
+function authErrorCode(cause: unknown) {
+  if (cause instanceof SignInError) return cause.code;
+  if (cause instanceof Error && "code" in cause) {
+    const code = (cause as Error & { code?: unknown }).code;
+    if (typeof code === "string") return code;
+  }
+  return "connection";
+}
+
 export function SignInDialog({
   onClose,
   onSignIn,
+  onAccount,
+  onPasswordSignIn,
+  onClaim,
   onLegal,
   room,
   claimName,
@@ -87,22 +115,102 @@ export function SignInDialog({
 }: {
   onClose: () => void;
   onSignIn: (guestName?: string) => void;
+  onAccount?: (session: AccountSession) => void | Promise<void>;
+  onPasswordSignIn?: (
+    username: string,
+    password: string,
+    humanToken?: string,
+  ) => Promise<AccountSession>;
+  onClaim?: (input: PasswordClaim) => Promise<AccountSession>;
   onLegal: (page: LegalPageName) => void;
   room?: { name: string } | null;
   claimName?: string | null;
   initialView?: "options" | "signup";
 }) {
   const { t } = useTranslation("prototype");
+  const [providers, setProviders] = useState<string[]>([]);
   const [view, setView] = useState<"options" | "login" | "signup">(initialView);
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const [humanToken, setHumanToken] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchAuthProviders().then((list) => {
+      if (!cancelled) setProviders(list);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   function changeView(next: typeof view) {
     setView(next);
     setPassword("");
     setConfirmation("");
     setError("");
+    setHumanToken(null);
+  }
+
+  async function submitCredentials(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy || humanToken === null) return;
+
+    const form = new FormData(event.currentTarget);
+    const username = String(form.get("username") ?? "").trim();
+
+    if (view === "signup" && password !== confirmation) {
+      setError("passwordMismatch");
+      return;
+    }
+
+    if (view === "login") {
+      setBusy(true);
+      setError("");
+      try {
+        const signIn =
+          onPasswordSignIn ??
+          ((name: string, pass: string, token?: string) =>
+            signInPassword(name, pass, token));
+        const session = await signIn(
+          username,
+          password,
+          humanToken || undefined,
+        );
+        await onAccount?.(session);
+        onSignIn();
+      } catch (cause) {
+        setError(authErrorCode(cause));
+      } finally {
+        setBusy(false);
+      }
+    } else {
+      if (!onClaim) {
+        setError("account_claim_unavailable");
+        return;
+      }
+      setBusy(true);
+      setError("");
+      try {
+        if (onClaim) {
+          const session = await onClaim({
+            username,
+            password,
+            confirmation,
+            ...(humanToken ? { humanToken } : {}),
+          });
+          await onAccount?.(session);
+        }
+        onSignIn();
+      } catch (cause) {
+        setError(authErrorCode(cause));
+      } finally {
+        setBusy(false);
+      }
+    }
   }
   return (
     <DialogFrame
@@ -144,9 +252,10 @@ export function SignInDialog({
             {t(claimName ? "localLogin" : "login")}
           </AuthProviderButton>
         )}
-        {(["google", "facebook"] as const).map((provider) => {
+        {providers.map((provider) => {
           const Icon = providerIcon(provider);
-          const name = t(provider);
+          const name = t(provider, { defaultValue: provider });
+          const returnPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
           return (
             <AuthProviderButton
               key={provider}
@@ -154,7 +263,9 @@ export function SignInDialog({
               label={t(claimName ? "connectProvider" : "continueProvider", {
                 name,
               })}
-              onClick={() => onSignIn()}
+              onClick={() => {
+                window.location.assign(authStartUrl(provider, returnPath));
+              }}
             >
               {name}
             </AuthProviderButton>
@@ -168,6 +279,7 @@ export function SignInDialog({
             className="auth-form grid gap-4"
             onSubmit={(event) => {
               event.preventDefault();
+              if (humanToken === null) return;
               const name = displayName.trim();
               if (!name) {
                 setError("enterDisplayName");
@@ -188,12 +300,17 @@ export function SignInDialog({
                 }}
               />
             </AuthField>
+            <HumanCheck
+              action="guest_join"
+              onToken={setHumanToken}
+              busy={busy}
+            />
             {error && (
               <p className="text-label text-dialog-error" role="alert">
                 {t(error)}
               </p>
             )}
-            <AuthSubmit>
+            <AuthSubmit disabled={humanToken === null || busy}>
               <UserRound size={18} aria-hidden="true" />
               {t("joinGuest")}
             </AuthSubmit>
@@ -205,17 +322,7 @@ export function SignInDialog({
           <AuthDivider>
             {t(view === "signup" ? "useCredentials" : "or")}
           </AuthDivider>
-          <form
-            className="auth-form grid gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (view === "signup" && password !== confirmation) {
-                setError("passwordMismatch");
-                return;
-              }
-              onSignIn();
-            }}
-          >
+          <form className="auth-form grid gap-4" onSubmit={submitCredentials}>
             <AuthField>
               {t(view === "signup" ? "username" : "usernameOrEmail")}
               <input name="username" autoComplete="off" required />
@@ -268,12 +375,17 @@ export function SignInDialog({
                 </label>
               </>
             )}
+            <HumanCheck
+              action={view === "signup" ? "account_claim" : "password_login"}
+              onToken={setHumanToken}
+              busy={busy}
+            />
             {error && (
               <p className="text-label text-dialog-error" role="alert">
                 {t(error)}
               </p>
             )}
-            <AuthSubmit>
+            <AuthSubmit disabled={humanToken === null || busy}>
               {view === "signup" ? (
                 <UserRoundPlus size={18} aria-hidden="true" />
               ) : (

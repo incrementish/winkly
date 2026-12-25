@@ -382,16 +382,15 @@ describe("human verification forms", () => {
     expect(screen.queryByTestId("human-widget")).toBeNull();
   });
 
-  it("does not enable submission if configuration cannot be loaded", async () => {
+  it("allows localhost development if configuration cannot be loaded", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 503 })),
     );
     const token = vi.fn();
     render(<HumanCheck action="guest_join" busy={false} onToken={token} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Human verification",
-    );
-    expect(token).toHaveBeenLastCalledWith(null);
+    expect(await screen.findByText("Unavailable on localhost")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(token).toHaveBeenLastCalledWith("");
   });
 });

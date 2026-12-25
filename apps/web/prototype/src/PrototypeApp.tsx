@@ -26,6 +26,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { onMessageKey } from "../../src/messageKeys";
+import { accountOf, saveAccount } from "../../src/account";
 import { ageFromBirthDate } from "../../src/profile";
 import { getCountryCode, getCountryFlag } from "./countries";
 import type { Partner } from "../../src/chat/direct";
@@ -4162,6 +4163,11 @@ export function PrototypeApp({
             setSignInOpen(false);
             if (pendingRoom) enterRoom(pendingRoom);
             setPendingRoom(null);
+          }}
+          onAccount={(session) => {
+            saveAccount(accountOf(session));
+            setAccountDisplayName(session.profile.nickname);
+            setGuestName(null);
           }}
           onLegal={(page) => {
             setSignInOpen(false);

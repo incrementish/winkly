@@ -830,7 +830,8 @@
   "humanCheck": {
     "label": "Bekræftelse af menneske",
     "retry": "Prøv igen",
-    "localhost": "Ikke tilgængelig på localhost"
+    "localhost": "Ikke tilgængelig på localhost",
+    "unavailable": "Menneskelig verifikation kunne ikke indlæses. Prøv igen for at fortsætte."
   },
   "identity": {
     "publicTag": "Offentligt id",
