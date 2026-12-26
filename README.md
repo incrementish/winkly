@@ -2,7 +2,7 @@
 
 Winkly is a monorepo with a web client, chat server and admin app. The default web client is transitioning from the legacy real-time chat to a new interface.
 
-**The new default frontend is not production-ready.** Rooms, messages, profiles and most interactions are simulated; they do not reach other people. Sign-in and account creation use the configured backend. Do not treat its sample legal text or simulated chat as the live service.
+**The new default frontend is not production-ready.** Its live room directory is read-only; joining live rooms is not yet available. Preview rooms, messages, profiles and most interactions are simulated and do not reach other people. Sign-in and account creation use the configured backend. Do not treat its sample legal text or simulated chat as the live service.
 
 | App                                            | What it is                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |

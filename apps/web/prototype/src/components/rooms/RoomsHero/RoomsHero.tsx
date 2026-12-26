@@ -3,8 +3,10 @@ import { useTranslation } from "react-i18next";
 
 export function RoomsHero({
   icons,
+  description,
 }: {
   icons: { id: string; theme: string; icon: LucideIcon }[];
+  description?: string;
 }) {
   const { t } = useTranslation("prototype");
   return (
@@ -15,7 +17,7 @@ export function RoomsHero({
             {t("roomsHeroTitle")}
           </h1>
           <p className="max-w-rooms-hero-description text-rooms-hero-description leading-7 text-text-primary">
-            {t("roomsHeroDescription")}
+            {description ?? t("roomsHeroDescription")}
           </p>
         </div>
         <div

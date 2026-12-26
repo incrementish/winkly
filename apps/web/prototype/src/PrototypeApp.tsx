@@ -82,6 +82,7 @@ import { LegalPage } from "./components/layout/LegalPage/LegalPage";
 import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SiteFooter } from "./components/layout/SiteFooter/SiteFooter";
 import { RoomsOverview } from "./components/rooms/RoomsOverview/RoomsOverview";
+import { LiveRoomList } from "./components/rooms/LiveRoomList/LiveRoomList";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -610,6 +611,15 @@ const roomThemes: Record<DiscoverRoom["category"], string> = {
   Men: "men",
   Women: "women",
 };
+
+const liveRoomCategories = {
+  Casual: "casual",
+  Dating: "dating",
+  Naughty: "naughty",
+  Men: "men",
+  Women: "women",
+  "Trans & non-binary": "trans",
+} as const;
 
 function roomForChat(id: string) {
   const room = discoverRooms.find((item) => item.id === id);
@@ -1985,6 +1995,9 @@ export function PrototypeApp({
   const [showRooms, setShowRooms] = useState(
     initialRoute.view !== "room" && initialRoute.view !== "person",
   );
+  const [liveRoomsView, setLiveRoomsView] = useState(
+    persistSession && initialSignedIn === undefined,
+  );
   const [legalPage, setLegalPage] = useState<LegalPageName | "about" | null>(
     initialRoute.view === "legal" ? initialRoute.page : null,
   );
@@ -3280,7 +3293,11 @@ export function PrototypeApp({
         role="status"
         className="bg-surface-warning px-4 py-2 text-center text-label text-text-primary"
       >
-        {t("previewNotice")}
+        {t(
+          liveRoomsView && showRooms && !legalPage
+            ? "liveRoomsNotice"
+            : "previewNotice",
+        )}
       </div>
       {!settingsOpen && notificationPreferences.status.endsWith("error") && (
         <div
@@ -3527,8 +3544,39 @@ export function PrototypeApp({
                 ) : showRooms ? (
                   <RoomsOverview
                     onNavigate={openLegalPage}
+                    notice={
+                      <>
+                        <div
+                          role="group"
+                          aria-label={t("roomsView")}
+                          className="mb-4 flex flex-wrap gap-2"
+                        >
+                          {[true, false].map((live) => (
+                            <button
+                              key={String(live)}
+                              type="button"
+                              aria-pressed={liveRoomsView === live}
+                              onClick={() => setLiveRoomsView(live)}
+                              className={`rounded-option border-0 px-3 py-2 text-label font-semibold ${liveRoomsView === live ? "bg-surface-tab-selected text-text-tab-selected" : "bg-surface-tab text-text-tab hover:bg-surface-hover"}`}
+                            >
+                              {t(live ? "liveRooms" : "previewRooms")}
+                            </button>
+                          ))}
+                        </div>
+                        {liveRoomsView && (
+                          <p className="mb-4 text-label text-text-muted">
+                            {t("liveRoomsReadOnly")}
+                          </p>
+                        )}
+                      </>
+                    }
                     hero={
                       <RoomsHero
+                        description={
+                          liveRoomsView
+                            ? t("liveRoomsHeroDescription")
+                            : undefined
+                        }
                         icons={roomSections.map(({ category, icon }) => ({
                           id: category,
                           theme: roomThemes[category],
@@ -3537,67 +3585,81 @@ export function PrototypeApp({
                       />
                     }
                   >
-                    {roomSections.map(({ category, icon: Icon }) => {
-                      const rooms = discoverRooms.filter(
-                        (room) => room.category === category,
-                      );
-                      const roomGroups = [
-                        rooms.filter((room) => !room.isRegion),
-                        rooms.filter((room) => room.isRegion),
-                      ];
-                      return (
-                        <RoomSection
-                          key={category}
-                          title={t(`roomSections.${category}.title`)}
-                          description={t(
+                    {liveRoomsView ? (
+                      <LiveRoomList
+                        sections={roomSections.map(({ category, icon }) => ({
+                          category: liveRoomCategories[category],
+                          title: t(`roomSections.${category}.title`),
+                          description: t(
                             `roomSections.${category}.description`,
-                          )}
-                          theme={roomThemes[category]}
-                          icon={<Icon size={20} aria-hidden="true" />}
-                        >
-                          {roomGroups.map(
-                            (group, index) =>
-                              group.length > 0 && (
-                                <Fragment key={index}>
-                                  {index === 1 && (
-                                    <hr className="mx-section-inset my-0 border-0 border-t border-solid border-border-list-divider" />
-                                  )}
-                                  <div className="p-1.5">
-                                    {group.map((room) => {
-                                      const joined = chats.some(
-                                        (chat) => chat.id === room.id,
-                                      );
-                                      return (
-                                        <RoomListItem
-                                          key={room.id}
-                                          name={localizedRoomListName(
-                                            room,
-                                            i18n.language,
-                                          )}
-                                          fullName={localizedRoomFullName(
-                                            room,
-                                            i18n.language,
-                                          )}
-                                          description={localizedRoomDescription(
-                                            room,
-                                            i18n.language,
-                                          )}
-                                          people={room.people}
-                                          joined={joined}
-                                          favorite={favoriteRooms.includes(
-                                            room.id,
-                                          )}
-                                          onOpen={() => openRoom(room)}
-                                        />
-                                      );
-                                    })}
-                                  </div>
-                                </Fragment>
-                              ),
-                          )}
-                        </RoomSection>
-                      );
-                    })}
+                          ),
+                          theme: roomThemes[category],
+                          icon,
+                        }))}
+                      />
+                    ) : (
+                      roomSections.map(({ category, icon: Icon }) => {
+                        const rooms = discoverRooms.filter(
+                          (room) => room.category === category,
+                        );
+                        const roomGroups = [
+                          rooms.filter((room) => !room.isRegion),
+                          rooms.filter((room) => room.isRegion),
+                        ];
+                        return (
+                          <RoomSection
+                            key={category}
+                            title={t(`roomSections.${category}.title`)}
+                            description={t(
+                              `roomSections.${category}.description`,
+                            )}
+                            theme={roomThemes[category]}
+                            icon={<Icon size={20} aria-hidden="true" />}
+                          >
+                            {roomGroups.map(
+                              (group, index) =>
+                                group.length > 0 && (
+                                  <Fragment key={index}>
+                                    {index === 1 && (
+                                      <hr className="mx-section-inset my-0 border-0 border-t border-solid border-border-list-divider" />
+                                    )}
+                                    <div className="p-1.5">
+                                      {group.map((room) => {
+                                        const joined = chats.some(
+                                          (chat) => chat.id === room.id,
+                                        );
+                                        return (
+                                          <RoomListItem
+                                            key={room.id}
+                                            name={localizedRoomListName(
+                                              room,
+                                              i18n.language,
+                                            )}
+                                            fullName={localizedRoomFullName(
+                                              room,
+                                              i18n.language,
+                                            )}
+                                            description={localizedRoomDescription(
+                                              room,
+                                              i18n.language,
+                                            )}
+                                            people={room.people}
+                                            joined={joined}
+                                            favorite={favoriteRooms.includes(
+                                              room.id,
+                                            )}
+                                            onOpen={() => openRoom(room)}
+                                          />
+                                        );
+                                      })}
+                                    </div>
+                                  </Fragment>
+                                ),
+                            )}
+                          </RoomSection>
+                        );
+                      })
+                    )}
                   </RoomsOverview>
                 ) : (
                   <Conversation>

@@ -6,10 +6,12 @@ import { SiteFooter, type SitePage } from "../../layout/SiteFooter/SiteFooter";
 
 export function RoomsOverview({
   hero,
+  notice,
   children,
   onNavigate,
 }: {
   hero: ReactNode;
+  notice?: ReactNode;
   children: ReactNode;
   onNavigate: (page: SitePage) => void;
 }) {
@@ -20,6 +22,7 @@ export function RoomsOverview({
         <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col">
           {hero}
           <div className="rooms-overview-content mx-auto w-site-content-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">
+            {notice}
             <div className="rooms-groups grid auto-rows-fr grid-cols-room-groups gap-4">
               {children}
             </div>

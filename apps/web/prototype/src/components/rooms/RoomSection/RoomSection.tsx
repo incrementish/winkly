@@ -7,19 +7,21 @@ export function RoomSection({
   theme,
   icon,
   children,
+  interactive = true,
 }: {
   title: string;
   description: string;
   theme: string;
   icon: ReactNode;
   children: ReactNode;
+  interactive?: boolean;
 }) {
   const { ref, onFocus, onKeyDown } = useGridNavigation();
 
   return (
     <section
       className="rooms-section overflow-hidden rounded-room-section border border-solid border-room-section-border border-t-3 border-t-room-accent bg-room-section-surface"
-      aria-label={title}
+      aria-label={interactive ? title : undefined}
       data-room-theme={theme}
     >
       <div className="border-0 border-b border-solid border-room-border bg-room-section p-5">
@@ -33,9 +35,9 @@ export function RoomSection({
       </div>
       <div
         ref={ref}
-        role="toolbar"
+        role={interactive ? "toolbar" : undefined}
         aria-label={title}
-        aria-orientation="vertical"
+        aria-orientation={interactive ? "vertical" : undefined}
         onFocus={onFocus}
         onKeyDown={(event) => {
           if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)

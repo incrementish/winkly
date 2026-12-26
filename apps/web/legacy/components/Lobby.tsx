@@ -49,6 +49,8 @@ export function useRooms(
   const { i18n } = useTranslation();
   const [fetched, setState] = useState<RoomsState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [lobbyConnected, setLobbyConnected] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const wasAway = useRef(false);
   const language = i18n.resolvedLanguage;
 
@@ -69,7 +71,10 @@ export function useRooms(
     setState({ status: "loading" });
 
     fetchRooms(controller.signal)
-      .then((rooms) => setState({ status: "ready", rooms }))
+      .then((rooms) => {
+        setState({ status: "ready", rooms });
+        setRefreshFailed(false);
+      })
       .catch(() => {
         if (!controller.signal.aborted) setState({ status: "error" });
       });
@@ -87,8 +92,13 @@ export function useRooms(
     const controller = new AbortController();
     const refresh = () =>
       fetchRooms(controller.signal)
-        .then((rooms) => setState({ status: "ready", rooms }))
-        .catch(() => undefined);
+        .then((rooms) => {
+          setState({ status: "ready", rooms });
+          setRefreshFailed(false);
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setRefreshFailed(true);
+        });
 
     // Back from a room, where the numbers have moved on.
     if (wasAway.current) {
@@ -119,9 +129,12 @@ export function useRooms(
       fetching = true;
       try {
         const rooms = await fetchRooms(controller.signal);
-        if (!controller.signal.aborted) setState({ status: "ready", rooms });
+        if (!controller.signal.aborted) {
+          setState({ status: "ready", rooms });
+          setRefreshFailed(false);
+        }
       } catch {
-        // Keep the last snapshot until the next update or reconnection.
+        if (!controller.signal.aborted) setRefreshFailed(true);
       } finally {
         fetching = false;
         if (pending) {
@@ -130,7 +143,16 @@ export function useRooms(
         }
       }
     };
-    socket.on("connect", () => void refresh());
+    socket.on("connect", () => {
+      if (controller.signal.aborted) return;
+      setLobbyConnected(true);
+      void refresh();
+    });
+    const disconnected = () => {
+      if (!controller.signal.aborted) setLobbyConnected(false);
+    };
+    socket.on("disconnect", disconnected);
+    socket.on("connect_error", disconnected);
     socket.on("rooms:changed", (change?: { kind?: string }) => {
       if (shouldRefresh(change)) void refresh();
     });
@@ -149,7 +171,12 @@ export function useRooms(
       .catch(() => undefined);
   }, []);
 
-  return { state, retry, refresh };
+  return {
+    state,
+    retry,
+    refresh,
+    liveUpdates: lobbyConnected && !refreshFailed,
+  };
 }
 
 interface LobbyProps {
