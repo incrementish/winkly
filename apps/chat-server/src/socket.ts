@@ -82,6 +82,12 @@ import { newResumeSecret, rememberResume, verifyResume } from "./resume.js";
 import { verifyToken } from "./tokens.js";
 import { log } from "./log.js";
 import { memberIdOfTag } from "./members.js";
+import {
+  forgetRecentVisitor,
+  recentRoomVisitors,
+  rememberRecentVisitor,
+  type RecentVisitor,
+} from "./recentRoomVisitors.js";
 
 // The largest packet a client may send; a longer one closes its connection. The default is 1 MB, while the biggest
 // thing a client sends is a 500-character message (3 KB even if every character had to be escaped in JSON).
@@ -185,6 +191,24 @@ type Ack = (
 
 const roomKey = (slug: string) => `room:${slug}`;
 const guestKey = (guestId: string) => `guest:${guestId}`;
+
+async function publishRecentVisitors(
+  io: Server,
+  slug: string,
+  current: () => boolean = () => true,
+): Promise<RecentVisitor[]> {
+  const [members, recent] = await Promise.all([
+    io.in(roomKey(slug)).fetchSockets(),
+    recentRoomVisitors(slug),
+  ]);
+  const online = new Set(
+    members.map((member) => (member.data as SocketData).guestId),
+  );
+  const visitors = recent.filter((visitor) => !online.has(visitor.guestId));
+  if (current())
+    io.to(roomKey(slug)).emit("room:recent", { roomSlug: slug, visitors });
+  return visitors;
+}
 const directWatchKey = (guestId: string) => `direct-watch:${guestId}`;
 
 // Every connected admin: the test rooms' people and crowd stay while one is, wherever they are, and each is told how the
@@ -369,6 +393,40 @@ export function createSocketServer(
     pingInterval: PING_INTERVAL_MS,
     pingTimeout: PING_TIMEOUT_MS,
   });
+  const recentTimers = new Map<string, NodeJS.Timeout>();
+  const recentRevisions = new Map<string, number>();
+  let closed = false;
+  const refreshRecentVisitors = async (slug: string): Promise<void> => {
+    const revision = (recentRevisions.get(slug) ?? 0) + 1;
+    recentRevisions.set(slug, revision);
+    const current = () => !closed && recentRevisions.get(slug) === revision;
+    clearTimeout(recentTimers.get(slug));
+    recentTimers.delete(slug);
+    try {
+      const visitors = await publishRecentVisitors(io, slug, current);
+      if (!current() || !visitors.length) return;
+      const expiry = visitors.reduce(
+        (earliest, visitor) => Math.min(earliest, visitor.expiresAt),
+        Infinity,
+      );
+      const timer = setTimeout(
+        () => void refreshRecentVisitors(slug),
+        Math.max(1, expiry - Date.now()),
+      );
+      timer.unref();
+      recentTimers.set(slug, timer);
+    } catch (error) {
+      log.error("Failed to load recent room visitors", error);
+      if (current())
+        io.to(roomKey(slug)).emit("room:recent:error", { roomSlug: slug });
+    }
+  };
+  httpServer.once("close", () => {
+    closed = true;
+    for (const timer of recentTimers.values()) clearTimeout(timer);
+    recentTimers.clear();
+    recentRevisions.clear();
+  });
 
   io.adapter(
     createAdapter(pubClient, subClient, { key: env.SOCKET_ADAPTER_KEY }),
@@ -488,6 +546,7 @@ export function createSocketServer(
         ...(fakeMembers.get(slug) ?? []),
       ],
     });
+    void refreshRecentVisitors(slug);
 
     if (isAdminRoom(slug)) {
       io.to(ADMIN_KEY).emit("admin:count", {
@@ -1042,6 +1101,27 @@ export function createSocketServer(
       typing = null;
     }
 
+    async function rememberDeparture(slug: string): Promise<boolean> {
+      if (data.banned) return false;
+      try {
+        await rememberRecentVisitor(slug, {
+          guestId: data.guestId,
+          nickname: data.nickname,
+          role: data.role,
+          avatar: data.avatar,
+          ...pictureOf(data),
+          ...(data.age === undefined ? {} : { age: data.age }),
+          ipHash: data.ipHash,
+          identityHash: data.identityHash,
+        });
+        return true;
+      } catch (error) {
+        log.error("Failed to remember a recent room visitor", error);
+        io.to(roomKey(slug)).emit("room:recent:error", { roomSlug: slug });
+        return false;
+      }
+    }
+
     async function leaveRoom(slug = data.roomSlug): Promise<void> {
       if (!slug) {
         stopTyping();
@@ -1061,6 +1141,10 @@ export function createSocketServer(
         data.roomSlug = undefined;
       }
       await socket.leave(roomKey(slug));
+      const remembering = rememberDeparture(slug);
+      void remembering.then((remembered) => {
+        if (remembered) return refreshRecentVisitors(slug);
+      });
       announceLeave(slug, data);
       await emitPresence(slug);
     }
@@ -2807,9 +2891,12 @@ export function createSocketServer(
           : leaveGraceMs;
         for (const slug of joinedRooms()) {
           announceLeave(slug, data, graceMs);
-          emitPresence(slug).catch((error) =>
+          void emitPresence(slug).catch((error) =>
             log.error("Presence update failed", error),
           );
+          void rememberDeparture(slug).then((remembered) => {
+            if (remembered) return refreshRecentVisitors(slug);
+          });
         }
       }
 
@@ -2892,6 +2979,14 @@ export async function removeAccountConnections(
   io: Server,
   memberId: number,
 ): Promise<void> {
+  let recentRooms: string[] = [];
+  let recentFailure: unknown;
+  try {
+    recentRooms = await forgetRecentVisitor(memberGuestId(memberId));
+  } catch (error) {
+    recentFailure = error;
+  }
+
   for (const socket of await io.fetchSockets()) {
     if ((socket.data as SocketData).memberId !== memberId) continue;
 
@@ -2900,6 +2995,9 @@ export async function removeAccountConnections(
     if (local) disconnectSocket(local);
     else socket.disconnect(true);
   }
+
+  for (const slug of recentRooms) await publishRecentVisitors(io, slug);
+  if (recentFailure) throw recentFailure;
 }
 
 export async function enforceMembers(
@@ -2988,6 +3086,16 @@ export async function enforceBans(
       }
     } catch (error) {
       log.error("Failed to replace messages", error, { room: room.slug });
+    }
+    try {
+      await publishRecentVisitors(io, room.slug);
+    } catch (error) {
+      log.error("Failed to update recent room visitors", error, {
+        room: room.slug,
+      });
+      io.to(roomKey(room.slug)).emit("room:recent:error", {
+        roomSlug: room.slug,
+      });
     }
   }
 }

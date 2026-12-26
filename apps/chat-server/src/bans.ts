@@ -37,6 +37,15 @@ async function getCachedBans(): Promise<Ban[]> {
   return cached ? (JSON.parse(cached) as Ban[]) : [];
 }
 
+export async function getActiveBanHashes(): Promise<Set<string>> {
+  const bans = await getCachedBans();
+  const now = Date.now();
+
+  return new Set(
+    bans.filter((ban) => isActive(ban, now)).map((ban) => ban.identifierHash),
+  );
+}
+
 export async function isBanned(identifierHash: string): Promise<boolean> {
   const bans = await getCachedBans();
   const now = Date.now();

@@ -58,6 +58,13 @@ both reject rooms the connection has not joined. `room:select { slug }` selects 
 room-scoped commands such as reactions and reports. The usual rate limits still apply across the connection. Clients
 without this opt-in retain the single-room protocol described below.
 
+When someone leaves or disconnects, their room retains a recent-visitor snapshot for 30 minutes. `room:recent`
+provides `{ roomSlug, visitors }` separately from online `room:presence`; each visitor has an `expiresAt` timestamp.
+Recent visitors do not occupy seats or count toward `/rooms` occupancy. A rejoined visitor is omitted from the recent
+list while online. The snapshot includes server-only ban hashes and is not returned for banned or deleted accounts;
+the hashes are never sent to clients. `room:recent:error` signals that the recent list could not be updated. The new
+frontend does not consume this event yet.
+
 A client may send packets of up to 8 KB (`MAX_PACKET_BYTES` in `socket.ts`; Socket.IO's default is 1 MB, and the biggest thing a client sends is a 500-character message). A larger one closes its connection. The server pings every 25 s and drops a client that does not answer within 20 s.
 
 Unexpected transport closes, transport errors and ping timeouts have a two-minute recovery window before a `left`

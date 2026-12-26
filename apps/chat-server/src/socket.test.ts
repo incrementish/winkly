@@ -20,6 +20,10 @@ import {
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
 } from "../../../shared/memberProtocol.mjs";
+import type {
+  RecentVisitor,
+  StoredRecentVisitor,
+} from "./recentRoomVisitors.js";
 
 const {
   isBanned,
@@ -53,6 +57,9 @@ const {
   fetchStaffAccount,
   updateStaffProfile,
   rememberModerator,
+  rememberRecentVisitor,
+  recentRoomVisitors,
+  forgetRecentVisitor,
 } = vi.hoisted(() => ({
   isBanned: vi.fn(),
   getCachedPublicRooms: vi.fn(),
@@ -85,6 +92,9 @@ const {
   fetchStaffAccount: vi.fn(),
   updateStaffProfile: vi.fn(),
   rememberModerator: vi.fn(),
+  rememberRecentVisitor: vi.fn(),
+  recentRoomVisitors: vi.fn(),
+  forgetRecentVisitor: vi.fn(),
 }));
 
 const claimGuestAccount = vi.hoisted(() => vi.fn());
@@ -129,6 +139,11 @@ vi.mock("./payloadClient.js", async (importOriginal) => ({
 }));
 vi.mock("./bans.js", () => ({ isBanned }));
 vi.mock("./rooms.js", () => ({ getCachedPublicRooms }));
+vi.mock("./recentRoomVisitors.js", () => ({
+  rememberRecentVisitor,
+  recentRoomVisitors,
+  forgetRecentVisitor,
+}));
 // The store is mocked, the secrets it hands out are real.
 vi.mock("./resume.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./resume.js")>()),
@@ -333,6 +348,9 @@ beforeEach(() => {
   claimGuestAccount.mockReset().mockResolvedValue({ token: "member-token" });
   isBanned.mockReset().mockResolvedValue(false);
   getCachedPublicRooms.mockReset().mockResolvedValue(ROOMS);
+  rememberRecentVisitor.mockReset().mockResolvedValue(undefined);
+  recentRoomVisitors.mockReset().mockResolvedValue([]);
+  forgetRecentVisitor.mockReset().mockResolvedValue([]);
   clearHistory.mockReset().mockResolvedValue(undefined);
   recordMessage.mockReset().mockResolvedValue(undefined);
   recordMovement.mockReset().mockResolvedValue(undefined);
@@ -377,6 +395,86 @@ afterEach(async () => {
   clients = [];
   // Otherwise members left over from one test show up in the next test's presence lists.
   await waitForNoSockets();
+});
+
+describe("recent room visitors", () => {
+  it("shows a recent visitor to a later arrival and hides them after rejoining", async () => {
+    let recent: RecentVisitor[] = [];
+    rememberRecentVisitor.mockImplementation(
+      async (_slug: string, value: Omit<StoredRecentVisitor, "expiresAt">) => {
+        const {
+          ipHash: _ipHash,
+          identityHash: _identityHash,
+          ...visitor
+        } = value;
+        recent = [{ ...visitor, expiresAt: Date.now() + 30 * 60_000 }];
+      },
+    );
+    recentRoomVisitors.mockImplementation(async () => recent);
+
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    await emit(alice, "room:join", { slug: "general" });
+    await emit(alice, "room:leave", { slug: "general" });
+    const bob = await connectGuest("Bob");
+    const loaded = waitFor<{ visitors: RecentVisitor[] }>(
+      bob,
+      "room:recent",
+      (value) => value.visitors.some((visitor) => visitor.nickname === "Alice"),
+    );
+    await emit(bob, "room:join", { slug: "general" });
+    expect((await loaded).visitors).toHaveLength(1);
+
+    const returned = waitFor<{ visitors: RecentVisitor[] }>(
+      bob,
+      "room:recent",
+      (value) => value.visitors.length === 0,
+    );
+    await emit(alice, "room:join", { slug: "general" });
+    expect((await returned).visitors).toEqual([]);
+  });
+
+  it("shows departed people without counting them online, then expires them", async () => {
+    const stored = new Map<string, RecentVisitor[]>();
+    rememberRecentVisitor.mockImplementation(
+      async (slug: string, value: Omit<StoredRecentVisitor, "expiresAt">) => {
+        const {
+          ipHash: _ipHash,
+          identityHash: _identityHash,
+          ...visitor
+        } = value;
+        stored.set(slug, [{ ...visitor, expiresAt: Date.now() + 400 }]);
+      },
+    );
+    recentRoomVisitors.mockImplementation(async (slug: string) =>
+      (stored.get(slug) ?? []).filter(
+        (visitor) => visitor.expiresAt > Date.now(),
+      ),
+    );
+
+    const bob = await connectGuest("Bob");
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    await emit(bob, "room:join", { slug: "general" });
+    await emit(alice, "room:join", { slug: "general" });
+    const recent = waitFor<{ visitors: RecentVisitor[] }>(
+      bob,
+      "room:recent",
+      (value) => value.visitors.some((visitor) => visitor.nickname === "Alice"),
+    );
+    await emit(alice, "room:leave", { slug: "general" });
+    const first = await recent;
+    expect(first.visitors[0]).toMatchObject({ nickname: "Alice" });
+    expect(first.visitors[0]).not.toHaveProperty("ipHash");
+    expect((await roomOccupancy(ioServer)).get("general")).toBe(1);
+
+    const expired = waitFor<{ visitors: RecentVisitor[] }>(
+      bob,
+      "room:recent",
+      (value) => value.visitors.length === 0,
+    );
+    expect((await expired).visitors).toEqual([]);
+  });
 });
 
 describe("multi-room connections", () => {
