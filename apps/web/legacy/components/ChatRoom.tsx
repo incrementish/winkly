@@ -1030,7 +1030,6 @@ export function ChatRoom({
                             <AvatarIcon
                               avatar={direct.active.avatar}
                               picture={direct.active.picture}
-                              large
                             />
                             <IdentityName person={direct.active} />
                           </IdentityProfile>

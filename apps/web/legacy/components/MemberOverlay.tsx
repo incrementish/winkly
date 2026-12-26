@@ -344,7 +344,7 @@ export function MemberOverlayContent({
           avatar={parseAvatar(profile.avatar)}
           picture={profile.picture ?? undefined}
           small={!conversation}
-          large={conversation}
+          large={conversation && !inline}
         />
         <span className="min-w-0 truncate">{profile.nickname}</span>
       </>
@@ -360,7 +360,7 @@ export function MemberOverlayContent({
     ) : (
       <button
         type="button"
-        className={`button-outline flex min-w-0 items-center rounded py-1 text-left hover:bg-white/10 ${conversation ? `gap-5 px-5 ${CHAT_PERSON_NAME_CLASS}` : "h-9 gap-2 px-2"}`}
+        className={`button-outline flex min-w-0 items-center rounded py-1 text-left hover:bg-white/10 ${conversation ? "gap-5 px-5 text-3xl font-semibold leading-tight sm:text-4xl" : "h-9 gap-2 px-2"}`}
         onClick={() => showProfile(profile)}
       >
         {content}
@@ -617,12 +617,12 @@ export function MemberOverlayContent({
     view.kind === "conversation" && reply?.kind !== "conversation";
   const lostContact = conversationLost && contact && (
     <span
-      className={`flex min-w-0 items-center gap-5 ${CHAT_PERSON_NAME_CLASS}`}
+      className={`flex min-w-0 items-center gap-5 ${inline ? CHAT_PERSON_NAME_CLASS : "text-3xl font-semibold leading-tight sm:text-4xl"}`}
     >
       <AvatarIcon
         avatar={parseAvatar(contact.avatar)}
         picture={contact.picture ?? undefined}
-        large
+        large={!inline}
       />
       <span className="truncate">{contact.nickname}</span>
     </span>

@@ -20,6 +20,8 @@
 @source "../../legacy/components/composerControls.tsx";
 @source "../../legacy/components/AboutPage.tsx";
 @source "../../legacy/components/Button.tsx";
+@source "../../legacy/components/Avatar.tsx";
+@source "../../legacy/components/ChatHeader.tsx";
 
 .os-theme-winkly {
   --os-size: 12px;
