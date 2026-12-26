@@ -11,6 +11,7 @@ const SAMPLE_ROOMS = [
   {
     name: 'Dating',
     slug: 'dating',
+    category: 'dating',
     maxMembers: 100,
     description: 'Meet new people and flirt.',
     da: { name: 'Dating', description: 'Mød nye mennesker og flirt.' },
@@ -92,7 +93,10 @@ async function seed() {
     payload.logger.info('Public rooms already exist, skipping room seed.')
   } else {
     for (const { da, de, ...room } of SAMPLE_ROOMS) {
-      const created = await payload.create({ collection: 'public-rooms', data: room })
+      const created = await payload.create({
+        collection: 'public-rooms',
+        data: { ...room, category: 'category' in room ? room.category : 'casual' },
+      })
 
       for (const [locale, text] of [
         ['da', da],

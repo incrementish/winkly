@@ -201,6 +201,7 @@ export interface PublicRoom {
   id: number;
   name: string;
   slug: string;
+  category: 'casual' | 'dating' | 'naughty' | 'men' | 'women' | 'trans';
   /**
    * Leave empty for no limit.
    */
@@ -688,6 +689,7 @@ export interface AdminsSelect<T extends boolean = true> {
 export interface PublicRoomsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
+  category?: T;
   maxMembers?: T;
   slowModeSeconds?: T;
   description?: T;

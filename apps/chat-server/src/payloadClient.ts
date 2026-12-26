@@ -2,6 +2,7 @@ import { z } from "zod";
 import { reportMessageReferenceSchema } from "../../../shared/reportDetails.mjs";
 import type { NotificationSoundPreferences } from "../../../shared/notificationPreferences.mjs";
 import { reportReasonSchema } from "../../../shared/reportDetails.mjs";
+import { ROOM_CATEGORIES } from "../../../shared/roomCategories.mjs";
 
 import { ageFromBirthDate, parseAge } from "./age.js";
 import { parseAvatar, parsePicture, type Avatar } from "./avatars.js";
@@ -33,6 +34,7 @@ const publicRoomSchema = z
     id: z.number(),
     name: localizedText,
     slug: z.string(),
+    category: z.enum(ROOM_CATEGORIES).nullish(),
     // Empty in Payload means the room has no limit.
     maxMembers: z.number().int().min(1).nullish(),
     // Seconds a guest must wait between messages; a room that leaves it empty gets the server's default.

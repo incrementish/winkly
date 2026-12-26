@@ -109,6 +109,7 @@ const NEW_CONVERSATION_WINDOW_MS = MEMBER_INTRODUCTION_WINDOW_MS;
 const MAX_BLOCKED = 100;
 const MAX_REMEMBERED_PARTNERS = 200;
 const MAX_GUEST_ID_LENGTH = 64;
+const MAX_JOINED_ROOMS = 5;
 // Reactions are cheap, but each one is rewritten into Redis and shown to the whole room.
 const REACTIONS_PER_WINDOW = 10;
 const REACTION_WINDOW_MS = 5_000;
@@ -155,6 +156,7 @@ interface SocketData {
   // Set when a ban removes the guest, so a message still being recorded at that moment is dropped.
   banned?: boolean;
   roomSlug?: string;
+  roomSlugs?: string[];
   recentMessageTimes: number[];
   // When the guest last changed their profile, for the limit on that.
   profileChangeTimes: number[];
@@ -928,6 +930,7 @@ export function createSocketServer(
       username,
       ipHash,
       identityHash,
+      ...(auth.multiRoom === true ? { roomSlugs: [] } : {}),
       recentMessageTimes: [],
       profileChangeTimes: [],
       reactionTimes: [],
@@ -974,9 +977,12 @@ export function createSocketServer(
     let queueTest = { enabled: false, ahead: 0 };
     // An admin in a test room is treated like anybody else, unless they choose to be a moderator there.
     let actAsModerator = false;
-    const moderating = () =>
+    const moderating = (slug = data.roomSlug) =>
       data.role === "moderator" &&
-      (!data.admin || actAsModerator || !isAdminRoom(data.roomSlug ?? ""));
+      (!data.admin || actAsModerator || !isAdminRoom(slug ?? ""));
+
+    const joinedRooms = () =>
+      data.roomSlugs ?? (data.roomSlug ? [data.roomSlug] : []);
 
     // First, so the slot reserved in the middleware is always given back.
     socket.on("disconnect", () => {
@@ -1036,18 +1042,31 @@ export function createSocketServer(
       typing = null;
     }
 
-    async function leaveRoom(): Promise<void> {
-      stopTyping();
-      stopFakeReplies();
-      if (data.roomSlug && crowdTyping.get(data.roomSlug)?.owner === socket.id)
-        stopCrowdTyping(data.roomSlug);
-      const slug = data.roomSlug;
-      if (!slug) return;
-
-      data.roomSlug = undefined;
+    async function leaveRoom(slug = data.roomSlug): Promise<void> {
+      if (!slug) {
+        stopTyping();
+        stopFakeReplies();
+        return;
+      }
+      if (!joinedRooms().includes(slug)) return;
+      if (slug === data.roomSlug) {
+        stopTyping();
+        stopFakeReplies();
+      }
+      if (crowdTyping.get(slug)?.owner === socket.id) stopCrowdTyping(slug);
+      if (data.roomSlugs) {
+        data.roomSlugs = data.roomSlugs.filter((room) => room !== slug);
+        if (data.roomSlug === slug) data.roomSlug = data.roomSlugs.at(-1);
+      } else {
+        data.roomSlug = undefined;
+      }
       await socket.leave(roomKey(slug));
       announceLeave(slug, data);
       await emitPresence(slug);
+    }
+
+    async function leaveAllRooms(): Promise<void> {
+      for (const slug of [...joinedRooms()]) await leaveRoom(slug);
     }
 
     if (data.admin) {
@@ -1113,7 +1132,7 @@ export function createSocketServer(
         setTimeout(async () => {
           if (isQueued()) return resetIdleTimer();
           if (!data.roomSlug) return;
-          await leaveRoom();
+          await leaveAllRooms();
           socket.emit("kicked", { reason: "inactivity", roomOnly: true });
         }, inactivityTimeoutMs),
       ];
@@ -1822,7 +1841,16 @@ export function createSocketServer(
     ) {
       const { slug } = room;
       if (socket.disconnected) return "disconnected" as const;
-      if (data.roomSlug === slug) return "already_joined" as const;
+      if (joinedRooms().includes(slug)) {
+        if (slug !== data.roomSlug) {
+          stopTyping();
+          stopFakeReplies();
+        }
+        data.roomSlug = slug;
+        return "already_joined" as const;
+      }
+      if (data.roomSlugs && data.roomSlugs.length >= MAX_JOINED_ROOMS)
+        return "room_limit" as const;
 
       const limit = room.maxMembers;
       const respectsCapacity =
@@ -1849,8 +1877,19 @@ export function createSocketServer(
 
       removeFromQueue(socket.id);
       if (waiting) resetIdleTimer();
-      socket.emit("room:joining", { roomSlug: slug });
-      await leaveRoom();
+      if (!data.roomSlugs) {
+        socket.emit("room:joining", { roomSlug: slug });
+        await leaveRoom();
+      } else {
+        if (data.roomSlugs.length >= MAX_JOINED_ROOMS)
+          return "room_limit" as const;
+        if (data.roomSlug !== slug) {
+          stopTyping();
+          stopFakeReplies();
+        }
+        data.roomSlugs.push(slug);
+        socket.emit("room:joining", { roomSlug: slug });
+      }
       data.roomSlug = slug;
       await socket.join(roomKey(slug));
       return "joined" as const;
@@ -1903,6 +1942,11 @@ export function createSocketServer(
                 socket.emit("room:joined", await joinedRoom(slug, true));
               } else {
                 removeFromQueue(socket.id);
+                if (result === "room_limit")
+                  socket.emit("room:queue:error", {
+                    roomSlug: slug,
+                    error: result,
+                  });
               }
               return true;
             },
@@ -1925,6 +1969,9 @@ export function createSocketServer(
       if (outcome === "room_full") {
         return reply({ ok: false, error: "room_full" });
       }
+      if (outcome === "room_limit") {
+        return reply({ ok: false, error: "room_limit" });
+      }
 
       if (outcome === "disconnected" || outcome === "cancelled")
         return reply({ ok: false, error: "connection_lost" });
@@ -1944,9 +1991,26 @@ export function createSocketServer(
       ackOf(ack)({ ok: true });
     });
 
-    socket.on("room:leave", async (_payload: unknown, ack?: Ack) => {
+    socket.on("room:select", (payload: unknown, ack?: Ack) => {
+      const slug = stringField(payload, "slug");
+      if (!data.roomSlugs || !data.roomSlugs.includes(slug))
+        return ackOf(ack)({ ok: false, error: "not_in_room" });
+      if (slug !== data.roomSlug) {
+        stopTyping();
+        stopFakeReplies();
+        data.roomSlug = slug;
+      }
+      ackOf(ack)({ ok: true });
+    });
+
+    socket.on("room:leave", async (payload: unknown, ack?: Ack) => {
       removeFromQueue(socket.id);
-      await leaveRoom();
+      const slug = data.roomSlugs
+        ? stringField(payload, "slug")
+        : data.roomSlug;
+      if (data.roomSlugs && (!slug || !data.roomSlugs.includes(slug)))
+        return ackOf(ack)({ ok: false, error: "not_in_room" });
+      await leaveRoom(slug);
       if (typeof ack === "function") ack({ ok: true });
     });
 
@@ -2375,7 +2439,7 @@ export function createSocketServer(
         return reply({ ok: false, error: "invalid_reason" });
 
       removeFromQueue(socket.id);
-      await leaveRoom();
+      await leaveAllRooms();
       reply({ ok: true });
       socket.emit("kicked", { reason, roomOnly: true });
     });
@@ -2384,9 +2448,11 @@ export function createSocketServer(
       const reply = ackOf(ack);
       const text = messageText(payload);
 
-      const slug = data.roomSlug;
+      const slug = data.roomSlugs
+        ? stringField(payload, "roomSlug")
+        : data.roomSlug;
 
-      if (!slug) {
+      if (!slug || !joinedRooms().includes(slug)) {
         return reply({ ok: false, error: "not_in_room" });
       }
 
@@ -2415,6 +2481,8 @@ export function createSocketServer(
         log.error("Failed to resolve message mentions", error);
         return reply({ ok: false, error: "unavailable" });
       }
+      if (!joinedRooms().includes(slug))
+        return reply({ ok: false, error: "not_in_room" });
 
       // Everything from here to the end of the check is synchronous, so two messages sent back to back cannot
       // both pass it.
@@ -2446,7 +2514,7 @@ export function createSocketServer(
         guestId: data.guestId,
         nickname: data.nickname,
         role: data.role,
-        ...(data.admin && !moderating() ? { moderatorStyle: false } : {}),
+        ...(data.admin && !moderating(slug) ? { moderatorStyle: false } : {}),
         avatar: data.avatar,
         ...pictureOf(data),
         text,
@@ -2729,7 +2797,7 @@ export function createSocketServer(
       );
 
       // Socket.IO has already removed the socket from its rooms; just refresh presence for the others.
-      if (data.roomSlug) {
+      if (joinedRooms().length > 0) {
         const graceMs = [
           "transport close",
           "transport error",
@@ -2737,16 +2805,18 @@ export function createSocketServer(
         ].includes(reason)
           ? disconnectGraceMs
           : leaveGraceMs;
-        announceLeave(data.roomSlug, data, graceMs);
-        emitPresence(data.roomSlug).catch((error) =>
-          log.error("Presence update failed", error),
-        );
+        for (const slug of joinedRooms()) {
+          announceLeave(slug, data, graceMs);
+          emitPresence(slug).catch((error) =>
+            log.error("Presence update failed", error),
+          );
+        }
       }
 
       // The last admin gone leaves the test rooms' people with nobody to see them.
       if (data.admin) {
         for (const { slug } of ADMIN_ROOMS) {
-          if (slug === data.roomSlug) continue;
+          if (joinedRooms().includes(slug)) continue;
 
           void io
             .in(roomKey(slug))
@@ -2769,7 +2839,9 @@ export function createSocketServer(
       if (age === data.age) continue;
       data.age = age;
       socket.emit("profile:age", { age });
-      if (data.roomSlug) rooms.add(data.roomSlug);
+      for (const slug of data.roomSlugs ??
+        (data.roomSlug ? [data.roomSlug] : []))
+        rooms.add(slug);
     }
     for (const slug of rooms)
       void emitPresence(slug).catch((error) =>
@@ -2885,9 +2957,10 @@ export async function enforceBans(
       continue;
     }
 
-    if (data.roomSlug) {
-      removedGuestsByRoom.set(data.roomSlug, [
-        ...(removedGuestsByRoom.get(data.roomSlug) ?? []),
+    for (const slug of data.roomSlugs ??
+      (data.roomSlug ? [data.roomSlug] : [])) {
+      removedGuestsByRoom.set(slug, [
+        ...(removedGuestsByRoom.get(slug) ?? []),
         data.guestId,
       ]);
     }

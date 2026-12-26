@@ -7,11 +7,13 @@ import { parsePicture } from "./chat/picture";
 import { CHAT_SERVER_URL } from "./config";
 import { parseLegal, type LegalContent } from "./legal";
 import { ageFromBirthDate, parseAge, type ProfileChanges } from "./profile";
+import type { RoomCategory } from "../../../shared/roomCategories.mjs";
 
 export interface Room {
   id: number;
   name: string;
   slug: string;
+  category?: RoomCategory | null;
   // Absent or null means the room has no limit.
   maxMembers?: number | null;
   // Seconds a guest must wait between messages; absent only when talking to an older chat server.

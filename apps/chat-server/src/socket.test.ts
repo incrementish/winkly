@@ -379,6 +379,136 @@ afterEach(async () => {
   await waitForNoSockets();
 });
 
+describe("multi-room connections", () => {
+  it("receives and sends in joined rooms without leaving the others", async () => {
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    const bob = await connectGuest("Bob");
+    const carol = await connectGuest("Carol");
+    await emit(alice, "room:join", { slug: "general" });
+    await emit(alice, "room:join", { slug: "random" });
+    await emit(bob, "room:join", { slug: "random" });
+    await emit(carol, "room:join", { slug: "general" });
+
+    const received = waitFor<{ roomSlug: string; text: string }>(
+      alice,
+      "message:new",
+      (message) => message.roomSlug === "random",
+    );
+    expect(await emit(bob, "message:send", { text: "Hello" })).toMatchObject({
+      ok: true,
+    });
+    expect(await received).toMatchObject({ roomSlug: "random", text: "Hello" });
+
+    const delivered = waitFor<{ roomSlug: string; text: string }>(
+      carol,
+      "message:new",
+    );
+    expect(
+      await emit(alice, "message:send", {
+        roomSlug: "general",
+        text: "Hi",
+      }),
+    ).toMatchObject({ ok: true });
+    expect(await delivered).toMatchObject({ roomSlug: "general", text: "Hi" });
+    expect(
+      await emit(alice, "message:send", { roomSlug: "tiny", text: "No" }),
+    ).toMatchObject({ ok: false, error: "not_in_room" });
+
+    expect(await emit(alice, "room:leave", { slug: "random" })).toMatchObject({
+      ok: true,
+    });
+    expect(await emit(alice, "room:select", { slug: "general" })).toMatchObject(
+      { ok: true },
+    );
+    expect(await emit(alice, "room:select", { slug: "random" })).toMatchObject({
+      ok: false,
+      error: "not_in_room",
+    });
+  });
+
+  it("limits membership to five rooms and allows joining after leaving", async () => {
+    getCachedPublicRooms.mockResolvedValue([
+      ...ROOMS,
+      { id: 6, name: "Sixth", slug: "sixth", maxMembers: 10 },
+    ]);
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    for (const room of ROOMS) {
+      expect(await emit(alice, "room:join", { slug: room.slug })).toMatchObject(
+        {
+          ok: true,
+        },
+      );
+    }
+    expect(await emit(alice, "room:join", { slug: "sixth" })).toMatchObject({
+      ok: false,
+      error: "room_limit",
+    });
+    await emit(alice, "room:leave", { slug: "general" });
+    expect(await emit(alice, "room:join", { slug: "sixth" })).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("keeps the room limit under concurrent joins", async () => {
+    const rooms = [
+      ...ROOMS,
+      { id: 6, name: "Sixth", slug: "sixth", maxMembers: 10 },
+    ];
+    getCachedPublicRooms.mockResolvedValue(rooms);
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    const results = await Promise.all(
+      rooms.map((room) => emit(alice, "room:join", { slug: room.slug })),
+    );
+    expect(results.filter((result) => result.ok)).toHaveLength(5);
+    expect(
+      results.filter((result) => result.error === "room_limit"),
+    ).toHaveLength(1);
+  });
+
+  it("updates every joined room's presence on disconnect", async () => {
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    const bob = await connectGuest("Bob");
+    const carol = await connectGuest("Carol");
+    await emit(bob, "room:join", { slug: "general" });
+    await emit(carol, "room:join", { slug: "random" });
+    await emit(alice, "room:join", { slug: "general" });
+    await emit(alice, "room:join", { slug: "random" });
+
+    const leftGeneral = waitFor<Presence>(
+      bob,
+      "room:presence",
+      (presence) =>
+        !presence.members.some((member) => member.nickname === "Alice"),
+    );
+    const leftRandom = waitFor<Presence>(
+      carol,
+      "room:presence",
+      (presence) =>
+        !presence.members.some((member) => member.nickname === "Alice"),
+    );
+    alice.disconnect();
+    expect((await leftGeneral).roomSlug).toBe("general");
+    expect((await leftRandom).roomSlug).toBe("random");
+  });
+
+  it("applies slow mode across joined rooms", async () => {
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    await emit(alice, "room:join", { slug: "general" });
+    await emit(alice, "room:join", { slug: "slow" });
+    expect(
+      await emit(alice, "message:send", { roomSlug: "general", text: "One" }),
+    ).toMatchObject({ ok: true });
+    expect(
+      await emit(alice, "message:send", { roomSlug: "slow", text: "Two" }),
+    ).toMatchObject({ ok: false, error: "rate_limited" });
+  });
+});
+
 describe("typing indicators", () => {
   async function writer(nickname: string, roomSlug = "general") {
     const connection = await connect({ nickname });

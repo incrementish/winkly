@@ -1,4 +1,14 @@
 import type { CollectionConfig } from 'payload'
+import { ROOM_CATEGORIES, type RoomCategory } from '../../../../shared/roomCategories.mjs'
+
+const categoryLabels: Record<RoomCategory, string> = {
+  casual: 'Casual',
+  dating: 'Dating',
+  naughty: 'Naughty',
+  men: 'Men',
+  women: 'Women',
+  trans: 'Trans & non-binary',
+}
 
 // The chat-server rejects a rooms response it cannot read, so these must be whole numbers of 1 or more.
 const wholeNumberFrom1 = (value: unknown) =>
@@ -32,6 +42,13 @@ export const PublicRooms: CollectionConfig = {
       type: 'text',
       required: true,
       unique: true,
+    },
+    {
+      name: 'category',
+      type: 'select',
+      required: true,
+      defaultValue: 'casual',
+      options: ROOM_CATEGORIES.map((value) => ({ value, label: categoryLabels[value] })),
     },
     {
       name: 'maxMembers',

@@ -31,6 +31,7 @@ interface ProfileSocketData {
   accountId?: number;
   username?: string;
   roomSlug?: string;
+  roomSlugs?: string[];
   profileChangeTimes: number[];
 }
 
@@ -197,7 +198,9 @@ export async function handleProfileUpdate(
         },
       });
 
-      if (data.roomSlug) await emitPresence(data.roomSlug);
+      for (const slug of data.roomSlugs ??
+        (data.roomSlug ? [data.roomSlug] : []))
+        await emitPresence(slug);
     });
   } catch (error) {
     log.error("Failed to change the profile", error);

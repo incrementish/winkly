@@ -287,6 +287,14 @@ describe("staff self-service", () => {
 });
 
 describe("fetchPublicRooms", () => {
+  it("preserves valid room categories and rejects unknown categories", async () => {
+    respondWith({ docs: [{ ...room, category: "dating" }] });
+    expect(await fetchPublicRooms()).toMatchObject([{ category: "dating" }]);
+
+    respondWith({ docs: [{ ...room, category: "unknown" }] });
+    await expect(fetchPublicRooms()).rejects.toThrow(/category/);
+  });
+
   it("returns the rooms and sends the service key", async () => {
     const fetchMock = respondWith({ docs: [room] });
 
