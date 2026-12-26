@@ -3,6 +3,7 @@ import { Send, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Partner } from "../../../../../legacy/chat/direct";
 import { AttachmentPicker } from "../AttachmentPicker/AttachmentPicker";
+import { ComposerFrame } from "./ComposerFrame";
 import {
   PrototypeMessageInput,
   type PrototypeMessageInputHandle,
@@ -61,45 +62,44 @@ export function MessageComposer({
           </button>
         </div>
       )}
-      <form
-        className={`composer flex items-center gap-2 border-0 ${reply ? "" : "border-t"} border-solid border-border-divider px-4 py-2.5 chat-mobile:px-3 chat-mobile:pt-2 chat-mobile:pb-safe-area-mobile`}
-        onSubmit={onSubmit}
-      >
-        <AttachmentPicker
-          key={`${conversationKey}-${disabled}`}
-          onEmoji={onEmoji}
-          onGif={onGif}
-          onYouTube={onYouTube}
-          disabled={disabled}
-          allowImages={allowImages}
-        />
-        <label id="message-label" className="sr-only" htmlFor="message">
-          {t("messagePerson", { name })}
-        </label>
-        <PrototypeMessageInput
-          key={`message-${conversationKey}`}
-          ref={inputRef}
-          value={value}
-          onChange={onChange}
-          placeholder={
-            needsIntroduction
-              ? t("introductionPlaceholder")
-              : t("messagePlaceholder")
-          }
-          labelForPerson={labelForPerson}
-          people={people}
-          disabled={disabled}
-          maxLength={maxLength}
-        />
-        <button
-          type="submit"
-          className="grid size-control place-items-center border-0 bg-transparent p-0 text-attachment-accent disabled:cursor-default disabled:opacity-40"
-          disabled={disabled || !value.trim()}
-          aria-label={t(needsIntroduction ? "sendRequest" : "sendMessage")}
-        >
-          <Send size={20} />
-        </button>
-      </form>
+      <ComposerFrame border={!reply}>
+        <form onSubmit={onSubmit}>
+          <AttachmentPicker
+            key={`${conversationKey}-${disabled}`}
+            onEmoji={onEmoji}
+            onGif={onGif}
+            onYouTube={onYouTube}
+            disabled={disabled}
+            allowImages={allowImages}
+          />
+          <label id="message-label" className="sr-only" htmlFor="message">
+            {t("messagePerson", { name })}
+          </label>
+          <PrototypeMessageInput
+            key={`message-${conversationKey}`}
+            ref={inputRef}
+            value={value}
+            onChange={onChange}
+            placeholder={
+              needsIntroduction
+                ? t("introductionPlaceholder")
+                : t("messagePlaceholder")
+            }
+            labelForPerson={labelForPerson}
+            people={people}
+            disabled={disabled}
+            maxLength={maxLength}
+          />
+          <button
+            type="submit"
+            className="grid size-control place-items-center border-0 bg-transparent p-0 text-attachment-accent disabled:cursor-default disabled:opacity-40"
+            disabled={disabled || !value.trim()}
+            aria-label={t(needsIntroduction ? "sendRequest" : "sendMessage")}
+          >
+            <Send size={20} />
+          </button>
+        </form>
+      </ComposerFrame>
     </>
   );
 }

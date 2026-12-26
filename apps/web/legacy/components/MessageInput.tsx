@@ -244,7 +244,7 @@ export function MessageInput({
         role: "textbox",
         "aria-multiline": "true",
         class:
-          "block w-full min-w-0 whitespace-pre-wrap wrap-anywhere px-3 pb-1 pt-2 outline-none",
+          "block w-full min-w-0 whitespace-pre-wrap wrap-anywhere px-4 pb-1 pt-2 outline-none",
       },
       handlePaste: (view, event) => {
         const { doc, selection } = view.state;
@@ -353,7 +353,7 @@ export function MessageInput({
       {composer.message === "" && (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-3 top-2 truncate text-neutral-500"
+          className="pointer-events-none absolute inset-x-4 top-2 truncate text-text-editor-placeholder"
         >
           {placeholder}
         </span>

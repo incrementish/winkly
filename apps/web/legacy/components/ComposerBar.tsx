@@ -1,4 +1,4 @@
-import { Megaphone, SendHorizontal } from "lucide-react";
+import { Megaphone, Send } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -18,6 +18,7 @@ import { IdleWarning } from "./IdleWarning";
 import { MessageInput } from "./MessageInput";
 import { ScrollToEnd } from "./ScrollToEnd";
 import { SendModeMenu } from "./SendModeMenu";
+import { ComposerFrame } from "../../prototype/src/components/chat/MessageComposer/ComposerFrame";
 
 interface ComposerBarProps {
   composer: ReturnType<typeof useComposer>;
@@ -135,126 +136,129 @@ export function ComposerBar({
         {above}
       </div>
 
-      <form
-        ref={setAnchor}
-        noValidate
-        data-composer
-        onSubmit={(event) => {
-          reportTyping(false);
-          onSubmit(event);
-        }}
-        className="relative"
-      >
-        {/* One box that looks like the text box and holds the controls, as in Teams; a click anywhere in it types. */}
-        <div
-          onClick={(event) => {
-            if (
-              event.target === event.currentTarget ||
-              (event.target instanceof HTMLElement &&
-                event.target.dataset.controls)
-            ) {
-              document.getElementById(id)?.focus({ preventScroll: true });
-            }
+      <ComposerFrame border={false} inset={false}>
+        <form
+          ref={setAnchor}
+          noValidate
+          data-composer
+          onSubmit={(event) => {
+            reportTyping(false);
+            onSubmit(event);
           }}
-          onKeyDown={(event) => {
-            // Escape in the box goes back to the messages, to the one that was last focused or else the newest.
-            if (
-              event.key === "Escape" &&
-              !event.defaultPrevented &&
-              event.target === document.getElementById(id) &&
-              !event.nativeEvent.isComposing
-            ) {
-              document
-                .querySelector<HTMLElement>(
-                  '[role="log"] [data-nav-id][tabindex="0"]',
-                )
-                ?.focus();
-            }
-          }}
-          className="composer-focus relative max-h-[calc(5*1.5rem+1rem+2px)] cursor-text overflow-y-auto rounded-md border border-neutral-700 bg-neutral-900 has-[[data-type=gif]]:max-h-[min(20rem,50dvh)] has-[[data-type=youtube]]:max-h-[min(20rem,50dvh)]"
+          className="relative"
         >
-          <div className="flex min-w-0 items-end">
-            <label id={`${id}-label`} className="sr-only">
-              {label}
-            </label>
-            {!actions && !textOnly && (
+          <div
+            onClick={(event) => {
+              if (
+                event.target === event.currentTarget ||
+                (event.target instanceof HTMLElement &&
+                  event.target.dataset.controls)
+              ) {
+                document.getElementById(id)?.focus({ preventScroll: true });
+              }
+            }}
+            onKeyDown={(event) => {
+              // Escape in the box goes back to the messages, to the one that was last focused or else the newest.
+              if (
+                event.key === "Escape" &&
+                !event.defaultPrevented &&
+                event.target === document.getElementById(id) &&
+                !event.nativeEvent.isComposing
+              ) {
+                document
+                  .querySelector<HTMLElement>(
+                    '[role="log"] [data-nav-id][tabindex="0"]',
+                  )
+                  ?.focus();
+              }
+            }}
+            className="relative w-full max-h-[calc(5*1.5rem+1rem+2px)] cursor-text overflow-y-auto has-[[data-type=gif]]:max-h-[min(20rem,50dvh)] has-[[data-type=youtube]]:max-h-[min(20rem,50dvh)]"
+          >
+            <div className="flex min-w-0 items-end gap-2">
+              <label id={`${id}-label`} className="sr-only">
+                {label}
+              </label>
+              {!actions && !textOnly && (
+                <div
+                  data-controls
+                  className="sticky bottom-0 flex shrink-0 cursor-default items-center self-end"
+                >
+                  <ComposerPicker
+                    anchor={anchor}
+                    disabled={disabled}
+                    onEmoji={composer.addEmoji}
+                    onGif={composer.addGif}
+                    onYouTube={composer.addYouTube}
+                    onClosed={composer.focusBox}
+                  />
+                </div>
+              )}
               <div
                 data-controls
-                className="sticky bottom-0 flex shrink-0 cursor-default items-center self-end overflow-hidden rounded-l-[5px] bg-neutral-900"
+                className="composer-focus min-h-control min-w-0 flex-1 rounded-composer bg-surface-hover"
               >
-                <ComposerPicker
-                  anchor={anchor}
+                <MessageInput
+                  id={id}
+                  labelledBy={`${id}-label`}
+                  describedBy={descriptionId}
+                  composer={composer}
+                  placeholder={placeholder}
                   disabled={disabled}
-                  onEmoji={composer.addEmoji}
-                  onGif={composer.addGif}
-                  onYouTube={composer.addYouTube}
-                  onClosed={composer.focusBox}
+                  people={mentionable}
+                  onTyping={reportTyping}
+                  anchor={anchor}
                 />
               </div>
-            )}
-            <div className="min-w-0 flex-1">
-              <MessageInput
-                id={id}
-                labelledBy={`${id}-label`}
-                describedBy={descriptionId}
-                composer={composer}
-                placeholder={placeholder}
-                disabled={disabled}
-                people={mentionable}
-                onTyping={reportTyping}
-                anchor={anchor}
-              />
-            </div>
-            {/* On the box's last line, whatever its height; clipped to the box's corners (its own radius less its border). */}
-            <div
-              data-controls
-              className="sticky bottom-0 flex shrink-0 cursor-default items-center self-end overflow-hidden rounded-r-[5px] bg-neutral-900"
-            >
-              {actions ?? (
-                <>
-                  <button
-                    key="send"
-                    type="submit"
-                    disabled={
-                      disabled ||
-                      composer.message.length > composer.max ||
-                      !(announce?.active
-                        ? composer.text.trim()
-                        : composer.message)
-                    }
-                    aria-label={
-                      sendLabel ??
-                      t(announce?.active ? "announcement.send" : "room.send")
-                    }
-                    className={`${composerIconButton} ${
-                      announce?.active
-                        ? "enabled:text-green-400 enabled:hover:text-green-300"
-                        : "enabled:text-indigo-400 enabled:hover:text-indigo-300"
-                    }`}
-                  >
-                    {announce?.active ? (
-                      <Megaphone aria-hidden="true" className="h-5 w-5" />
-                    ) : (
-                      <SendHorizontal aria-hidden="true" className="h-5 w-5" />
+              <div
+                data-controls
+                className="sticky bottom-0 flex shrink-0 cursor-default items-center self-end"
+              >
+                {actions ?? (
+                  <>
+                    <button
+                      key="send"
+                      type="submit"
+                      disabled={
+                        disabled ||
+                        composer.message.length > composer.max ||
+                        !(announce?.active
+                          ? composer.text.trim()
+                          : composer.message)
+                      }
+                      aria-label={
+                        sendLabel ??
+                        t(announce?.active ? "announcement.send" : "room.send")
+                      }
+                      className={`${composerIconButton} ${
+                        announce?.active
+                          ? "enabled:text-green-400 enabled:hover:text-green-300"
+                          : "enabled:text-attachment-accent"
+                      }`}
+                    >
+                      {announce?.active ? (
+                        <Megaphone aria-hidden="true" className="h-5 w-5" />
+                      ) : (
+                        <Send aria-hidden="true" className="h-5 w-5" />
+                      )}
+                    </button>
+                    {announce && (
+                      <>
+                        <ComposerSeparator />
+                        <SendModeMenu
+                          anchor={anchor}
+                          announce={announce.active}
+                          disabled={disabled}
+                          onChange={announce.onChange}
+                        />
+                      </>
                     )}
-                  </button>
-                  {announce && (
-                    <>
-                      <ComposerSeparator />
-                      <SendModeMenu
-                        anchor={anchor}
-                        announce={announce.active}
-                        disabled={disabled}
-                        onChange={announce.onChange}
-                      />
-                    </>
-                  )}
-                </>
-              )}
+                  </>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-      </form>
+        </form>
+      </ComposerFrame>
     </div>
   );
 }
