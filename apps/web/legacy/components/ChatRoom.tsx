@@ -15,7 +15,12 @@ import {
   PopoverButton,
   PopoverPanel,
 } from "@headlessui/react";
-import { Megaphone, PanelRight, Users } from "lucide-react";
+import {
+  Megaphone,
+  PanelLeftClose,
+  PanelLeftOpen,
+  PanelRight,
+} from "lucide-react";
 import { useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
 
@@ -89,6 +94,7 @@ import { RoomSearch } from "./RoomSearch";
 import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
 import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
 import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
+import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -1465,26 +1471,32 @@ export function ChatRoom({
               {({ open, close }) => (
                 <>
                   {createPortal(
-                    <PopoverButton
-                      aria-label={`${t(open ? "room.hidePanel" : "room.showPanel")}${!open && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
-                      title={t(open ? "room.hidePanel" : "room.showPanel")}
-                      onPointerDown={() => setKeyboardPanel(false)}
-                      onKeyDownCapture={(event) => {
-                        if (event.key === "Enter" || event.key === " ")
-                          setKeyboardPanel(true);
-                      }}
-                      className="button-outline relative inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
-                    >
-                      <Users aria-hidden="true" className="size-5" />
-                      {!open && unreadCount > 0 && (
-                        <span
-                          aria-hidden="true"
-                          className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
-                        >
-                          {unreadCount}
-                        </span>
-                      )}
-                    </PopoverButton>,
+                    <HeaderControl>
+                      <PopoverButton
+                        aria-label={`${t(open ? "room.hidePanel" : "room.showPanel")}${!open && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                        title={t(open ? "room.hidePanel" : "room.showPanel")}
+                        onPointerDown={() => setKeyboardPanel(false)}
+                        onKeyDownCapture={(event) => {
+                          if (event.key === "Enter" || event.key === " ")
+                            setKeyboardPanel(true);
+                        }}
+                        className="relative shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      >
+                        {open ? (
+                          <PanelLeftClose aria-hidden="true" size={21} />
+                        ) : (
+                          <PanelLeftOpen aria-hidden="true" size={21} />
+                        )}
+                        {!open && unreadCount > 0 && (
+                          <span
+                            aria-hidden="true"
+                            className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
+                          >
+                            {unreadCount}
+                          </span>
+                        )}
+                      </PopoverButton>
+                    </HeaderControl>,
                     sidebarToggleTarget,
                   )}
                   <PopoverBackdrop

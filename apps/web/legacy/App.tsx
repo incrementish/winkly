@@ -9,7 +9,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { LoaderCircle, LogIn, Users } from "lucide-react";
+import {
+  LoaderCircle,
+  LogIn,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -19,6 +24,7 @@ import {
 } from "react-router";
 
 import { BrandMark } from "../prototype/src/components/layout/SiteHeader/SiteHeader";
+import { HeaderControl } from "../prototype/src/components/layout/HeaderControl/HeaderControl";
 import {
   AccountError,
   deleteAccount,
@@ -1172,30 +1178,36 @@ export function App({
                 {chat.roomSlug && chat.session ? (
                   <div className="flex min-w-0 max-w-[calc(100%-8rem)] items-center gap-1 sm:max-w-[35%]">
                     {!mobileSidebar && (
-                      <button
-                        type="button"
-                        aria-label={`${t(sidebarOpen ? "room.hidePanel" : "room.showPanel")}${!sidebarOpen && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
-                        title={t(
-                          sidebarOpen ? "room.hidePanel" : "room.showPanel",
-                        )}
-                        aria-expanded={sidebarOpen}
-                        aria-controls={`room-sidebar-${chat.roomSlug}`}
-                        onClick={(event) => {
-                          setFocusSidebar(event.detail === 0);
-                          setSidebarOpen(!sidebarOpen);
-                        }}
-                        className="button-outline relative hidden size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400 md:inline-flex"
-                      >
-                        <Users aria-hidden="true" className="size-5" />
-                        {!sidebarOpen && unreadCount > 0 && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
-                          >
-                            {unreadCount}
-                          </span>
-                        )}
-                      </button>
+                      <HeaderControl>
+                        <button
+                          type="button"
+                          aria-label={`${t(sidebarOpen ? "room.hidePanel" : "room.showPanel")}${!sidebarOpen && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                          title={t(
+                            sidebarOpen ? "room.hidePanel" : "room.showPanel",
+                          )}
+                          aria-expanded={sidebarOpen}
+                          aria-controls={`room-sidebar-${chat.roomSlug}`}
+                          onClick={(event) => {
+                            setFocusSidebar(event.detail === 0);
+                            setSidebarOpen(!sidebarOpen);
+                          }}
+                          className="relative hidden shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 md:grid"
+                        >
+                          {sidebarOpen ? (
+                            <PanelLeftClose aria-hidden="true" size={21} />
+                          ) : (
+                            <PanelLeftOpen aria-hidden="true" size={21} />
+                          )}
+                          {!sidebarOpen && unreadCount > 0 && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
+                            >
+                              {unreadCount}
+                            </span>
+                          )}
+                        </button>
+                      </HeaderControl>
                     )}
                     {mobileSidebar && (
                       <span

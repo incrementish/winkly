@@ -11,6 +11,7 @@
 @source "../prototype/src/components/rooms/RoomListItem/RoomListItem.tsx";
 @source "../prototype/src/components/people/PersonTags/PersonTags.tsx";
 @source "../prototype/src/components/layout/SiteHeader/SiteHeader.tsx";
+@source "../prototype/src/components/layout/HeaderControl/HeaderControl.tsx";
 @source "../prototype/src/components/rooms/RoomsHero/RoomsHero.tsx";
 @source "../prototype/src/components/chat/ChatFilters/ChatFilters.tsx";
 @source "../prototype/src/components/layout/SidebarHeading/SidebarHeading.tsx";

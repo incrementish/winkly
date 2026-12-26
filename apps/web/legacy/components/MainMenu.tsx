@@ -23,6 +23,7 @@ import { Button } from "./Button";
 import { HEADER_MENU, MENU_ITEM } from "./dropdown";
 import { ReloadMenu } from "./ReloadMenu";
 import { useMemberFeatures } from "./MemberFeatures";
+import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
 
 const item = `${MENU_ITEM} gap-3 px-2 py-2`;
 
@@ -81,20 +82,23 @@ export function MainMenu({
   return (
     <div>
       <ReloadMenu name="main">
-        <MenuButton
-          as={Button}
-          variant="icon"
-          aria-label={t("profile.open", { name: profile.nickname })}
-          className="size-9 data-focus:outline-2 data-focus:outline-solid data-focus:outline-indigo-400"
-        >
-          <AvatarIcon
-            avatar={profile.avatar ?? PLAIN_AVATAR}
-            picture={profile.picture}
-            moderator={profile.moderator}
-            small
-            titled={false}
-          />
-        </MenuButton>
+        <HeaderControl variant="profile">
+          <MenuButton
+            aria-label={t("profile.open", { name: profile.nickname })}
+            className="data-focus:outline-2 data-focus:outline-solid data-focus:outline-indigo-400"
+          >
+            {profile.picture ? (
+              <AvatarIcon
+                avatar={profile.avatar ?? PLAIN_AVATAR}
+                picture={profile.picture}
+                small
+                titled={false}
+              />
+            ) : (
+              profile.nickname.slice(0, 1).toUpperCase()
+            )}
+          </MenuButton>
+        </HeaderControl>
         <div className="absolute right-0 w-0">
           <MenuItems
             modal={false}
