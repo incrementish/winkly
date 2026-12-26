@@ -2,15 +2,9 @@ import { LogOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { Room } from "../api";
-import { groupRooms, roomVars, type RoomGroup } from "../roomThemes";
+import { groupRoomsByCategory, roomVars } from "../roomThemes";
 import { RoomIcon } from "./RoomIcon";
 import { ContentHeading } from "./Typography";
-
-const GROUP_LABELS = {
-  admin: "room.groupAdmin",
-  open: "room.groupOpen",
-  topics: "room.groupTopics",
-} as const satisfies Record<RoomGroup, string>;
 
 export function RoomHeading({ slug, name }: { slug: string; name: string }) {
   return (
@@ -47,16 +41,16 @@ export function RoomNavigation({
       </div>
       <div className="room-navigation-list">
         <nav aria-label={t("lobby.heading")}>
-          {groupRooms(rooms, i18n.language).map(
-            ({ group, rooms: inGroup }, index) => (
+          {groupRoomsByCategory(rooms, i18n.language).map(
+            ({ category, rooms: inGroup }, index) => (
               <section
-                key={group}
+                key={category}
                 className={
                   index > 0 ? "mt-3 border-t border-neutral-800 pt-3" : ""
                 }
               >
                 <h4 className="px-2 py-1 text-xs font-medium tracking-wide text-neutral-500 uppercase">
-                  {t(GROUP_LABELS[group])}
+                  {t(`lobby.categories.${category}.title`)}
                 </h4>
                 {inGroup.map((room) => (
                   <button

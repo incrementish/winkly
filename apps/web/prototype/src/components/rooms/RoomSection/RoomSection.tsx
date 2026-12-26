@@ -8,6 +8,7 @@ export function RoomSection({
   icon,
   children,
   interactive = true,
+  headingLevel: Heading = "h2",
 }: {
   title: string;
   description: string;
@@ -15,6 +16,7 @@ export function RoomSection({
   icon: ReactNode;
   children: ReactNode;
   interactive?: boolean;
+  headingLevel?: "h2" | "h3";
 }) {
   const { ref, onFocus, onKeyDown } = useGridNavigation();
 
@@ -25,10 +27,10 @@ export function RoomSection({
       data-room-theme={theme}
     >
       <div className="border-0 border-b border-solid border-room-border bg-room-section p-5">
-        <h2 className="flex items-center gap-inline text-section-title tracking-brand text-white [&>svg]:shrink-0 [&>svg]:text-room-accent">
+        <Heading className="flex items-center gap-inline text-section-title tracking-brand text-white [&>svg]:shrink-0 [&>svg]:text-room-accent">
           {icon}
           {title}
-        </h2>
+        </Heading>
         <p className="mt-inline-compact! text-body leading-room-description text-text-primary">
           {description}
         </p>

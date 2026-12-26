@@ -11,7 +11,7 @@
     "storybook": "storybook dev -c prototype/.storybook -p 6006",
     "build:storybook": "storybook build -c prototype/.storybook -o storybook-static",
     "lint": "eslint .",
-    "build": "tsc --noEmit -p prototype/tsconfig.json && vite build",
+    "build": "tsc --noEmit -p tsconfig.build.json && vite build",
     "build:legacy": "tsc --noEmit -p tsconfig.build.json && vite build --config legacy/vite.config.ts",
     "build:pages": "npm run build && node scripts/pagesHeaders.mjs",
     "preview": "vite preview",

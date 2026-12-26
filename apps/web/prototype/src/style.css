@@ -5,6 +5,7 @@
 @import "@fontsource/bebas-neue/400.css";
 @import "overlayscrollbars/overlayscrollbars.css";
 @import "./tokens.css";
+@import "./roomThemes.css";
 
 @source ".";
 @source "../../legacy/components/EmojiPane.tsx";
@@ -118,40 +119,4 @@ h1:not(:where(.prototype-about *)) {
     font-size: inherit;
     font-weight: inherit;
   }
-}
-[data-room-theme="casual"] {
-  --room-accent: #d0d2d7;
-  --room-avatar: #626770;
-  --room-tint: #a7acb521;
-  --room-border: #777b83;
-}
-[data-room-theme="naughty"] {
-  --room-accent: #ffa3a3;
-  --room-avatar: #a63d3d;
-  --room-tint: #e84c4c2b;
-  --room-border: #a65c5c;
-}
-[data-room-theme="dating"] {
-  --room-accent: #9ce5d8;
-  --room-avatar: #327f75;
-  --room-tint: #4ab6a529;
-  --room-border: #578b84;
-}
-[data-room-theme="trans"] {
-  --room-accent: #d5b9ff;
-  --room-avatar: #7956a8;
-  --room-tint: #a57be52b;
-  --room-border: #8971a8;
-}
-[data-room-theme="men"] {
-  --room-accent: #a7cfff;
-  --room-avatar: #4677aa;
-  --room-tint: #6ca9ea29;
-  --room-border: #6386a9;
-}
-[data-room-theme="women"] {
-  --room-accent: #ffa8e6;
-  --room-avatar: #a34a91;
-  --room-tint: #df75c932;
-  --room-border: #a66b99;
 }

@@ -11,6 +11,10 @@ import {
 } from "lucide-react";
 import type { CSSProperties } from "react";
 
+import {
+  ROOM_CATEGORIES,
+  type RoomCategory,
+} from "../../../shared/roomCategories.mjs";
 import type { Room } from "./api";
 
 // The rooms are in groups: the ones only an admin can enter (listed first), the ones about something, and the ones that are
@@ -129,4 +133,25 @@ export function groupRooms(
     group,
     rooms: sorted.filter((room) => roomTheme(room.slug).group === group),
   })).filter((entry) => entry.rooms.length > 0);
+}
+
+export function groupRoomsByCategory(
+  rooms: Room[],
+  language: string,
+): { category: RoomCategory | "admin" | "other"; rooms: Room[] }[] {
+  const sorted = sortRooms(rooms, language);
+  return (["admin", ...ROOM_CATEGORIES, "other"] as const)
+    .map((category) => ({
+      category,
+      rooms: sorted.filter((room) =>
+        category === "admin"
+          ? roomTheme(room.slug).group === "admin"
+          : roomTheme(room.slug).group !== "admin" &&
+            (category === "other"
+              ? room.category != null &&
+                !ROOM_CATEGORIES.includes(room.category)
+              : (room.category ?? "casual") === category),
+      ),
+    }))
+    .filter((entry) => entry.rooms.length > 0);
 }

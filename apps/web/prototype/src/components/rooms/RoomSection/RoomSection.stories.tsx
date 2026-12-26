@@ -39,3 +39,4 @@ type Story = StoryObj<typeof meta>;
 export const Casual: Story = {};
 export const Dating: Story = { args: { title: "Dating", theme: "dating" } };
 export const Men: Story = { args: { title: "Men", theme: "men" } };
+export const NestedHeading: Story = { args: { headingLevel: "h3" } };

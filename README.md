@@ -1,8 +1,6 @@
 # Winkly
 
-Winkly is a monorepo with a web client, chat server and admin app. The default web client is transitioning from the legacy real-time chat to a new interface.
-
-**The new default frontend is not production-ready.** Its live room directory now connects to live room chat, but this integration needs end-to-end verification and many features remain unavailable. Preview rooms, messages, profiles and most interactions are simulated and do not reach other people. Sign-in and account creation use the configured backend. Do not treat its sample legal text or simulated chat as the live service.
+Winkly is a monorepo with a web client, chat server and admin app. The existing real-time client is being redesigned using components from the visual prototype.
 
 | App                                            | What it is                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -23,12 +21,12 @@ npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to st
 the Docker engine. The Docker Desktop CLI must be available; on Linux, start the Docker daemon manually. The first-time
 setup still requires Docker to be running before `npm run setup`.
 
-The new frontend runs at http://localhost:5173 with `npm run dev:web` and is the default web build. Its source is in
-[`apps/web/prototype`](apps/web/prototype). Run the previous frontend separately with `npm run dev:legacy` at
-http://localhost:5174; its source is in [`apps/web/legacy`](apps/web/legacy). The standalone `npm run dev:prototype`
-alias also uses port 5174, so it cannot run alongside the legacy server.
+The live frontend runs at http://localhost:5173 with `npm run dev:web` and is the default web build. Its source is in
+[`apps/web/legacy`](apps/web/legacy). Run the separate visual prototype with `npm run dev:prototype` at
+http://localhost:5174; its source is in [`apps/web/prototype`](apps/web/prototype). Live backend access from the
+prototype requires a matching `WEB_ORIGIN`.
 
-The new frontend uses mock chat data; chat changes disappear on reload. Search the chat list in the sidebar or messages in the current
+The prototype includes mock chat data; preview chat changes disappear on reload. Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
 Opening an empty private conversation does not add it to the chat list. Sent or received messages, requests and
 conversation events do; favorites and blocked or reported people remain available in their respective filters.

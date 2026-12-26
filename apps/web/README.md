@@ -1,19 +1,14 @@
 # Chatter — Web Client
 
-The default client is the new React/Vite interface in `prototype/`. Its live room directory and basic room chat use the chat server; joined rooms are restored per tab on reload using available server history. Many existing chat features are not yet available. The separate preview rooms and messages are simulated, and the client is **not production-ready**. Password and provider sign-in, provider registration and password account creation use the existing backend; preview chat and profile changes remain simulated. The previous working client is in `legacy/`.
-
-Live room messages support server-backed reactions. Multi-room clients include the target room with each reaction;
-single-room legacy clients continue to use their current room.
-
-The detailed behavior described below applies to the **legacy client** unless stated otherwise. Historical `src/` paths in that description now refer to `legacy/`.
+The default client is the existing real-time app in `legacy/`. Its interface is being redesigned using the Storybook components in `prototype/`, which remains available separately as a visual prototype. Historical `src/` paths in the detailed description below refer to `legacy/`.
 
 ## Local setup
 
 1. Start the backend: Postgres/Redis (`docker compose up -d`), `apps/admin` and `apps/chat-server` (see their READMEs).
 2. Configure `LOCAL_WEB_VITE_CHAT_SERVER_URL` in the root `.env` if needed, then run `npm run env:generate` from the root.
-3. From the repo root: `npm run dev:web`, then open http://localhost:5173. The port is fixed because chat-server only allows that origin through CORS (`WEB_ORIGIN`). Use `npm run dev:legacy` for the previous client on port 5174; backend access requires its `WEB_ORIGIN` to match.
+3. From the repo root: `npm run dev:web`, then open http://localhost:5173. The port is fixed because chat-server only allows that origin through CORS (`WEB_ORIGIN`). Use `npm run dev:prototype` for the separate prototype on port 5174; live backend access requires its `WEB_ORIGIN` to match.
 
-`npm run build --workspace apps/web` builds the new frontend to `dist/`; `npm run build:legacy --workspace apps/web` builds the legacy client to `legacy-dist/`. Both use the generated `apps/web/.env` and the existing typed environment configuration.
+`npm run build --workspace apps/web` builds the live client to `dist/`; `npm run build:prototype --workspace apps/web` builds the prototype separately. Both use the generated `apps/web/.env` and the existing typed environment configuration.
 
 ## How it works
 

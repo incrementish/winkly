@@ -10,6 +10,7 @@ export function RoomListItem({
   joined = false,
   favorite = false,
   disabled = false,
+  countLabel,
   onOpen,
 }: {
   name: string;
@@ -19,6 +20,7 @@ export function RoomListItem({
   joined?: boolean;
   favorite?: boolean;
   disabled?: boolean;
+  countLabel?: string;
   onOpen: () => void;
 }) {
   const { t } = useTranslation("prototype");
@@ -51,9 +53,10 @@ export function RoomListItem({
         {people ?? "—"}
       </span>
       <span className="sr-only">
-        {people === undefined
-          ? t("liveRoomsCountUnavailable")
-          : t(joined ? "roomHereOpen" : "roomHereJoin", { count: people })}
+        {countLabel ??
+          (people === undefined
+            ? t("liveRoomsCountUnavailable")
+            : t(joined ? "roomHereOpen" : "roomHereJoin", { count: people }))}
       </span>
       <ArrowRight
         size={15}

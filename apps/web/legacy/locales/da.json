@@ -636,6 +636,31 @@
     "everyoneHeading": "Rummet"
   },
   "lobby": {
+    "categories": {
+      "admin": {
+        "title": "Administratorrum",
+        "description": "Rum til test og administration."
+      },
+      "other": {
+        "title": "Andre rum",
+        "description": "Flere steder at chatte."
+      },
+      "casual": { "title": "Hygge", "description": "Chat og mød andre." },
+      "dating": {
+        "title": "Dating",
+        "description": "Dating, flirt og forhold."
+      },
+      "naughty": { "title": "Frækt", "description": "Sex, fantasier og mere." },
+      "men": { "title": "Mænd", "description": "For mænd, der søger mænd." },
+      "women": {
+        "title": "Kvinder",
+        "description": "For kvinder, der søger kvinder."
+      },
+      "trans": {
+        "title": "Trans og nonbinære",
+        "description": "For transpersoner, nonbinære og interesserede."
+      }
+    },
     "heading": "Offentlige rum",
     "heroTagline": "En god samtale starter med et hej",
     "intro": "Vælg et rum for at komme i gang. Du behøver ikke en konto",

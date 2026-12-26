@@ -636,6 +636,31 @@
     "everyoneHeading": "Room"
   },
   "lobby": {
+    "categories": {
+      "admin": {
+        "title": "Admin rooms",
+        "description": "Rooms for testing and administration."
+      },
+      "other": {
+        "title": "Other rooms",
+        "description": "More places to chat."
+      },
+      "casual": { "title": "Casual", "description": "Chat and meet people." },
+      "dating": {
+        "title": "Dating",
+        "description": "Dating, flirting, and relationships."
+      },
+      "naughty": {
+        "title": "Naughty",
+        "description": "Sex, fantasies, and more."
+      },
+      "men": { "title": "Men", "description": "For men seeking men." },
+      "women": { "title": "Women", "description": "For women seeking women." },
+      "trans": {
+        "title": "Trans & non-binary",
+        "description": "For trans and non-binary people and those interested."
+      }
+    },
     "heading": "Public rooms",
     "heroTagline": "Good conversations start with a hello",
     "intro": "Pick a room to start chatting. No account needed",

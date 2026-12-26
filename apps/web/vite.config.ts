@@ -1,7 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
-import { localImages } from "./prototype/localImages";
 
 const nodeTests = [
   "legacy/chat/age.test.ts",
@@ -21,7 +20,7 @@ const nodeTests = [
 ];
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), localImages()],
+  plugins: [react(), tailwindcss()],
   server: {
     // chat-server only allows this origin through CORS.
     port: 5173,

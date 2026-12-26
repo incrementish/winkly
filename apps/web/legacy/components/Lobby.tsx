@@ -1,4 +1,13 @@
-import { ChevronRight } from "lucide-react";
+import {
+  Flame,
+  FlaskConical,
+  Heart,
+  Mars,
+  NonBinary,
+  MessageCircle,
+  UsersRound,
+  Venus,
+} from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -12,35 +21,28 @@ import { useTranslation } from "react-i18next";
 
 import { fetchRooms, localizeRoom, type Room } from "../api";
 import { createLobbySocket, type CreateLobbySocket } from "../chat/socket";
-import { roomVars, sortRooms } from "../roomThemes";
+import { groupRoomsByCategory, roomVars } from "../roomThemes";
 import { LoadError, Loading } from "./LoadState";
 import { RoomIcon } from "./RoomIcon";
 import { ContentHeading } from "./Typography";
+import { RoomSection } from "../../prototype/src/components/rooms/RoomSection/RoomSection";
+import { RoomListItem } from "../../prototype/src/components/rooms/RoomListItem/RoomListItem";
 
 type RoomsState =
   | { status: "loading" }
   | { status: "error" }
   | { status: "ready"; rooms: Room[] };
 
-function pulseCard(card: HTMLElement) {
-  if (
-    typeof card.animate !== "function" ||
-    typeof window.matchMedia !== "function" ||
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    return;
-  }
-
-  const style = getComputedStyle(card);
-  const color = style.getPropertyValue("--room-accent").trim() || style.color;
-  card.animate(
-    [
-      { boxShadow: `0 0 0 0 ${color}` },
-      { boxShadow: "0 0 0 12px transparent" },
-    ],
-    { duration: 300, easing: "ease-out" },
-  );
-}
+const categoryIcons = {
+  admin: FlaskConical,
+  casual: UsersRound,
+  dating: Heart,
+  naughty: Flame,
+  men: Mars,
+  women: Venus,
+  trans: NonBinary,
+  other: MessageCircle,
+};
 
 export function useRooms(
   lobbyOpen = false,
@@ -280,64 +282,54 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
         )}
 
         {state.status === "ready" && state.rooms.length > 0 && (
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {sortRooms(state.rooms, i18n.language).map((room) => {
-              return (
-                <li
-                  key={room.id}
-                  style={roomVars(room.slug)}
-                  className="lobby-room-card group relative flex items-center justify-between gap-3 rounded-2xl border border-[color-mix(in_srgb,var(--room-accent)_40%,var(--color-neutral-700))] bg-(--room-card)/85 p-4 shadow-[0_12px_30px_#00000022] backdrop-blur-xl transition duration-200 focus-within:border-(--room-accent) focus-within:shadow-[0_18px_40px_#00000050] hover:border-(--room-accent) hover:shadow-[0_18px_40px_#00000050]"
-                >
-                  <div className="min-w-0">
-                    <h3 className="flex items-center gap-2 font-medium">
-                      <RoomIcon slug={room.slug} />
-                      {room.name}
-                    </h3>
-                    {room.description && (
-                      <p className="mt-1 text-sm text-neutral-400">
-                        {room.description}
-                      </p>
-                    )}
-                    {(typeof room.memberCount === "number" ||
-                      typeof room.maxMembers === "number") && (
-                      <p className="mt-1 flex flex-wrap gap-x-3 text-xs text-neutral-500">
-                        {typeof room.memberCount === "number" && (
-                          <span
-                            className={
-                              room.memberCount > 0 ? "text-(--room-accent)" : ""
-                            }
-                          >
-                            {t("lobby.inRoom", { count: room.memberCount })}
-                          </span>
-                        )}
-                        {typeof room.maxMembers === "number" && (
-                          <span>
-                            {t("lobby.capacity", { count: room.maxMembers })}
-                          </span>
-                        )}
-                      </p>
-                    )}
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    className="grid shrink-0 place-items-center text-neutral-500"
+          <div className="grid auto-rows-fr grid-cols-room-groups gap-4">
+            {groupRoomsByCategory(state.rooms, i18n.language).map(
+              ({ category, rooms }) => {
+                const Icon = categoryIcons[category];
+                return (
+                  <RoomSection
+                    key={category}
+                    title={t(`lobby.categories.${category}.title`)}
+                    description={t(`lobby.categories.${category}.description`)}
+                    theme={
+                      category === "admin" || category === "other"
+                        ? "casual"
+                        : category
+                    }
+                    headingLevel="h3"
+                    icon={<Icon aria-hidden="true" size={20} />}
                   >
-                    <ChevronRight className="size-8 transition group-hover:text-(--room-accent) group-focus-within:text-(--room-accent) motion-safe:group-hover:translate-x-1 motion-safe:group-focus-within:translate-x-1" />
-                  </span>
-                  {/* Over the whole card, so that all of it is the way in. */}
-                  <button
-                    type="button"
-                    onClick={(event) => {
-                      pulseCard(event.currentTarget);
-                      onSelect(room);
-                    }}
-                    aria-label={t("lobby.join", { name: room.name })}
-                    className="absolute inset-0 cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-indigo-400"
-                  />
-                </li>
-              );
-            })}
-          </ul>
+                    <div className="p-1.5">
+                      {rooms.map((room) => (
+                        <RoomListItem
+                          key={room.id}
+                          name={room.name}
+                          fullName={t("lobby.join", { name: room.name })}
+                          description={room.description ?? ""}
+                          people={room.memberCount}
+                          countLabel={[
+                            typeof room.memberCount === "number"
+                              ? t("lobby.inRoom", { count: room.memberCount })
+                              : t("liveRoomsCountUnavailable", {
+                                  ns: "prototype",
+                                }),
+                            ...(typeof room.maxMembers === "number"
+                              ? [
+                                  t("lobby.capacity", {
+                                    count: room.maxMembers,
+                                  }),
+                                ]
+                              : []),
+                          ].join(". ")}
+                          onOpen={() => onSelect(room)}
+                        />
+                      ))}
+                    </div>
+                  </RoomSection>
+                );
+              },
+            )}
+          </div>
         )}
       </div>
     </section>

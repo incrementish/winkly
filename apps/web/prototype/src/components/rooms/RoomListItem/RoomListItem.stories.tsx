@@ -28,6 +28,9 @@ type Story = StoryObj<typeof meta>;
 
 export const JoinRoom: Story = {};
 export const JoinedFavorite: Story = { args: { joined: true, favorite: true } };
+export const RoomCapacity: Story = {
+  args: { countLabel: "42 people here now. Up to 100 people" },
+};
 export const LongName: Story = {
   args: {
     name: "A room name that is long enough to need truncation",
