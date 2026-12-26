@@ -14,6 +14,7 @@ import {
 import { makeFakeServer } from "./test/fakeSocket";
 import { MainMenu } from "./components/MainMenu";
 import { ADMIN_URL, HEALTH_URL } from "./config";
+import { loadModerator } from "./session";
 
 beforeEach(() => {
   stubRooms();
@@ -74,7 +75,7 @@ describe("moderators", () => {
   ) {
     await signIn(user, email, password);
     await user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     );
   }
 
@@ -332,9 +333,10 @@ describe("moderators", () => {
         "You opened the chat in another window",
       );
       expect(
-        screen.getByRole("heading", { name: "Public rooms" }),
+        screen.getByRole("region", { name: "Explore rooms" }),
       ).toBeInTheDocument();
       expect(server.createSocket).toHaveBeenCalledTimes(1);
+      expect(loadModerator()).toMatchObject({ nickname: "Ada Mod" });
     });
 
     it("reconnects with the same token after the connection drops", async () => {

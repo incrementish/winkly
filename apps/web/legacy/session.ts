@@ -258,13 +258,15 @@ export function rememberProfile(profile: {
   });
 }
 
-export function clearSession(): void {
+export function clearSession({ keepModerator = false } = {}): void {
   clearTabDrafts();
   try {
     sessionStorage.removeItem(KEY);
     sessionStorage.removeItem(DIRECT_KEY);
-    localStorage.removeItem(MODERATOR_KEY);
-    document.cookie = `${MODERATOR_KEY}=${cookieAttributes(0)}`;
+    if (!keepModerator) {
+      localStorage.removeItem(MODERATOR_KEY);
+      document.cookie = `${MODERATOR_KEY}=${cookieAttributes(0)}`;
+    }
   } catch {
     // See saveSession.
   }

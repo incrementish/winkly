@@ -45,6 +45,7 @@ const {
   getLatestAnnouncement,
   claimAnnouncementSlot,
   rememberResume,
+  refreshResume,
   verifyResume,
   isMemberName,
   memberIdOfTag,
@@ -80,6 +81,7 @@ const {
   getLatestAnnouncement: vi.fn(),
   claimAnnouncementSlot: vi.fn(),
   rememberResume: vi.fn(),
+  refreshResume: vi.fn(),
   verifyResume: vi.fn(),
   isMemberName: vi.fn(),
   memberIdOfTag: vi.fn(),
@@ -148,6 +150,7 @@ vi.mock("./recentRoomVisitors.js", () => ({
 vi.mock("./resume.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./resume.js")>()),
   rememberResume,
+  refreshResume,
   verifyResume,
 }));
 vi.mock("./announcements.js", () => ({
@@ -203,6 +206,7 @@ const {
 } = await import("./socket.js");
 const { signToken } = await import("./tokens.js");
 const { hashIdentifier, moderatorGuestId } = await import("./identity.js");
+const { RESUME_REFRESH_MS } = await import("./resume.js");
 
 type Ack = { ok: boolean; error?: string; [key: string]: unknown };
 type Presence = {
@@ -375,6 +379,7 @@ beforeEach(() => {
   getLatestAnnouncement.mockReset().mockResolvedValue(undefined);
   claimAnnouncementSlot.mockReset().mockResolvedValue(0);
   rememberResume.mockReset().mockResolvedValue(undefined);
+  refreshResume.mockReset().mockResolvedValue(true);
   verifyResume.mockReset().mockResolvedValue(false);
   isMemberName.mockReset().mockResolvedValue(false);
   claimMemberName.mockReset().mockResolvedValue(true);
@@ -5529,6 +5534,42 @@ describe("resuming an identity", () => {
 
     expect(resumeSecret).toMatch(/^[0-9a-f]{64}$/);
     expect(rememberResume).toHaveBeenCalledWith(guestId, resumeSecret);
+  });
+
+  it("refreshes the active secret and stops when the socket disconnects", async () => {
+    const intervals = vi.spyOn(globalThis, "setInterval");
+    const clear = vi.spyOn(globalThis, "clearInterval");
+    const { socket, session } = await connect({ nickname: "Alice" });
+    const { guestId, resumeSecret } = (await session)!;
+    const index = intervals.mock.calls.findIndex(
+      ([, delay]) => delay === RESUME_REFRESH_MS,
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    const refresh = intervals.mock.calls[index][0];
+    if (typeof refresh !== "function") throw new Error("Missing refresh timer");
+    refresh();
+    await vi.waitFor(() =>
+      expect(refreshResume).toHaveBeenCalledWith(guestId, resumeSecret),
+    );
+
+    socket!.disconnect();
+    await vi.waitFor(() =>
+      expect(clear).toHaveBeenCalledWith(intervals.mock.results[index].value),
+    );
+  });
+
+  it("disconnects a socket whose resume credential has been replaced", async () => {
+    const intervals = vi.spyOn(globalThis, "setInterval");
+    refreshResume.mockResolvedValue(false);
+    const { socket, session } = await connect({ nickname: "Alice" });
+    await session;
+    const kicked = waitFor<{ reason: string }>(socket!, "kicked");
+    const refresh = intervals.mock.calls.find(
+      ([, delay]) => delay === RESUME_REFRESH_MS,
+    )?.[0];
+    if (typeof refresh !== "function") throw new Error("Missing refresh timer");
+    refresh();
+    expect(await kicked).toEqual({ reason: "invalid_token" });
   });
 
   it("gives every connection its own secret", async () => {

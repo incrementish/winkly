@@ -51,8 +51,6 @@ export function createTabCoordinator(
   if (!channel) return NONE;
 
   const id = crypto.randomUUID();
-  // The other tabs that have said they are in a room.
-  const others = new Set<string>();
   const listeners = new Set<() => void>();
   const waiting = new Map<string, () => void>();
   let inRoom = false;
@@ -75,26 +73,17 @@ export function createTabCoordinator(
         if (inRoom) send({ type: "here", from: id, to: message.ask });
         break;
       case "here":
-        others.add(message.from);
         waiting.get(message.to)?.();
         break;
       case "entered":
-        others.add(message.from);
         // Two tabs entered at once: the one with the greater id stays.
         if (inRoom && message.from > id) displaced();
         break;
-      case "left":
-        others.delete(message.from);
-        break;
       case "claim":
-        others.add(message.from);
         if (inRoom) displaced();
         break;
     }
   };
-
-  // Whoever is in a room answers, so a tab that opens later knows.
-  send({ type: "ask", from: id, ask: crypto.randomUUID() });
 
   const leaving = () => {
     if (inRoom) send({ type: "left", from: id });
@@ -106,9 +95,7 @@ export function createTabCoordinator(
 
   return {
     async otherInRoom() {
-      if (others.size === 0) return false;
-
-      // Said to be in a room, but not heard from since: asked again, in case that tab is gone.
+      // Always ask, including immediately after opening a tab.
       const ask = crypto.randomUUID();
       const answered = await new Promise<boolean>((resolve) => {
         const timer = setTimeout(() => {
@@ -121,7 +108,6 @@ export function createTabCoordinator(
           waiting.delete(ask);
           resolve(true);
         });
-        others.clear();
         send({ type: "ask", from: id, ask });
       });
 

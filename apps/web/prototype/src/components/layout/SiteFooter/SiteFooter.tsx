@@ -4,10 +4,8 @@ export type SitePage = "terms" | "privacy" | "about";
 
 export function SiteFooter({
   onNavigate,
-  openInNewTab = false,
 }: {
   onNavigate: (page: SitePage) => void;
-  openInNewTab?: boolean;
 }) {
   const { t } = useTranslation("prototype");
   return (
@@ -24,12 +22,9 @@ export function SiteFooter({
             <a
               key={page}
               href={`/${page}`}
-              target={openInNewTab ? "_blank" : undefined}
-              rel={openInNewTab ? "noopener noreferrer" : undefined}
               className="text-text-link underline hover:text-text-link-hover focus-visible:outline-2 focus-visible:outline-focus-ring"
               onClick={(event) => {
                 if (
-                  openInNewTab ||
                   event.button !== 0 ||
                   event.metaKey ||
                   event.ctrlKey ||

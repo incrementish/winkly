@@ -182,8 +182,14 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 // How the site is built and where the data goes, for the owner to understand it and for anybody who wants to judge
 // whether to trust it. It says only what is true of what runs. (The tab's title is the app's; see App.)
-export function AboutPage({ embedded = false }: { embedded?: boolean }) {
-  const { t } = useTranslation(embedded ? "media" : undefined);
+export function AboutPage({
+  embedded = false,
+  namespace = embedded ? "media" : "translation",
+}: {
+  embedded?: boolean;
+  namespace?: "media" | "translation";
+}) {
+  const { t } = useTranslation(namespace);
 
   return (
     <div className="flex flex-col gap-4">

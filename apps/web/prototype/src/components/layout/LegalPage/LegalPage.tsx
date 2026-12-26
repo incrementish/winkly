@@ -54,7 +54,7 @@ export function LegalPage({
                       )}
                     </p>
                   ))}
-                  {section.items && (
+                  {!!section.items?.length && (
                     <ul>
                       {section.items.map((item) => (
                         <li

@@ -78,7 +78,13 @@ import {
 import { pubClient, subClient } from "./redis.js";
 import { ROLE_RULES, type ChatRole } from "./roles.js";
 import { getCachedPublicRooms } from "./rooms.js";
-import { newResumeSecret, rememberResume, verifyResume } from "./resume.js";
+import {
+  newResumeSecret,
+  refreshResume,
+  rememberResume,
+  RESUME_REFRESH_MS,
+  verifyResume,
+} from "./resume.js";
 import { verifyToken } from "./tokens.js";
 import { log } from "./log.js";
 import { memberIdOfTag } from "./members.js";
@@ -1005,6 +1011,21 @@ export function createSocketServer(
 
   io.on("connection", (socket) => {
     const data = socket.data as SocketData;
+    const resumeSecret = resumeSecrets.get(socket);
+    if (resumeSecret) {
+      const resumeRefresh = setInterval(() => {
+        void refreshResume(data.guestId, resumeSecret)
+          .then((refreshed) => {
+            if (!refreshed && socket.connected) {
+              socket.emit("kicked", { reason: "invalid_token" });
+              disconnectSocket(socket);
+            }
+          })
+          .catch((error) => log.error("Failed to refresh chat session", error));
+      }, RESUME_REFRESH_MS);
+      resumeRefresh.unref();
+      socket.once("disconnect", () => clearInterval(resumeRefresh));
+    }
     const reportBlockError = async (target: string) => {
       if (target.startsWith("fake-")) return undefined;
       try {

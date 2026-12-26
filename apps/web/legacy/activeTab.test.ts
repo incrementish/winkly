@@ -32,6 +32,10 @@ class FakeChannel implements Channel {
 }
 
 const flush = () => vi.advanceTimersByTimeAsync(0);
+const noRoom = async (result: Promise<boolean>) => {
+  await vi.advanceTimersByTimeAsync(250);
+  expect(await result).toBe(false);
+};
 
 function tabs(count: number) {
   const bus = new Bus();
@@ -55,7 +59,7 @@ describe("tabs that agree on who is in a room", () => {
 
     await flush();
 
-    expect(await a?.otherInRoom()).toBe(false);
+    await noRoom(a.otherInRoom());
   });
 
   it("knows that another tab is in a room, once it has said so", async () => {
@@ -68,7 +72,7 @@ describe("tabs that agree on who is in a room", () => {
     await flush();
 
     expect(await asked).toBe(true);
-    expect(await a?.otherInRoom()).toBe(false);
+    await noRoom(a.otherInRoom());
   });
 
   it("knows about a room that was entered before it opened", async () => {
@@ -86,6 +90,17 @@ describe("tabs that agree on who is in a room", () => {
     expect(await asked).toBe(true);
   });
 
+  it("finds another room even when asked before initial discovery completes", async () => {
+    const bus = new Bus();
+    const a = createTabCoordinator(() => bus.open());
+    a.setInRoom(true);
+    const b = createTabCoordinator(() => bus.open());
+
+    const asked = b.otherInRoom();
+    await flush();
+    expect(await asked).toBe(true);
+  });
+
   it("finds the room free when the tab that was in it has left", async () => {
     const [a, b] = tabs(2);
 
@@ -94,7 +109,7 @@ describe("tabs that agree on who is in a room", () => {
     a?.setInRoom(false);
     await flush();
 
-    expect(await b?.otherInRoom()).toBe(false);
+    await noRoom(b.otherInRoom());
   });
 
   it("does not take a tab that is gone for being in a room", async () => {
@@ -129,7 +144,7 @@ describe("tabs that agree on who is in a room", () => {
 
     expect(left).toHaveBeenCalledTimes(1);
     // It is no longer in a room as far as anybody asking is concerned.
-    expect(await b?.otherInRoom()).toBe(false);
+    await noRoom(b.otherInRoom());
   });
 
   it("does not disturb a tab that is not in a room when another takes over", async () => {

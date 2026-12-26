@@ -60,7 +60,6 @@ import { CreateAccountForm } from "./components/AccountSection";
 import { AnnouncementBanner } from "./components/AnnouncementBanner";
 import { Button } from "./components/Button";
 import { ErrorAlert } from "./components/ErrorAlert";
-import { SiteFooter } from "./components/LegalLinks";
 import { legalDocOf, LegalPage } from "./components/LegalPage";
 import { heroIcons, Lobby, RoomDirectory, useRooms } from "./components/Lobby";
 import { MainMenu } from "./components/MainMenu";
@@ -70,6 +69,7 @@ import { useSettingsErrorToast } from "./useSettingsErrorToast";
 import { ModeratorDialog, ModeratorForm } from "./components/ModeratorDialog";
 import { PageFrame } from "./components/PageFrame";
 import { ProfileDialog, type ProfileSubject } from "./components/ProfileDialog";
+import { RoomSitePage } from "./components/RoomSitePage";
 import {
   MemberFeaturesProvider,
   MemberInboxButton,
@@ -94,6 +94,7 @@ import type { ProfileChanges } from "./profile";
 import {
   clearSession,
   loadDirect,
+  loadModerator,
   loadSession,
   onSignedOutElsewhere,
   rememberConnection,
@@ -202,8 +203,14 @@ export function App({
   const shownRoom = useKept(pendingRoom);
   const [tabs] = useState(() => tabsOverride ?? createTabCoordinator());
   // The room that was to be entered, or was left, because another tab is in one; the notice about it stays to fade out.
-  const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const [elsewhere, setElsewhere] = useState<{ slug: string | null } | null>(
+    null,
+  );
   const shownElsewhere = useKept(elsewhere);
+  const profileAfterTakeover = useRef(false);
+  const [deferredSession, setDeferredSession] = useState<SavedSession | null>(
+    null,
+  );
   const [signInError, setSignInError] = useState<string | null>(null);
   const [signingIn, setSigningIn] = useState(false);
   const moderatorOpen = reloadUi.dialog === "signin";
@@ -225,6 +232,10 @@ export function App({
   const setCreateAccountOpen = dialogSetter("create-account");
   // Who is signed in with a provider, kept in this browser; null for a guest.
   const [account, setAccount] = useState<Account | null>(loadAccount);
+  const deferredModerator =
+    deferredSession?.token && deferredSession.token === loadModerator()?.token
+      ? deferredSession
+      : null;
   const [showMovements, setShowMovements] = useState(loadShowMovements);
   const soundToken =
     account?.token ??
@@ -362,7 +373,7 @@ export function App({
   async function otherTabHasRoom(slug: string): Promise<boolean> {
     if (!(await tabs.otherInRoom())) return false;
 
-    setElsewhere(slug);
+    setElsewhere({ slug });
     if (slugFromPath(location.pathname))
       navigate(LOBBY_PATH, { replace: true });
 
@@ -377,10 +388,35 @@ export function App({
 
   // This tab becomes the one that is in a room; the other is told to leave its own.
   async function takeOverRoom() {
-    const slug = elsewhere;
+    const slug = elsewhere?.slug;
 
     setElsewhere(null);
     tabs.claim();
+
+    if (deferredSession) {
+      const saved = deferredSession;
+      const connected = await reconnect(saved);
+      setDeferredSession(null);
+      if (!connected) {
+        profileAfterTakeover.current = false;
+        if (slug) {
+          const room = knownRooms.find((candidate) => candidate.slug === slug);
+          if (room) setPendingRoom(room);
+        }
+        return;
+      }
+      if (slug) {
+        const joined = await chat.joinRoom(slug);
+        const room = knownRooms.find((candidate) => candidate.slug === slug);
+        if (!joined.ok && joined.error === NAME_TAKEN && room)
+          setPendingRoom(room);
+      }
+      if (profileAfterTakeover.current) {
+        profileAfterTakeover.current = false;
+        setProfileOpen(true);
+      }
+      return;
+    }
 
     const room = knownRooms.find((candidate) => candidate.slug === slug);
     if (room) await enterRoom(room);
@@ -395,6 +431,14 @@ export function App({
 
       // Somebody in that room has the guest's name: they are asked for another.
       if (!joined.ok && joined.error === NAME_TAKEN) setPendingRoom(room);
+    } else if (deferredSession) {
+      const saved = deferredSession;
+      const connected = await reconnect(saved);
+      setDeferredSession(null);
+      if (connected) {
+        const joined = await chat.joinRoom(room.slug);
+        if (!joined.ok && joined.error === NAME_TAKEN) setPendingRoom(room);
+      } else setPendingRoom(room);
     } else if (account) {
       await joinAsMember(room, account);
     } else {
@@ -453,6 +497,7 @@ export function App({
 
     if (!connected) {
       clearSession();
+      setDeferredSession(null);
       if (saved.token) await forgetAccountIfExpired(saved.token);
       return false;
     }
@@ -466,6 +511,9 @@ export function App({
     clearAccount();
     setAccount(null);
     clearSession();
+    setDeferredSession(null);
+    setElsewhere(null);
+    profileAfterTakeover.current = false;
     setProfileOpen(false);
     setAccountOpen(false);
     setCreateAccountOpen(false);
@@ -700,7 +748,9 @@ export function App({
     handleSelect,
     location,
     navigate,
-    signedIn: Boolean(account) || chat.session?.role === "moderator",
+    signedIn:
+      Boolean(account || deferredModerator) ||
+      chat.session?.role === "moderator",
     signOut,
   };
 
@@ -747,7 +797,7 @@ export function App({
 
         if (!current.roomSlug) return;
 
-        setElsewhere(current.roomSlug);
+        setElsewhere({ slug: current.roomSlug });
         void current.leaveRoom();
         go(LOBBY_PATH, { replace: true });
       }),
@@ -774,12 +824,16 @@ export function App({
   const wasConnected = useRef(false);
   useEffect(() => {
     if (chat.status === "idle") {
-      if (wasConnected.current) clearSession();
+      if (wasConnected.current) {
+        const moderator = chat.error === "replaced" ? loadModerator() : null;
+        clearSession({ keepModerator: chat.error === "replaced" });
+        if (moderator) setDeferredSession(moderator);
+      }
       wasConnected.current = false;
     } else {
       wasConnected.current = true;
     }
-  }, [chat.status]);
+  }, [chat.status, chat.error]);
 
   // Every connection has its own guest id and its own secret for resuming; the latest ones are what the next page
   // load has to present, and the ids used so far are what keeps earlier messages shown as the guest's.
@@ -917,8 +971,20 @@ export function App({
 
       restored.current = true;
       const saved = loadSession();
-      if (saved) void reconnect(saved).finally(() => setSettled(true));
-      else setSettled(true);
+      if (saved) {
+        void (async () => {
+          try {
+            if (saved.token && (await tabs.otherInRoom())) {
+              setDeferredSession(saved);
+              setElsewhere({ slug: null });
+            } else {
+              await reconnect(saved);
+            }
+          } finally {
+            setSettled(true);
+          }
+        })();
+      } else setSettled(true);
       return;
     }
 
@@ -945,12 +1011,11 @@ export function App({
       }
 
       void (async () => {
-        if (!(await reconnect(saved))) {
+        if (await otherTabHasRoom(slug)) {
+          setDeferredSession(saved);
+        } else if (!(await reconnect(saved))) {
           navigate(LOBBY_PATH, { replace: true });
-        } else if (
-          !(await otherTabHasRoom(slug)) &&
-          !(await chat.joinRoom(slug)).ok
-        ) {
+        } else if (!(await chat.joinRoom(slug)).ok) {
           navigate(LOBBY_PATH, { replace: true });
         }
 
@@ -980,13 +1045,14 @@ export function App({
     }
 
     void (async () => {
-      if (!(await reconnect(saved))) {
-        setPendingRoom(room);
+      if (await otherTabHasRoom(room.slug)) {
+        setDeferredSession(saved);
         setSettled(true);
         return;
       }
 
-      if (await otherTabHasRoom(room.slug)) {
+      if (!(await reconnect(saved))) {
+        setPendingRoom(room);
         setSettled(true);
         return;
       }
@@ -1165,12 +1231,13 @@ export function App({
         <PageFrame
           roomSlug={chat.roomSlug && chat.session ? chat.roomSlug : undefined}
           lobby={!inRoom && !page}
+          signedIn={Boolean(account || chat.session || deferredModerator)}
           surfaceRoomSlug={
             pendingRoom?.slug ??
             signInRoom.current?.slug ??
             (chat.session ? (chat.roomSlug ?? undefined) : undefined)
           }
-          flush={inRoom}
+          flush={inRoom || !page}
           wide={inRoom}
           header={
             !settled && startedInRoom.current ? (
@@ -1242,20 +1309,23 @@ export function App({
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:contents">
                   <div className="relative flex shrink-0 items-center gap-1 sm:gap-2">
                     <MemberInboxButton />
-                    {settled && !account && !chat.session && (
-                      <Button
-                        icon={LogIn}
-                        title={t("nickname.signIn")}
-                        onClick={() => {
-                          clearDialogErrors();
-                          setModeratorOpen(true);
-                        }}
-                      >
-                        <span className="max-[360px]:sr-only">
-                          {t("nickname.signIn")}
-                        </span>
-                      </Button>
-                    )}
+                    {settled &&
+                      !account &&
+                      !chat.session &&
+                      !deferredModerator && (
+                        <Button
+                          icon={LogIn}
+                          title={t("nickname.signIn")}
+                          onClick={() => {
+                            clearDialogErrors();
+                            setModeratorOpen(true);
+                          }}
+                        >
+                          <span className="max-[360px]:sr-only">
+                            {t("nickname.signIn")}
+                          </span>
+                        </Button>
+                      )}
                     <MainMenu
                       onSettings={() => setSettingsOpen(true)}
                       pending={!settled}
@@ -1291,7 +1361,17 @@ export function App({
                                 onProfile: () => setAccountOpen(true),
                                 onSignOut: signOut,
                               }
-                            : undefined
+                            : deferredModerator
+                              ? {
+                                  nickname: deferredModerator.nickname,
+                                  moderator: true,
+                                  onProfile: () => {
+                                    profileAfterTakeover.current = true;
+                                    setElsewhere({ slug: null });
+                                  },
+                                  onSignOut: signOut,
+                                }
+                              : undefined
                       }
                     />
                     {!chat.queue && adminTools}
@@ -1348,7 +1428,7 @@ export function App({
                   unreadCount={unreadCount}
                   sidebarToggleTarget={sidebarToggleTarget}
                   roomsToggleTarget={roomsToggleTarget}
-                  roomsOverview={(close) => (
+                  roomsOverview={(close, onNavigate) => (
                     <RoomsOverview
                       hero={
                         <RoomsHero
@@ -1357,8 +1437,7 @@ export function App({
                           description={t("lobby.intro")}
                         />
                       }
-                      openLinksInNewTab
-                      onNavigate={(page) => navigate(`/${page}`)}
+                      onNavigate={onNavigate}
                     >
                       <RoomDirectory
                         state={
@@ -1390,6 +1469,15 @@ export function App({
                       />
                     </RoomsOverview>
                   )}
+                  sitePage={(page, onNavigate) => (
+                    <RoomSitePage
+                      key={page}
+                      page={page}
+                      state={legalState}
+                      retry={retryLegal}
+                      onNavigate={onNavigate}
+                    />
+                  )}
                   onLeave={() => void chat.leaveRoom()}
                   maxMembers={currentRoom?.maxMembers}
                   session={chat.session}
@@ -1418,35 +1506,31 @@ export function App({
             ) : page === "about" ? (
               <AboutPage />
             ) : (
-              <div className="flex flex-1 flex-col gap-12">
-                <div className="flex flex-1 flex-col gap-4">
-                  <Lobby
-                    notice={
-                      announcementBanner || lobbyError ? (
-                        <>
-                          {announcementBanner}
-                          {lobbyError && (
-                            <ErrorAlert
-                              code={lobbyError}
-                              onDismiss={chat.clearError}
-                            />
-                          )}
-                        </>
-                      ) : undefined
-                    }
-                    state={
-                      !settled
-                        ? { status: "loading" }
-                        : roomsState.status === "ready" && adminRooms.length > 0
-                          ? { status: "ready", rooms: knownRooms }
-                          : roomsState
-                    }
-                    onRetry={retry}
-                    onSelect={(room) => void handleSelect(room)}
-                  />
-                </div>
-                <SiteFooter />
-              </div>
+              <Lobby
+                notice={
+                  announcementBanner || lobbyError ? (
+                    <>
+                      {announcementBanner}
+                      {lobbyError && (
+                        <ErrorAlert
+                          code={lobbyError}
+                          onDismiss={chat.clearError}
+                        />
+                      )}
+                    </>
+                  ) : undefined
+                }
+                state={
+                  !settled
+                    ? { status: "loading" }
+                    : roomsState.status === "ready" && adminRooms.length > 0
+                      ? { status: "ready", rooms: knownRooms }
+                      : roomsState
+                }
+                onRetry={retry}
+                onSelect={(room) => void handleSelect(room)}
+                onNavigate={(page) => navigate(`/${page}`)}
+              />
             )}
           </ViewTransition>
         </PageFrame>
@@ -1549,7 +1633,10 @@ export function App({
           <TabNotice
             open={elsewhere !== null}
             onUseHere={() => void takeOverRoom()}
-            onClose={() => setElsewhere(null)}
+            onClose={() => {
+              profileAfterTakeover.current = false;
+              setElsewhere(null);
+            }}
           />
         )}
 

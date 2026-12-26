@@ -325,6 +325,16 @@ describe("a moderator who is signed in in the browser", () => {
     expect(loadSession()).toBeNull();
   });
 
+  it("can clear this tab without signing the moderator out of other tabs", () => {
+    saveModerator({ nickname: "Ada Mod", token: "signed" });
+    saveSession({ nickname: "Ada Mod", token: "signed" });
+
+    clearSession({ keepModerator: true });
+
+    expect(sessionStorage.getItem(SESSION)).toBeNull();
+    expect(loadSession()).toEqual({ nickname: "Ada Mod", token: "signed" });
+  });
+
   it.each([
     ["nothing readable", "{"],
     ["no token", JSON.stringify({ nickname: "Ada Mod" })],

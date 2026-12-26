@@ -100,6 +100,7 @@ import { ConversationHeader } from "../../prototype/src/components/chat/Conversa
 import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
 import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
+import type { SitePage } from "../../prototype/src/components/layout/SiteFooter/SiteFooter";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -127,7 +128,11 @@ interface ChatRoomProps {
   unreadCount?: number;
   sidebarToggleTarget?: HTMLElement | null;
   roomsToggleTarget?: HTMLElement | null;
-  roomsOverview?: (close: () => void) => ReactNode;
+  roomsOverview?: (
+    close: () => void,
+    onNavigate: (page: SitePage) => void,
+  ) => ReactNode;
+  sitePage: (page: SitePage, onNavigate: (page: SitePage) => void) => ReactNode;
   onLeave?: () => void;
   // Absent or null means the room has no limit.
   maxMembers?: number | null;
@@ -172,6 +177,7 @@ export function ChatRoom({
   sidebarToggleTarget,
   roomsToggleTarget,
   roomsOverview,
+  sitePage,
   onLeave,
   maxMembers,
   session,
@@ -457,14 +463,20 @@ export function ChatRoom({
   const memberConversationOpen = !!memberConversation;
   const memberConversationTarget = memberFeatures?.conversationTarget ?? null;
   const ui = useReloadUiContext();
-  const roomsOpen =
-    new URLSearchParams(location.search).get("view") === "rooms" ||
-    ui?.menu === "rooms";
-  function setRoomsOpen(open: boolean) {
-    if (open === Boolean(roomsOpen) && ui?.menu !== "rooms") return;
+  const view = new URLSearchParams(location.search).get("view");
+  const openSitePage =
+    view === "terms" || view === "privacy" || view === "about" ? view : null;
+  const roomsOpen = view === "rooms" || (!openSitePage && ui?.menu === "rooms");
+  const mainViewOpen = roomsOpen || openSitePage !== null;
+  function setMainView(next: SitePage | "rooms" | null) {
+    if (
+      next === (openSitePage ?? (roomsOpen ? "rooms" : null)) &&
+      ui?.menu !== "rooms"
+    )
+      return;
     const params = new URLSearchParams(location.search);
-    if (open) {
-      params.set("view", "rooms");
+    if (next) {
+      params.set("view", next);
       params.delete("chat");
       direct.close();
       memberFeatures?.closeConversation();
@@ -481,12 +493,12 @@ export function ChatRoom({
     );
   }
   const revealPrivateConversation = useEffectEvent(() => {
-    if (roomsOpen && (openGuestId || memberConversationTarget))
-      setRoomsOpen(false);
+    if (mainViewOpen && (openGuestId || memberConversationTarget))
+      setMainView(null);
   });
   useEffect(() => {
     revealPrivateConversation();
-  }, [roomsOpen, openGuestId, memberConversationTarget]);
+  }, [mainViewOpen, openGuestId, memberConversationTarget]);
   const privateAddress = useRef<{
     room: string;
     address: string | null;
@@ -561,7 +573,7 @@ export function ChatRoom({
     members,
   ]);
   const privateOpen = !!openGuestId || memberConversationOpen;
-  const membersVisible = membersOpen && !privateOpen && !roomsOpen;
+  const membersVisible = membersOpen && !privateOpen && !mainViewOpen;
   latestMessageIds.current =
     direct.active && !memberConversation
       ? direct.active.entries
@@ -718,7 +730,7 @@ export function ChatRoom({
   ];
 
   function openConversation(partner: Partner) {
-    if (roomsOpen) setRoomsOpen(false);
+    if (mainViewOpen) setMainView(null);
     transitionChat(true, () => {
       const offlineSimulatedMember =
         partner.role === "member" &&
@@ -883,10 +895,10 @@ export function ChatRoom({
         currentRoom={{
           name: `${roomCategoryName} · ${roomName}`,
           theme: roomTheme,
-          selected: !privateOpen && !roomsOpen,
+          selected: !privateOpen && !mainViewOpen,
           onOpen: () => {
             close?.();
-            if (roomsOpen) setRoomsOpen(false);
+            if (mainViewOpen) setMainView(null);
             if (privateOpen)
               transitionChat(false, () => {
                 direct.close();
@@ -898,7 +910,7 @@ export function ChatRoom({
           roomsOverview
             ? () => {
                 close?.();
-                setRoomsOpen(true);
+                setMainView("rooms");
               }
             : undefined
         }
@@ -943,7 +955,7 @@ export function ChatRoom({
         }
         onOpenFavorite={(target) => {
           close?.();
-          if (roomsOpen) setRoomsOpen(false);
+          if (mainViewOpen) setMainView(null);
           memberFeatures?.openConversation(target);
         }}
       />
@@ -981,9 +993,9 @@ export function ChatRoom({
             <div
               ref={chatColumn}
               data-chat-view=""
-              inert={roomsOpen}
+              inert={mainViewOpen}
               className={
-                roomsOpen
+                mainViewOpen
                   ? "hidden"
                   : "flex min-w-0 flex-col bg-surface-raised px-(--page-gutter) md:col-start-2 md:mx-2.5 md:-mt-1.5 md:mb-2.5 md:rounded-event md:border md:border-solid md:border-border-shell"
               }
@@ -1502,9 +1514,11 @@ export function ChatRoom({
             </div>
           </>
 
-          {roomsOpen && roomsOverview && (
+          {mainViewOpen && (
             <div className="show-chat sticky top-(--header-height) -mt-4 flex h-[calc(100dvh-var(--header-height))] min-w-0 md:col-start-2 md:row-start-1">
-              {roomsOverview(() => setRoomsOpen(false))}
+              {openSitePage
+                ? sitePage(openSitePage, setMainView)
+                : roomsOverview?.(() => setMainView(null), setMainView)}
             </div>
           )}
           <aside
@@ -1592,7 +1606,7 @@ export function ChatRoom({
                 aria-label={t(roomsOpen ? "room.hideRooms" : "room.showRooms")}
                 aria-pressed={Boolean(roomsOpen)}
                 title={t(roomsOpen ? "room.hideRooms" : "room.showRooms")}
-                onClick={() => setRoomsOpen(!roomsOpen)}
+                onClick={() => setMainView(roomsOpen ? null : "rooms")}
                 className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
               >
                 <PanelRight aria-hidden="true" className="size-5" />

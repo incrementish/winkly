@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const redis = vi.hoisted(() => ({ set: vi.fn(), get: vi.fn() }));
+const redis = vi.hoisted(() => ({ set: vi.fn(), get: vi.fn(), eval: vi.fn() }));
 
 vi.mock("./redis.js", () => ({ redis }));
 
-const { RESUME_TTL_SECONDS, newResumeSecret, rememberResume, verifyResume } =
-  await import("./resume.js");
+const {
+  RESUME_TTL_SECONDS,
+  newResumeSecret,
+  refreshResume,
+  rememberResume,
+  verifyResume,
+} = await import("./resume.js");
 
 const sha256 = async (value: string) =>
   (await import("node:crypto"))
@@ -16,6 +21,32 @@ const sha256 = async (value: string) =>
 beforeEach(() => {
   redis.set.mockReset().mockResolvedValue("OK");
   redis.get.mockReset().mockResolvedValue(null);
+  redis.eval.mockReset().mockResolvedValue(1);
+});
+
+describe("refreshResume", () => {
+  it("extends only the currently stored secret", async () => {
+    expect(await refreshResume("guest-1", "the-secret")).toBe(true);
+    const [script, keyCount, key, digest, ttl] = redis.eval.mock.calls[0];
+    expect(script).toContain('redis.call("GET", KEYS[1]) == ARGV[1]');
+    expect(script).toContain('redis.call("EXPIRE", KEYS[1], ARGV[2])');
+    expect([keyCount, key, digest, ttl]).toEqual([
+      1,
+      "chatter:resume:guest-1",
+      await sha256("the-secret"),
+      RESUME_TTL_SECONDS,
+    ]);
+
+    redis.eval.mockResolvedValue(0);
+    expect(await refreshResume("guest-1", "old-secret")).toBe(false);
+  });
+
+  it("propagates storage failures", async () => {
+    redis.eval.mockRejectedValue(new Error("redis down"));
+    await expect(refreshResume("guest-1", "the-secret")).rejects.toThrow(
+      "redis down",
+    );
+  });
 });
 
 describe("newResumeSecret", () => {

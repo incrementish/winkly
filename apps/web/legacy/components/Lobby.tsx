@@ -23,10 +23,11 @@ import { fetchRooms, localizeRoom, type Room } from "../api";
 import { createLobbySocket, type CreateLobbySocket } from "../chat/socket";
 import { groupRoomsByCategory } from "../roomThemes";
 import { LoadError, Loading } from "./LoadState";
-import { ContentHeading } from "./Typography";
 import { RoomSection } from "../../prototype/src/components/rooms/RoomSection/RoomSection";
 import { RoomListItem } from "../../prototype/src/components/rooms/RoomListItem/RoomListItem";
 import { RoomsHero } from "../../prototype/src/components/rooms/RoomsHero/RoomsHero";
+import { RoomsOverview } from "../../prototype/src/components/rooms/RoomsOverview/RoomsOverview";
+import type { SitePage } from "../../prototype/src/components/layout/SiteFooter/SiteFooter";
 
 type RoomsState =
   | { status: "loading" }
@@ -195,42 +196,34 @@ interface LobbyProps {
   notice?: ReactNode;
   onRetry: () => void;
   onSelect: (room: Room) => void;
+  onNavigate: (page: SitePage) => void;
 }
 
-export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
+export function Lobby({
+  state,
+  notice,
+  onRetry,
+  onSelect,
+  onNavigate,
+}: LobbyProps) {
   const { t } = useTranslation();
 
   return (
-    <section
-      aria-labelledby="lobby-heading"
-      className="flex flex-1 flex-col gap-12"
-    >
-      <div className="lobby-hero">
-        {notice && (
-          <div className="relative z-10 mx-auto flex w-full max-w-(--page-container-width) flex-col gap-4 px-(--page-gutter) pt-6">
-            {notice}
-          </div>
-        )}
-        <RoomsHero
-          icons={heroIcons}
-          title={t("lobby.heroTagline")}
-          description={t("lobby.intro")}
-          headingLevel="h2"
-        />
-      </div>
-
-      <div className="lobby-rooms mx-auto flex w-full flex-1 flex-col gap-4">
-        <div className="space-y-3">
-          <ContentHeading id="lobby-heading">
-            {t("lobby.heading")}
-          </ContentHeading>
-        </div>
-
-        <div className="grid auto-rows-fr grid-cols-room-groups gap-4">
-          <RoomDirectory state={state} onRetry={onRetry} onSelect={onSelect} />
-        </div>
-      </div>
-    </section>
+    <div className="show-chat flex h-[calc(100dvh-var(--header-height))] min-h-0 min-w-0 bg-surface-canvas">
+      <RoomsOverview
+        hero={
+          <RoomsHero
+            icons={heroIcons}
+            title={t("lobby.heroTagline")}
+            description={t("lobby.intro")}
+          />
+        }
+        notice={notice && <div className="mb-4">{notice}</div>}
+        onNavigate={onNavigate}
+      >
+        <RoomDirectory state={state} onRetry={onRetry} onSelect={onSelect} />
+      </RoomsOverview>
+    </div>
   );
 }
 
@@ -268,7 +261,7 @@ export function RoomDirectory({
           theme={
             category === "admin" || category === "other" ? "casual" : category
           }
-          headingLevel={currentRoom ? "h2" : "h3"}
+          headingLevel="h2"
           icon={<Icon aria-hidden="true" size={20} />}
         >
           <div className="p-1.5">
