@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { MessagesSquare } from "lucide-react";
 
+import { BrandMark } from "../../prototype/src/components/layout/SiteHeader/SiteHeader";
 import { LOBBY_PATH } from "../place";
 import { roomTheme } from "../roomThemes";
 import { HeaderFrame } from "./HeaderFrame";
@@ -94,13 +94,9 @@ export function PageFrame({
           <>
             <a
               href={LOBBY_PATH}
-              className="font-brand inline-flex items-center gap-2 text-2xl font-bold"
+              className="inline-flex items-center gap-inline"
             >
-              <MessagesSquare
-                aria-hidden="true"
-                className="size-6 shrink-0 text-indigo-300"
-              />
-              {t("app.title")}
+              <BrandMark name={t("app.title")} />
             </a>
             <PageSettingsMenu />
           </>

@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { LoaderCircle, LogIn, MessagesSquare, Users } from "lucide-react";
+import { LoaderCircle, LogIn, Users } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -18,6 +18,7 @@ import {
   useNavigationType,
 } from "react-router";
 
+import { BrandMark } from "../prototype/src/components/layout/SiteHeader/SiteHeader";
 import {
   AccountError,
   deleteAccount,
@@ -1215,27 +1216,19 @@ export function App({
                 ) : page ? (
                   <Link
                     to={LOBBY_PATH}
-                    className="font-brand inline-flex items-center gap-2 text-2xl font-bold"
+                    className="inline-flex items-center gap-inline"
                   >
-                    <MessagesSquare
-                      aria-hidden="true"
-                      className="size-6 shrink-0 text-indigo-300"
-                    />
-                    {t("app.title")}
+                    <BrandMark name={t("app.title")} />
                   </Link>
                 ) : (
                   <h1
                     className={
                       settled || !startedInRoom.current
-                        ? "font-brand inline-flex items-center gap-2 text-2xl font-bold"
+                        ? "inline-flex items-center gap-inline"
                         : "sr-only"
                     }
                   >
-                    <MessagesSquare
-                      aria-hidden="true"
-                      className="size-6 shrink-0 text-indigo-300"
-                    />
-                    {t("app.title")}
+                    <BrandMark name={t("app.title")} />
                   </h1>
                 )}
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:contents">

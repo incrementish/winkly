@@ -8,6 +8,27 @@ import {
 import { useTranslation } from "react-i18next";
 import { HeaderControl } from "../HeaderControl/HeaderControl";
 
+export function BrandMark({
+  name,
+  compact = false,
+}: {
+  name: string;
+  compact?: boolean;
+}) {
+  return (
+    <>
+      <span className="grid size-10 place-items-center rounded-full border-0 bg-brand-mark text-white">
+        <MessagesSquare size={24} aria-hidden="true" />
+      </span>
+      <span
+        className={`brand-name font-sans text-base font-bold tracking-brand ${compact ? "compact-header:hidden" : ""}`}
+      >
+        {name}
+      </span>
+    </>
+  );
+}
+
 export function SiteHeader({
   signedIn,
   sidebarHidden,
@@ -70,14 +91,7 @@ export function SiteHeader({
               onHome();
             }}
           >
-            <span className="grid size-10 place-items-center rounded-full border-0 bg-brand-mark text-white">
-              <MessagesSquare size={24} aria-hidden="true" />
-            </span>
-            <span
-              className={`brand-name text-base font-bold tracking-brand ${signedIn ? "" : "compact-header:hidden"}`}
-            >
-              {t("brandName")}
-            </span>
+            <BrandMark name={t("brandName")} compact={!signedIn} />
           </a>
         </div>
         <div

@@ -10,6 +10,7 @@
 @source "../prototype/src/components/rooms/RoomSection/RoomSection.tsx";
 @source "../prototype/src/components/rooms/RoomListItem/RoomListItem.tsx";
 @source "../prototype/src/components/people/PersonTags/PersonTags.tsx";
+@source "../prototype/src/components/layout/SiteHeader/SiteHeader.tsx";
 
 /* The greys of the interface, after Teams' dark theme: neutral, with none of the blue of Tailwind's slate. 950 is the page,
    900 what sits on it (panels, menus), 800 what sits on those (bubbles, fields), 700 borders and hovers. */
