@@ -3840,6 +3840,18 @@ export function PrototypeApp({
                             error: "connection_lost",
                           })
                     }
+                    onReact={(messageId, emoji) =>
+                      liveChat.client
+                        ? liveChat.client.react(
+                            activeLiveRoom,
+                            messageId,
+                            emoji,
+                          )
+                        : Promise.resolve({
+                            ok: false as const,
+                            error: "connection_lost",
+                          })
+                    }
                   />
                 ) : showRooms ? (
                   <RoomsOverview

@@ -2,6 +2,9 @@
 
 The default client is the new React/Vite interface in `prototype/`. Its live room directory and basic room chat use the chat server; joined rooms are restored per tab on reload using available server history. Many existing chat features are not yet available. The separate preview rooms and messages are simulated, and the client is **not production-ready**. Password and provider sign-in, provider registration and password account creation use the existing backend; preview chat and profile changes remain simulated. The previous working client is in `legacy/`.
 
+Live room messages support server-backed reactions. Multi-room clients include the target room with each reaction;
+single-room legacy clients continue to use their current room.
+
 The detailed behavior described below applies to the **legacy client** unless stated otherwise. Historical `src/` paths in that description now refer to `legacy/`.
 
 ## Local setup

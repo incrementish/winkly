@@ -2638,9 +2638,11 @@ export function createSocketServer(
     // Adds the guest's reaction to a message in their room, or removes it if they had already made it.
     socket.on("reaction:toggle", async (payload: unknown, ack?: Ack) => {
       const reply = ackOf(ack);
-      const slug = data.roomSlug;
+      const slug = data.roomSlugs
+        ? stringField(payload, "roomSlug")
+        : data.roomSlug;
 
-      if (!slug) {
+      if (!slug || !joinedRooms().includes(slug)) {
         return reply({ ok: false, error: "not_in_room" });
       }
 

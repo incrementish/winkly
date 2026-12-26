@@ -50,6 +50,24 @@ function emptyRoom(slug: string): LiveRoom {
   return { slug, joined: false, members: [], recent: [], messages: [] };
 }
 
+function applyReactionUpdate(
+  messages: ChatMessage[],
+  value: unknown,
+): ChatMessage[] {
+  if (!isRecord(value) || typeof value.messageId !== "string") return messages;
+  const reactions = parseReactions(value.reactions);
+  return messages.map((message) =>
+    message.id === value.messageId && !message.banned
+      ? { ...message, reactions: reactions.length ? reactions : undefined }
+      : message,
+  );
+}
+
+type HistoryNotice = {
+  kind: "redacted" | "hidden" | "reaction";
+  value: unknown;
+};
+
 /**
  * One authenticated connection for the live rooms. The caller owns the instance
  * and must disconnect it on sign-out or unmount.
@@ -72,7 +90,7 @@ export class MultiRoomClient {
     string,
     {
       cleared: boolean;
-      notices: { kind: "redacted" | "hidden"; value: unknown }[];
+      notices: HistoryNotice[];
     }
   >();
   private recentTimer?: ReturnType<typeof setTimeout>;
@@ -248,17 +266,12 @@ export class MultiRoomClient {
         typeof value.messageId !== "string"
       )
         return;
-      const reactions = parseReactions(value.reactions);
+      this.pendingHistory
+        .get(value.roomSlug)
+        ?.notices.push({ kind: "reaction", value });
       this.updateRoom(value.roomSlug, (room) => ({
         ...room,
-        messages: room.messages.map((message) =>
-          message.id === value.messageId && !message.banned
-            ? {
-                ...message,
-                reactions: reactions.length ? reactions : undefined,
-              }
-            : message,
-        ),
+        messages: applyReactionUpdate(room.messages, value),
       }));
     });
   }
@@ -332,11 +345,19 @@ export class MultiRoomClient {
     return this.request("message:send", { roomSlug: slug, text });
   }
 
+  react(slug: string, messageId: string, emoji: string): Promise<ActionResult> {
+    return this.request("reaction:toggle", {
+      roomSlug: slug,
+      messageId,
+      emoji,
+    });
+  }
+
   private async joinExisting(slug: string): Promise<ActionResult> {
     const generation = this.generation;
     const pending: {
       cleared: boolean;
-      notices: { kind: "redacted" | "hidden"; value: unknown }[];
+      notices: HistoryNotice[];
     } = { cleared: false, notices: [] };
     this.pendingHistory.set(slug, pending);
     const answer = await this.ack("room:join", { slug });
@@ -350,10 +371,11 @@ export class MultiRoomClient {
         ? room.messages
         : mergeHistory(room.messages, answer.history, slug);
       for (const notice of pending.notices) {
-        messages =
-          notice.kind === "redacted"
-            ? applyRedaction(messages, notice.value, slug)
-            : applyHidden(messages, notice.value, slug);
+        if (notice.kind === "redacted")
+          messages = applyRedaction(messages, notice.value, slug);
+        else if (notice.kind === "hidden")
+          messages = applyHidden(messages, notice.value, slug);
+        else messages = applyReactionUpdate(messages, notice.value);
       }
       return { ...room, joined: true, error: undefined, messages };
     });

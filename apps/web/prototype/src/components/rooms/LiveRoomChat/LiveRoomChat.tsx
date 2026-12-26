@@ -5,8 +5,10 @@ import { useTranslation } from "react-i18next";
 import type { Room } from "../../../../../legacy/api";
 import type { ActionResult, Session } from "../../../../../legacy/chat/types";
 import type { LiveRoom, MultiRoomState } from "../../../chat/multiRoomClient";
+import { MessageActions } from "../../chat/MessageActions/MessageActions";
 import { MessageBubble } from "../../chat/MessageBubble/MessageBubble";
 import { MessageList } from "../../chat/MessageList/MessageList";
+import { MessageReactions } from "../../chat/MessageReactions/MessageReactions";
 import { MessageRow } from "../../chat/MessageRow/MessageRow";
 import { MessageContent } from "../../chat/MessageText/MessageContent";
 import { ConversationHeader } from "../../chat/ConversationHeader/ConversationHeader";
@@ -97,6 +99,7 @@ export function LiveRoomChat({
   onBrowse,
   onLeave,
   onSend,
+  onReact,
 }: {
   room: LiveRoom;
   name: string;
@@ -112,9 +115,16 @@ export function LiveRoomChat({
   onBrowse: () => void;
   onLeave: () => Promise<ActionResult>;
   onSend: (text: string) => Promise<ActionResult>;
+  onReact: (messageId: string, emoji: string) => Promise<ActionResult>;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t, i18n } = useTranslation("prototype");
   const [error, setError] = useState<string | null>(null);
+  const [reactionError, setReactionError] = useState<{
+    slug: string;
+    error: string;
+  } | null>(null);
+  const [pendingReactions, setPendingReactions] = useState<string[]>([]);
+  const reactingRef = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
   const viewportRef = useRef<HTMLElement | null>(null);
   const stickToBottom = useRef(true);
@@ -166,7 +176,23 @@ export function LiveRoomChat({
     if (!result.ok) setError(result.error);
   }
 
-  const shownError = error ?? room.error ?? connectionError;
+  async function react(messageId: string, emoji: string) {
+    const slug = room.slug;
+    const key = `${slug}:${messageId}`;
+    if (disabled || reactingRef.current.has(key)) return;
+    reactingRef.current.add(key);
+    setPendingReactions((current) => [...current, key]);
+    const result = await onReact(messageId, emoji);
+    reactingRef.current.delete(key);
+    setPendingReactions((current) => current.filter((item) => item !== key));
+    setReactionError(result.ok ? null : { slug, error: result.error });
+  }
+
+  const shownError =
+    (reactionError?.slug === room.slug ? reactionError.error : null) ??
+    error ??
+    room.error ??
+    connectionError;
   const errorLabel =
     shownError === "room_limit"
       ? t("liveRoomLimit")
@@ -239,6 +265,34 @@ export function LiveRoomChat({
                 message.guestId !== "" &&
                 (message.guestId === session?.guestId ||
                   ownGuestIds.includes(message.guestId));
+              const ownReactions =
+                message.reactions
+                  ?.filter((reaction) =>
+                    reaction.users.some(
+                      (person) => person.guestId === session?.guestId,
+                    ),
+                  )
+                  .map((reaction) => reaction.emoji) ?? [];
+              const receivedReactions =
+                message.reactions?.flatMap((reaction) =>
+                  reaction.users
+                    .filter((person) => person.guestId !== session?.guestId)
+                    .map((person) => ({
+                      id: person.guestId,
+                      author: person.nickname,
+                      emoji: reaction.emoji,
+                    })),
+                ) ?? [];
+              const time = new Date(message.sentAt);
+              const timeLabel = Number.isNaN(time.getTime())
+                ? message.sentAt
+                : time.toLocaleTimeString(i18n.language, {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  });
+              const pending = pendingReactions.includes(
+                `${room.slug}:${message.id}`,
+              );
               return (
                 <MessageRow
                   key={message.id}
@@ -252,8 +306,21 @@ export function LiveRoomChat({
                   sender={
                     !own && !message.banned ? message.nickname : undefined
                   }
+                  reactions={
+                    <MessageReactions
+                      received={receivedReactions}
+                      own={ownReactions}
+                      readOnly={disabled || pending}
+                      tabIndex={0}
+                      onRemove={(emoji) => void react(message.id, emoji)}
+                    />
+                  }
                 >
-                  <MessageBubble own={own}>
+                  <MessageBubble
+                    own={own}
+                    tabIndex={message.banned ? undefined : 0}
+                    describedBy={`live-sent-at-${message.id}`}
+                  >
                     {message.banned ? (
                       t(
                         message.hidden
@@ -273,6 +340,17 @@ export function LiveRoomChat({
                       />
                     )}
                   </MessageBubble>
+                  <MessageActions
+                    time={timeLabel}
+                    timeId={`live-sent-at-${message.id}`}
+                    own={own}
+                    readOnly={disabled || !!message.banned}
+                    allowOwnReaction
+                    disabled={pending}
+                    tabIndex={0}
+                    reactions={ownReactions}
+                    onToggleReaction={(emoji) => void react(message.id, emoji)}
+                  />
                 </MessageRow>
               );
             })}
