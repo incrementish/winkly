@@ -320,6 +320,7 @@ describe("isolated member simulation", () => {
       action: "introduction",
       target,
       text: "We both enjoy hiking.",
+      retention: "day",
     });
     expect(await request({ action: "profile", target })).toMatchObject({
       profile: { pendingIntroduction: "We both enjoy hiking." },

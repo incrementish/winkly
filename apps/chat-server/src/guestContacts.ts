@@ -1,7 +1,6 @@
 import crypto from "node:crypto";
 
 import {
-  MEMBER_DAY_MS,
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
@@ -14,6 +13,8 @@ import {
   type StoredMemberConversationEvent,
 } from "../../../shared/memberProtocol.mjs";
 import { redis } from "./redis.js";
+import { messageExpiresAt } from "../../../shared/messageRetention.mjs";
+import { hasResume } from "./resume.js";
 
 // Private conversations with a guest in them. They follow the member inbox's rules (an introduction, acceptance before
 // more is sent, blocks, reports, reactions, expiry), but a guest has no account to keep them in, so they live in Redis
@@ -50,9 +51,10 @@ interface StoredMessage {
   text: string;
   sender: string;
   sentAt: number;
-  expiresAt: number;
+  expiresAt: number | null;
   readAt?: number;
   reactions: string[];
+  retentionVersion?: 1;
 }
 
 interface StoredReport {
@@ -74,6 +76,7 @@ interface Contact {
   introduction: string | null;
   introducedAt: number | null;
   introductionExpiresAt: number | null;
+  introductionRetentionVersion?: 1;
   // The emoji the recipient gave the introduction.
   introductionReactions?: string[];
   blockedBy: string[];
@@ -91,6 +94,10 @@ const MESSAGE_PAGE = 50;
 const MAX_CONTACTS = 300;
 const MAX_STORED_MESSAGES = 500;
 const MAX_FAVORITES = 200;
+const RETENTION_CUTOFF_KEY = "chatter:gc:retention:cutoff";
+const GUEST_ID =
+  /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+let retentionCutoff: Promise<number> | undefined;
 
 const pairOf = (x: string, y: string) => (x < y ? [x, y] : [y, x]);
 const contactKey = (x: string, y: string) =>
@@ -127,9 +134,97 @@ async function withLock<T>(pair: string, run: () => Promise<T>): Promise<T> {
   throw new ContactError("unavailable", 503);
 }
 
-async function load(x: string, y: string): Promise<Contact | undefined> {
+async function load(
+  x: string,
+  y: string,
+  allowExpiredSession = false,
+): Promise<Contact | undefined> {
+  const guests = [x, y].filter((id) => GUEST_ID.test(id));
+  if (
+    !allowExpiredSession &&
+    (await Promise.all(guests.map(hasResume))).some((active) => !active)
+  )
+    return undefined;
   const raw = await redis.get(contactKey(x, y));
-  return raw ? (JSON.parse(raw) as Contact) : undefined;
+  if (!raw) return undefined;
+  const contact = JSON.parse(raw) as Contact;
+  const cutoff = await ensureRetentionCutoff();
+  for (const message of contact.messages) {
+    if (message.retentionVersion === undefined) {
+      if (message.expiresAt !== null && message.expiresAt > cutoff)
+        message.expiresAt = null;
+      message.retentionVersion = 1;
+    }
+  }
+  if (contact.introductionRetentionVersion === undefined) {
+    if (
+      contact.introductionExpiresAt !== null &&
+      contact.introductionExpiresAt > cutoff
+    )
+      contact.introductionExpiresAt = null;
+    contact.introductionRetentionVersion = 1;
+  }
+  return contact;
+}
+
+export function ensureRetentionCutoff(): Promise<number> {
+  if (!retentionCutoff) {
+    retentionCutoff = (async () => {
+      await redis.set(RETENTION_CUTOFF_KEY, String(Date.now()), "NX");
+      const raw = await redis.get(RETENTION_CUTOFF_KEY);
+      const value = Number(raw);
+      if (raw === null || !Number.isFinite(value))
+        throw new Error("Missing guest retention migration cutoff");
+      return value;
+    })().catch((error) => {
+      retentionCutoff = undefined;
+      throw error;
+    });
+  }
+  return retentionCutoff;
+}
+
+export async function refreshGuestContactTtl(guestId: string): Promise<void> {
+  if (!GUEST_ID.test(guestId)) return;
+  const others = await redis.zrevrange(indexKey(guestId), 0, MAX_CONTACTS - 1);
+  const batch = redis.multi().expire(indexKey(guestId), TTL_SECONDS);
+  const activeOthers: string[] = [];
+  for (const other of others) {
+    if (GUEST_ID.test(other) && !(await hasResume(other))) {
+      batch.zrem(indexKey(guestId), other).zrem(indexKey(other), guestId);
+      continue;
+    }
+    activeOthers.push(other);
+    batch
+      .expire(contactKey(guestId, other), TTL_SECONDS)
+      .expire(indexKey(other), TTL_SECONDS);
+  }
+  const result = await batch.exec();
+  if (!result || result.some(([error]) => error)) {
+    throw new Error("Could not refresh guest contact expiry");
+  }
+  for (const other of activeOthers) {
+    await withLock(pairOf(guestId, other).join("|"), async () => {
+      const contact = await load(guestId, other);
+      if (!contact) return;
+      const now = Date.now();
+      const messages = liveMessages(contact, now);
+      const expiredIntroduction =
+        contact.introduction !== null &&
+        contact.introductionExpiresAt !== null &&
+        contact.introductionExpiresAt <= now;
+      if (messages.length === contact.messages.length && !expiredIntroduction)
+        return;
+      contact.messages = messages;
+      if (expiredIntroduction) contact.introduction = null;
+      await redis.set(
+        contactKey(guestId, other),
+        JSON.stringify(contact),
+        "KEEPTTL",
+        "XX",
+      );
+    });
+  }
 }
 
 async function save(contact: Contact, now: number): Promise<void> {
@@ -157,7 +252,13 @@ async function contactsOf(actor: string): Promise<Contact[]> {
 }
 
 const liveMessages = (contact: Contact, now: number) =>
-  contact.messages.filter((message) => message.expiresAt > now);
+  contact.messages.filter(
+    (message) => message.expiresAt === null || message.expiresAt > now,
+  );
+const liveIntroduction = (contact: Contact, now: number) =>
+  Boolean(contact.introduction) &&
+  (contact.introductionExpiresAt === null ||
+    contact.introductionExpiresAt > now);
 const messageActivity = (contact: Contact) =>
   contact.messageActivityAt ??
   Math.max(
@@ -192,6 +293,12 @@ export async function guestContactAction(
     return command.target === "self" ? actor : command.target;
   };
   const target = targetOf();
+  if (
+    command.action !== "message-reports" &&
+    GUEST_ID.test(target) &&
+    !(await hasResume(target))
+  )
+    throw new ContactError("member_not_found", 404);
   if (target === actor || !("target" in command))
     return perform(actor, target, command, directory);
   return withLock(pairOf(actor, target).join("|"), () =>
@@ -207,7 +314,10 @@ async function perform(
 ): Promise<MemberReply> {
   const now = Date.now();
   const ok: MemberReply = { kind: "ok", now };
-  const contact = target === actor ? undefined : await load(actor, target);
+  const contact =
+    target === actor
+      ? undefined
+      : await load(actor, target, command.action === "message-reports");
   const ownMessageReports = () =>
     (contact?.reports ?? []).flatMap((report) => {
       if (report.reporter !== actor) return [];
@@ -262,6 +372,7 @@ async function perform(
         value?.state === "pending" &&
         !blockOnly(value) &&
         value.initiator === actor &&
+        liveIntroduction(value, now) &&
         !blocked(value)
           ? value.introduction
           : null,
@@ -272,7 +383,9 @@ async function perform(
             ? "none"
             : value.state === "accepted"
               ? "accepted"
-              : value.state === "pending" && value.initiator !== actor
+              : value.state === "pending" &&
+                  value.initiator !== actor &&
+                  liveIntroduction(value, now)
                 ? "incoming"
                 : "unavailable",
     };
@@ -338,7 +451,12 @@ async function perform(
       let count = 0;
       for (const value of await contactsOf(actor)) {
         if (blocked(value) || blockOnly(value)) continue;
-        if (value.state === "pending" && value.initiator !== actor) count++;
+        if (
+          value.state === "pending" &&
+          value.initiator !== actor &&
+          liveIntroduction(value, now)
+        )
+          count++;
         if (value.state === "accepted")
           count += liveMessages(value, now).filter(
             (message) =>
@@ -375,7 +493,11 @@ async function perform(
       value.introducedAt = now;
       value.messageActivityAt = now;
       value.hiddenFrom = [];
-      value.introductionExpiresAt = null;
+      value.introductionExpiresAt = messageExpiresAt(
+        command.retention ?? "never",
+        now,
+      );
+      value.introductionRetentionVersion = 1;
       await save(value, now);
       await redis
         .multi()
@@ -391,6 +513,7 @@ async function perform(
       if (
         value.initiator === actor ||
         blocked(value) ||
+        (command.action !== "reopen" && !liveIntroduction(value, now)) ||
         (command.action === "reopen"
           ? value.state !== "declined"
           : value.state !== "pending")
@@ -402,9 +525,6 @@ async function perform(
         value.introductionExpiresAt = null;
       } else {
         value.state = "accepted";
-        value.introductionExpiresAt = value.introduction
-          ? now + MEMBER_DAY_MS
-          : null;
       }
       await save(value, now);
       return ok;
@@ -488,7 +608,9 @@ async function perform(
           !blocked(value) &&
           !blockOnly(value) &&
           (value.state === "accepted" ||
-            (value.state === "pending" && value.initiator !== actor)),
+            (value.state === "pending" &&
+              value.initiator !== actor &&
+              liveIntroduction(value, now))),
       );
       const start = (command.page - 1) * PAGE;
       const shown = visible.slice(start, start + PAGE);
@@ -529,6 +651,7 @@ async function perform(
           !blocked(value) &&
           !blockOnly(value) &&
           value.state !== "declined" &&
+          (value.state !== "pending" || liveIntroduction(value, now)) &&
           !value.hiddenFrom?.includes(actor),
       );
       visible.sort((a, b) => messageActivity(b) - messageActivity(a));
@@ -607,7 +730,7 @@ async function perform(
             command.page === 1 &&
             contact?.state === "pending" &&
             !blockOnly(contact) &&
-            contact.introduction
+            liveIntroduction(contact, now)
               ? [introductionOf(contact, actor)]
               : [],
           nextPage: false,
@@ -619,10 +742,7 @@ async function perform(
       );
       const start = (command.page - 1) * MESSAGE_PAGE;
       const intro =
-        command.page === 1 &&
-        contact.introduction &&
-        contact.introductionExpiresAt &&
-        contact.introductionExpiresAt > now
+        command.page === 1 && liveIntroduction(contact, now)
           ? [introductionOf(contact, actor)]
           : [];
       return {
@@ -636,7 +756,8 @@ async function perform(
             text: message.text,
             own: message.sender === actor,
             sentAt: iso(message.sentAt),
-            expiresAt: iso(message.expiresAt),
+            expiresAt:
+              message.expiresAt === null ? null : iso(message.expiresAt),
             reactions: message.reactions.slice(0, MEMBER_REACTION_KINDS),
           })),
         ].sort((x, y) => Date.parse(x.sentAt) - Date.parse(y.sentAt)),
@@ -663,8 +784,9 @@ async function perform(
         text: command.text,
         sender: actor,
         sentAt: now,
-        expiresAt: now + MEMBER_DAY_MS,
+        expiresAt: messageExpiresAt(command.retention ?? "never", now),
         reactions: [],
+        retentionVersion: 1,
       });
       value.messageActivityAt = now;
       value.hiddenFrom = [];
@@ -681,12 +803,7 @@ async function perform(
       if (value.state !== "accepted" || blocked(value)) throw unavailable();
       // Only the recipient reacts, as in the rooms.
       if (command.key === introductionKey(value)) {
-        if (
-          value.initiator === actor ||
-          !value.introduction ||
-          !value.introductionExpiresAt ||
-          value.introductionExpiresAt <= now
-        )
+        if (value.initiator === actor || !liveIntroduction(value, now))
           throw unavailable();
         const current = value.introductionReactions ?? [];
         if (

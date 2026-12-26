@@ -1,4 +1,4 @@
-import { APIError, type Endpoint, type PayloadRequest } from 'payload'
+import { APIError, type Endpoint, type PayloadRequest, type Where } from 'payload'
 import { z } from 'zod'
 import {
   MEMBER_DAY_MS,
@@ -16,9 +16,35 @@ import {
 } from '../../../shared/memberProtocol.mjs'
 import type { MemberContact, User } from './payload-types'
 import { lockMembers } from './memberLock'
+import {
+  messageExpiresAt,
+  messageRetentionSchema,
+  type MessageRetention,
+} from '../../../shared/messageRetention.mjs'
 
 const idOf = (value: number | User) => (typeof value === 'number' ? value : value.id)
 const expires = (time: number) => new Date(time).toISOString()
+const deadline = (retention: MessageRetention | undefined, now: number) => {
+  const value = messageExpiresAt(retention ?? 'never', now)
+  return value === null ? null : expires(value)
+}
+const liveMessage = (now: number): Where => ({
+  or: [{ expiresAt: { exists: false } }, { expiresAt: { greater_than: expires(now) } }],
+})
+const liveRequest = (now: number): Where => ({
+  and: [
+    { introduction: { exists: true } },
+    {
+      or: [
+        { introductionExpiresAt: { exists: false } },
+        { introductionExpiresAt: { greater_than: expires(now) } },
+      ],
+    },
+  ],
+})
+const introductionIsLive = (contact: MemberContact, now: number) =>
+  Boolean(contact.introduction) &&
+  (!contact.introductionExpiresAt || Date.parse(contact.introductionExpiresAt) > now)
 const unavailable = () => new APIError('member_contact_unavailable', 409)
 const participant = (contact: MemberContact, actor: number) =>
   idOf(contact.first) === actor || idOf(contact.second) === actor
@@ -112,6 +138,7 @@ async function perform(
           contact?.state === 'pending' &&
           !blockOnly(contact) &&
           idOf(contact.initiator) === actor &&
+          introductionIsLive(contact, now) &&
           !blocked(contact)
             ? (contact.introduction ?? null)
             : null,
@@ -122,7 +149,9 @@ async function perform(
               ? 'none'
               : contact.state === 'accepted'
                 ? 'accepted'
-                : contact.state === 'pending' && idOf(contact.initiator) !== actor
+                : contact.state === 'pending' &&
+                    idOf(contact.initiator) !== actor &&
+                    introductionIsLive(contact, now)
                   ? 'incoming'
                   : 'unavailable',
       }
@@ -137,7 +166,7 @@ async function perform(
               { contact: { equals: value.id } },
               { recipient: { equals: actor } },
               { readAt: { exists: false } },
-              { expiresAt: { greater_than: expires(now) } },
+              liveMessage(now),
             ],
           },
           req,
@@ -248,6 +277,7 @@ async function perform(
                 { initiator: { not_equals: actor } },
                 { introductionReadAt: { exists: false } },
                 { blockedBy: { exists: false } },
+                liveRequest(now),
               ],
             },
             req,
@@ -258,7 +288,7 @@ async function perform(
               and: [
                 { recipient: { equals: actor } },
                 { readAt: { exists: false } },
-                { expiresAt: { greater_than: expires(now) } },
+                liveMessage(now),
                 { 'contact.blockedBy': { exists: false } },
                 { 'contact.state': { equals: 'accepted' } },
                 { 'contact.introducedAt': { exists: true } },
@@ -320,7 +350,10 @@ async function perform(
           messageActivityAt: expires(now),
           hiddenFrom: [],
           acceptedAt: null,
-          introductionExpiresAt: null,
+          introductionExpiresAt: deadline(
+            messageRetentionSchema.parse(user.messageRetention ?? 'never'),
+            now,
+          ),
         }
         if (contact)
           await payload.update({ collection: 'member-contacts', id: contact.id, data, req })
@@ -344,6 +377,7 @@ async function perform(
         if (
           idOf(value.initiator) === actor ||
           blocked(value) ||
+          (command.action !== 'reopen' && !introductionIsLive(value, now)) ||
           (command.action === 'reopen' ? value.state !== 'declined' : value.state !== 'pending')
         )
           throw unavailable()
@@ -357,7 +391,6 @@ async function perform(
               : {
                   state: 'accepted',
                   acceptedAt: expires(now),
-                  introductionExpiresAt: value.introduction ? expires(now + MEMBER_DAY_MS) : null,
                 },
         })
         break
@@ -517,7 +550,13 @@ async function perform(
               {
                 or: [
                   { state: { equals: 'accepted' } },
-                  { and: [{ state: { equals: 'pending' } }, { initiator: { not_equals: actor } }] },
+                  {
+                    and: [
+                      { state: { equals: 'pending' } },
+                      { initiator: { not_equals: actor } },
+                      liveRequest(now),
+                    ],
+                  },
                 ],
               },
             ],
@@ -557,7 +596,12 @@ async function perform(
             and: [
               { or: [{ first: { equals: actor } }, { second: { equals: actor } }] },
               { introducedAt: { exists: true } },
-              { or: [{ state: { equals: 'accepted' } }, { state: { equals: 'pending' } }] },
+              {
+                or: [
+                  { state: { equals: 'accepted' } },
+                  { and: [{ state: { equals: 'pending' } }, liveRequest(now)] },
+                ],
+              },
             ],
           },
         })
@@ -663,7 +707,7 @@ async function perform(
               command.page === 1 &&
               contact?.state === 'pending' &&
               !blockOnly(contact) &&
-              contact.introduction
+              introductionIsLive(contact, now)
                 ? [introduction(contact)]
                 : [],
             nextPage: false,
@@ -676,7 +720,7 @@ async function perform(
         const messages = await payload.find({
           collection: 'member-messages',
           where: {
-            and: [{ contact: { equals: value.id } }, { expiresAt: { greater_than: expires(now) } }],
+            and: [{ contact: { equals: value.id } }, liveMessage(now)],
           },
           depth: 0,
           limit: 50,
@@ -685,12 +729,7 @@ async function perform(
           req,
         })
         const intro =
-          command.page === 1 &&
-          value.introduction &&
-          value.introductionExpiresAt &&
-          Date.parse(value.introductionExpiresAt) > now
-            ? [introduction(value)]
-            : []
+          command.page === 1 && introductionIsLive(value, now) ? [introduction(value)] : []
         reply = {
           kind: 'conversation',
           ...status,
@@ -702,7 +741,7 @@ async function perform(
               text: message.text,
               own: idOf(message.sender) === actor,
               sentAt: message.sentAt,
-              expiresAt: message.expiresAt,
+              expiresAt: message.expiresAt ?? null,
               reactions: reactionsOf(message.reactions),
             })),
           ].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt)),
@@ -749,7 +788,10 @@ async function perform(
             recipient: target,
             text: command.text,
             sentAt: expires(now),
-            expiresAt: expires(now + MEMBER_DAY_MS),
+            expiresAt: deadline(
+              messageRetentionSchema.parse(user.messageRetention ?? 'never'),
+              now,
+            ),
           },
           req,
         })
@@ -766,12 +808,7 @@ async function perform(
         if (value.state !== 'accepted' || blocked(value)) throw unavailable()
         // Only the recipient reacts, as in the rooms, where nobody reacts to their own message.
         if (command.key === `intro-${value.id}`) {
-          if (
-            idOf(value.initiator) === actor ||
-            !value.introduction ||
-            !value.introductionExpiresAt ||
-            Date.parse(value.introductionExpiresAt) <= now
-          )
+          if (idOf(value.initiator) === actor || !introductionIsLive(value, now))
             throw unavailable()
           const current = reactionsOf(value.introductionReactions)
           if (!current.includes(command.emoji) && current.length >= MEMBER_REACTION_KINDS)
@@ -796,7 +833,7 @@ async function perform(
                 { key: { equals: command.key } },
                 { contact: { equals: value.id } },
                 { recipient: { equals: actor } },
-                { expiresAt: { greater_than: expires(now) } },
+                liveMessage(now),
               ],
             },
             depth: 0,
@@ -823,6 +860,7 @@ async function perform(
       case 'read': {
         const value = requireContact()
         if (value.state === 'pending' && !blocked(value) && idOf(value.initiator) !== actor) {
+          if (!introductionIsLive(value, now)) throw unavailable()
           if (!value.introductionReadAt && command.keys.includes(`intro-${value.id}`))
             await payload.update({
               collection: 'member-contacts',
@@ -843,7 +881,7 @@ async function perform(
                   { contact: { equals: value.id } },
                   { recipient: { equals: actor } },
                   { readAt: { exists: false } },
-                  { expiresAt: { greater_than: expires(now) } },
+                  liveMessage(now),
                 ],
               },
               data: { readAt: expires(now) },
@@ -887,7 +925,7 @@ async function perform(
                   { key: { equals: command.key } },
                   { contact: { equals: value.id } },
                   { recipient: { equals: actor } },
-                  { expiresAt: { greater_than: expires(now) } },
+                  liveMessage(now),
                 ],
               },
               depth: 0,

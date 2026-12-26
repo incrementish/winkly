@@ -1,6 +1,10 @@
 import { z } from "zod";
 import { reportMessageReferenceSchema } from "../../../shared/reportDetails.mjs";
 import type { NotificationSoundPreferences } from "../../../shared/notificationPreferences.mjs";
+import {
+  messageRetentionSchema,
+  type MessageRetention,
+} from "../../../shared/messageRetention.mjs";
 import { reportReasonSchema } from "../../../shared/reportDetails.mjs";
 import { ROOM_CATEGORIES } from "../../../shared/roomCategories.mjs";
 
@@ -366,6 +370,7 @@ export async function fetchNotificationOwner(
         role: z.string().optional(),
         notificationPreferences: z.unknown().optional(),
         sidebarOpen: z.boolean().nullable().optional(),
+        messageRetention: messageRetentionSchema.nullable().optional(),
       }),
     );
   } catch (error) {
@@ -380,6 +385,14 @@ export async function saveSidebarPreference(
   sidebarOpen: boolean,
 ): Promise<void> {
   await payloadSend("PATCH", `/api/${collection}/${id}`, { sidebarOpen });
+}
+
+export async function saveMessageRetention(
+  collection: "users" | "admins",
+  id: number,
+  messageRetention: MessageRetention,
+): Promise<void> {
+  await payloadSend("PATCH", `/api/${collection}/${id}`, { messageRetention });
 }
 
 export async function saveNotificationPreferences(

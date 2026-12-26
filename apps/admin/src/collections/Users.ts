@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { lockMembers } from '../memberLock'
 import { parseNotificationPreferences } from '../../../../shared/notificationPreferences.mjs'
+import { messageRetentionSchema } from '../../../../shared/messageRetention.mjs'
 import { removePreviousUserPhoto, stageUserPicture } from './userPictureHooks'
 import { genderOptions } from './genderOptions'
 
@@ -102,6 +103,21 @@ export const Users: CollectionConfig = {
     { name: 'interests', type: 'text', hasMany: true, maxLength: 40 },
     { name: 'languages', type: 'text', hasMany: true, maxLength: 40 },
     { name: 'cityRegion', type: 'text', maxLength: 80 },
+    {
+      name: 'messageRetention',
+      type: 'text',
+      defaultValue: 'never',
+      admin: { hidden: true },
+      access: {
+        read: ({ req }) => req.user?.role === 'service',
+        create: ({ req }) => req.user?.role === 'service',
+        update: ({ req }) => req.user?.role === 'service',
+      },
+      validate: (value: string | null | undefined) =>
+        value == null ||
+        messageRetentionSchema.safeParse(value).success ||
+        'Invalid message retention.',
+    },
     {
       name: 'sidebarOpen',
       type: 'checkbox',

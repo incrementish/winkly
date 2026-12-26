@@ -68,8 +68,8 @@
       "reported": "Du har anmeldt og blokeret {name}.",
       "report-withdrawn": "Du har trukket din anmeldelse tilbage og fjernet blokeringen af {name}."
     },
-    "requestsExplanation": "Dette er første beskeder fra personer, der gerne vil chatte. Accepter for at starte en samtale, eller afvis. Anmodninger bliver, til du beslutter dig.",
-    "expiryExplanation": "Beskeder forsvinder 24 timer efter afsendelse, læst eller ulæst. Den første besked forsvinder 24 timer efter, at du accepterer anmodningen. I kan stadig chatte videre.",
+    "requestsExplanation": "Dette er første beskeder fra personer, der gerne vil chatte. Accepter eller afvis. Anmodninger udløber efter afsenderens indstilling.",
+    "expiryExplanation": "Hver afsender vælger, om nye beskeder udløber. En anmodning og dens første besked udløber samtidig.",
     "expires": "Udløber: {time}",
     "you": "Dig",
     "send": "Send",
@@ -139,7 +139,18 @@
   "settings": {
     "title": "Indstillinger",
     "general": "Generelt",
-    "activity": "Chataktivitet"
+    "activity": "Chataktivitet",
+    "messageRetention": "Lad mine private beskeder udløbe",
+    "retentionHint": "Gælder nye beskeder og anmodninger, du sender. Gæstechats varer kun gæstens session.",
+    "retention": {
+      "never": "Aldrig",
+      "hour": "Efter 1 time",
+      "day": "Efter 1 dag",
+      "week": "Efter 7 dage",
+      "month": "Efter 30 dage",
+      "load-error": "Indstillingen for udløb kunne ikke indlæses.",
+      "save-error": "Indstillingen for udløb kunne ikke gemmes."
+    }
   },
   "notifications": {
     "title": "Notifikationslyde",
@@ -928,6 +939,7 @@
     "photo_storage_full": "Lageret til profilbilleder er fuldt. Nye uploads er sat på pause; dit nuværende billede er uændret.",
     "photo_upload_disabled": "Upload af profilbilleder er endnu ikke konfigureret. Kontakt en administrator.",
     "profile_rate_limited": "Du har ændret din profil for ofte. Du kan ændre den igen om {seconds} s.",
+    "message_retention_unavailable": "Indstillingen for udløb er ikke gemt. Åbn Indstillinger, og prøv igen.",
     "invalid_token": "Din session er udløbet. Log ind igen.",
     "denied": "Du gav ikke lov til at logge ind.",
     "failed": "Indlogningen virkede ikke. Prøv igen.",

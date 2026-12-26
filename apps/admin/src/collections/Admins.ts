@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { parseNotificationPreferences } from '../../../../shared/notificationPreferences.mjs'
+import { messageRetentionSchema } from '../../../../shared/messageRetention.mjs'
 import { removePreviousPhoto, stagePicture } from './userPictureHooks'
 import { genderOptions } from './genderOptions'
 
@@ -36,6 +37,7 @@ export const Admins: CollectionConfig = {
       const profileFields = [
         'notificationPreferences',
         'sidebarOpen',
+        'messageRetention',
         'displayName',
         'avatar',
         'picture',
@@ -71,6 +73,21 @@ export const Admins: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      name: 'messageRetention',
+      type: 'text',
+      defaultValue: 'never',
+      admin: { hidden: true },
+      access: {
+        read: ({ req }) => req.user?.role === 'service',
+        create: ({ req }) => req.user?.role === 'service',
+        update: ({ req }) => req.user?.role === 'service',
+      },
+      validate: (value: string | null | undefined) =>
+        value == null ||
+        messageRetentionSchema.safeParse(value).success ||
+        'Invalid message retention.',
+    },
     {
       name: 'avatar',
       type: 'text',

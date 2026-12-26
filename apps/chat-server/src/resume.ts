@@ -12,6 +12,8 @@ const MAX_GUEST_ID_LENGTH = 64;
 const MAX_SECRET_LENGTH = 200;
 
 const key = (guestId: string) => `chatter:resume:${guestId}`;
+export const hasResume = async (guestId: string) =>
+  (await redis.exists(key(guestId))) > 0;
 const hash = (secret: string) =>
   crypto.createHash("sha256").update(secret).digest("hex");
 

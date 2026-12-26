@@ -17,6 +17,10 @@ import {
 import type { Member, ChatMessage } from "./chat/types";
 import type { ReportEvidence } from "../../../shared/reportDetails.mjs";
 import type { MemberRequest } from "./memberApi";
+import {
+  messageExpiresAt,
+  type MessageRetention,
+} from "../../../shared/messageRetention.mjs";
 
 export const MEMBER_SCENARIOS = [
   "receive-introduction",
@@ -111,6 +115,8 @@ export function createMemberSimulation(self: Member, bio: string) {
     );
   const visible = (peer: Peer) =>
     !peer.blocked && !peer.blockedBy && !reported(peer);
+  const liveRequest = (peer: Peer, now: number) =>
+    Boolean(peer.contact?.introduction && live(peer.contact.introduction, now));
   const profile = (peer?: Peer): MemberProfile => ({
     id: peer?.id ?? "self",
     nickname: peer?.person.nickname ?? owner.nickname,
@@ -134,7 +140,8 @@ export function createMemberSimulation(self: Member, bio: string) {
       peer &&
       visible(peer) &&
       peer.contact?.state === "pending" &&
-      !peer.contact.incoming
+      !peer.contact.incoming &&
+      liveRequest(peer, Date.now())
         ? (peer.contact.introduction?.text ?? null)
         : null,
     contact:
@@ -144,7 +151,9 @@ export function createMemberSimulation(self: Member, bio: string) {
           ? "none"
           : peer.contact.state === "accepted"
             ? "accepted"
-            : peer.contact.state === "pending" && peer.contact.incoming
+            : peer.contact.state === "pending" &&
+                peer.contact.incoming &&
+                liveRequest(peer, Date.now())
               ? "incoming"
               : "unavailable",
   });
@@ -162,15 +171,12 @@ export function createMemberSimulation(self: Member, bio: string) {
       !contact ||
       !visible(peer) ||
       contact.incoming !== incoming ||
+      (action !== "reopen" && !liveRequest(peer, Date.now())) ||
       contact.state !== (action === "reopen" ? "declined" : "pending")
     )
       throw unavailable();
     contact.state = action === "decline" ? "declined" : "accepted";
     if (action === "decline") contact.introduction = null;
-    else if (contact.introduction)
-      contact.introduction.expiresAt = new Date(
-        Date.now() + MEMBER_DAY_MS,
-      ).toISOString();
   };
   const block = (
     peer: Peer,
@@ -200,18 +206,20 @@ export function createMemberSimulation(self: Member, bio: string) {
   const message = (
     text: string,
     own: boolean,
-    expires: boolean,
+    retention: MessageRetention,
     key: string = crypto.randomUUID(),
-  ): MemberMessage => ({
-    key,
-    text,
-    own,
-    sentAt: new Date().toISOString(),
-    expiresAt: expires
-      ? new Date(Date.now() + MEMBER_DAY_MS).toISOString()
-      : null,
-    reactions: [],
-  });
+  ): MemberMessage => {
+    const now = Date.now();
+    const deadline = messageExpiresAt(retention, now);
+    return {
+      key,
+      text,
+      own,
+      sentAt: new Date(now).toISOString(),
+      expiresAt: deadline === null ? null : new Date(deadline).toISOString(),
+      reactions: [],
+    };
+  };
   const reset = (keepFavorites: boolean) => {
     peers.forEach((peer, key) => {
       if (keepFavorites && !peer.favorite) {
@@ -296,6 +304,7 @@ export function createMemberSimulation(self: Member, bio: string) {
                 Number(
                   peer.contact?.state === "pending" &&
                     peer.contact.incoming &&
+                    liveRequest(peer, now) &&
                     !peer.contact.introductionRead,
                 ) +
                 peer.messages.filter(
@@ -320,7 +329,9 @@ export function createMemberSimulation(self: Member, bio: string) {
             (peer) =>
               visible(peer) &&
               (peer.contact?.state === "accepted" ||
-                (peer.contact?.state === "pending" && peer.contact.incoming)),
+                (peer.contact?.state === "pending" &&
+                  peer.contact.incoming &&
+                  liveRequest(peer, now))),
           ),
           command.page,
         );
@@ -351,7 +362,8 @@ export function createMemberSimulation(self: Member, bio: string) {
                 visible(peer) &&
                 !peer.hidden &&
                 peer.contact &&
-                peer.contact.state !== "declined",
+                peer.contact.state !== "declined" &&
+                (peer.contact.state !== "pending" || liveRequest(peer, now)),
             )
             .sort((a, b) =>
               (b.activityAt ?? "").localeCompare(a.activityAt ?? ""),
@@ -506,7 +518,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           introduction: message(
             command.text,
             true,
-            false,
+            command.retention ?? "never",
             `intro-${crypto.randomUUID()}`,
           ),
         };
@@ -568,7 +580,12 @@ export function createMemberSimulation(self: Member, bio: string) {
         )
           throw new Error("member_message_limit");
         peer.messages.push({
-          ...message(command.text, true, true, command.key),
+          ...message(
+            command.text,
+            true,
+            command.retention ?? "never",
+            command.key,
+          ),
           read: true,
         });
         peer.hidden = false;
@@ -602,6 +619,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           peer.contact?.state === "pending" &&
           peer.contact.incoming
         ) {
+          if (!liveRequest(peer, now)) throw unavailable();
           if (
             !peer.contact.introductionRead &&
             peer.contact.introduction &&
@@ -615,7 +633,12 @@ export function createMemberSimulation(self: Member, bio: string) {
         requireAccepted(peer);
         let updated = false;
         peer.messages.forEach((value) => {
-          if (!value.own && !value.read && command.keys.includes(value.key)) {
+          if (
+            !value.own &&
+            !value.read &&
+            live(value, now) &&
+            command.keys.includes(value.key)
+          ) {
             value.read = true;
             updated = true;
           }
@@ -848,7 +871,7 @@ export function createMemberSimulation(self: Member, bio: string) {
           introduction: message(
             introductionText,
             !incoming,
-            false,
+            "never",
             `intro-${crypto.randomUUID()}`,
           ),
         };
@@ -861,15 +884,15 @@ export function createMemberSimulation(self: Member, bio: string) {
           introduction: message(
             introductionText,
             true,
-            true,
+            "never",
             `intro-${crypto.randomUUID()}`,
           ),
         };
         peer.messages = [
-          { ...message(replyText, true, true), read: true },
-          { ...message(replyText, false, true), read: !unread },
+          { ...message(replyText, true, "never"), read: true },
+          { ...message(replyText, false, "never"), read: !unread },
           ...(unread
-            ? [{ ...message(replyText, false, true), read: false }]
+            ? [{ ...message(replyText, false, "never"), read: false }]
             : []),
         ];
         peer.activityAt = now;
@@ -915,12 +938,12 @@ export function createMemberSimulation(self: Member, bio: string) {
           const continueChat = () => {
             peer.messages.push(
               {
-                ...message(replyText, true, true),
+                ...message(replyText, true, "never"),
                 sentAt: new Date(historyTime(5)).toISOString(),
                 read: true,
               },
               {
-                ...message(replyText, false, true),
+                ...message(replyText, false, "never"),
                 sentAt: new Date(historyTime(6)).toISOString(),
                 read: true,
               },
@@ -1028,14 +1051,14 @@ export function createMemberSimulation(self: Member, bio: string) {
               introduction: message(
                 parsed.data.text,
                 false,
-                false,
+                "never",
                 `intro-${crypto.randomUUID()}`,
               ),
             };
           } else {
             requireAccepted(peer);
             peer.messages.push({
-              ...message(parsed.data.text, false, true),
+              ...message(parsed.data.text, false, "never"),
               read: false,
             });
           }

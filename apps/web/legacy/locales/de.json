@@ -68,8 +68,8 @@
       "reported": "Du hast {name} gemeldet und blockiert.",
       "report-withdrawn": "Du hast deine Meldung zurückgezogen und die Blockierung von {name} aufgehoben."
     },
-    "requestsExplanation": "Dies sind erste Nachrichten von Personen, die chatten möchten. Nimm an, um ein Gespräch zu beginnen, oder lehne ab. Anfragen bleiben, bis du entscheidest.",
-    "expiryExplanation": "Nachrichten verschwinden 24 Stunden nach dem Senden, gelesen oder ungelesen. Die erste Nachricht verschwindet 24 Stunden nach Annahme der Anfrage. Ihr könnt weiterhin chatten.",
+    "requestsExplanation": "Dies sind erste Nachrichten von Personen, die chatten möchten. Nimm an oder lehne ab. Anfragen laufen nach der Einstellung des Absenders ab.",
+    "expiryExplanation": "Jeder Absender wählt, ob neue Nachrichten ablaufen. Eine Anfrage und ihre erste Nachricht laufen gleichzeitig ab.",
     "expires": "Läuft ab: {time}",
     "you": "Du",
     "send": "Senden",
@@ -139,7 +139,18 @@
   "settings": {
     "title": "Einstellungen",
     "general": "Allgemein",
-    "activity": "Chataktivität"
+    "activity": "Chataktivität",
+    "messageRetention": "Meine privaten Nachrichten ablaufen lassen",
+    "retentionHint": "Gilt für neue Nachrichten und Anfragen. Gast-Chats dauern nur für die Sitzung des Gastes.",
+    "retention": {
+      "never": "Nie",
+      "hour": "Nach 1 Stunde",
+      "day": "Nach 1 Tag",
+      "week": "Nach 7 Tagen",
+      "month": "Nach 30 Tagen",
+      "load-error": "Die Ablauf-Einstellung konnte nicht geladen werden.",
+      "save-error": "Die Ablauf-Einstellung konnte nicht gespeichert werden."
+    }
   },
   "notifications": {
     "title": "Benachrichtigungstöne",
@@ -936,6 +947,7 @@
     "photo_storage_full": "Der Speicher für Profilfotos ist voll. Neue Uploads sind pausiert; dein aktuelles Bild bleibt unverändert.",
     "photo_upload_disabled": "Profilfoto-Uploads sind noch nicht eingerichtet. Kontaktiere einen Administrator.",
     "profile_rate_limited": "Du hast dein Profil zu oft geändert. Du kannst es in {seconds} s wieder ändern.",
+    "message_retention_unavailable": "Die Ablauf-Einstellung ist nicht gespeichert. Öffne Einstellungen und versuche es erneut.",
     "invalid_token": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
     "denied": "Du hast die Anmeldung nicht erlaubt.",
     "failed": "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.",

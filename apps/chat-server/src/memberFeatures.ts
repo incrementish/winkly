@@ -24,6 +24,7 @@ import { verifyResume } from "./resume.js";
 import {
   deletePersonReports,
   fetchPersonReports,
+  fetchNotificationOwner,
   hasPersonReport,
   savePersonReport,
 } from "./payloadClient.js";
@@ -668,10 +669,19 @@ export function createMemberFeaturesRouter(
           "target" in command &&
           typeof command.target === "string" &&
           inGuestStore(command.target)
-        )
+        ) {
+          if (command.action === "send" || command.action === "introduction") {
+            const owner = await fetchNotificationOwner("users", actor);
+            if (!owner) throw new MemberFeatureError("invalid_token", 401);
+            command = {
+              ...command,
+              retention: owner.messageRetention ?? "never",
+            };
+          }
           return void res.json(
             await guestContactAction(memberGuestId(actor), command, directory),
           );
+        }
         if ("target" in command) {
           if (typeof command.target !== "string")
             return void res

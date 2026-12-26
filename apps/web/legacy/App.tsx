@@ -84,6 +84,7 @@ import { LOBBY_PATH, pageFromPath, roomPath, slugFromPath } from "./place";
 import { useLegal } from "./legal/useLegal";
 import { loadShowMovements, saveShowMovements } from "./preferences";
 import { useNotificationPreferences } from "./useNotificationPreferences";
+import { useMessageRetention } from "./useMessageRetention";
 import {
   NOTIFICATION_KINDS,
   notificationChannel,
@@ -241,6 +242,7 @@ export function App({
     account?.token ??
     (chat.session?.role === "guest" ? undefined : loadSession()?.token);
   const soundPreferences = useNotificationPreferences(soundToken);
+  const messageRetention = useMessageRetention(soundToken);
   const {
     open: sidebarOpen,
     desktopOpen,
@@ -1547,6 +1549,12 @@ export function App({
               status: soundToken ? soundPreferences.status : undefined,
               onRetry: soundPreferences.retry,
             }}
+            retention={{
+              value: messageRetention.value,
+              onChange: messageRetention.change,
+              status: messageRetention.status,
+              onRetry: messageRetention.retry,
+            }}
             onClose={() => {
               soundPreferences.flush();
               setSettingsOpen(false);
@@ -1655,6 +1663,7 @@ export function App({
     <MemberFeaturesProvider
       token={settled ? (account?.token ?? guestCredential) : null}
       guest={!account?.token && Boolean(guestCredential)}
+      retention={messageRetention}
       identity={
         memberSimulation && simulationIdentity
           ? `simulation:${simulationIdentity}`

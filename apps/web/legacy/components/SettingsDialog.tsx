@@ -1,4 +1,16 @@
-import { Globe2, MessageSquare, Volume2 } from "lucide-react";
+import {
+  Listbox,
+  ListboxButton,
+  ListboxOption,
+  ListboxOptions,
+} from "@headlessui/react";
+import {
+  Check,
+  ChevronDown,
+  Globe2,
+  MessageSquare,
+  Volume2,
+} from "lucide-react";
 import { DE, DK, GB } from "country-flag-icons/react/3x2";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../i18n";
@@ -7,12 +19,19 @@ import { Modal } from "./Modal";
 import { NotificationSoundSettings } from "./NotificationSoundDialog";
 import { SettingsCheckbox } from "./SettingsCheckbox";
 import { SectionHeading } from "./Typography";
+import { Button } from "./Button";
+import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
+import {
+  MESSAGE_RETENTION_OPTIONS,
+  type MessageRetention,
+} from "../../../../shared/messageRetention.mjs";
 
 const FLAGS = { en: GB, da: DK, de: DE };
 
 export function SettingsDialog({
   movements,
   notifications,
+  retention,
   onClose,
 }: {
   movements: { checked: boolean; onChange: (checked: boolean) => void };
@@ -20,6 +39,12 @@ export function SettingsDialog({
     value: NotificationSoundPreferences;
     onChange: (value: NotificationSoundPreferences) => void;
     status?: "loading" | "saving" | "saved" | "load-error" | "save-error";
+    onRetry: () => void;
+  };
+  retention: {
+    value: MessageRetention;
+    onChange: (value: MessageRetention) => void;
+    status: "loading" | "saving" | "saved" | "load-error" | "save-error";
     onRetry: () => void;
   };
   onClose: () => void;
@@ -82,6 +107,69 @@ export function SettingsDialog({
             checked={movements.checked}
             onChange={movements.onChange}
           />
+          <div className="space-y-2">
+            <span className="block text-sm text-neutral-300">
+              {t("settings.messageRetention")}
+            </span>
+            <Listbox
+              value={retention.value}
+              onChange={retention.onChange}
+              disabled={
+                retention.status === "loading" ||
+                retention.status === "load-error"
+              }
+            >
+              <ListboxButton
+                aria-label={t("settings.messageRetention")}
+                className="control-field flex w-full items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-indigo-400"
+              >
+                {t(`settings.retention.${retention.value}`)}
+                <ChevronDown
+                  aria-hidden="true"
+                  className="size-4 text-neutral-400"
+                />
+              </ListboxButton>
+              <ListboxOptions
+                anchor={{ to: "bottom start", gap: 4, padding: 8 }}
+                modal={false}
+                className={`${MENU_SURFACE} z-70 w-(--button-width)`}
+              >
+                {MESSAGE_RETENTION_OPTIONS.map((option) => (
+                  <ListboxOption
+                    key={option}
+                    value={option}
+                    className={`${MENU_ITEM} group gap-2 px-2 py-1.5`}
+                  >
+                    <span className="flex-1">
+                      {t(`settings.retention.${option}`)}
+                    </span>
+                    <Check
+                      aria-hidden="true"
+                      className="invisible size-4 group-data-selected:visible"
+                    />
+                  </ListboxOption>
+                ))}
+              </ListboxOptions>
+            </Listbox>
+            <p className="text-sm text-neutral-400">
+              {t("settings.retentionHint")}
+            </p>
+            {retention.status.endsWith("error") && (
+              <div
+                role="alert"
+                className="flex items-center justify-between gap-3 text-sm text-red-300"
+              >
+                <span>{t(`settings.retention.${retention.status}`)}</span>
+                <Button
+                  type="button"
+                  onClick={retention.onRetry}
+                  variant="secondary"
+                >
+                  {t("notifications.retry")}
+                </Button>
+              </div>
+            )}
+          </div>
         </section>
         <section className="space-y-4 pt-5" aria-labelledby="settings-sounds">
           <SectionHeading id="settings-sounds" className={heading}>

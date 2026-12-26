@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => {
   const strings = new Map<string, string>();
+  const inactive = new Set<string>();
   const sets = new Map<string, Map<string, number>>();
   const zset = (key: string) => {
     if (!sets.has(key)) sets.set(key, new Map());
@@ -11,8 +12,10 @@ const store = vi.hoisted(() => {
     [...zset(key)].sort((x, y) => y[1] - x[1]).map(([member]) => member);
   const api: Record<string, unknown> = {
     strings,
+    inactive,
     sets,
     get: async (key: string) => strings.get(key) ?? null,
+    exists: async (key: string) => (inactive.has(key) ? 0 : 1),
     set: async (key: string, value: string, ...args: unknown[]) => {
       if (args.includes("NX") && strings.has(key)) return null;
       strings.set(key, value);
@@ -45,10 +48,18 @@ const store = vi.hoisted(() => {
     const calls: (() => Promise<unknown>)[] = [];
     const chain: Record<string, unknown> = {
       exec: async () => {
-        for (const call of calls) await call();
+        const results = [];
+        for (const call of calls) results.push([null, await call()]);
+        return results;
       },
     };
-    for (const name of ["set", "zadd", "expire", "zremrangebyrank"] as const) {
+    for (const name of [
+      "set",
+      "zadd",
+      "zrem",
+      "expire",
+      "zremrangebyrank",
+    ] as const) {
       chain[name] = (...args: unknown[]) => {
         calls.push(() =>
           (api[name] as (...values: unknown[]) => Promise<unknown>)(...args),
@@ -63,7 +74,12 @@ const store = vi.hoisted(() => {
 
 vi.mock("./redis.js", () => ({ redis: store }));
 
-import { guestContactAction, type ContactDirectory } from "./guestContacts.js";
+import {
+  ensureRetentionCutoff,
+  guestContactAction,
+  refreshGuestContactTtl,
+  type ContactDirectory,
+} from "./guestContacts.js";
 
 const ALICE = "11111111-1111-1111-1111-111111111111";
 const BOB = "22222222-2222-2222-2222-222222222222";
@@ -88,9 +104,201 @@ const run = (actor: string, command: Record<string, unknown>) =>
 beforeEach(() => {
   (store.strings as Map<string, string>).clear();
   (store.sets as Map<string, unknown>).clear();
+  (store.inactive as Set<string>).clear();
 });
 
 describe("private conversations with guests", () => {
+  it.each([
+    ["hour", 60 * 60 * 1000],
+    ["day", 24 * 60 * 60 * 1000],
+    ["week", 7 * 24 * 60 * 60 * 1000],
+    ["month", 30 * 24 * 60 * 60 * 1000],
+  ])(
+    "expires a %s request from when it was sent and prevents a repeat",
+    async (retention, duration) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const start = Date.now();
+        await run(ALICE, {
+          action: "introduction",
+          target: BOB,
+          text: "hello",
+          retention,
+        });
+        vi.setSystemTime(start + duration - 1);
+        expect(await run(BOB, { action: "inbox", page: 1 })).toMatchObject({
+          requests: [
+            {
+              message: {
+                text: "hello",
+                expiresAt: new Date(start + duration).toISOString(),
+              },
+            },
+          ],
+        });
+        vi.setSystemTime(start + duration);
+        expect(await run(BOB, { action: "inbox", page: 1 })).toMatchObject({
+          requests: [],
+        });
+        expect(await run(BOB, { action: "unread" })).toMatchObject({
+          count: 0,
+        });
+        await expect(
+          run(BOB, { action: "accept", target: ALICE }),
+        ).rejects.toThrow("member_contact_unavailable");
+        await expect(
+          run(ALICE, { action: "introduction", target: BOB, text: "again" }),
+        ).rejects.toThrow("member_contact_unavailable");
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("uses each sender's setting and keeps existing messages unchanged", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      await run(ALICE, {
+        action: "introduction",
+        target: BOB,
+        text: "intro",
+        retention: "hour",
+      });
+      vi.setSystemTime(start + 1000);
+      await run(BOB, { action: "accept", target: ALICE });
+      await run(ALICE, {
+        action: "send",
+        target: BOB,
+        text: "permanent",
+        key: crypto.randomUUID(),
+      });
+      await run(BOB, {
+        action: "send",
+        target: ALICE,
+        text: "temporary",
+        key: crypto.randomUUID(),
+        retention: "hour",
+      });
+      vi.setSystemTime(start + 60 * 60 * 1000);
+      expect(
+        await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+      ).toMatchObject({
+        messages: [
+          { text: "permanent", expiresAt: null },
+          { text: "temporary" },
+        ],
+      });
+      vi.setSystemTime(start + 60 * 60 * 1000 + 1000);
+      expect(
+        await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+      ).toMatchObject({
+        messages: [{ text: "permanent", expiresAt: null }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("hides guest conversations after the guest session ends", async () => {
+    await run(ALICE, { action: "introduction", target: MEMBER, text: "hello" });
+    (store.inactive as Set<string>).add(`chatter:resume:${ALICE}`);
+    expect(await run(MEMBER, { action: "inbox", page: 1 })).toMatchObject({
+      requests: [],
+    });
+    await expect(
+      run(MEMBER, { action: "conversation", target: ALICE, page: 1 }),
+    ).rejects.toThrow("member_not_found");
+  });
+
+  it("preserves only legacy content that was live at rollout", async () => {
+    const cutoff = await ensureRetentionCutoff();
+    const key = `chatter:gc:c:${ALICE}|${BOB}`;
+    (store.strings as Map<string, string>).set(
+      key,
+      JSON.stringify({
+        a: ALICE,
+        b: BOB,
+        initiator: ALICE,
+        state: "accepted",
+        introduction: "legacy introduction",
+        introducedAt: cutoff - 1000,
+        introductionExpiresAt: cutoff + 1000,
+        blockedBy: [],
+        updatedAt: cutoff,
+        reports: [],
+        messages: [
+          {
+            key: "old-live",
+            text: "live at rollout",
+            sender: ALICE,
+            sentAt: cutoff - 1000,
+            expiresAt: cutoff + 1000,
+            reactions: [],
+          },
+          {
+            key: "old-expired",
+            text: "already expired",
+            sender: ALICE,
+            sentAt: cutoff - 2000,
+            expiresAt: cutoff - 1,
+            reactions: [],
+          },
+          {
+            key: "new-expired",
+            text: "new expired",
+            sender: ALICE,
+            sentAt: cutoff,
+            expiresAt: cutoff + 1000,
+            reactions: [],
+            retentionVersion: 1,
+          },
+        ],
+      }),
+    );
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(cutoff + 2000);
+      expect(
+        await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+      ).toMatchObject({
+        messages: [
+          { text: "legacy introduction", expiresAt: null },
+          { text: "live at rollout", expiresAt: null },
+        ],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("removes expired guest content while refreshing an active session", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      await run(ALICE, {
+        action: "introduction",
+        target: BOB,
+        text: "request",
+        retention: "hour",
+      });
+      vi.setSystemTime(start + 60 * 60 * 1000);
+      await refreshGuestContactTtl(ALICE);
+      const raw = (store.strings as Map<string, string>).get(
+        `chatter:gc:c:${ALICE}|${BOB}`,
+      );
+      expect(raw && JSON.parse(raw)).toMatchObject({
+        state: "pending",
+        introduction: null,
+      });
+      await expect(
+        run(ALICE, { action: "introduction", target: BOB, text: "again" }),
+      ).rejects.toThrow("member_contact_unavailable");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each(["block", "report-person"])(
     "removes a favorite on %s and rejects adding it until unlocked",
     async (action) => {

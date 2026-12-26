@@ -21,6 +21,9 @@ import { startMemberNamesSync } from "./members.js";
 import { startModeratorsSync } from "./names.js";
 import { startReportsPrune } from "./reports.js";
 import { startMemberFeaturesPrune } from "./memberFeatures.js";
+import { ensureRetentionCutoff } from "./guestContacts.js";
+
+await ensureRetentionCutoff();
 
 const httpServer = http.createServer(
   createApp({

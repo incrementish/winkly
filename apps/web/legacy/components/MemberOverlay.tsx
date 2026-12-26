@@ -55,6 +55,7 @@ import { messagePresentation } from "./messagePresentation";
 import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
 import { ConversationNotice } from "../../prototype/src/components/chat/ConversationNotice/ConversationNotice";
 const EMPTY_MESSAGES: MemberMessage[] = [];
+const EMPTY_REQUESTS: Extract<MemberReply, { kind: "inbox" }>["requests"] = [];
 
 // What a reaction of the member's own is told apart by.
 const SELF_REACTOR = "self";
@@ -292,9 +293,13 @@ export function MemberOverlayContent({
   }, [refresh, view.kind, revision]);
   const messages =
     reply?.kind === "conversation" ? reply.messages : EMPTY_MESSAGES;
+  const requests = reply?.kind === "inbox" ? reply.requests : EMPTY_REQUESTS;
   useEffect(() => {
     const now = Date.now() + offset.current;
-    const deadline = messages
+    const deadline = [
+      ...messages,
+      ...requests.map((request) => request.message),
+    ]
       .map((message) =>
         message.expiresAt ? Date.parse(message.expiresAt) : Infinity,
       )
@@ -306,7 +311,11 @@ export function MemberOverlayContent({
       Math.max(0, deadline - now),
     );
     return () => clearTimeout(timeout);
-  }, [messages, clock]);
+  }, [messages, requests, clock]);
+  const liveRequests = requests.filter(
+    ({ message }) =>
+      !message.expiresAt || Date.parse(message.expiresAt) > clock,
+  );
   const act = async (command: MemberCommand) => {
     if (busy) return false;
     setBusy(true);
@@ -894,10 +903,10 @@ export function MemberOverlayContent({
           <p className="text-xs text-neutral-400">
             {t("members.requestsExplanation")}
           </p>
-          {!reply.requests.length && (
+          {!liveRequests.length && (
             <MutedText>{t("members.noRequests")}</MutedText>
           )}
-          {reply.requests.map(({ profile, message }) => (
+          {liveRequests.map(({ profile, message }) => (
             <section
               key={profile.id}
               className="space-y-2 rounded border border-neutral-700 p-3"

@@ -11,6 +11,7 @@ import { loadAccount } from "../account";
 import { loadSession } from "../session";
 import { loadShowMovements, saveShowMovements } from "../preferences";
 import { useNotificationPreferences } from "../useNotificationPreferences";
+import { useMessageRetention } from "../useMessageRetention";
 import { useSettingsErrorToast } from "../useSettingsErrorToast";
 
 function PageSettingsMenu() {
@@ -18,6 +19,7 @@ function PageSettingsMenu() {
   const [movements, setMovements] = useState(loadShowMovements);
   const [token] = useState(() => loadAccount()?.token ?? loadSession()?.token);
   const notifications = useNotificationPreferences(token);
+  const retention = useMessageRetention(token);
   useSettingsErrorToast(notifications, open);
   return (
     <>
@@ -36,6 +38,12 @@ function PageSettingsMenu() {
             onChange: notifications.change,
             status: token ? notifications.status : undefined,
             onRetry: notifications.retry,
+          }}
+          retention={{
+            value: retention.value,
+            onChange: retention.change,
+            status: retention.status,
+            onRetry: retention.retry,
           }}
           onClose={() => {
             notifications.flush();

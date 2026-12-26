@@ -1,7 +1,7 @@
 import type { LegalTexts } from './types'
 
 export const en: LegalTexts = {
-  updated: 'Version of 2 December 2026',
+  updated: 'Version of 26 December 2026',
   terms: {
     title: 'Terms of use',
     sections: [
@@ -42,7 +42,7 @@ export const en: LegalTexts = {
         heading: 'What you write',
         paragraphs: [
           'You are responsible for what you write. A message in a public room can be read by everybody in the room, and by those who join in the next hour or so. Others can copy it or take a screenshot.',
-          'Live private messages involving guests pass through our server without server storage. Member-to-member messages use a stored inbox, even when the recipient is offline: one introduction requires their acceptance before further messages. Recipients can copy or screenshot any message.',
+          'Private chats use an inbox: one introduction requires acceptance before further messages. Guest conversations are stored temporarily for the guest session; member conversations can continue when the recipient is offline. Recipients can copy or screenshot any message.',
           'Do not share personal information such as your real name, address or phone number. We do not read messages as a routine, but we may look at what has been reported.',
         ],
       },
@@ -88,9 +88,9 @@ export const en: LegalTexts = {
           'Your nickname, avatar picture, gender and any birth date or age you provide. Your public profile and age are shown to others; your full birth date and login username are not. A birth date is used to calculate your age.',
           'When you leave a room or disconnect, your nickname, avatar, picture and age may appear to others as a recent visitor for up to 30 minutes. Redis also keeps server-only identifiers for ban checks during that period.',
           'Messages in public rooms and their reactions. A bounded recent history is kept in Redis so people who join can catch up; older messages are trimmed and the history expires one hour after the room’s last message by default. Reported messages may be retained separately as described below.',
-          'Live private messages involving guests are relayed without server storage and stay in your browser tab until you close it.',
+          'Private conversations involving guests are kept temporarily in Redis and available only for the guest session. Separately relayed live messages may stay in your browser tab until you close it.',
           'Member profiles include optional bio, interests, languages and city or region and are visible only to signed-in members. Blocks and contact permissions are stored with accounts.',
-          'Member introductions stay until accepted or declined. After acceptance they expire in 24 hours. Follow-up messages expire 24 hours after sending, read or unread. Expiry does not remove contact permissions; a minimal declined-contact record prevents repeat introductions. Introduction quota records are retained for up to 48 hours.',
+          'Each sender chooses whether new private messages and requests expire: never, or after one hour, one day, seven days or 30 days. The default is never. A request and its first message expire together from sending. Expiry does not remove contact permissions; a minimal contact record prevents repeat introductions. Introduction quota records are retained for up to 48 hours.',
           'Reported member messages: only the selected message, sender and reporter account identifiers, sending time, reason and any optional explanation are retained separately for 30 days for authorized moderation, including after message expiry or account deletion. Reporting also blocks the sender. Your blocked-people list shows your own report reason and explanation during those 30 days. Unreported inbox content is not available to moderators.',
           'General person reports contain the reporter and reported person’s identifiers, the person’s nickname, the reason and any optional explanation, but no messages. Authorized moderators can review them until the reporter withdraws them. Reporting also blocks the person until withdrawal.',
           'A hash of your IP address: a scrambled value made with a secret key, which we use to limit connections, to enforce bans and to count reports. It is kept with your messages for about an hour, and in a ban for as long as the ban lasts. We cannot turn it back into your address.',
@@ -103,7 +103,7 @@ export const en: LegalTexts = {
       {
         heading: 'What is stored in your browser',
         paragraphs: [
-          'Chatter runs no advertising or analytics. Local storage keeps language, guest display and sound choices, accepted terms and saved account authentication. Session storage keeps this tab’s chat identity, recovery secret, private conversations and blocks. Account sound and sidebar preferences are also saved in the database. Browser storage can be removed through your browser settings.',
+          'Chatter runs no advertising or analytics. Local storage keeps language, guest display and sound choices, accepted terms and saved account authentication. Session storage keeps this tab’s chat identity, recovery secret and guest message-expiry preference. Account sound, sidebar and message-expiry preferences are also saved in the database. Browser storage can be removed through your browser settings.',
           'Unsaved message drafts, attachments, searches and non-password form fields are kept in this tab’s session storage for reload recovery. Draft entries expire after eight hours and are cleared on sign-out or authentication changes. Passwords are not saved as drafts. Closing the tab clears its session storage. Non-sensitive view choices, such as an open menu, may appear in the page address; passwords and message drafts do not.',
         ],
       },
@@ -142,7 +142,7 @@ export const en: LegalTexts = {
           'A ban: until it runs out or is lifted.',
           'A report: at most 90 days.',
           'An account: until you delete it in your profile, or ask us to.',
-          'Member inbox content: pending introductions until decided; accepted introductions 24 hours after acceptance; follow-ups 24 hours after sending. Expired content is hidden immediately and database cleanup runs every five minutes. Blocks and minimal contact permissions remain until account deletion. Reported member evidence remains separately for at most 30 days.',
+          'Private messages and requests remain until their sender-selected expiry, or indefinitely when set to never. Expired member content is hidden immediately and database cleanup runs every five minutes. Guest conversations last only for the guest session. Blocks and minimal contact permissions remain until account deletion. Reported member evidence remains separately for at most 30 days.',
           'Database backups: 30 days.',
           'Technical logs: until they are rotated out.',
           'Browser local storage: until removed or cleared by the app; session storage: until the tab closes, with draft entries also expiring after eight hours.',

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import type { MessageRetention } from "./messageRetention.mjs";
 import type {
   ReportMessageReference,
   ReportEvidence,
@@ -27,8 +28,17 @@ export type MemberCommand =
   | ({ action: "conversation"; page: number } & Target)
   | ({ action: "message-reports"; keys: string[] } & Target)
   | ({ action: "react"; key: string; emoji: string } & Target)
-  | ({ action: "introduction"; text: string } & Target)
-  | ({ action: "send"; text: string; key: string } & Target)
+  | ({
+      action: "introduction";
+      text: string;
+      retention?: MessageRetention;
+    } & Target)
+  | ({
+      action: "send";
+      text: string;
+      key: string;
+      retention?: MessageRetention;
+    } & Target)
   | ({
       action: "report";
       key: string;

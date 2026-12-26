@@ -1,7 +1,7 @@
 import type { LegalTexts } from './types'
 
 export const de: LegalTexts = {
-  updated: 'Stand: 2. Dezember 2026',
+  updated: 'Stand: 26. Dezember 2026',
   terms: {
     title: 'Nutzungsbedingungen',
     sections: [
@@ -42,7 +42,7 @@ export const de: LegalTexts = {
         heading: 'Was du schreibst',
         paragraphs: [
           'Du bist für das verantwortlich, was du schreibst. Eine Nachricht in einem öffentlichen Raum können alle im Raum lesen und alle, die in der nächsten Stunde oder so hinzukommen. Andere können sie kopieren oder einen Screenshot machen.',
-          'Private Livenachrichten mit Gästen werden ohne Serverspeicherung weitergeleitet. Nachrichten zwischen Mitgliedern nutzen ein gespeichertes Postfach, auch bei abwesenden Empfängern. Eine Vorstellung erfordert eine Annahme vor weiteren Nachrichten. Empfänger können Nachrichten kopieren oder abfotografieren.',
+          'Private Chats verwenden ein Postfach: Eine Vorstellung muss vor weiteren Nachrichten angenommen werden. Gastgespräche werden für die Sitzung des Gastes vorübergehend gespeichert; Mitgliedsgespräche können bei abwesenden Empfängern fortgesetzt werden. Empfänger können Nachrichten kopieren oder abfotografieren.',
           'Gib keine persönlichen Daten wie deinen echten Namen, deine Adresse oder deine Telefonnummer weiter. Wir lesen Nachrichten nicht routinemäßig, können uns aber ansehen, was gemeldet wurde.',
         ],
       },
@@ -88,9 +88,9 @@ export const de: LegalTexts = {
           'Deinen Spitznamen, dein Avatarbild, Geschlecht und gegebenenfalls Geburtsdatum oder Alter. Dein öffentliches Profil und Alter werden anderen angezeigt; dein vollständiges Geburtsdatum und dein Anmeldebenutzername nicht. Ein Geburtsdatum dient zur Berechnung des Alters.',
           'Wenn du einen Raum verlässt oder die Verbindung abbricht, können dein Spitzname, Avatar, Bild und Alter anderen bis zu 30 Minuten lang als kürzlicher Besuch angezeigt werden. Redis speichert in dieser Zeit auch nur serverseitige Kennungen zur Prüfung von Sperren.',
           'Nachrichten in öffentlichen Räumen und ihre Reaktionen. Ein begrenzter aktueller Verlauf bleibt in Redis, damit neu Hinzugekommene nachlesen können. Ältere Nachrichten werden entfernt; standardmäßig verfällt der Verlauf eine Stunde nach der letzten Raumnachricht. Gemeldete Nachrichten können wie unten beschrieben separat aufbewahrt werden.',
-          'Private Livenachrichten mit Gästen werden ohne Serverspeicherung weitergeleitet und bleiben im Browser-Tab, bis er geschlossen wird.',
+          'Private Gespräche mit Gästen werden vorübergehend in Redis gespeichert und sind nur während der Sitzung des Gastes verfügbar. Separat weitergeleitete Livenachrichten können bis zum Schließen im Browser-Tab bleiben.',
           'Mitgliederprofile enthalten freiwillige Beschreibung, Interessen, Sprachen und Stadt oder Region und sind nur angemeldeten Mitgliedern zugänglich. Sperren und Kontakterlaubnisse werden mit Konten gespeichert.',
-          'Vorstellungen bleiben bis zur Annahme oder Ablehnung gespeichert. Nach Annahme verfallen sie nach 24 Stunden. Folgemeldungen verfallen 24 Stunden nach dem Senden, gelesen oder ungelesen. Erlaubnisse bleiben erhalten. Eine minimale Ablehnungsnotiz verhindert erneute Vorstellungen. Quoteneinträge bleiben höchstens 48 Stunden.',
+          'Jeder Absender wählt, ob neue private Nachrichten und Anfragen ablaufen: nie oder nach einer Stunde, einem Tag, sieben Tagen oder 30 Tagen. Standard ist nie. Eine Anfrage und ihre erste Nachricht laufen gleichzeitig ab dem Senden ab. Berechtigungen bleiben erhalten; ein minimaler Kontakteintrag verhindert erneute Vorstellungen. Quoteneinträge bleiben höchstens 48 Stunden.',
           'Gemeldete Mitgliedernachrichten: nur die ausgewählte Nachricht, Kennungen von Absender und meldendem Konto, Sendezeit, Grund und eine optionale Erklärung bleiben separat 30 Tage für berechtigte Moderation erhalten, auch nach Ablauf oder Kontolöschung. Eine Meldung blockiert auch den Absender. Deine Liste blockierter Personen zeigt deinen eigenen Meldegrund und deine Erklärung während dieser 30 Tage. Ungemeldete Postfachinhalte sind Moderatoren nicht zugänglich.',
           'Allgemeine Personenmeldungen enthalten die Kennungen der meldenden und gemeldeten Person, den Spitznamen, den Grund und eine optionale Erklärung, aber keine Nachrichten. Berechtigte Moderatoren können sie prüfen, bis die meldende Person sie zurückzieht. Die Meldung blockiert die Person bis zur Rücknahme.',
           'Einen Hashwert deiner IP-Adresse: ein verfremdeter Wert, der mit einem geheimen Schlüssel erzeugt wird und mit dem wir Verbindungen begrenzen, Sperren durchsetzen und Meldungen zählen. Er wird etwa eine Stunde mit deinen Nachrichten gespeichert und in einer Sperre, solange sie gilt. Wir können ihn nicht in deine Adresse zurückverwandeln.',
@@ -103,7 +103,7 @@ export const de: LegalTexts = {
       {
         heading: 'Was in deinem Browser gespeichert wird',
         paragraphs: [
-          'Chatter verwendet keine Werbung oder Analysedienste. Der lokale Speicher hält Sprache, Anzeige- und Tonwahl von Gästen, akzeptierte Bedingungen und gespeicherte Kontoanmeldung. Der Sitzungsspeicher hält Chatidentität, Wiederherstellungsgeheimnis, private Unterhaltungen und Blockierungen dieses Tabs. Ton- und Seitenleisteneinstellungen von Konten liegen auch in der Datenbank. Browserspeicher lässt sich über die Browsereinstellungen entfernen.',
+          'Chatter verwendet keine Werbung oder Analysedienste. Der lokale Speicher hält Sprache, Anzeige- und Tonwahl von Gästen, akzeptierte Bedingungen und gespeicherte Kontoanmeldung. Der Sitzungsspeicher hält Chatidentität, Wiederherstellungsgeheimnis und die Ablauf-Einstellung des Gastes. Ton-, Seitenleisten- und Ablauf-Einstellungen von Konten liegen auch in der Datenbank. Browserspeicher lässt sich über die Browsereinstellungen entfernen.',
           'Ungesendete Nachrichten, Anhänge, Suchen und Formularfelder ohne Passwörter werden im Sitzungsspeicher dieses Tabs zur Wiederherstellung nach Neuladen gehalten. Entwürfe verfallen nach acht Stunden und werden bei Abmeldung oder geänderter Anmeldung gelöscht. Passwörter werden nicht als Entwürfe gespeichert. Das Schließen des Tabs löscht dessen Sitzungsspeicher. Nicht vertrauliche Ansichtsoptionen wie ein offenes Menü können in der Seitenadresse stehen; Passwörter und Nachrichtenentwürfe nicht.',
         ],
       },
@@ -142,7 +142,7 @@ export const de: LegalTexts = {
           'Eine Sperre: bis sie abläuft oder aufgehoben wird.',
           'Eine Meldung: höchstens 90 Tage.',
           'Ein Konto: bis du es in deinem Profil löschst oder uns darum bittest.',
-          'Postfachinhalte: Vorstellungen bis zur Entscheidung, angenommene Vorstellungen 24 Stunden nach Annahme, Folgemeldungen 24 Stunden nach dem Senden. Abgelaufene Inhalte werden sofort verborgen; Datenbankbereinigung erfolgt alle fünf Minuten. Sperren und minimale Erlaubnisse bleiben bis zur Kontolöschung. Gemeldete Mitgliederbelege bleiben separat höchstens 30 Tage.',
+          'Private Nachrichten und Anfragen bleiben bis zum vom Absender gewählten Ablauf oder bei der Einstellung nie unbegrenzt gespeichert. Abgelaufene Mitgliedsinhalte werden sofort verborgen; die Datenbankbereinigung erfolgt alle fünf Minuten. Gastgespräche dauern nur für die Sitzung des Gastes. Sperren und minimale Erlaubnisse bleiben bis zur Kontolöschung. Gemeldete Mitgliederbelege bleiben separat höchstens 30 Tage.',
           'Sicherungen der Datenbank: 30 Tage.',
           'Technische Protokolle: bis sie rotiert werden.',
           'Lokaler Browserspeicher: bis er entfernt oder von der App gelöscht wird. Sitzungsspeicher: bis der Tab schließt; Entwürfe verfallen zusätzlich nach acht Stunden.',

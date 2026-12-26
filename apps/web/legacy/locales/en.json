@@ -68,8 +68,8 @@
     },
     "awaitingResponse": "Awaiting a response from {name}.",
     "introductionSent": "Request sent. Awaiting a response from {name}.",
-    "requestsExplanation": "These are first messages from people who want to chat. Accept to start a conversation or decline. Requests stay until you decide.",
-    "expiryExplanation": "Messages disappear 24 hours after sending, read or unread. The first message disappears 24 hours after you accept the request. You can still keep chatting.",
+    "requestsExplanation": "These are first messages from people who want to chat. Accept to start a conversation or decline. Requests expire according to the sender's setting.",
+    "expiryExplanation": "Each sender chooses whether their new messages expire. A request and its first message expire together.",
     "expires": "Expires: {time}",
     "you": "You",
     "send": "Send",
@@ -139,7 +139,18 @@
   "settings": {
     "title": "Settings",
     "general": "General",
-    "activity": "Chat activity"
+    "activity": "Chat activity",
+    "messageRetention": "Expire my private messages",
+    "retentionHint": "Applies to new messages and requests you send. Guest chats last only for the guest session.",
+    "retention": {
+      "never": "Never",
+      "hour": "After 1 hour",
+      "day": "After 1 day",
+      "week": "After 7 days",
+      "month": "After 30 days",
+      "load-error": "Could not load message expiry settings.",
+      "save-error": "Could not save message expiry settings."
+    }
   },
   "notifications": {
     "title": "Notification sounds",
@@ -928,6 +939,7 @@
     "photo_storage_full": "Profile-photo storage is full. New uploads are paused; your current picture is unchanged.",
     "photo_upload_disabled": "Profile-photo uploads are not configured yet. Contact an administrator.",
     "profile_rate_limited": "You have changed your profile too often. You can change it again in {seconds} s.",
+    "message_retention_unavailable": "Message expiry settings are not saved. Open Settings and try again.",
     "invalid_token": "Your session has expired. Sign in again.",
     "denied": "You did not allow the sign-in.",
     "failed": "The sign-in did not work. Try again.",

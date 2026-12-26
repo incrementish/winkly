@@ -530,6 +530,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       pendingIntroduction: null,
     })
     const acceptedAt = Date.now()
+    await payload.update({ collection: 'users', id: a, data: { messageRetention: 'day' } })
     vi.setSystemTime(acceptedAt + 3600000)
     expect(
       (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Follow-up.' })).status,
@@ -540,17 +541,84 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     )
     expect(
       conversation.kind === 'conversation' && conversation.messages.map((value) => value.text),
-    ).toEqual(['Follow-up.'])
+    ).toEqual(['Pending introduction.', 'Follow-up.'])
     vi.setSystemTime(acceptedAt + MEMBER_DAY_MS + 3600000)
     conversation = memberReplySchema.parse(
       (await call(b, { action: 'conversation', target: a, page: 1 })).body,
     )
-    expect(conversation.kind === 'conversation' && conversation.messages).toHaveLength(0)
+    expect(
+      conversation.kind === 'conversation' && conversation.messages.map((value) => value.text),
+    ).toEqual(['Pending introduction.'])
     expect((await call(a, { action: 'introduction', target: b, text: 'Retry.' })).status).toBe(409)
     expect(
       (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Permission remains.' }))
         .status,
     ).toBe(200)
+  })
+
+  it.each([
+    ['hour', 60 * 60 * 1000],
+    ['day', MEMBER_DAY_MS],
+    ['week', 7 * MEMBER_DAY_MS],
+    ['month', 30 * MEMBER_DAY_MS],
+  ])(
+    'expires a %s request from its send time without permitting another request',
+    async (retention, duration) => {
+      const a = member(0),
+        b = member(1)
+      await payload.update({ collection: 'users', id: a, data: { messageRetention: retention } })
+      expect(
+        (await call(a, { action: 'introduction', target: b, text: 'Expiring request' })).status,
+      ).toBe(200)
+      vi.setSystemTime(now + duration - 1)
+      expect((await call(b, { action: 'inbox', page: 1 })).body.requests).toHaveLength(1)
+      vi.setSystemTime(now + duration)
+      expect((await call(b, { action: 'inbox', page: 1 })).body.requests).toHaveLength(0)
+      expect((await call(b, { action: 'unread' })).body.count).toBe(0)
+      expect((await call(b, { action: 'accept', target: a })).status).toBe(409)
+      expect((await call(a, { action: 'introduction', target: b, text: 'Retry' })).status).toBe(409)
+    },
+  )
+
+  it('keeps accepted requests on their original deadline and applies each sender’s setting only to new messages', async () => {
+    const a = member(0),
+      b = member(1)
+    await payload.update({ collection: 'users', id: a, data: { messageRetention: 'hour' } })
+    await call(a, { action: 'introduction', target: b, text: 'Expiring introduction' })
+    vi.setSystemTime(now + 30 * 60 * 1000)
+    expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
+    await payload.update({ collection: 'users', id: a, data: { messageRetention: 'never' } })
+    await call(a, { action: 'send', target: b, text: 'Permanent', key: randomUUID() })
+    await payload.update({ collection: 'users', id: b, data: { messageRetention: 'day' } })
+    await call(b, { action: 'send', target: a, text: 'One day', key: randomUUID() })
+    const before = (await call(a, { action: 'conversation', target: b, page: 1 })).body.messages
+    expect(before).toHaveLength(3)
+    expect(before).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          text: 'Expiring introduction',
+          expiresAt: new Date(now + 60 * 60 * 1000).toISOString(),
+        }),
+        expect.objectContaining({ text: 'Permanent', expiresAt: null }),
+        expect.objectContaining({
+          text: 'One day',
+          expiresAt: new Date(now + 30 * 60 * 1000 + MEMBER_DAY_MS).toISOString(),
+        }),
+      ]),
+    )
+    vi.setSystemTime(now + 60 * 60 * 1000)
+    const remaining = (await call(a, { action: 'conversation', target: b, page: 1 })).body.messages
+    expect(remaining).toHaveLength(2)
+    expect(remaining).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ text: 'Permanent' }),
+        expect.objectContaining({ text: 'One day' }),
+      ]),
+    )
+    vi.setSystemTime(now + 30 * 60 * 1000 + MEMBER_DAY_MS)
+    expect(
+      (await call(a, { action: 'conversation', target: b, page: 1 })).body.messages,
+    ).toMatchObject([{ text: 'Permanent', expiresAt: null }])
   })
 
   it('removes the pending preview when the recipient blocks the request', async () => {
@@ -902,6 +970,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect(await unread()).toMatchObject({ kind: 'unread', count: 0 })
     expect(await chats()).toMatchObject({ chats: [{ unread: 0 }] })
     await call(b, { action: 'accept', target: a })
+    await payload.update({ collection: 'users', id: a, data: { messageRetention: 'day' } })
     const first = randomUUID(),
       second = randomUUID()
     await call(a, { action: 'send', target: b, key: first, text: 'First.' })

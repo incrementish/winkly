@@ -8,6 +8,10 @@ import { CHAT_SERVER_URL } from "./config";
 import { parseLegal, type LegalContent } from "./legal";
 import { ageFromBirthDate, parseAge, type ProfileChanges } from "./profile";
 import type { RoomCategory } from "../../../shared/roomCategories.mjs";
+import {
+  messageRetentionSchema,
+  type MessageRetention,
+} from "../../../shared/messageRetention.mjs";
 
 export interface Room {
   id: number;
@@ -455,6 +459,30 @@ export async function updateSidebarPreference(
     method: "PATCH",
     headers: { ...bearer(token), "Content-Type": "application/json" },
     body: JSON.stringify({ sidebarOpen }),
+  });
+}
+
+export async function fetchMessageRetention(
+  token: string,
+): Promise<MessageRetention> {
+  const body = await accountRequest("/me/message-retention", {
+    headers: bearer(token),
+  });
+  const result = messageRetentionSchema.safeParse(
+    (body as { messageRetention?: unknown } | null)?.messageRetention,
+  );
+  if (!result.success) throw new AccountError("connection");
+  return result.data;
+}
+
+export async function updateMessageRetention(
+  token: string,
+  messageRetention: MessageRetention,
+): Promise<void> {
+  await accountRequest("/me/message-retention", {
+    method: "PATCH",
+    headers: { ...bearer(token), "Content-Type": "application/json" },
+    body: JSON.stringify({ messageRetention }),
   });
 }
 

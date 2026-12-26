@@ -66,7 +66,7 @@ export const MemberMessages = privateCollection('member-messages', [
   member('recipient'),
   { name: 'text', type: 'textarea', required: true, maxLength: 2000 },
   { name: 'sentAt', type: 'date', required: true },
-  { name: 'expiresAt', type: 'date', required: true, index: true },
+  { name: 'expiresAt', type: 'date', index: true },
   { name: 'readAt', type: 'date' },
   // The emoji the recipient gave the message, as a list of strings.
   { name: 'reactions', type: 'json' },

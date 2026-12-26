@@ -2,6 +2,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { parseNotificationPreferences } from "../../../shared/notificationPreferences.mjs";
+import { messageRetentionSchema } from "../../../shared/messageRetention.mjs";
 
 import { ageFromBirthDate, parseAge } from "./age.js";
 import { parseAvatar, parsePicture } from "./avatars.js";
@@ -45,6 +46,7 @@ import {
   fetchNotificationOwner,
   saveNotificationPreferences,
   saveSidebarPreference,
+  saveMessageRetention,
   findUserByIdentity,
   isTaken,
   updateUser,
@@ -786,6 +788,7 @@ export function createAccountsRouter(options: {
       id: claims.sub,
       preferences: owner.notificationPreferences,
       sidebarOpen: owner.sidebarOpen ?? true,
+      messageRetention: owner.messageRetention ?? "never",
     } as const;
   };
 
@@ -847,6 +850,48 @@ export function createAccountsRouter(options: {
       res.status(503).json({ error: "unavailable" });
     }
   });
+
+  router.get("/me/message-retention", listLimiter, async (req, res) => {
+    try {
+      const owner = await preferenceOwner(req, res);
+      if (!owner) return;
+      res
+        .set("Cache-Control", "no-store")
+        .json({ messageRetention: owner.messageRetention });
+    } catch (error) {
+      log.error("Failed to read message retention", error);
+      res.status(503).json({ error: "unavailable" });
+    }
+  });
+
+  router.patch(
+    "/me/message-retention",
+    limiter,
+    express.json({ limit: "1kb" }),
+    async (req, res) => {
+      try {
+        const owner = await preferenceOwner(req, res);
+        if (!owner) return;
+        const parsed = z
+          .object({ messageRetention: messageRetentionSchema })
+          .safeParse(req.body);
+        if (!parsed.success) {
+          res.status(400).json({ error: "invalid_profile" });
+          return;
+        }
+        const { messageRetention } = parsed.data;
+        await withProfileLock(
+          `${owner.collection}:${owner.id}:message-retention`,
+          () =>
+            saveMessageRetention(owner.collection, owner.id, messageRetention),
+        );
+        res.set("Cache-Control", "no-store").json({ messageRetention });
+      } catch (error) {
+        log.error("Failed to save message retention", error);
+        res.status(503).json({ error: "unavailable" });
+      }
+    },
+  );
 
   router.patch(
     "/me/sidebar",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { messageRetentionSchema } from "./messageRetention.mjs";
 import {
   reportNoteSchema,
   reportReasonSchema,
@@ -62,12 +63,14 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     action: z.literal("introduction"),
     target,
     text: text(MEMBER_INTRODUCTION_LIMIT),
+    retention: messageRetentionSchema.optional(),
   }),
   z.object({
     action: z.literal("send"),
     target,
     text: text(MEMBER_MESSAGE_LIMIT),
     key: z.string().uuid(),
+    retention: messageRetentionSchema.optional(),
   }),
   z.object({
     action: z.literal("report"),

@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import type { MemberReply } from "../../../../shared/memberProtocol.mjs";
+import type { MessageRetention } from "../../../../shared/messageRetention.mjs";
 import type { TypingApi } from "../chat/useTyping";
 import { useTranslation } from "react-i18next";
 import { memberAction, type MemberRequest } from "../memberApi";
@@ -48,6 +49,7 @@ export function MemberFeaturesProvider({
   ownId,
   inRoom = false,
   guest = false,
+  retention,
   typing,
   children,
 }: {
@@ -65,6 +67,10 @@ export function MemberFeaturesProvider({
   inRoom?: boolean;
   // The token stands in for a guest, whose conversations last only as long as the session.
   guest?: boolean;
+  retention?: {
+    value: MessageRetention;
+    status: "loading" | "saving" | "saved" | "load-error" | "save-error";
+  };
   typing?: TypingApi;
   children: ReactNode;
 }) {
@@ -74,10 +80,17 @@ export function MemberFeaturesProvider({
     zero,
   );
   const enabled = Boolean(token || simulation);
+  const retentionValue = retention?.value;
+  const retentionStatus = retention?.status;
   const [chatsRevision, setChatsRevision] = useState(0);
   const [favoritesRevision, setFavoritesRevision] = useState(0);
   const request = useCallback<MemberRequest>(
     async (command, signal) => {
+      if (command.action === "send" || command.action === "introduction") {
+        if (retentionStatus && retentionStatus !== "saved")
+          throw new Error("message_retention_unavailable");
+        if (retentionValue) command = { ...command, retention: retentionValue };
+      }
       let result;
       if (simulation) {
         result = await simulation.request(
@@ -115,7 +128,7 @@ export function MemberFeaturesProvider({
         setFavoritesRevision((value) => value + 1);
       return result;
     },
-    [simulation, token],
+    [simulation, token, retentionStatus, retentionValue],
   );
   const [view, setView] = useState<View | null>(null);
   const [conversationLoad, setConversationLoad] = useState<{

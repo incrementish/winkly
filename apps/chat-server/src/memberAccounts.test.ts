@@ -173,6 +173,14 @@ vi.mock("./payloadClient.js", async (importOriginal) => {
       await beforeUpdateUser();
       accounts.users.set(id, { ...accounts.users.get(id), sidebarOpen });
     },
+    saveMessageRetention: async (
+      _collection: string,
+      id: number,
+      messageRetention: string,
+    ) => {
+      await beforeUpdateUser();
+      accounts.users.set(id, { ...accounts.users.get(id), messageRetention });
+    },
     saveNotificationPreferences: async (
       _collection: string,
       id: number,
@@ -902,6 +910,48 @@ describe("sidebar preference", () => {
     beforeUpdateUser.mockRejectedValueOnce(new Error("database unavailable"));
     expect((await save({ sidebarOpen: false })).status).toBe(503);
     expect(accounts.users.get(7)).toEqual({ id: 7 });
+  });
+});
+
+describe("message retention preference", () => {
+  const headers = () => ({
+    Authorization: `Bearer ${signToken(
+      { sub: 7, name: "Alice", role: "member" },
+      { secret: testEnv.AUTH_TOKEN_SECRET, ttlMs: 60_000 },
+    )}`,
+  });
+  const save = (messageRetention: unknown) =>
+    fetch(`${base}/me/message-retention`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", ...headers() },
+      body: JSON.stringify({ messageRetention }),
+    });
+
+  beforeEach(async () => {
+    await start();
+    accounts.users.set(7, { id: 7 });
+  });
+
+  it("defaults to never and persists each valid setting for the account", async () => {
+    expect(
+      await (await get("/me/message-retention", headers())).json(),
+    ).toEqual({
+      messageRetention: "never",
+    });
+    for (const value of ["hour", "day", "week", "month", "never"]) {
+      expect((await save(value)).status).toBe(200);
+      expect(
+        await (await get("/me/message-retention", headers())).json(),
+      ).toEqual({
+        messageRetention: value,
+      });
+    }
+    expect((await save("year")).status).toBe(400);
+  });
+
+  it("reports save failures", async () => {
+    beforeUpdateUser.mockRejectedValueOnce(new Error("database unavailable"));
+    expect((await save("day")).status).toBe(503);
   });
 });
 

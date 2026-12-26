@@ -151,6 +151,7 @@ export interface AdminAuthOperations {
  */
 export interface Admin {
   id: number;
+  messageRetention?: string | null;
   avatar?: string | null;
   picture?: string | null;
   birthDate?: string | null;
@@ -312,6 +313,7 @@ export interface User {
   interests?: string[] | null;
   languages?: string[] | null;
   cityRegion?: string | null;
+  messageRetention?: string | null;
   sidebarOpen?: boolean | null;
   notificationPreferences?:
     | {
@@ -481,7 +483,7 @@ export interface MemberMessage {
   recipient: number | User;
   text: string;
   sentAt: string;
-  expiresAt: string;
+  expiresAt?: string | null;
   readAt?: string | null;
   reactions?:
     | {
@@ -653,6 +655,7 @@ export interface PayloadMigration {
  * via the `definition` "admins_select".
  */
 export interface AdminsSelect<T extends boolean = true> {
+  messageRetention?: T;
   avatar?: T;
   picture?: T;
   birthDate?: T;
@@ -758,6 +761,7 @@ export interface UsersSelect<T extends boolean = true> {
   interests?: T;
   languages?: T;
   cityRegion?: T;
+  messageRetention?: T;
   sidebarOpen?: T;
   notificationPreferences?: T;
   provider?: T;

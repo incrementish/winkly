@@ -85,6 +85,7 @@ import {
   RESUME_REFRESH_MS,
   verifyResume,
 } from "./resume.js";
+import { refreshGuestContactTtl } from "./guestContacts.js";
 import { verifyToken } from "./tokens.js";
 import { log } from "./log.js";
 import { memberIdOfTag } from "./members.js";
@@ -1015,11 +1016,12 @@ export function createSocketServer(
     if (resumeSecret) {
       const resumeRefresh = setInterval(() => {
         void refreshResume(data.guestId, resumeSecret)
-          .then((refreshed) => {
+          .then(async (refreshed) => {
             if (!refreshed && socket.connected) {
               socket.emit("kicked", { reason: "invalid_token" });
               disconnectSocket(socket);
             }
+            if (refreshed) await refreshGuestContactTtl(data.guestId);
           })
           .catch((error) => log.error("Failed to refresh chat session", error));
       }, RESUME_REFRESH_MS);
