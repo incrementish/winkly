@@ -112,6 +112,10 @@
   --leading-dialog-fact: 1.4;
   --leading-rooms-hero: 0.95;
   --font-rooms-hero: "Bebas Neue", "Roboto Variable", sans-serif;
+  --font-site-brand:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji",
+    "Segoe UI Symbol", "Noto Color Emoji";
   --font-weight-filter: 550;
   --font-weight-tab: 650;
   --font-weight-avatar: 750;

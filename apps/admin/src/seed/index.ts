@@ -5,6 +5,7 @@ import { getPayload } from 'payload'
 import config from '../payload.config'
 import { parseSeedEnv } from '../envSchema'
 import { seedLegal } from './legal'
+import { seedPrototypeRooms } from './prototypeRooms'
 
 // English is the default language; `da` and `de` hold each room's name and description in those languages.
 const SAMPLE_ROOMS = [
@@ -112,6 +113,7 @@ async function seed() {
     }
 
     payload.logger.info(`Created ${SAMPLE_ROOMS.length} sample public rooms.`)
+    await seedPrototypeRooms(payload)
   }
 
   const existingService = await payload.count({

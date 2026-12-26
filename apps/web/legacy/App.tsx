@@ -23,7 +23,10 @@ import {
   useNavigationType,
 } from "react-router";
 
-import { BrandMark } from "../prototype/src/components/layout/SiteHeader/SiteHeader";
+import {
+  BrandMark,
+  SiteHeaderBrand,
+} from "../prototype/src/components/layout/SiteHeader/SiteHeader";
 import { HeaderControl } from "../prototype/src/components/layout/HeaderControl/HeaderControl";
 import { RoomsOverview } from "../prototype/src/components/rooms/RoomsOverview/RoomsOverview";
 import { RoomsHero } from "../prototype/src/components/rooms/RoomsHero/RoomsHero";
@@ -69,6 +72,7 @@ import { SettingsDialog } from "./components/SettingsDialog";
 import { useSettingsErrorToast } from "./useSettingsErrorToast";
 import { ModeratorDialog, ModeratorForm } from "./components/ModeratorDialog";
 import { PageFrame } from "./components/PageFrame";
+import { SignedInShell } from "./components/SignedInShell";
 import { ProfileDialog, type ProfileSubject } from "./components/ProfileDialog";
 import { RoomSitePage } from "./components/RoomSitePage";
 import {
@@ -198,6 +202,7 @@ export function App({
     startTransition(() => setSettledState(value));
   const reloadUi = useReloadUi(settled);
   const startedInRoom = useRef(slugFromPath(location.pathname) !== null);
+  const roomHomeAction = useRef<(() => void) | null>(null);
   // The room last tried, and whether the numbers have shown it full since it turned out to be.
   const attemptedRoom = useRef<string | null>(null);
   const signInRoom = useRef<Room | null>(null);
@@ -362,6 +367,9 @@ export function App({
     null;
   const currentRoom = knownRooms.find((room) => room.slug === chat.roomSlug);
   const inRoom = Boolean(chat.roomSlug && chat.session);
+  const signedInShell =
+    !inRoom && Boolean(account || chat.session || deferredModerator);
+  const chatLayout = inRoom || signedInShell;
   const requestedRoom = knownRooms.find(
     (candidate) => candidate.slug === reloadUi.room,
   );
@@ -1258,6 +1266,58 @@ export function App({
     />
   ) : null;
   const lobbyError = !pendingRoom && !moderatorOpen && chat.error;
+  const sidebarRooms = roomHistory.rooms.flatMap((visit) => {
+    const room = knownRooms.find((item) => item.slug === visit.slug);
+    if (!room) return [];
+    const category =
+      roomTheme(room.slug).group === "admin"
+        ? "admin"
+        : (room.category ?? "casual");
+    return [
+      {
+        ...visit,
+        name: `${t(`lobby.categories.${category}.title`)} · ${localizeRoom(room, i18n.resolvedLanguage).name}`,
+        theme: room.category ?? "casual",
+        memberCount:
+          room.slug === chat.roomSlug
+            ? chat.members.filter((member) => member.role !== "moderator")
+                .length
+            : room.memberCount,
+        selected: room.slug === chat.roomSlug,
+        onOpen: () => handleSelect(room),
+        onRemove: () => roomHistory.remove(room.slug),
+      },
+    ];
+  });
+  const outsideRoom =
+    page === "terms" || page === "privacy" ? (
+      <LegalPage page={page} state={legalState} retry={retryLegal} />
+    ) : page === "about" ? (
+      <AboutPage />
+    ) : (
+      <Lobby
+        notice={
+          announcementBanner || lobbyError ? (
+            <>
+              {announcementBanner}
+              {lobbyError && (
+                <ErrorAlert code={lobbyError} onDismiss={chat.clearError} />
+              )}
+            </>
+          ) : undefined
+        }
+        state={
+          !settled
+            ? { status: "loading" }
+            : roomsState.status === "ready" && adminRooms.length > 0
+              ? { status: "ready", rooms: knownRooms }
+              : roomsState
+        }
+        onRetry={retry}
+        onSelect={(room) => void handleSelect(room)}
+        onNavigate={(page) => navigate(`/${page}`)}
+      />
+    );
 
   const content = (
     <IdentityProvider value={identities}>
@@ -1265,22 +1325,21 @@ export function App({
         <PageFrame
           roomSlug={chat.roomSlug && chat.session ? chat.roomSlug : undefined}
           lobby={!inRoom && !page}
-          signedIn={Boolean(account || chat.session || deferredModerator)}
           surfaceRoomSlug={
             pendingRoom?.slug ??
             signInRoom.current?.slug ??
             (chat.session ? (chat.roomSlug ?? undefined) : undefined)
           }
-          flush={inRoom || !page}
-          wide={inRoom}
+          flush={chatLayout || !page}
+          wide={chatLayout}
           header={
             !settled && startedInRoom.current ? (
               <></>
             ) : (
               <>
-                {chat.roomSlug && chat.session ? (
-                  <div className="flex min-w-0 max-w-[calc(100%-8rem)] items-center gap-1 sm:max-w-[35%]">
-                    {!mobileSidebar && (
+                {chatLayout ? (
+                  <div className="header-group flex min-w-0 items-center gap-inline">
+                    {(!mobileSidebar || !inRoom) && (
                       <HeaderControl>
                         <button
                           type="button"
@@ -1289,13 +1348,17 @@ export function App({
                             sidebarOpen ? "room.hidePanel" : "room.showPanel",
                           )}
                           aria-expanded={sidebarOpen}
-                          aria-controls={`room-sidebar-${chat.roomSlug}`}
+                          aria-controls={
+                            inRoom
+                              ? `room-sidebar-${chat.roomSlug}`
+                              : "account-chat-sidebar"
+                          }
                           onClick={(event) => {
                             setFocusSidebar(event.detail === 0);
                             if (autoHideSidebar) setMembersRoom(null);
                             else setSidebarOpen(!sidebarOpen);
                           }}
-                          className="relative hidden shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 min-[701px]:grid"
+                          className={`relative shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 ${inRoom ? "hidden min-[701px]:grid" : ""}`}
                         >
                           {sidebarOpen ? (
                             <PanelLeftClose aria-hidden="true" size={21} />
@@ -1313,15 +1376,18 @@ export function App({
                         </button>
                       </HeaderControl>
                     )}
-                    {mobileSidebar && (
+                    {mobileSidebar && inRoom && (
                       <span
                         ref={setSidebarToggleTarget}
                         className="inline-flex shrink-0 min-[701px]:hidden"
                       />
                     )}
-                    <h1 className="inline-flex min-w-0 items-center gap-inline">
-                      <BrandMark name={t("app.title")} />
-                    </h1>
+                    <SiteHeaderBrand
+                      onHome={() => {
+                        if (roomHomeAction.current) roomHomeAction.current();
+                        else reloadUi.setMenu("rooms");
+                      }}
+                    />
                   </div>
                 ) : page ? (
                   <Link
@@ -1341,8 +1407,20 @@ export function App({
                     <BrandMark name={t("app.title")} />
                   </h1>
                 )}
-                <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:contents">
-                  <div className="relative flex shrink-0 items-center gap-1 sm:gap-2">
+                <div
+                  className={
+                    chatLayout
+                      ? "contents"
+                      : "flex shrink-0 items-center gap-1 sm:gap-2 md:contents"
+                  }
+                >
+                  <div
+                    className={
+                      chatLayout
+                        ? "header-group relative flex shrink-0 items-center gap-inline"
+                        : "relative flex shrink-0 items-center gap-1 sm:gap-2"
+                    }
+                  >
                     <MemberInboxButton />
                     {settled &&
                       !account &&
@@ -1364,7 +1442,7 @@ export function App({
                     <MainMenu
                       onSettings={() => setSettingsOpen(true)}
                       pending={!settled}
-                      edgeAligned={inRoom}
+                      edgeAligned={chatLayout}
                       profile={
                         chat.session
                           ? {
@@ -1418,7 +1496,7 @@ export function App({
         >
           {(inRoom || page) && announcementBanner}
           <ViewTransition
-            viewKey={inRoom ? `room:${chat.roomSlug}` : (page ?? "lobby")}
+            viewKey={inRoom ? "room" : (page ?? "lobby")}
             depth={inRoom || page ? 1 : 0}
             hold={
               (!settled && startedInRoom.current) ||
@@ -1452,32 +1530,8 @@ export function App({
                         : (currentRoom?.category ?? "casual")
                     }.title`,
                   )}
-                  roomHistory={roomHistory.rooms.flatMap((visit) => {
-                    const room = knownRooms.find(
-                      (item) => item.slug === visit.slug,
-                    );
-                    if (!room) return [];
-                    const category =
-                      roomTheme(room.slug).group === "admin"
-                        ? "admin"
-                        : (room.category ?? "casual");
-                    return [
-                      {
-                        ...visit,
-                        name: `${t(`lobby.categories.${category}.title`)} · ${localizeRoom(room, i18n.resolvedLanguage).name}`,
-                        theme: room.category ?? "casual",
-                        memberCount:
-                          room.slug === chat.roomSlug
-                            ? chat.members.filter(
-                                (member) => member.role !== "moderator",
-                              ).length
-                            : room.memberCount,
-                        selected: room.slug === chat.roomSlug,
-                        onOpen: () => void handleSelect(room),
-                        onRemove: () => roomHistory.remove(room.slug),
-                      },
-                    ];
-                  })}
+                  headerRoomsAction={roomHomeAction}
+                  roomHistory={sidebarRooms}
                   roomHistoryError={roomHistory.error}
                   sidebarOpen={sidebarOpen}
                   membersOpen={membersRoom === chat.roomSlug}
@@ -1569,36 +1623,24 @@ export function App({
                   idleDeadline={chat.idleDeadline}
                 />
               </Suspense>
-            ) : page === "terms" || page === "privacy" ? (
-              <LegalPage page={page} state={legalState} retry={retryLegal} />
-            ) : page === "about" ? (
-              <AboutPage />
+            ) : signedInShell ? (
+              <SignedInShell
+                pageOpen={Boolean(page)}
+                sidebarOpen={sidebarOpen}
+                mobile={mobileSidebar}
+                onSidebarChange={setSidebarOpen}
+                focusSidebar={focusSidebar}
+                homeAction={roomHomeAction}
+                onHome={() => navigate(LOBBY_PATH)}
+                rooms={sidebarRooms}
+                roomHistoryError={roomHistory.error}
+                direct={chat.direct}
+                selfGuestId={chat.session?.guestId ?? ""}
+              >
+                {outsideRoom}
+              </SignedInShell>
             ) : (
-              <Lobby
-                notice={
-                  announcementBanner || lobbyError ? (
-                    <>
-                      {announcementBanner}
-                      {lobbyError && (
-                        <ErrorAlert
-                          code={lobbyError}
-                          onDismiss={chat.clearError}
-                        />
-                      )}
-                    </>
-                  ) : undefined
-                }
-                state={
-                  !settled
-                    ? { status: "loading" }
-                    : roomsState.status === "ready" && adminRooms.length > 0
-                      ? { status: "ready", rooms: knownRooms }
-                      : roomsState
-                }
-                onRetry={retry}
-                onSelect={(room) => void handleSelect(room)}
-                onNavigate={(page) => navigate(`/${page}`)}
-              />
+              outsideRoom
             )}
           </ViewTransition>
         </PageFrame>
@@ -1743,7 +1785,7 @@ export function App({
       initialInboxOpen={reloadUi.inboxOpen}
       onInboxChange={reloadUi.setInboxOpen}
       onConversationMissing={() => reloadUi.setPrivateChat(null, true)}
-      inRoom={inRoom}
+      inRoom={chatLayout}
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}
       ownId={chat.session?.guestId}

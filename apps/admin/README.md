@@ -82,6 +82,9 @@ Postgres connections are pooled and reused. Idle connections expire after 60 sec
 Public rooms have a category for the new frontend's room sections. Existing rooms default to Casual and can be
 recategorized in Payload without replacing their records.
 
+An empty database is seeded with the prototype rooms. To add any missing prototype rooms to an existing database, run
+`npm run seed:rooms --workspace apps/admin`. Existing rooms are left unchanged.
+
 Schema changes live in `src/migrations`. `next dev` pushes collection changes to your local database on its own; do not point it at production. Production never pushes schema automatically: the configured `prodMigrations` applies committed migrations when Payload starts. For an explicit migration run:
 
 ```

@@ -77,7 +77,7 @@ export type SidebarRoom = {
   selected: boolean;
   visitedAt: string;
   lastWroteAt?: string;
-  onOpen: () => void;
+  onOpen: () => void | Promise<void>;
   onRemove: () => void;
 };
 

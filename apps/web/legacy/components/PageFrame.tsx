@@ -62,7 +62,6 @@ export function PageFrame({
   roomSlug,
   surfaceRoomSlug = roomSlug,
   lobby = false,
-  signedIn = false,
   flush = false,
   wide = false,
   children,
@@ -71,7 +70,6 @@ export function PageFrame({
   roomSlug?: string;
   surfaceRoomSlug?: string;
   lobby?: boolean;
-  signedIn?: boolean;
   // As wide as the window, for the room: its people and conversations on the left edge, and the chat (which keeps a width of its own) in what is left.
   wide?: boolean;
   // Without room under the content, for a page that fills the window to its bottom edge (the chat).
@@ -101,12 +99,7 @@ export function PageFrame({
         className="site-background"
         data-room={roomSlug}
       />
-      <HeaderFrame
-        roomSlug={roomSlug}
-        wide={wide}
-        lobby={lobby}
-        signedIn={signedIn}
-      >
+      <HeaderFrame roomSlug={roomSlug} wide={wide} lobby={lobby}>
         {header ?? (
           <>
             <a
@@ -124,7 +117,7 @@ export function PageFrame({
         className={`relative flex w-full flex-1 flex-col overflow-x-clip ${wide ? "min-h-0" : ""} ${flush ? "" : "pb-8"}`}
       >
         <div
-          className={`relative mx-auto flex w-full flex-1 flex-col gap-4 ${wide ? "min-h-0" : ""} ${wide || lobby ? "px-0" : "px-(--page-gutter)"} ${lobby ? "pt-0" : "pt-4"} ${wide || lobby ? "max-w-none" : "max-w-(--page-container-width)"}`}
+          className={`relative mx-auto flex w-full flex-1 flex-col gap-4 ${wide ? "min-h-0" : ""} ${wide || lobby ? "px-0" : "px-(--page-gutter)"} ${lobby || (wide && !roomSlug) ? "pt-0" : "pt-4"} ${wide || lobby ? "max-w-none" : "max-w-(--page-container-width)"}`}
         >
           {children}
         </div>

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
+import { SiteHeaderLayout } from "../../prototype/src/components/layout/SiteHeader/SiteHeader";
 import { roomVars } from "../roomThemes";
 
 // The bar across the top of every page: across the whole window, with the room's colours under its border when there is
@@ -8,14 +9,12 @@ export function HeaderFrame({
   roomSlug,
   wide = false,
   lobby = false,
-  signedIn = false,
   children,
 }: {
   roomSlug?: string;
   // As wide as the window, for a room's page: the people on the left edge and the chat in what is left.
   wide?: boolean;
   lobby?: boolean;
-  signedIn?: boolean;
   children: ReactNode;
 }) {
   const header = useRef<HTMLDivElement>(null);
@@ -49,19 +48,31 @@ export function HeaderFrame({
       else page.style.removeProperty("--header-inline-offset");
     };
   }, []);
+  if (roomSlug || lobby || wide) {
+    return (
+      <div
+        ref={header}
+        style={roomVars(roomSlug)}
+        className="sticky top-0 z-30 flex flex-col"
+      >
+        <SiteHeaderLayout
+          fullWidth={wide || Boolean(roomSlug)}
+          roomHeader={Boolean(roomSlug)}
+          contentRef={(element) => {
+            content.current = element;
+          }}
+        >
+          {children}
+        </SiteHeaderLayout>
+      </div>
+    );
+  }
   return (
     <div ref={header} style={roomVars(roomSlug)} className="sticky top-0 z-30">
-      <div
-        className={`border-b ${roomSlug || lobby ? "border-border-shell bg-surface-raised" : "border-[var(--room-border,var(--color-neutral-800))] site-header-surface"}`}
-      >
+      <div className="site-header-surface border-b border-[var(--room-border,var(--color-neutral-800))]">
         <header
           ref={content}
-          data-room-header={roomSlug ? "" : undefined}
-          className={`relative mx-auto flex min-h-14 items-center justify-between gap-2 sm:gap-3 ${
-            lobby && !signedIn
-              ? "w-site-content-width px-8 chat-mobile:px-4"
-              : `px-(--page-gutter) ${wide || signedIn ? "max-w-none" : "max-w-(--page-container-width)"}`
-          }`}
+          className={`relative mx-auto flex min-h-14 items-center justify-between gap-2 px-(--page-gutter) sm:gap-3 ${wide ? "max-w-none" : "max-w-(--page-container-width)"}`}
         >
           {children}
         </header>

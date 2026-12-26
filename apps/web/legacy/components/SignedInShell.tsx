@@ -1,0 +1,143 @@
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { useTranslation } from "react-i18next";
+
+import type { DirectApi } from "../chat/useChat";
+import { Sidebar } from "../../prototype/src/components/layout/Sidebar/Sidebar";
+import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
+import { BackToChatsContext } from "./ChatHeader";
+import { ErrorAlert } from "./ErrorAlert";
+import { useMemberFeatures } from "./MemberFeatures";
+import { RoomPanel, type SidebarRoom } from "./RoomPanel";
+
+export function SignedInShell({
+  children,
+  pageOpen,
+  sidebarOpen,
+  mobile,
+  onSidebarChange,
+  focusSidebar,
+  homeAction,
+  onHome,
+  rooms,
+  roomHistoryError,
+  direct,
+  selfGuestId,
+}: {
+  children: ReactNode;
+  pageOpen: boolean;
+  sidebarOpen: boolean;
+  mobile: boolean;
+  onSidebarChange: (open: boolean) => void;
+  focusSidebar: boolean;
+  homeAction: RefObject<(() => void) | null>;
+  onHome: () => void;
+  rooms: SidebarRoom[];
+  roomHistoryError?: string | null;
+  direct: DirectApi;
+  selfGuestId: string;
+}) {
+  const { t } = useTranslation();
+  const features = useMemberFeatures();
+  const sidebar = useRef<HTMLElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const showRooms = () => {
+    direct.close();
+    features?.closeConversation();
+    if (mobile) onSidebarChange(false);
+    onHome();
+  };
+  useLayoutEffect(() => {
+    homeAction.current = showRooms;
+    return () => {
+      if (homeAction.current === showRooms) homeAction.current = null;
+    };
+  });
+  useLayoutEffect(() => {
+    if (sidebarOpen && focusSidebar) {
+      sidebar.current
+        ?.querySelector<HTMLInputElement>("input")
+        ?.focus({ preventScroll: true });
+    }
+  }, [sidebarOpen, focusSidebar]);
+  const openConversation = (target: string) => {
+    if (!features) {
+      setError("unavailable");
+      return;
+    }
+    setError(null);
+    direct.close();
+    features.openConversation(target);
+    if (mobile) onSidebarChange(false);
+  };
+  const conversation = features?.conversation;
+  return (
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden chat-mobile:grid chat-mobile:grid-cols-1 chat-mobile:grid-rows-1">
+      <Sidebar>
+        <aside
+          ref={sidebar}
+          id="account-chat-sidebar"
+          aria-label={t("room.chats")}
+          aria-hidden={!sidebarOpen}
+          inert={!sidebarOpen}
+          className={`panel border-r border-solid border-border-shell ${sidebarOpen ? "" : "hidden"}`}
+        >
+          <RoomPanel
+            mode="chats"
+            roomsSelected={!pageOpen && !conversation}
+            selectedPerson={features?.conversationTarget}
+            onBrowseRooms={showRooms}
+            roomHistory={rooms.map((room) => ({
+              ...room,
+              onOpen: async () => {
+                try {
+                  await room.onOpen();
+                } finally {
+                  if (mobile) onSidebarChange(false);
+                }
+              },
+            }))}
+            roomHistoryError={roomHistoryError}
+            members={[]}
+            selfGuestId={selfGuestId}
+            threads={direct.threads}
+            onOpen={(person) => openConversation(person.guestId)}
+            onOpenFavorite={openConversation}
+            onSetMuted={direct.setMuted}
+            onSetBlocked={direct.setBlocked}
+            onRemoveChat={direct.hideChat}
+            blockedIds={direct.blockedIds}
+            blockedPeople={direct.blockedPeople}
+            blockedByIds={direct.blockedByIds}
+          />
+        </aside>
+      </Sidebar>
+      <div
+        data-chat-view=""
+        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden chat-mobile:col-start-1 chat-mobile:row-start-1 ${mobile && sidebarOpen ? "chat-mobile:hidden" : ""}`}
+      >
+        {error && <ErrorAlert code={error} onDismiss={() => setError(null)} />}
+        {conversation ? (
+          <BackToChatsContext.Provider value={() => onSidebarChange(true)}>
+            <div className="m-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-event border border-solid border-border-shell bg-surface-raised px-(--page-gutter) chat-mobile:m-0 chat-mobile:rounded-none chat-mobile:border-0">
+              {conversation}
+            </div>
+          </BackToChatsContext.Provider>
+        ) : pageOpen ? (
+          <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-(--page-container-width) px-(--page-gutter) py-4">
+              {children}
+            </div>
+          </ScrollArea>
+        ) : (
+          children
+        )}
+      </div>
+    </div>
+  );
+}

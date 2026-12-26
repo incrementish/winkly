@@ -120,6 +120,7 @@ interface ChatRoomProps {
   focusSidebar?: boolean;
   unreadCount?: number;
   sidebarToggleTarget?: HTMLElement | null;
+  headerRoomsAction?: RefObject<(() => void) | null>;
   roomsOverview?: (
     close: () => void,
     onNavigate: (page: SitePage) => void,
@@ -196,6 +197,7 @@ function ChatRoomContent({
   focusSidebar = false,
   unreadCount = 0,
   sidebarToggleTarget,
+  headerRoomsAction,
   roomsOverview,
   sitePage,
   onLeave,
@@ -228,6 +230,7 @@ function ChatRoomContent({
   const [keyboardPanel, setKeyboardPanel] = useState(false);
   const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
   const mobilePanel = useRef<HTMLElement>(null);
+  const switchingRoom = useRef(false);
   useEffect(() => {
     if (!mobilePanelOpen || !keyboardPanel) return;
     mobilePanel.current
@@ -531,6 +534,18 @@ function ChatRoomContent({
       { preventScrollReset: true },
     );
   }
+  useLayoutEffect(() => {
+    if (!headerRoomsAction || !present) return;
+    const open = () => {
+      setMobilePanelOpen(false);
+      onMembersOpenChange(false);
+      setMainView("rooms");
+    };
+    headerRoomsAction.current = open;
+    return () => {
+      if (headerRoomsAction.current === open) headerRoomsAction.current = null;
+    };
+  });
   const revealPrivateConversation = useEffectEvent(() => {
     if (mainViewOpen && (openGuestId || memberConversationTarget))
       setMainView(null);
@@ -984,9 +999,15 @@ function ChatRoomContent({
             : {
                 ...room,
                 selected: false,
-                onOpen: () => {
-                  close?.();
-                  room.onOpen();
+                onOpen: async () => {
+                  if (switchingRoom.current) return;
+                  switchingRoom.current = true;
+                  try {
+                    await room.onOpen();
+                  } finally {
+                    switchingRoom.current = false;
+                    close?.();
+                  }
                 },
               },
         )}
@@ -1082,11 +1103,11 @@ function ChatRoomContent({
               className={
                 mainViewOpen
                   ? "hidden"
-                  : `flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-raised px-(--page-gutter) min-[701px]:col-start-2 min-[701px]:mx-2.5 min-[701px]:-mt-1.5 min-[701px]:mb-2.5 min-[701px]:rounded-event min-[701px]:border min-[701px]:border-solid min-[701px]:border-border-shell ${mobilePanelOpen || membersVisible ? "chat-mobile:hidden" : ""}`
+                  : `flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-raised px-(--page-gutter) chat-mobile:-mt-4 min-[701px]:col-start-2 min-[701px]:mx-2.5 min-[701px]:-mt-1.5 min-[701px]:mb-2.5 min-[701px]:rounded-event min-[701px]:border min-[701px]:border-solid min-[701px]:border-border-shell ${mobilePanelOpen || membersVisible ? "chat-mobile:hidden" : ""}`
               }
             >
               <div
-                className={`relative z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden min-[701px]:-mx-(--page-gutter) min-[701px]:mt-0 min-[701px]:rounded-t-event min-[701px]:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
+                className={`relative z-20 -mx-(--page-gutter) space-y-2 bg-surface-raised pb-2 empty:hidden min-[701px]:rounded-t-event min-[701px]:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward min-[701px]:pt-4" : ""}`}
               >
                 {!privateOpen && (
                   <ConversationHeader
