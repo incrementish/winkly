@@ -49,6 +49,7 @@
     "retryFavorites": "Prøv at indlæse favoritter igen",
     "reopen": "Tillad beskeder",
     "accept": "Accepter",
+    "acceptRequestPrompt": "Accepter anmodningen for at begynde at chatte.",
     "decline": "Afvis",
     "introduction": "Din første besked",
     "message": "Besked",

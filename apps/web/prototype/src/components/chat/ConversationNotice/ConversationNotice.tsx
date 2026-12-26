@@ -13,6 +13,8 @@ type ConversationNoticeProps =
       kind: "incoming" | "outgoing" | "declined";
       name: string;
       onRespond: (accept: boolean) => void;
+      busy?: boolean;
+      incomingLabels?: { prompt: string; accept: string; decline: string };
     };
 
 export function ConversationNotice(props: ConversationNoticeProps) {
@@ -52,21 +54,23 @@ export function ConversationNotice(props: ConversationNoticeProps) {
     >
       {props.kind === "incoming" ? (
         <>
-          <p>{t("acceptRequestPrompt")}</p>
+          <p>{props.incomingLabels?.prompt ?? t("acceptRequestPrompt")}</p>
           <div className="flex gap-2">
             <button
               type="button"
+              disabled={props.busy}
               className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(true)}
             >
-              {t("accept")}
+              {props.incomingLabels?.accept ?? t("accept")}
             </button>
             <button
               type="button"
+              disabled={props.busy}
               className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(false)}
             >
-              {t("decline")}
+              {props.incomingLabels?.decline ?? t("decline")}
             </button>
           </div>
         </>
@@ -76,6 +80,7 @@ export function ConversationNotice(props: ConversationNoticeProps) {
           <div className="flex gap-2">
             <button
               type="button"
+              disabled={props.busy}
               className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
               onClick={() => props.onRespond(true)}
             >

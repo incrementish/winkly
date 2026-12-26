@@ -49,6 +49,7 @@
     "retryFavorites": "Favoriten erneut laden",
     "reopen": "Nachrichten erlauben",
     "accept": "Annehmen",
+    "acceptRequestPrompt": "Nimm diese Anfrage an, um den Chat zu beginnen.",
     "decline": "Ablehnen",
     "introduction": "Deine erste Nachricht",
     "message": "Nachricht",

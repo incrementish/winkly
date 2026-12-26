@@ -53,6 +53,7 @@ import {
 } from "./memberFeaturesContext";
 import { messagePresentation } from "./messagePresentation";
 import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
+import { ConversationNotice } from "../../prototype/src/components/chat/ConversationNotice/ConversationNotice";
 const EMPTY_MESSAGES: MemberMessage[] = [];
 
 // What a reaction of the member's own is told apart by.
@@ -1016,30 +1017,45 @@ export function MemberOverlayContent({
               .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt))
               .map(({ node }) => node)}
           </ul>
-          {reply.profile.contact === "incoming" && !restricted && (
-            <div
-              className={
-                inline
-                  ? "composer-surface sticky bottom-0 z-20 flex items-center gap-2 bg-neutral-950 py-4"
-                  : "flex gap-2"
-              }
-            >
-              {(["accept", "decline"] as const).map((action) => (
-                <Button
-                  key={action}
-                  disabled={busy}
-                  onClick={() =>
+          {reply.profile.contact === "incoming" &&
+            !restricted &&
+            (inline ? (
+              <div className="composer-surface sticky bottom-0 z-20">
+                <ConversationNotice
+                  kind="incoming"
+                  name={reply.profile.nickname}
+                  busy={busy}
+                  incomingLabels={{
+                    prompt: t("members.acceptRequestPrompt"),
+                    accept: t("members.accept"),
+                    decline: t("members.decline"),
+                  }}
+                  onRespond={(accept) =>
                     void act({
-                      action,
+                      action: accept ? "accept" : "decline",
                       target: reply.profile.id,
                     })
                   }
-                >
-                  {t(`members.${action}`)}
-                </Button>
-              ))}
-            </div>
-          )}
+                />
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                {(["accept", "decline"] as const).map((action) => (
+                  <Button
+                    key={action}
+                    disabled={busy}
+                    onClick={() =>
+                      void act({
+                        action,
+                        target: reply.profile.id,
+                      })
+                    }
+                  >
+                    {t(`members.${action}`)}
+                  </Button>
+                ))}
+              </div>
+            ))}
           {restricted ? (
             <div
               role="alert"

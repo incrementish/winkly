@@ -47,6 +47,7 @@
     "retryFavorites": "Retry loading favorites",
     "reopen": "Allow messages",
     "accept": "Accept",
+    "acceptRequestPrompt": "Accept this request to start chatting.",
     "decline": "Decline",
     "introduction": "Your first message",
     "message": "Message",
