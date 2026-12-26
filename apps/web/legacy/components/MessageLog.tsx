@@ -2,6 +2,7 @@ import {
   Children,
   cloneElement,
   isValidElement,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -12,13 +13,15 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import {
-  defaultRangeExtractor,
-  useWindowVirtualizer,
-} from "@tanstack/react-virtual";
+import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 
 import { createMessageEffects, MessageEffectsContext } from "./messageEffects";
 import { isTouchScreen } from "../touch";
+import {
+  ChatScrollContext,
+  useChatScrollRegistration,
+} from "./ChatScrollContext";
+import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
 import {
   MESSAGE_REVEAL_EVENT,
   REACTION_MEASURE_EVENT,
@@ -60,6 +63,8 @@ export function MessageLog({
   onHoverChange?: (hovering: boolean) => void;
 }) {
   const [effects] = useState(createMessageEffects);
+  const viewport = useContext(ChatScrollContext);
+  const registerViewport = useChatScrollRegistration();
   const log = useRef<HTMLOListElement>(null);
   const entries = useMemo(
     () =>
@@ -91,7 +96,6 @@ export function MessageLog({
     [entries],
   );
   const [margin, setMargin] = useState(0);
-  const [leadingSpace, setLeadingSpace] = useState(0);
   const [focused, setFocused] = useState<string | null>(null);
   const [pending, setPending] = useState<MessageReveal | null>(null);
   const [selecting, setSelecting] = useState(false);
@@ -111,15 +115,16 @@ export function MessageLog({
         entryIds(entry).includes(entry.props.nav.stopId)) ||
       entry.props.tabIndex === 0,
   );
-  const virtual = useWindowVirtualizer<HTMLLIElement>({
+  const virtual = useVirtualizer<HTMLElement, HTMLLIElement>({
     count: entries.length,
-    enabled: active,
+    enabled: active && viewport !== null,
+    getScrollElement: () => viewport,
     estimateSize: () => 112,
     overscan: 5,
     gap: 14,
     paddingStart: 12,
     paddingEnd: 12,
-    scrollMargin: margin + leadingSpace,
+    scrollMargin: margin,
     // End anchoring also follows measured size changes, independently of scrollToEnd.
     anchorTo: pauseFollowing ? "start" : "end",
     getItemKey: (index) => entries[index]?.key ?? index,
@@ -151,20 +156,21 @@ export function MessageLog({
     if (
       focusedIndex !== undefined &&
       bounds &&
-      bounds.bottom > 0 &&
-      bounds.top < window.innerHeight
+      viewport &&
+      bounds.bottom > viewport.getBoundingClientRect().top &&
+      bounds.top < viewport.getBoundingClientRect().bottom
     ) {
       return item.index < focusedIndex;
     }
     return item.start < (instance.scrollOffset ?? 0);
   };
   const updateMargin = useEffectEvent(() => {
-    if (active && log.current) {
-      setMargin(log.current.getBoundingClientRect().top + window.scrollY);
-      if (enabled && !pauseFollowing)
-        setLeadingSpace(
-          Math.max(0, log.current.clientHeight - virtual.getTotalSize()),
-        );
+    if (active && log.current && viewport) {
+      setMargin(
+        log.current.getBoundingClientRect().top -
+          viewport.getBoundingClientRect().top +
+          viewport.scrollTop,
+      );
     }
   });
   const contentHeight = virtual.getTotalSize();
@@ -200,7 +206,7 @@ export function MessageLog({
   }, []);
   useLayoutEffect(() => {
     if (active && !log.current?.closest("[inert]")) virtual.scrollToEnd();
-  }, [active, virtual]);
+  }, [active, virtual, viewport]);
   useLayoutEffect(() => {
     updateMargin();
     const observer = new ResizeObserver(() => updateMargin());
@@ -211,7 +217,7 @@ export function MessageLog({
       observer.disconnect();
       window.removeEventListener("resize", updateMargin);
     };
-  }, [active]);
+  }, [active, viewport]);
   const requestReveal = useEffectEvent((event: Event) => {
     const request = (event as CustomEvent<MessageReveal>).detail;
     if (active && byId.has(request.id)) setPending(request);
@@ -277,10 +283,10 @@ export function MessageLog({
     const target = Array.from(
       log.current?.querySelectorAll<HTMLElement>("[data-nav-id]") ?? [],
     ).find((element) => element.dataset.navId === anchor.id);
-    if (target)
-      window.scrollBy(0, target.getBoundingClientRect().top - anchor.top);
+    if (target && viewport)
+      viewport.scrollBy(0, target.getBoundingClientRect().top - anchor.top);
     selectionAnchor.current = null;
-  }, [selecting]);
+  }, [selecting, viewport]);
   useEffect(() => {
     const fresh = liveEntries.filter(
       (message) => !announced.current.has(message.id),
@@ -319,127 +325,135 @@ export function MessageLog({
 
   return (
     <MessageEffectsContext value={effects}>
-      <ol
-        {...props}
-        ref={log}
-        data-hover-paused={pauseFollowing}
-        data-virtualized={enabled || undefined}
-        onPointerOver={(event) => {
-          props.onPointerOver?.(event);
-          if (
-            !active ||
-            isTouchScreen() ||
-            event.pointerType !== "mouse" ||
-            !isMessageTarget(event.target)
-          )
-            return;
-          clearTimeout(hoverTimer.current);
-          if (!hovering.current) {
-            hovering.current = true;
-            onHoverChange?.(true);
-          }
-        }}
-        onPointerOut={(event) => {
-          props.onPointerOut?.(event);
-          if (
-            event.pointerType !== "mouse" ||
-            !hovering.current ||
-            isMessageTarget(event.relatedTarget)
-          )
-            return;
-          clearTimeout(hoverTimer.current);
-          hoverTimer.current = setTimeout(() => {
-            hovering.current = false;
-            onHoverChange?.(false);
-          }, 120);
-        }}
-        onFocusCapture={(event) => {
-          props.onFocusCapture?.(event);
-          if (!active) return;
-          const target = event.target as HTMLElement;
-          const id =
-            target.closest<HTMLElement>("[data-nav-id]")?.dataset.navId ??
-            target
-              .closest("[data-message]")
-              ?.querySelector<HTMLElement>("[data-nav-id]")?.dataset.navId;
-          if (id) setFocused(id);
-        }}
-        onPointerDownCapture={(event) => {
-          props.onPointerDownCapture?.(event);
-          if (
-            active &&
-            event.pointerType === "mouse" &&
-            event.button === 0 &&
-            (event.target as HTMLElement).closest("p")
-          ) {
-            const target = (event.target as HTMLElement).closest<HTMLElement>(
-              "[data-nav-id]",
-            );
-            if (target?.dataset.navId)
-              selectionAnchor.current = {
-                id: target.dataset.navId,
-                top: target.getBoundingClientRect().top,
-              };
-            pointerSelecting.current = true;
-          }
-        }}
-        onKeyDownCapture={(event) => {
-          props.onKeyDownCapture?.(event);
-          if (
-            active &&
-            (event.ctrlKey || event.metaKey) &&
-            event.key.toLowerCase() === "a"
-          ) {
-            setSelecting(true);
-          }
-        }}
-        role="log"
-        aria-live={enabled ? "off" : "polite"}
-        aria-label={label}
-        className="flex min-h-40 flex-1 flex-col gap-3.5 py-3 [&>*]:shrink-0 [&>:first-child]:mt-auto"
-        style={
-          enabled
-            ? {
-                ...props.style,
-                display: "block",
-                position: "relative",
-                flex: "1 0 auto",
-                height: virtual.getTotalSize(),
-                overflowAnchor: "none",
-              }
-            : props.style
-        }
+      <ScrollArea
+        enabled={active}
+        onViewportChange={registerViewport}
+        className="-mx-(--page-gutter) min-h-0 flex-1 overflow-y-auto px-(--page-gutter) [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col"
       >
-        {visible.map((item) => {
-          const entry = entries[item.index]!;
-          const style: CSSProperties | undefined = enabled
-            ? {
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: item.start - margin,
-                marginTop: 0,
-              }
-            : undefined;
-          return cloneElement(
-            entry,
-            typeof entry.type === "string"
-              ? ({
-                  "data-index": item.index,
-                  "aria-posinset": item.index + 1,
-                  "aria-setsize": entries.length,
-                  ref: enabled ? virtual.measureElement : undefined,
-                  style: { ...entry.props.style, ...style },
-                } as EntryProps)
-              : ({
-                  virtualIndex: item.index,
-                  virtualCount: entries.length,
-                  virtualMeasure: enabled ? virtual.measureElement : undefined,
-                  virtualStyle: style,
-                } as EntryProps),
-          );
-        })}
-      </ol>
+        <ol
+          {...props}
+          ref={log}
+          data-hover-paused={pauseFollowing}
+          data-virtualized={enabled || undefined}
+          onPointerOver={(event) => {
+            props.onPointerOver?.(event);
+            if (
+              !active ||
+              isTouchScreen() ||
+              event.pointerType !== "mouse" ||
+              !isMessageTarget(event.target)
+            )
+              return;
+            clearTimeout(hoverTimer.current);
+            if (!hovering.current) {
+              hovering.current = true;
+              onHoverChange?.(true);
+            }
+          }}
+          onPointerOut={(event) => {
+            props.onPointerOut?.(event);
+            if (
+              event.pointerType !== "mouse" ||
+              !hovering.current ||
+              isMessageTarget(event.relatedTarget)
+            )
+              return;
+            clearTimeout(hoverTimer.current);
+            hoverTimer.current = setTimeout(() => {
+              hovering.current = false;
+              onHoverChange?.(false);
+            }, 120);
+          }}
+          onFocusCapture={(event) => {
+            props.onFocusCapture?.(event);
+            if (!active) return;
+            const target = event.target as HTMLElement;
+            const id =
+              target.closest<HTMLElement>("[data-nav-id]")?.dataset.navId ??
+              target
+                .closest("[data-message]")
+                ?.querySelector<HTMLElement>("[data-nav-id]")?.dataset.navId;
+            if (id) setFocused(id);
+          }}
+          onPointerDownCapture={(event) => {
+            props.onPointerDownCapture?.(event);
+            if (
+              active &&
+              event.pointerType === "mouse" &&
+              event.button === 0 &&
+              (event.target as HTMLElement).closest("p")
+            ) {
+              const target = (event.target as HTMLElement).closest<HTMLElement>(
+                "[data-nav-id]",
+              );
+              if (target?.dataset.navId)
+                selectionAnchor.current = {
+                  id: target.dataset.navId,
+                  top: target.getBoundingClientRect().top,
+                };
+              pointerSelecting.current = true;
+            }
+          }}
+          onKeyDownCapture={(event) => {
+            props.onKeyDownCapture?.(event);
+            if (
+              active &&
+              (event.ctrlKey || event.metaKey) &&
+              event.key.toLowerCase() === "a"
+            ) {
+              setSelecting(true);
+            }
+          }}
+          role="log"
+          aria-live={enabled ? "off" : "polite"}
+          aria-label={label}
+          className="flex min-h-40 flex-1 flex-col gap-3.5 py-3 [&>*]:shrink-0"
+          style={
+            enabled
+              ? {
+                  ...props.style,
+                  display: "block",
+                  position: "relative",
+                  flex: "1 0 auto",
+                  height: virtual.getTotalSize(),
+                  overflowAnchor: "none",
+                }
+              : props.style
+          }
+        >
+          {visible.map((item) => {
+            const entry = entries[item.index]!;
+            const style: CSSProperties | undefined = enabled
+              ? {
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  top: item.start - margin,
+                  marginTop: 0,
+                }
+              : undefined;
+            return cloneElement(
+              entry,
+              typeof entry.type === "string"
+                ? ({
+                    "data-index": item.index,
+                    "aria-posinset": item.index + 1,
+                    "aria-setsize": entries.length,
+                    ref: enabled ? virtual.measureElement : undefined,
+                    style: { ...entry.props.style, ...style },
+                  } as EntryProps)
+                : ({
+                    virtualIndex: item.index,
+                    virtualCount: entries.length,
+                    virtualMeasure: enabled
+                      ? virtual.measureElement
+                      : undefined,
+                    virtualStyle: style,
+                  } as EntryProps),
+            );
+          })}
+        </ol>
+      </ScrollArea>
       <div aria-live="polite" aria-atomic="false" className="sr-only">
         {announcements.map((message) => (
           <div key={message.id}>{message.text}</div>

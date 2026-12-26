@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
+import { SidebarAction } from "../../prototype/src/components/layout/SidebarListItem/SidebarAction";
 
 export function ActionMenu({
   label,
@@ -12,6 +13,7 @@ export function ActionMenu({
   buttonRef,
   triggerClassName = "grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-800 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-800",
   width,
+  listButton = false,
   children,
 }: {
   label: string;
@@ -20,20 +22,27 @@ export function ActionMenu({
   buttonRef?: Ref<HTMLButtonElement>;
   triggerClassName?: string;
   width?: number;
+  listButton?: boolean;
   children: ReactNode;
 }) {
   const [button, setButton] = useSharedRef<HTMLButtonElement>(buttonRef);
+  const trigger = (
+    <MenuButton
+      ref={setButton}
+      aria-label={label}
+      title={title}
+      tabIndex={tabIndex}
+      className={listButton ? undefined : triggerClassName}
+    >
+      <Ellipsis
+        aria-hidden="true"
+        className={listButton ? "size-5" : "size-4"}
+      />
+    </MenuButton>
+  );
   return (
     <Menu>
-      <MenuButton
-        ref={setButton}
-        aria-label={label}
-        title={title}
-        tabIndex={tabIndex}
-        className={triggerClassName}
-      >
-        <Ellipsis aria-hidden="true" className="size-4" />
-      </MenuButton>
+      {listButton ? <SidebarAction>{trigger}</SidebarAction> : trigger}
       <MenuItems
         modal={false}
         anchor={{ to: "bottom end", gap: 3, padding: 8 }}

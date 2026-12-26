@@ -994,8 +994,6 @@ html:has([data-room-search] input:focus) {
 }
 
 .composer-surface {
-  /* Match the activity row, one-line input, spacing and padding in every chat. */
-  min-height: calc(6.75rem + 2px);
   --composer-content-gutter: max(
     var(--page-gutter),
     calc(
@@ -1196,21 +1194,20 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
 }
 
 .panel > .people-panel {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  scrollbar-gutter: auto;
   background-color: var(--color-surface-base);
 }
 
-.panel .people-panel-header,
 .panel .room-navigation-header {
   padding: var(--panel-padding) calc(var(--panel-padding) - 0.75rem) 0.75rem
     var(--panel-padding);
   background-color: var(--color-neutral-950);
 }
 
-.panel .people-panel-header {
-  background-color: var(--color-surface-base);
-}
-
-.panel .people-panel-list,
 .panel .room-navigation-list {
   position: relative;
   padding: 0 calc(var(--panel-padding) - 0.75rem) var(--panel-padding)
@@ -1231,7 +1228,6 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
     padding-inline-end: calc(var(--panel-padding) - 0.75rem);
   }
 
-  .panel .people-panel-header,
   .panel .room-navigation-header {
     position: sticky;
     z-index: 1;
@@ -1248,7 +1244,7 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
 }
 
 @container panel (height < 24rem) {
-  .panel > div {
+  .panel > div:not(.people-panel) {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;

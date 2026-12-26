@@ -277,6 +277,14 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
         profile: memberProfileSchema,
         activityAt: z.string().datetime(),
         unread: z.number().int().nonnegative().optional(),
+        lastMessage: z
+          .object({
+            text: z.string(),
+            own: z.boolean(),
+            sentAt: z.string().datetime(),
+            expiresAt: z.string().datetime().nullable(),
+          })
+          .optional(),
       }),
     ),
     nextPage: z.boolean(),

@@ -293,6 +293,7 @@
   "youWrote": "You wrote {time}",
   "notVisited": "Not visited yet",
   "visited": "Visited",
+  "visitedAt": "Visited {time}",
   "noChats": "No chats found.",
   "noFavorites": "No favorites yet.",
   "noBlockedPeople": "No blocked or reported people.",

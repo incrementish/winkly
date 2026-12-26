@@ -293,6 +293,7 @@
   "youWrote": "Du skrev {time}",
   "notVisited": "Ikke besøgt endnu",
   "visited": "Besøgt",
+  "visitedAt": "Besøgt {time}",
   "noChats": "Ingen chats fundet.",
   "noFavorites": "Ingen favoritter endnu.",
   "noBlockedPeople": "Ingen blokerede eller anmeldte personer.",

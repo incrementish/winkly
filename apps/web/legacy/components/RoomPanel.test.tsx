@@ -5,6 +5,7 @@ import type { MemberCommand } from "../../../../shared/memberProtocol.mjs";
 import { createMemberSimulation } from "../memberSimulation";
 import { MemberFeaturesProvider } from "./MemberFeatures";
 import { RoomPanel } from "./RoomPanel";
+import { PersonListRow } from "./DirectLists";
 
 const blockedFilter = () =>
   within(screen.getByRole("group", { name: "People categories" })).getByRole(
@@ -13,6 +14,121 @@ const blockedFilter = () =>
   );
 
 describe("unified people sidebar", () => {
+  it("opens and removes remembered rooms from the sidebar", async () => {
+    const open = vi.fn();
+    const remove = vi.fn();
+    render(
+      <RoomPanel
+        mode="chats"
+        roomHistory={[
+          {
+            slug: "general",
+            name: "General",
+            theme: "casual",
+            selected: false,
+            visitedAt: new Date().toISOString(),
+            memberCount: 3,
+            onOpen: open,
+            onRemove: remove,
+          },
+        ]}
+        members={[]}
+        selfGuestId="admin"
+        threads={[]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+      />,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /General.*3 here/ }));
+    expect(open).toHaveBeenCalledOnce();
+    await user.click(
+      screen.getByRole("button", { name: "Actions for General" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Remove from list" }),
+    );
+    expect(remove).toHaveBeenCalledOnce();
+  });
+
+  it("shows simulated conversation previews and the current room's activity", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    const ada = {
+      guestId: "fake-ada",
+      nickname: "Ada",
+      role: "member" as const,
+    };
+    simulation.setPeople([ada]);
+    await simulation.request({
+      action: "introduction",
+      target: simulation.targetFor(ada.guestId)!,
+      text: "Hello Ada",
+    });
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <RoomPanel
+          mode="chats"
+          currentRoom={{
+            name: "Test lab",
+            theme: "casual",
+            selected: true,
+            lastWroteAt: new Date().toISOString(),
+            onOpen: () => {},
+          }}
+          members={[ada]}
+          selfGuestId="admin"
+          threads={[]}
+          onOpen={() => {}}
+          onSetMuted={() => {}}
+          blockedIds={[]}
+          blockedByIds={[]}
+          onSetBlocked={() => {}}
+          onOpenFavorite={() => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    expect(await screen.findByText("You: Hello Ada")).toBeVisible();
+    expect(screen.getByText("You wrote now")).toBeVisible();
+    expect(screen.getByText(/1 here/)).toBeVisible();
+  });
+
+  it("hides a private preview at its server-adjusted expiry deadline", () => {
+    vi.useFakeTimers();
+    try {
+      const now = Date.now();
+      render(
+        <PersonListRow
+          person={{
+            guestId: "ada",
+            nickname: "Ada",
+            role: "guest",
+            avatar: "other",
+          }}
+          onMessage={() => {}}
+          clockOffset={5_000}
+          chatPreview={{
+            text: "Temporary",
+            own: false,
+            sentAt: new Date(now).toISOString(),
+            expiresAt: new Date(now + 6_000).toISOString(),
+          }}
+        />,
+      );
+      expect(screen.getByText("Temporary")).toBeVisible();
+      act(() => vi.advanceTimersByTime(1_000));
+      expect(screen.queryByText("Temporary")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("marks favorites with a yellow star in every people filter", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },

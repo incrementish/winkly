@@ -31,6 +31,7 @@ import {
   AccountError,
   deleteAccount,
   fetchAccount,
+  localizeRoom,
   SignInError,
   signInModerator,
   signInPassword,
@@ -85,6 +86,7 @@ import { useLegal } from "./legal/useLegal";
 import { loadShowMovements, saveShowMovements } from "./preferences";
 import { useNotificationPreferences } from "./useNotificationPreferences";
 import { useMessageRetention } from "./useMessageRetention";
+import { useRoomHistory } from "./useRoomHistory";
 import {
   NOTIFICATION_KINDS,
   notificationChannel,
@@ -244,12 +246,32 @@ export function App({
   const soundPreferences = useNotificationPreferences(soundToken);
   const messageRetention = useMessageRetention(soundToken);
   const {
-    open: sidebarOpen,
+    open: preferredSidebarOpen,
     desktopOpen,
     change: setSidebarOpen,
     mobile: mobileSidebar,
     status: sidebarStatus,
   } = useSidebarPreference(soundToken, reloadUi.sidebarClosed);
+  const [membersRoom, setMembersRoom] = useState<string | null>(null);
+  const [visibleMembersRoom, setVisibleMembersRoom] = useState<string | null>(
+    null,
+  );
+  const [tabletSidebar, setTabletSidebar] = useState(
+    () =>
+      typeof matchMedia === "function" &&
+      matchMedia("(min-width: 48rem) and (max-width: 950px)").matches,
+  );
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const media = matchMedia("(min-width: 48rem) and (max-width: 950px)");
+    const update = (event: MediaQueryListEvent) =>
+      setTabletSidebar(event.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  const autoHideSidebar =
+    tabletSidebar && !!chat.roomSlug && visibleMembersRoom === chat.roomSlug;
+  const sidebarOpen = preferredSidebarOpen && !autoHideSidebar;
   const syncSidebarAddress = useEffectEvent((open: boolean) =>
     reloadUi.setSidebarClosed(!open),
   );
@@ -257,8 +279,6 @@ export function App({
     if (settled && sidebarStatus !== "loading") syncSidebarAddress(desktopOpen);
   }, [settled, sidebarStatus, desktopOpen]);
   const [sidebarToggleTarget, setSidebarToggleTarget] =
-    useState<HTMLSpanElement | null>(null);
-  const [roomsToggleTarget, setRoomsToggleTarget] =
     useState<HTMLSpanElement | null>(null);
   const [focusSidebar, setFocusSidebar] = useState(false);
   const notificationSound = soundPreferences.value;
@@ -318,6 +338,17 @@ export function App({
   }
 
   const rooms = roomsState.status === "ready" ? roomsState.rooms : [];
+  const lastRoomMessage = chat.messages
+    .filter(
+      (message) =>
+        message.roomSlug === chat.roomSlug &&
+        chat.ownGuestIds.includes(message.guestId) &&
+        !message.banned,
+    )
+    .map((message) => message.sentAt)
+    .sort()
+    .at(-1);
+  const roomHistory = useRoomHistory(chat.roomSlug, lastRoomMessage);
   // The rooms only an admin can enter are listed for them alone, in the lobby and the room switcher.
   const adminRooms = (chat.session?.adminRooms ?? []).map((room) => ({
     ...room,
@@ -385,6 +416,7 @@ export function App({
   async function handleSelect(room: Room) {
     if (await otherTabHasRoom(room.slug)) return;
 
+    roomHistory.prepareVisit(room.slug);
     await enterRoom(room);
   }
 
@@ -1260,7 +1292,8 @@ export function App({
                           aria-controls={`room-sidebar-${chat.roomSlug}`}
                           onClick={(event) => {
                             setFocusSidebar(event.detail === 0);
-                            setSidebarOpen(!sidebarOpen);
+                            if (autoHideSidebar) setMembersRoom(null);
+                            else setSidebarOpen(!sidebarOpen);
                           }}
                           className="relative hidden shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 md:grid"
                         >
@@ -1377,12 +1410,6 @@ export function App({
                       }
                     />
                     {!chat.queue && adminTools}
-                    {chat.roomSlug && chat.session && (
-                      <span
-                        ref={setRoomsToggleTarget}
-                        className="inline-flex shrink-0"
-                      />
-                    )}
                   </div>
                 </div>
               </>
@@ -1425,11 +1452,50 @@ export function App({
                         : (currentRoom?.category ?? "casual")
                     }.title`,
                   )}
+                  roomHistory={roomHistory.rooms.flatMap((visit) => {
+                    const room = knownRooms.find(
+                      (item) => item.slug === visit.slug,
+                    );
+                    if (!room) return [];
+                    const category =
+                      roomTheme(room.slug).group === "admin"
+                        ? "admin"
+                        : (room.category ?? "casual");
+                    return [
+                      {
+                        ...visit,
+                        name: `${t(`lobby.categories.${category}.title`)} · ${localizeRoom(room, i18n.resolvedLanguage).name}`,
+                        theme: room.category ?? "casual",
+                        memberCount:
+                          room.slug === chat.roomSlug
+                            ? chat.members.filter(
+                                (member) => member.role !== "moderator",
+                              ).length
+                            : room.memberCount,
+                        selected: room.slug === chat.roomSlug,
+                        onOpen: () => void handleSelect(room),
+                        onRemove: () => roomHistory.remove(room.slug),
+                      },
+                    ];
+                  })}
+                  roomHistoryError={roomHistory.error}
                   sidebarOpen={sidebarOpen}
+                  membersOpen={membersRoom === chat.roomSlug}
+                  onMembersOpenChange={(open) =>
+                    setMembersRoom(open ? chat.roomSlug : null)
+                  }
+                  onMembersVisibleChange={(visible) =>
+                    setVisibleMembersRoom((current) =>
+                      visible
+                        ? chat.roomSlug
+                        : current === chat.roomSlug
+                          ? null
+                          : current,
+                    )
+                  }
                   focusSidebar={focusSidebar}
                   unreadCount={unreadCount}
                   sidebarToggleTarget={sidebarToggleTarget}
-                  roomsToggleTarget={roomsToggleTarget}
                   roomsOverview={(close, onNavigate) => (
                     <RoomsOverview
                       hero={

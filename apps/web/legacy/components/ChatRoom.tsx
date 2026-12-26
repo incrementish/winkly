@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -8,6 +9,7 @@ import {
   useState,
   type SubmitEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -21,7 +23,7 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
-  PanelRight,
+  PanelRightClose,
   UsersRound,
 } from "lucide-react";
 import { useIsPresent } from "motion/react";
@@ -75,6 +77,10 @@ import { hasModeratorStyle } from "./messagePresentation";
 import { ErrorAlert } from "./ErrorAlert";
 import { MessageGroup, StatusRow } from "./MessageRow";
 import { MessageLog } from "./MessageLog";
+import {
+  ChatScrollContext,
+  ChatScrollRegistrationContext,
+} from "./ChatScrollContext";
 import { Notice } from "./Notice";
 import { MentionsProvider, type MentionsValue } from "./Mentions";
 import {
@@ -82,7 +88,7 @@ import {
   normalizePersonReports,
 } from "./PersonReportDialog";
 import type { MessageReport } from "../../../../shared/reportDetails.mjs";
-import { RoomPanel } from "./RoomPanel";
+import { RoomPanel, type SidebarRoom } from "./RoomPanel";
 import { sidebarPeople } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
@@ -123,11 +129,15 @@ interface ChatRoomProps {
   roomName: string;
   roomTheme?: string;
   roomCategoryName: string;
+  roomHistory?: SidebarRoom[];
+  roomHistoryError?: string | null;
   sidebarOpen?: boolean;
+  membersOpen: boolean;
+  onMembersOpenChange: (open: boolean) => void;
+  onMembersVisibleChange: (visible: boolean) => void;
   focusSidebar?: boolean;
   unreadCount?: number;
   sidebarToggleTarget?: HTMLElement | null;
-  roomsToggleTarget?: HTMLElement | null;
   roomsOverview?: (
     close: () => void,
     onNavigate: (page: SitePage) => void,
@@ -166,16 +176,44 @@ interface ChatRoomProps {
   idleDeadline: number | null;
 }
 
-export function ChatRoom({
+export function ChatRoom(props: ChatRoomProps) {
+  const scrollRef = useRef<HTMLElement | null>(null);
+  const [scrollViewport, setScrollViewport] = useState<HTMLElement | null>(
+    null,
+  );
+  const registerScrollViewport = useCallback(
+    (viewport: HTMLElement | null, previous: HTMLElement | null) => {
+      if (viewport || scrollRef.current === previous) {
+        scrollRef.current = viewport;
+        setScrollViewport(viewport);
+      }
+    },
+    [],
+  );
+  return (
+    <ChatScrollContext.Provider value={scrollViewport}>
+      <ChatScrollRegistrationContext.Provider value={registerScrollViewport}>
+        <ChatRoomContent {...props} scrollRef={scrollRef} />
+      </ChatScrollRegistrationContext.Provider>
+    </ChatScrollContext.Provider>
+  );
+}
+
+function ChatRoomContent({
+  scrollRef,
   roomSlug,
   roomName,
   roomTheme = "casual",
   roomCategoryName,
+  roomHistory,
+  roomHistoryError,
   sidebarOpen = true,
+  membersOpen,
+  onMembersOpenChange,
+  onMembersVisibleChange,
   focusSidebar = false,
   unreadCount = 0,
   sidebarToggleTarget,
-  roomsToggleTarget,
   roomsOverview,
   sitePage,
   onLeave,
@@ -199,12 +237,13 @@ export function ChatRoom({
   direct,
   typing,
   idleDeadline,
-}: ChatRoomProps) {
+}: ChatRoomProps & {
+  scrollRef: RefObject<HTMLElement | null>;
+}) {
   const { t } = useTranslation();
   const present = useIsPresent();
   const memberFeatures = useMemberFeatures();
   const [keyboardPanel, setKeyboardPanel] = useState(false);
-  const [membersOpen, setMembersOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const desktopPanel = useRef<HTMLElement>(null);
@@ -272,10 +311,11 @@ export function ChatRoom({
   );
   const rows = useRowNavigation(navIds);
 
-  // Whether the page is at its end, so that something new only scrolls it when the guest is not reading further up.
+  // Follow new messages only while the guest is at the end of the conversation.
   const atBottom = useRef(true);
   const root = useRef<HTMLElement>(null);
   const chatColumn = useRef<HTMLDivElement>(null);
+  const scrollViewport = useContext(ChatScrollContext);
   const sidebarLayout = useRef<{
     open: boolean;
     positions: Map<HTMLElement, number>;
@@ -389,6 +429,11 @@ export function ChatRoom({
   const latestMessageIds = useRef<string[]>([]);
   const [pauseFollowing, setPauseFollowing] = useState(false);
   const [newMessageCount, setNewMessageCount] = useState(0);
+  const scrollToEnd = useCallback(() => {
+    if (hover.current || root.current?.closest("[inert]")) return;
+    const page = scrollRef.current;
+    if (page) page.scrollTop = page.scrollHeight;
+  }, [scrollRef]);
   useEffect(() => {
     const element = root.current;
     const reading = () => {
@@ -396,7 +441,7 @@ export function ChatRoom({
       pinned.current = false;
     };
     const followedReaction = () => {
-      if (hover.current) hover.current.top = document.documentElement.scrollTop;
+      if (hover.current) hover.current.top = scrollRef.current?.scrollTop ?? 0;
       atBottom.current = true;
       pinned.current = true;
     };
@@ -406,9 +451,10 @@ export function ChatRoom({
       element?.removeEventListener(MESSAGE_READING_EVENT, reading);
       element?.removeEventListener(REACTION_FOLLOW_EVENT, followedReaction);
     };
-  }, []);
+  }, [scrollRef]);
   useEffect(() => {
-    const page = document.documentElement;
+    const page = scrollViewport;
+    if (!page) return;
     let viewportHeight = page.clientHeight;
     let contentHeight = page.scrollHeight;
     const update = () => {
@@ -428,34 +474,28 @@ export function ChatRoom({
       pinned.current = distance < 2;
     };
 
-    window.addEventListener("scroll", update, { passive: true });
+    page.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     return () => {
-      window.removeEventListener("scroll", update);
+      page.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [scrollViewport, scrollToEnd]);
 
-  const scrollToEnd = () => {
-    // A room on its way out (made inert while it fades) is only for the eyes: the page belongs to what replaces it.
-    if (hover.current || root.current?.closest("[inert]")) return;
-
-    const page = document.documentElement;
-    page.scrollTop = page.scrollHeight;
-  };
-
-  // Whatever makes the page longer under a guest who is exactly at its end keeps them there: a picture arriving, or the
-  // page being briefly narrower, and so shorter, while a dialog closes. Not when they have scrolled up even a little.
+  // Keep the end visible as messages or the conversation viewport change size.
   useEffect(() => {
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === "undefined" || !scrollViewport) return;
 
     const observer = new ResizeObserver(() => {
       if (pinned.current) scrollToEnd();
     });
-    observer.observe(document.body);
+    observer.observe(scrollViewport);
+    const content = scrollViewport.querySelector(".scroll-content");
+    if (content) observer.observe(content);
+    scrollToEnd();
 
     return () => observer.disconnect();
-  }, []);
+  }, [scrollViewport, scrollToEnd]);
 
   // The sticky message bar covers the page's end, so scrolling the last item into view would stop short of it.
   const openGuestId = direct.active?.guestId ?? null;
@@ -574,6 +614,11 @@ export function ChatRoom({
   ]);
   const privateOpen = !!openGuestId || memberConversationOpen;
   const membersVisible = membersOpen && !privateOpen && !mainViewOpen;
+  const syncMembersVisible = useEffectEvent(onMembersVisibleChange);
+  useEffect(() => {
+    syncMembersVisible(membersVisible);
+    return () => syncMembersVisible(false);
+  }, [membersVisible]);
   latestMessageIds.current =
     direct.active && !memberConversation
       ? direct.active.entries
@@ -592,7 +637,7 @@ export function ChatRoom({
       hover.current = {
         following: atBottom.current,
         scrolled: false,
-        top: document.documentElement.scrollTop,
+        top: scrollRef.current?.scrollTop ?? 0,
         seen: new Set(latestMessageIds.current),
       };
       setPauseFollowing(true);
@@ -627,7 +672,7 @@ export function ChatRoom({
   }, [memberConversation, openGuestId, closeDirect]);
   useLayoutEffect(() => {
     if (atBottom.current) scrollToEnd();
-  }, [messages, events, showMovements, direct.threads]);
+  }, [messages, events, showMovements, direct.threads, scrollToEnd]);
 
   const previousConversation = useRef(memberConversationTarget ?? openGuestId);
   useLayoutEffect(() => {
@@ -643,7 +688,7 @@ export function ChatRoom({
     scrollToEnd();
     setBlockFailure(undefined);
     if (changed) focusMessageBox();
-  }, [openGuestId, memberConversationTarget]);
+  }, [openGuestId, memberConversationTarget, scrollToEnd]);
   useLayoutEffect(() => {
     const column = chatColumn.current;
     if (!column) return;
@@ -891,11 +936,22 @@ export function ChatRoom({
       <RoomPanel
         mode={mode}
         roomsSelected={Boolean(roomsOpen)}
+        selectedPerson={
+          !mainViewOpen ? (openGuestId ?? memberConversationTarget) : null
+        }
         onClose={mode === "members" ? close : undefined}
         currentRoom={{
           name: `${roomCategoryName} · ${roomName}`,
           theme: roomTheme,
           selected: !privateOpen && !mainViewOpen,
+          lastWroteAt: messages
+            .filter(
+              (message) =>
+                ownGuestIds.includes(message.guestId) && !message.banned,
+            )
+            .map((message) => message.sentAt)
+            .sort()
+            .at(-1),
           onOpen: () => {
             close?.();
             if (mainViewOpen) setMainView(null);
@@ -906,6 +962,31 @@ export function ChatRoom({
               });
           },
         }}
+        roomHistory={roomHistory?.map((room) =>
+          room.slug === roomSlug
+            ? {
+                ...room,
+                selected: !privateOpen && !mainViewOpen,
+                onOpen: () => {
+                  close?.();
+                  if (mainViewOpen) setMainView(null);
+                  if (privateOpen)
+                    transitionChat(false, () => {
+                      direct.close();
+                      memberFeatures?.closeConversation();
+                    });
+                },
+              }
+            : {
+                ...room,
+                selected: false,
+                onOpen: () => {
+                  close?.();
+                  room.onOpen();
+                },
+              },
+        )}
+        roomHistoryError={roomHistoryError}
         onBrowseRooms={
           roomsOverview
             ? () => {
@@ -983,7 +1064,7 @@ export function ChatRoom({
           ref={root}
           aria-label={roomName}
           data-sidebar-open={sidebarOpen}
-          className={`@container grid flex-1 gap-y-4 [--room-sidebar-width:20rem] ${membersVisible ? "[--members-panel-width:var(--room-sidebar-width)]" : "[--members-panel-width:0px]"} ${
+          className={`@container grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-y-4 [--room-sidebar-width:var(--spacing-sidebar)] ${membersVisible ? "[--members-panel-width:var(--room-sidebar-width)]" : "[--members-panel-width:0px]"} ${
             sidebarOpen
               ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)_var(--members-panel-width)]"
               : "md:grid-cols-[0px_minmax(0,1fr)_var(--members-panel-width)]"
@@ -997,11 +1078,11 @@ export function ChatRoom({
               className={
                 mainViewOpen
                   ? "hidden"
-                  : "flex min-w-0 flex-col bg-surface-raised px-(--page-gutter) md:col-start-2 md:mx-2.5 md:-mt-1.5 md:mb-2.5 md:rounded-event md:border md:border-solid md:border-border-shell"
+                  : "flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-raised px-(--page-gutter) md:col-start-2 md:mx-2.5 md:-mt-1.5 md:mb-2.5 md:rounded-event md:border md:border-solid md:border-border-shell"
               }
             >
               <div
-                className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden md:-mx-(--page-gutter) md:mt-0 md:rounded-t-event md:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
+                className={`relative z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden md:-mx-(--page-gutter) md:mt-0 md:rounded-t-event md:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
               >
                 {!privateOpen && (
                   <ConversationHeader
@@ -1053,9 +1134,13 @@ export function ChatRoom({
                           )}
                           aria-expanded={membersVisible}
                           aria-controls={`room-members-${roomSlug}`}
-                          onClick={() => setMembersOpen((open) => !open)}
+                          onClick={() => onMembersOpenChange(!membersOpen)}
                         >
-                          <UsersRound aria-hidden="true" size={21} />
+                          {membersVisible ? (
+                            <PanelRightClose aria-hidden="true" size={21} />
+                          ) : (
+                            <UsersRound aria-hidden="true" size={21} />
+                          )}
                         </button>
                       </IconButton>
                     }
@@ -1081,30 +1166,56 @@ export function ChatRoom({
                 )}
               </div>
 
-              {(direct.active || memberConversation) && (
-                <div className="chat-slide-forward flex flex-1 flex-col">
-                  {direct.active && !memberConversation && (
-                    <ChatHeader
-                      back={<ChatBackButton onClick={closeConversation} />}
-                      person={
-                        <>
-                          <IdentityProfile
-                            person={direct.active}
-                            className={CHAT_PERSON_BUTTON_CLASS}
-                          >
-                            <AvatarIcon
-                              avatar={direct.active.avatar}
-                              picture={direct.active.picture}
+              <div className="flex min-h-0 flex-1 flex-col">
+                {(direct.active || memberConversation) && (
+                  <div className="chat-slide-forward flex min-h-0 flex-1 flex-col">
+                    {direct.active && !memberConversation && (
+                      <ChatHeader
+                        back={<ChatBackButton onClick={closeConversation} />}
+                        person={
+                          <>
+                            <IdentityProfile
+                              person={direct.active}
+                              className={CHAT_PERSON_BUTTON_CLASS}
+                            >
+                              <AvatarIcon
+                                avatar={direct.active.avatar}
+                                picture={direct.active.picture}
+                              />
+                              <IdentityName person={direct.active} />
+                            </IdentityProfile>
+                            {direct.active.role === "moderator" && (
+                              <span className="rounded bg-green-500/20 px-1.5 py-0.5 text-xs font-semibold uppercase text-green-300">
+                                {t("room.moderatorBadge")}
+                              </span>
+                            )}
+                            <PersonStatusTags
+                              {...statusFor(direct.active.guestId)}
+                              onViewReport={
+                                statusFor(direct.active.guestId).reported
+                                  ? () => {
+                                      if (direct.active)
+                                        setReporting({
+                                          author: direct.active,
+                                        });
+                                    }
+                                  : undefined
+                              }
                             />
-                            <IdentityName person={direct.active} />
-                          </IdentityProfile>
-                          {direct.active.role === "moderator" && (
-                            <span className="rounded bg-green-500/20 px-1.5 py-0.5 text-xs font-semibold uppercase text-green-300">
-                              {t("room.moderatorBadge")}
-                            </span>
-                          )}
-                          <PersonStatusTags
-                            {...statusFor(direct.active.guestId)}
+                          </>
+                        }
+                        actions={
+                          <ThreadActions
+                            thread={direct.active}
+                            name={names.label(direct.active)}
+                            blocked={direct.blockedIds.includes(
+                              direct.active.guestId,
+                            )}
+                            onSetMuted={direct.setMuted}
+                            onReport={() => {
+                              if (direct.active)
+                                setReporting({ author: direct.active });
+                            }}
                             onViewReport={
                               statusFor(direct.active.guestId).reported
                                 ? () => {
@@ -1113,403 +1224,385 @@ export function ChatRoom({
                                   }
                                 : undefined
                             }
-                          />
-                        </>
-                      }
-                      actions={
-                        <ThreadActions
-                          thread={direct.active}
-                          name={names.label(direct.active)}
-                          blocked={direct.blockedIds.includes(
-                            direct.active.guestId,
-                          )}
-                          onSetMuted={direct.setMuted}
-                          onReport={() => {
-                            if (direct.active)
-                              setReporting({ author: direct.active });
-                          }}
-                          onViewReport={
-                            statusFor(direct.active.guestId).reported
-                              ? () => {
-                                  if (direct.active)
-                                    setReporting({ author: direct.active });
-                                }
-                              : undefined
-                          }
-                          onSetBlocked={(guestId, blocked) =>
-                            void setBlocked(guestId, blocked)
-                          }
-                        />
-                      }
-                    />
-                  )}
-                  {direct.active && !memberConversation && (
-                    <DirectChat
-                      key={direct.active.guestId}
-                      draftKey={`composer:private:${direct.active.guestId}`}
-                      partner={direct.active}
-                      typing={typing}
-                      typingBlockedIds={[
-                        ...direct.blockedIds,
-                        ...direct.blockedByIds,
-                      ]}
-                      pauseFollowing={pauseFollowing}
-                      onHoverChange={changeHover}
-                      newMessageCount={newMessageCount}
-                      ownGuestIds={ownGuestIds}
-                      ownNickname={session.nickname}
-                      present={direct.isPresent(direct.active.guestId)}
-                      blocked={direct.blockedIds.includes(
-                        direct.active.guestId,
-                      )}
-                      blockedBy={direct.blockedByIds.includes(
-                        direct.active.guestId,
-                      )}
-                      onSend={(text) =>
-                        direct.send(direct.active!.guestId, text)
-                      }
-                      onReact={(messageId, emoji) =>
-                        void direct.react(
-                          direct.active!.guestId,
-                          messageId,
-                          emoji,
-                        )
-                      }
-                      onSetBlocked={(blocked) =>
-                        direct.setBlocked(direct.active!.guestId, blocked)
-                      }
-                      onViewReport={
-                        statusFor(direct.active.guestId).reported
-                          ? () => {
-                              if (direct.active)
-                                setReporting({ author: direct.active });
+                            onSetBlocked={(guestId, blocked) =>
+                              void setBlocked(guestId, blocked)
                             }
-                          : undefined
-                      }
-                      idleDeadline={idleDeadline}
-                    />
-                  )}
+                          />
+                        }
+                      />
+                    )}
+                    {direct.active && !memberConversation && (
+                      <DirectChat
+                        key={direct.active.guestId}
+                        draftKey={`composer:private:${direct.active.guestId}`}
+                        partner={direct.active}
+                        typing={typing}
+                        typingBlockedIds={[
+                          ...direct.blockedIds,
+                          ...direct.blockedByIds,
+                        ]}
+                        pauseFollowing={pauseFollowing}
+                        onHoverChange={changeHover}
+                        newMessageCount={newMessageCount}
+                        ownGuestIds={ownGuestIds}
+                        ownNickname={session.nickname}
+                        present={direct.isPresent(direct.active.guestId)}
+                        blocked={direct.blockedIds.includes(
+                          direct.active.guestId,
+                        )}
+                        blockedBy={direct.blockedByIds.includes(
+                          direct.active.guestId,
+                        )}
+                        onSend={(text) =>
+                          direct.send(direct.active!.guestId, text)
+                        }
+                        onReact={(messageId, emoji) =>
+                          void direct.react(
+                            direct.active!.guestId,
+                            messageId,
+                            emoji,
+                          )
+                        }
+                        onSetBlocked={(blocked) =>
+                          direct.setBlocked(direct.active!.guestId, blocked)
+                        }
+                        onViewReport={
+                          statusFor(direct.active.guestId).reported
+                            ? () => {
+                                if (direct.active)
+                                  setReporting({ author: direct.active });
+                              }
+                            : undefined
+                        }
+                        idleDeadline={idleDeadline}
+                      />
+                    )}
 
-                  {/* Stays in the page, out of sight, while a private chat is open: drawing a long room again is what made coming back slow. After the private chat in the page, so that the keyboard's way to the box finds that one first. */}
-                  {memberConversation}
-                </div>
-              )}
-              <div
-                hidden={privateOpen}
-                className={`flex flex-1 flex-col ${!privateOpen && visitedPrivate.current ? "chat-slide-back" : ""}`}
-              >
-                <MessageLog
-                  label={roomName}
-                  active={direct.active === null && !memberConversation}
-                  pauseFollowing={pauseFollowing}
-                  onHoverChange={changeHover}
-                  onFocus={rows.onFocus}
-                  onBlur={rows.onBlur}
-                  onKeyDownCapture={rows.onKeyDownCapture}
+                    {/* Stays in the page, out of sight, while a private chat is open: drawing a long room again is what made coming back slow. After the private chat in the page, so that the keyboard's way to the box finds that one first. */}
+                    {memberConversation}
+                  </div>
+                )}
+                <div
+                  hidden={privateOpen}
+                  className={`flex min-h-0 flex-1 flex-col ${!privateOpen && visitedPrivate.current ? "chat-slide-back" : ""}`}
                 >
-                  <li key="room-intro">
-                    <ConversationIntro
-                      avatar={
-                        <Avatar
-                          kind="room"
-                          color="lavender"
-                          theme={roomTheme}
-                        />
-                      }
-                      name={`${roomCategoryName} · ${roomName}`}
-                      description={t("room.intro")}
-                    />
-                  </li>
-                  {runs(items, runAuthor).map((run) => {
-                    const first = run[0];
+                  <MessageLog
+                    label={roomName}
+                    active={direct.active === null && !memberConversation}
+                    pauseFollowing={pauseFollowing}
+                    onHoverChange={changeHover}
+                    onFocus={rows.onFocus}
+                    onBlur={rows.onBlur}
+                    onKeyDownCapture={rows.onKeyDownCapture}
+                  >
+                    <li key="room-intro">
+                      <ConversationIntro
+                        avatar={
+                          <Avatar
+                            kind="room"
+                            color="lavender"
+                            theme={roomTheme}
+                          />
+                        }
+                        name={`${roomCategoryName} · ${roomName}`}
+                        description={t("room.intro")}
+                      />
+                    </li>
+                    {runs(items, runAuthor).map((run) => {
+                      const first = run[0];
 
-                    if (first.kind === "announcement") {
-                      const announcement = first.announcement;
-                      const id = `announcement:${announcement.id}`;
-                      return (
-                        <li
-                          key={id}
-                          data-kind="announcement"
-                          data-live-message={`${t("announcement.from", { name: announcement.name })}: ${announcement.text}`}
-                          {...navStop(id, id === rows.stopId)}
-                          className={`rounded-md border border-green-500/50 bg-green-500/10 px-4 py-3 ${NAV_STOP_CLASS}`}
-                        >
-                          <div className="mb-1 flex items-center gap-2 text-xs text-green-400">
-                            <Megaphone
-                              aria-hidden="true"
-                              className="h-4 w-4 shrink-0"
-                            />
-                            <span className="font-semibold">
-                              {t("announcement.from", {
-                                name: announcement.name,
-                              })}
+                      if (first.kind === "announcement") {
+                        const announcement = first.announcement;
+                        const id = `announcement:${announcement.id}`;
+                        return (
+                          <li
+                            key={id}
+                            data-kind="announcement"
+                            data-live-message={`${t("announcement.from", { name: announcement.name })}: ${announcement.text}`}
+                            {...navStop(id, id === rows.stopId)}
+                            className={`rounded-md border border-green-500/50 bg-green-500/10 px-4 py-3 ${NAV_STOP_CLASS}`}
+                          >
+                            <div className="mb-1 flex items-center gap-2 text-xs text-green-400">
+                              <Megaphone
+                                aria-hidden="true"
+                                className="h-4 w-4 shrink-0"
+                              />
+                              <span className="font-semibold">
+                                {t("announcement.from", {
+                                  name: announcement.name,
+                                })}
+                              </span>
+                              <Timestamp
+                                sentAt={announcement.sentAt}
+                                className="text-neutral-500"
+                              />
+                            </div>
+                            <p className="whitespace-pre-wrap wrap-anywhere font-bold text-green-300">
+                              {announcement.text}
+                            </p>
+                          </li>
+                        );
+                      }
+
+                      if (first.kind === "event") {
+                        return (
+                          <StatusRow
+                            key={first.event.id}
+                            text={
+                              ownGuestIds.includes(first.event.guestId)
+                                ? t(
+                                    first.event.event === "joined"
+                                      ? "room.youJoined"
+                                      : "room.youLeft",
+                                  )
+                                : t(`room.${first.event.event}`, {
+                                    name: first.event.nickname,
+                                  })
+                            }
+                            sentAt={first.event.sentAt}
+                          />
+                        );
+                      }
+
+                      if (first.kind === "notice") {
+                        return (
+                          <StatusRow
+                            key={first.status.id}
+                            text={t(`dm.${first.status.event}`, {
+                              name: names.label(first.partner),
+                            })}
+                            sentAt={first.status.sentAt}
+                          />
+                        );
+                      }
+
+                      if (first.kind === "direct") {
+                        const entries = run as DirectItem[];
+                        const mine = ownGuestIds.includes(
+                          first.message.fromGuestId,
+                        );
+
+                        return (
+                          <MessageGroup
+                            key={first.message.id}
+                            guestId={first.partner.guestId}
+                            mine={mine}
+                            nickname={first.partner.nickname}
+                            role={first.partner.role}
+                            avatar={first.partner.avatar}
+                            picture={first.partner.picture}
+                            {...statusFor(first.partner.guestId)}
+                            gone={hasLeft(first.partner.guestId)}
+                            direct={{
+                              label: t(mine ? "dm.to" : "dm.from", {
+                                name: names.label(first.partner),
+                              }),
+                            }}
+                            messages={entries.map(({ message }) => ({
+                              id: message.id,
+                              text: message.text,
+                              sentAt: message.sentAt,
+                              banned: message.banned,
+                              reactions: message.reactions,
+                            }))}
+                            onSeen={() =>
+                              act.current.markRead(first.partner.guestId)
+                            }
+                            onOpen={() => openConversationStable(first.partner)}
+                            nav={{ stopId: stopIn(entries) }}
+                            reactions={{
+                              ownIds: ownGuestIds,
+                              onReact: (messageId, emoji) =>
+                                void act.current.react(
+                                  first.partner.guestId,
+                                  messageId,
+                                  emoji,
+                                ),
+                            }}
+                          />
+                        );
+                      }
+
+                      if (first.message.banned) {
+                        return (
+                          <li
+                            key={first.message.id}
+                            {...navStop(
+                              first.message.id,
+                              first.message.id === rows.stopId,
+                            )}
+                            className={`-mx-2 rounded-lg px-2 py-1 ${NAV_STOP_CLASS}`}
+                          >
+                            <span
+                              className={
+                                first.message.hidden
+                                  ? "italic text-neutral-400"
+                                  : "font-semibold italic text-red-400"
+                              }
+                            >
+                              {t(
+                                first.message.hidden
+                                  ? "room.hiddenMessage"
+                                  : "room.bannedMessage",
+                              )}
                             </span>
                             <Timestamp
-                              sentAt={announcement.sentAt}
-                              className="text-neutral-500"
+                              sentAt={first.message.sentAt}
+                              className="ml-2 text-xs text-neutral-500"
                             />
-                          </div>
-                          <p className="whitespace-pre-wrap wrap-anywhere font-bold text-green-300">
-                            {announcement.text}
-                          </p>
-                        </li>
-                      );
-                    }
+                          </li>
+                        );
+                      }
 
-                    if (first.kind === "event") {
-                      return (
-                        <StatusRow
-                          key={first.event.id}
-                          text={
-                            ownGuestIds.includes(first.event.guestId)
-                              ? t(
-                                  first.event.event === "joined"
-                                    ? "room.youJoined"
-                                    : "room.youLeft",
-                                )
-                              : t(`room.${first.event.event}`, {
-                                  name: first.event.nickname,
-                                })
-                          }
-                          sentAt={first.event.sentAt}
-                        />
-                      );
-                    }
-
-                    if (first.kind === "notice") {
-                      return (
-                        <StatusRow
-                          key={first.status.id}
-                          text={t(`dm.${first.status.event}`, {
-                            name: names.label(first.partner),
-                          })}
-                          sentAt={first.status.sentAt}
-                        />
-                      );
-                    }
-
-                    if (first.kind === "direct") {
-                      const entries = run as DirectItem[];
-                      const mine = ownGuestIds.includes(
-                        first.message.fromGuestId,
-                      );
+                      const entries = run as MessageItem[];
+                      const author: Partner = {
+                        guestId: first.message.guestId,
+                        nickname: first.message.nickname,
+                        role: first.message.role ?? "guest",
+                        avatar: first.message.avatar ?? PLAIN_AVATAR,
+                        ...(first.message.picture
+                          ? { picture: first.message.picture }
+                          : {}),
+                      };
+                      const mine = ownGuestIds.includes(author.guestId);
 
                       return (
                         <MessageGroup
                           key={first.message.id}
-                          guestId={first.partner.guestId}
+                          guestId={author.guestId}
                           mine={mine}
-                          nickname={first.partner.nickname}
-                          role={first.partner.role}
-                          avatar={first.partner.avatar}
-                          picture={first.partner.picture}
-                          {...statusFor(first.partner.guestId)}
-                          gone={hasLeft(first.partner.guestId)}
-                          direct={{
-                            label: t(mine ? "dm.to" : "dm.from", {
-                              name: names.label(first.partner),
-                            }),
-                          }}
+                          nickname={author.nickname}
+                          role={author.role}
+                          moderatorStyle={first.message.moderatorStyle}
+                          avatar={author.avatar}
+                          picture={author.picture}
+                          {...statusFor(author.guestId)}
+                          gone={!mine && hasLeft(author.guestId)}
                           messages={entries.map(({ message }) => ({
                             id: message.id,
                             text: message.text,
                             sentAt: message.sentAt,
-                            banned: message.banned,
                             reactions: message.reactions,
+                            mentions: message.mentions,
+                            report: message.report,
                           }))}
-                          onSeen={() =>
-                            act.current.markRead(first.partner.guestId)
+                          onSeen={
+                            !mine &&
+                            direct.threads.some(
+                              (thread) =>
+                                thread.guestId === author.guestId &&
+                                thread.unread > 0,
+                            )
+                              ? () => act.current.markRead(author.guestId)
+                              : undefined
                           }
-                          onOpen={() => openConversationStable(first.partner)}
+                          onOpen={
+                            mine
+                              ? undefined
+                              : () => openConversationStable(author)
+                          }
                           nav={{ stopId: stopIn(entries) }}
                           reactions={{
                             ownIds: ownGuestIds,
                             onReact: (messageId, emoji) =>
-                              void act.current.react(
-                                first.partner.guestId,
-                                messageId,
-                                emoji,
-                              ),
+                              act.current.onReact(messageId, emoji),
                           }}
+                          onReport={
+                            mine || author.role === "moderator"
+                              ? undefined
+                              : (message) =>
+                                  setReporting({
+                                    author,
+                                    message,
+                                  })
+                          }
                         />
                       );
+                    })}
+                    {items.every((item) => item.kind === "event") && (
+                      <li className="text-neutral-500">{t("room.empty")}</li>
+                    )}
+                  </MessageLog>
+
+                  <ComposerBar
+                    composer={composer}
+                    id="message"
+                    typing={{
+                      update: typing.update,
+                      enabled: !direct.active && !announce,
+                    }}
+                    label={
+                      announce
+                        ? t("announcement.label")
+                        : t("room.messageLabel")
                     }
-
-                    if (first.message.banned) {
-                      return (
-                        <li
-                          key={first.message.id}
-                          {...navStop(
-                            first.message.id,
-                            first.message.id === rows.stopId,
-                          )}
-                          className={`-mx-2 rounded-lg px-2 py-1 ${NAV_STOP_CLASS}`}
-                        >
-                          <span
-                            className={
-                              first.message.hidden
-                                ? "italic text-neutral-400"
-                                : "font-semibold italic text-red-400"
-                            }
-                          >
-                            {t(
-                              first.message.hidden
-                                ? "room.hiddenMessage"
-                                : "room.bannedMessage",
-                            )}
-                          </span>
-                          <Timestamp
-                            sentAt={first.message.sentAt}
-                            className="ml-2 text-xs text-neutral-500"
-                          />
-                        </li>
-                      );
+                    placeholder={
+                      announce
+                        ? t("announcement.placeholder")
+                        : t("room.messagePlaceholder")
                     }
-
-                    const entries = run as MessageItem[];
-                    const author: Partner = {
-                      guestId: first.message.guestId,
-                      nickname: first.message.nickname,
-                      role: first.message.role ?? "guest",
-                      avatar: first.message.avatar ?? PLAIN_AVATAR,
-                      ...(first.message.picture
-                        ? { picture: first.message.picture }
-                        : {}),
-                    };
-                    const mine = ownGuestIds.includes(author.guestId);
-
-                    return (
-                      <MessageGroup
-                        key={first.message.id}
-                        guestId={author.guestId}
-                        mine={mine}
-                        nickname={author.nickname}
-                        role={author.role}
-                        moderatorStyle={first.message.moderatorStyle}
-                        avatar={author.avatar}
-                        picture={author.picture}
-                        {...statusFor(author.guestId)}
-                        gone={!mine && hasLeft(author.guestId)}
-                        messages={entries.map(({ message }) => ({
-                          id: message.id,
-                          text: message.text,
-                          sentAt: message.sentAt,
-                          reactions: message.reactions,
-                          mentions: message.mentions,
-                          report: message.report,
-                        }))}
-                        onSeen={
-                          !mine &&
-                          direct.threads.some(
-                            (thread) =>
-                              thread.guestId === author.guestId &&
-                              thread.unread > 0,
-                          )
-                            ? () => act.current.markRead(author.guestId)
-                            : undefined
+                    disabled={!canWrite}
+                    onSubmit={handleSubmit}
+                    idleDeadline={idleDeadline}
+                    mentionable={recipients.filter(
+                      (person) =>
+                        members.some(
+                          (member) => member.guestId === person.guestId,
+                        ) && !direct.blockedIds.includes(person.guestId),
+                    )}
+                    alert={
+                      <ErrorAlert
+                        code={
+                          announceFailure
+                            ? announceWaiting
+                              ? "announce_wait"
+                              : announceFailure.error
+                            : error === "rate_limited" && retryAfterSeconds
+                              ? "rate_limited_wait"
+                              : error
                         }
-                        onOpen={
-                          mine
-                            ? undefined
-                            : () => openConversationStable(author)
-                        }
-                        nav={{ stopId: stopIn(entries) }}
-                        reactions={{
-                          ownIds: ownGuestIds,
-                          onReact: (messageId, emoji) =>
-                            act.current.onReact(messageId, emoji),
+                        values={{
+                          seconds: announceFailure
+                            ? announceFailure.retryAfterSeconds
+                            : retryAfterSeconds,
                         }}
-                        onReport={
-                          mine || author.role === "moderator"
-                            ? undefined
-                            : (message) =>
-                                setReporting({
-                                  author,
-                                  message,
-                                })
-                        }
+                        onDismiss={() => {
+                          setAnnounceFailure(undefined);
+                          onClearError();
+                        }}
                       />
-                    );
-                  })}
-                  {items.every((item) => item.kind === "event") && (
-                    <li className="text-neutral-500">{t("room.empty")}</li>
-                  )}
-                </MessageLog>
-
-                <ComposerBar
-                  composer={composer}
-                  id="message"
-                  typing={{
-                    update: typing.update,
-                    enabled: !direct.active && !announce,
-                  }}
-                  label={
-                    announce ? t("announcement.label") : t("room.messageLabel")
-                  }
-                  placeholder={
-                    announce
-                      ? t("announcement.placeholder")
-                      : t("room.messagePlaceholder")
-                  }
-                  disabled={!canWrite}
-                  onSubmit={handleSubmit}
-                  idleDeadline={idleDeadline}
-                  mentionable={recipients.filter(
-                    (person) =>
-                      members.some(
-                        (member) => member.guestId === person.guestId,
-                      ) && !direct.blockedIds.includes(person.guestId),
-                  )}
-                  alert={
-                    <ErrorAlert
-                      code={
-                        announceFailure
-                          ? announceWaiting
-                            ? "announce_wait"
-                            : announceFailure.error
-                          : error === "rate_limited" && retryAfterSeconds
-                            ? "rate_limited_wait"
-                            : error
-                      }
-                      values={{
-                        seconds: announceFailure
-                          ? announceFailure.retryAfterSeconds
-                          : retryAfterSeconds,
-                      }}
-                      onDismiss={() => {
-                        setAnnounceFailure(undefined);
-                        onClearError();
-                      }}
-                    />
-                  }
-                  announce={
-                    isModerator
-                      ? { active: announce, onChange: chooseSendMode }
-                      : undefined
-                  }
-                  above={
-                    <div className="flex min-h-8 min-w-0 items-center gap-2">
-                      <div className="min-w-0 flex-1">
-                        <TypingIndicator
-                          writers={connected ? typing.writers : []}
-                          roomSlug={roomSlug}
-                          blockedIds={[
-                            ...direct.blockedIds,
-                            ...direct.blockedByIds,
-                          ]}
-                        />
+                    }
+                    announce={
+                      isModerator
+                        ? { active: announce, onChange: chooseSendMode }
+                        : undefined
+                    }
+                    above={
+                      <div className="flex min-h-8 min-w-0 items-center gap-2">
+                        <div className="min-w-0 flex-1">
+                          <TypingIndicator
+                            writers={connected ? typing.writers : []}
+                            roomSlug={roomSlug}
+                            blockedIds={[
+                              ...direct.blockedIds,
+                              ...direct.blockedByIds,
+                            ]}
+                          />
+                        </div>
+                        {!privateOpen && newMessageCount > 0 && (
+                          <p
+                            role="status"
+                            className="shrink-0 text-sm text-neutral-400"
+                          >
+                            {t("room.newMessages", {
+                              count: newMessageCount,
+                            })}
+                          </p>
+                        )}
                       </div>
-                      {!privateOpen && newMessageCount > 0 && (
-                        <p
-                          role="status"
-                          className="shrink-0 text-sm text-neutral-400"
-                        >
-                          {t("room.newMessages", { count: newMessageCount })}
-                        </p>
-                      )}
-                    </div>
-                  }
-                />
+                    }
+                  />
+                </div>
               </div>
             </div>
           </>
@@ -1537,7 +1630,7 @@ export function ChatRoom({
               aria-label={t("room.people")}
               className="panel fixed inset-x-0 bottom-0 top-(--header-height) z-25 bg-surface-base md:sticky md:top-(--header-height) md:col-start-3 md:row-start-1 md:-mt-4 md:h-[calc(100dvh-var(--header-height))] md:w-(--room-sidebar-width) md:self-start"
             >
-              {peoplePanel(() => setMembersOpen(false), "members")}
+              {peoplePanel(() => onMembersOpenChange(false), "members")}
             </aside>
           )}
           {present && sidebarToggleTarget && (
@@ -1597,22 +1690,6 @@ export function ChatRoom({
               )}
             </Popover>
           )}
-          {present &&
-            roomsOverview &&
-            roomsToggleTarget &&
-            createPortal(
-              <button
-                type="button"
-                aria-label={t(roomsOpen ? "room.hideRooms" : "room.showRooms")}
-                aria-pressed={Boolean(roomsOpen)}
-                title={t(roomsOpen ? "room.hideRooms" : "room.showRooms")}
-                onClick={() => setMainView(roomsOpen ? null : "rooms")}
-                className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
-              >
-                <PanelRight aria-hidden="true" className="size-5" />
-              </button>,
-              roomsToggleTarget,
-            )}
         </section>
         {reporting && (
           <PersonReportDialog

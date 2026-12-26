@@ -45,11 +45,19 @@ export function MemberFilters({
   onCategoriesChange,
   ageRange,
   onAgeRangeChange,
+  categoryLabels: labelOverrides,
+  categoryIcons: iconOverrides,
+  extraActive = false,
+  children,
 }: {
   selectedCategories: MemberCategory[];
   onCategoriesChange: (categories: MemberCategory[]) => void;
   ageRange: [number, number];
   onAgeRangeChange: (range: [number, number]) => void;
+  categoryLabels?: Partial<Record<MemberCategory, string>>;
+  categoryIcons?: Partial<Record<MemberCategory, LucideIcon>>;
+  extraActive?: boolean;
+  children?: ReactNode;
 }) {
   const { t } = useTranslation("prototype");
   const categoryLabels: Record<MemberCategory, string> = {
@@ -58,6 +66,7 @@ export function MemberFilters({
     "Non-binary": t("nonBinary"),
     Other: t("other"),
     Moderators: t("moderators"),
+    ...labelOverrides,
   };
   const keys = useGridNavigation();
   return (
@@ -67,7 +76,8 @@ export function MemberFilters({
         {t("filters")}
         {(selectedCategories.length !== allMemberCategories.length ||
           ageRange[0] !== 18 ||
-          ageRange[1] !== 78) && (
+          ageRange[1] !== 78 ||
+          extraActive) && (
           <span className="size-status-indicator rounded-full bg-accent">
             <span className="sr-only"> {t("active")}</span>
           </span>
@@ -127,7 +137,8 @@ export function MemberFilters({
                   {t("all")}
                 </CategoryOption>
                 {allMemberCategories.map((name) => {
-                  const Icon = memberCategoryIcons[name];
+                  const Icon =
+                    iconOverrides?.[name] ?? memberCategoryIcons[name];
                   return (
                     <CategoryOption key={name}>
                       <input
@@ -160,6 +171,7 @@ export function MemberFilters({
               </div>
             </fieldset>
             <AgeFilter value={ageRange} onChange={onAgeRangeChange} />
+            {children}
           </div>
         </PopoverPanel>
       </FloatingPanel>

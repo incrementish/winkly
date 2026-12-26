@@ -618,10 +618,34 @@ async function perform(
                 value.state === 'pending'
                   ? Number(idOf(value.initiator) !== actor && !value.introductionReadAt)
                   : await unreadMessages(value)
+              const latest =
+                value.state === 'accepted'
+                  ? (
+                      await payload.find({
+                        collection: 'member-messages',
+                        where: { and: [{ contact: { equals: value.id } }, liveMessage(now)] },
+                        depth: 0,
+                        limit: 1,
+                        sort: '-sentAt',
+                        req,
+                      })
+                    ).docs[0]
+                  : undefined
+              const intro = introductionIsLive(value, now) ? introduction(value) : undefined
+              const lastMessage =
+                latest && (!intro || latest.sentAt >= intro.sentAt)
+                  ? {
+                      text: latest.text,
+                      own: idOf(latest.sender) === actor,
+                      sentAt: latest.sentAt,
+                      expiresAt: latest.expiresAt ?? null,
+                    }
+                  : intro
               return {
                 profile: await profile(other(value, actor)),
                 activityAt: value.messageActivityAt ?? value.introducedAt ?? value.updatedAt,
                 unread,
+                ...(lastMessage ? { lastMessage } : {}),
               }
             }),
           ),

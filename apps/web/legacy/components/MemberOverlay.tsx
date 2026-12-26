@@ -1,6 +1,7 @@
 import { MapPin, Pencil, UserRound } from "lucide-react";
 import {
   useCallback,
+  useContext,
   useEffect,
   useEffectEvent,
   useId,
@@ -54,6 +55,11 @@ import {
 import { messagePresentation } from "./messagePresentation";
 import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
 import { ConversationNotice } from "../../prototype/src/components/chat/ConversationNotice/ConversationNotice";
+import {
+  ChatScrollContext,
+  useChatScrollRegistration,
+} from "./ChatScrollContext";
+import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
 const EMPTY_MESSAGES: MemberMessage[] = [];
 const EMPTY_REQUESTS: Extract<MemberReply, { kind: "inbox" }>["requests"] = [];
 
@@ -156,6 +162,8 @@ export function MemberOverlayContent({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
+  const viewport = useContext(ChatScrollContext);
+  const registerViewport = useChatScrollRegistration();
   const returnTo = view.kind === "profile" ? view.returnTo : undefined;
   const initialValue = initialReply instanceof Error ? null : initialReply;
   const firstReply = useRef(initialReply);
@@ -195,12 +203,29 @@ export function MemberOverlayContent({
       if (
         element &&
         view.kind === "conversation" &&
-        view.scrollTop !== undefined
+        view.scrollTop !== undefined &&
+        !inline
       )
         element.scrollTop = view.scrollTop;
     },
-    [view],
+    [view, inline],
   );
+  useEffect(() => {
+    if (
+      !inline ||
+      !viewport ||
+      !historyList.current ||
+      !viewport.contains(historyList.current) ||
+      view.kind !== "conversation" ||
+      view.scrollTop === undefined
+    )
+      return;
+    const top = view.scrollTop;
+    const frame = requestAnimationFrame(() => {
+      viewport.scrollTop = top;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [inline, viewport, view]);
   const offset = useRef(initialValue ? initialValue.now - Date.now() : 0);
   const active = useRef(true);
   const generation = useRef(0);
@@ -343,7 +368,8 @@ export function MemberOverlayContent({
         ? {
             returnTo: {
               target: view.target,
-              scrollTop: historyList.current?.scrollTop ?? 0,
+              scrollTop:
+                (inline ? viewport : historyList.current)?.scrollTop ?? 0,
             },
           }
         : {}),
@@ -980,52 +1006,62 @@ export function MemberOverlayContent({
               </div>
             </div>
           )}
-          <ul
-            ref={restoreHistory}
-            role="log"
-            aria-label={t("dm.title", { name: reply.profile.nickname })}
+          <ScrollArea
+            enabled={inline}
+            onViewportChange={registerViewport}
             className={
               inline
-                ? "flex min-h-40 flex-1 flex-col gap-3.5 pb-3 pt-8 [&>*]:shrink-0 [&>:first-child]:mt-auto"
-                : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto pb-3 pt-8"
+                ? "-mx-(--page-gutter) min-h-0 flex-1 overflow-y-auto px-(--page-gutter) [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col"
+                : "contents [&_.scroll-content]:contents"
             }
           >
-            {reply.profile.contact === "accepted" && (
-              <StatusRow text={t("members.expiryExplanation")} />
-            )}
-            {[
-              ...messages
-                .filter(
-                  (message) =>
-                    (!message.expiresAt ||
-                      Date.parse(message.expiresAt) > clock) &&
-                    reply.profile.pendingIntroduction === null,
-                )
-                .map((message) => ({
-                  sentAt: message.sentAt,
-                  node: messageBody(reply.profile, message),
+            <ul
+              ref={restoreHistory}
+              role="log"
+              aria-label={t("dm.title", { name: reply.profile.nickname })}
+              className={
+                inline
+                  ? "flex min-h-40 flex-1 flex-col gap-3.5 pb-3 pt-8 [&>*]:shrink-0"
+                  : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto pb-3 pt-8"
+              }
+            >
+              {reply.profile.contact === "accepted" && (
+                <StatusRow text={t("members.expiryExplanation")} />
+              )}
+              {[
+                ...messages
+                  .filter(
+                    (message) =>
+                      (!message.expiresAt ||
+                        Date.parse(message.expiresAt) > clock) &&
+                      reply.profile.pendingIntroduction === null,
+                  )
+                  .map((message) => ({
+                    sentAt: message.sentAt,
+                    node: messageBody(reply.profile, message),
+                  })),
+                ...(reply.events ?? []).map((event) => ({
+                  sentAt: event.sentAt,
+                  node: (
+                    <StatusRow
+                      key={event.key}
+                      sentAt={event.sentAt}
+                      text={t(
+                        event.own
+                          ? `members.chatEvents.${event.event}`
+                          : event.event === "blocked"
+                            ? "members.blockedBy"
+                            : "members.unblockedBy",
+                        { name: reply.profile.nickname },
+                      )}
+                    />
+                  ),
                 })),
-              ...(reply.events ?? []).map((event) => ({
-                sentAt: event.sentAt,
-                node: (
-                  <StatusRow
-                    key={event.key}
-                    sentAt={event.sentAt}
-                    text={t(
-                      event.own
-                        ? `members.chatEvents.${event.event}`
-                        : event.event === "blocked"
-                          ? "members.blockedBy"
-                          : "members.unblockedBy",
-                      { name: reply.profile.nickname },
-                    )}
-                  />
-                ),
-              })),
-            ]
-              .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt))
-              .map(({ node }) => node)}
-          </ul>
+              ]
+                .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt))
+                .map(({ node }) => node)}
+            </ul>
+          </ScrollArea>
           {reply.profile.contact === "incoming" &&
             !restricted &&
             (inline ? (

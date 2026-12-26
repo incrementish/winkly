@@ -1,0 +1,129 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { isRecord } from "./isRecord";
+
+const KEY = "chatter.roomHistory";
+
+export type RoomVisit = {
+  slug: string;
+  visitedAt: string;
+  lastWroteAt?: string;
+};
+type History = { rooms: RoomVisit[]; removed: string[] };
+
+function load(): { history: History; error: string | null } {
+  try {
+    const stored = localStorage.getItem(KEY);
+    if (stored === null)
+      return { history: { rooms: [], removed: [] }, error: null };
+    const value: unknown = JSON.parse(stored);
+    const rooms: unknown = Array.isArray(value)
+      ? value
+      : isRecord(value)
+        ? value.rooms
+        : null;
+    const removed: unknown = Array.isArray(value)
+      ? []
+      : isRecord(value)
+        ? value.removed
+        : null;
+    if (
+      !Array.isArray(rooms) ||
+      !Array.isArray(removed) ||
+      !removed.every((slug): slug is string => typeof slug === "string") ||
+      !rooms.every(
+        (room: unknown): room is RoomVisit =>
+          isRecord(room) &&
+          typeof room.slug === "string" &&
+          typeof room.visitedAt === "string" &&
+          Number.isFinite(Date.parse(room.visitedAt)) &&
+          (room.lastWroteAt === undefined ||
+            (typeof room.lastWroteAt === "string" &&
+              Number.isFinite(Date.parse(room.lastWroteAt)))),
+      )
+    )
+      throw new Error("Invalid room history");
+    return { history: { rooms, removed }, error: null };
+  } catch {
+    return {
+      history: { rooms: [], removed: [] },
+      error: "room_history_unavailable",
+    };
+  }
+}
+
+export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
+  const [initial] = useState(load);
+  const [history, setHistory] = useState(initial.history);
+  const [error, setError] = useState(initial.error);
+  const current = useRef(initial.history);
+  const loadFailed = useRef(Boolean(initial.error));
+  const requested = useRef<string | null>(null);
+  const update = useCallback((next: History) => {
+    current.current = next;
+    setHistory(next);
+    if (loadFailed.current) return;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(next));
+      setError(null);
+    } catch {
+      setError("room_history_unavailable");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!roomSlug) return;
+    const explicit = requested.current === roomSlug;
+    if (explicit) requested.current = null;
+    if (current.current.removed.includes(roomSlug) && !explicit) return;
+    const previous = current.current.rooms.find(
+      (room) => room.slug === roomSlug,
+    );
+    update({
+      rooms: [
+        { ...previous, slug: roomSlug, visitedAt: new Date().toISOString() },
+        ...current.current.rooms.filter((room) => room.slug !== roomSlug),
+      ],
+      removed: current.current.removed.filter((slug) => slug !== roomSlug),
+    });
+  }, [roomSlug, update]);
+
+  useEffect(() => {
+    if (!roomSlug || !lastWroteAt) return;
+    const room = current.current.rooms.find((item) => item.slug === roomSlug);
+    if (!room || (room.lastWroteAt && room.lastWroteAt >= lastWroteAt)) return;
+    update({
+      ...current.current,
+      rooms: current.current.rooms.map((item) =>
+        item.slug === roomSlug ? { ...item, lastWroteAt } : item,
+      ),
+    });
+  }, [roomSlug, lastWroteAt, update]);
+
+  const remove = useCallback(
+    (slug: string) =>
+      update({
+        rooms: current.current.rooms.filter((room) => room.slug !== slug),
+        removed: [...new Set([...current.current.removed, slug])],
+      }),
+    [update],
+  );
+  const prepareVisit = useCallback((slug: string) => {
+    requested.current = slug;
+  }, []);
+  useEffect(() => {
+    const changed = (event: StorageEvent) => {
+      if (event.key !== KEY) return;
+      const next = load();
+      if (!next.error) {
+        loadFailed.current = false;
+        current.current = next.history;
+        setHistory(next.history);
+      }
+      setError(next.error);
+    };
+    window.addEventListener("storage", changed);
+    return () => window.removeEventListener("storage", changed);
+  }, []);
+  return { rooms: history.rooms, error, remove, prepareVisit };
+}

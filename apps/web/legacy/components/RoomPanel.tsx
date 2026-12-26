@@ -1,10 +1,9 @@
-import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import {
   Bell,
   BellOff,
   Compass,
   Flag,
-  SlidersHorizontal,
+  Transgender,
   UserRound,
   X,
 } from "lucide-react";
@@ -29,13 +28,18 @@ import { sidebarPeople } from "./sidebarPeople";
 import type { SidebarPerson } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
 import { FilterTabs } from "../../prototype/src/components/chat/ChatFilters/ChatFilters";
+import { SidebarContent } from "../../prototype/src/components/layout/SidebarContent/SidebarContent";
 import { SidebarHeading } from "../../prototype/src/components/layout/SidebarHeading/SidebarHeading";
 import { SearchField } from "../../prototype/src/components/ui/SearchField/SearchField";
-import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
-import { FloatingPanel } from "../../prototype/src/components/ui/FloatingPanel/FloatingPanel";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
 import { SidebarListItem } from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
 import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
+import { RelativeTimestamp } from "./Timestamp";
+import {
+  MemberFilters,
+  allMemberCategories,
+  type MemberCategory,
+} from "../../prototype/src/components/people/MemberFilters/MemberFilters";
 
 type Selection = "all" | "unread" | "room" | "chats" | "favorites" | "blocked";
 type Section =
@@ -65,12 +69,27 @@ const sectionLabels = {
   blocked: "peopleFilter.blocked",
 } as const;
 
+export type SidebarRoom = {
+  slug: string;
+  name: string;
+  theme: string;
+  memberCount?: number;
+  selected: boolean;
+  visitedAt: string;
+  lastWroteAt?: string;
+  onOpen: () => void;
+  onRemove: () => void;
+};
+
 export function RoomPanel({
   mode = "all",
   onClose,
   currentRoom,
+  roomHistory,
+  roomHistoryError = null,
   onBrowseRooms,
   roomsSelected = false,
+  selectedPerson,
   roomSlug,
   members,
   maxMembers,
@@ -96,10 +115,14 @@ export function RoomPanel({
     name: string;
     theme: string;
     selected: boolean;
+    lastWroteAt?: string;
     onOpen: () => void;
   };
+  roomHistory?: SidebarRoom[];
+  roomHistoryError?: string | null;
   onBrowseRooms?: () => void;
   roomsSelected?: boolean;
+  selectedPerson?: string | null;
   roomSlug?: string;
   members: Member[];
   maxMembers?: number | null;
@@ -125,6 +148,7 @@ export function RoomPanel({
   onOpenReport?: (person: Partner) => void;
 }) {
   const { t } = useTranslation();
+  const { t: prototypeT } = useTranslation("prototype");
   const features = useMemberFeatures();
   const [staffReportRevision, setStaffReportRevision] = useState(0);
   const hasRealReportTarget = hasStaffReportTarget(
@@ -149,6 +173,11 @@ export function RoomPanel({
     onReportsChanged?.();
   };
   const [selection, setSelection] = useState<Selection>("all");
+  const [memberCategories, setMemberCategories] =
+    useState<MemberCategory[]>(allMemberCategories);
+  const [memberAgeRange, setMemberAgeRange] = useState<[number, number]>([
+    18, 78,
+  ]);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<{
     person: Partner;
@@ -220,12 +249,49 @@ export function RoomPanel({
       : undefined,
   );
   const shown = new Set(filter.shown.map((person) => person.guestId));
-  const visible = matching.filter((row) => shown.has(row.person.guestId));
-  const showCurrentRoom =
-    mode === "chats" &&
-    currentRoom &&
-    (selection === "all" || selection === "room") &&
-    currentRoom.name.toLowerCase().includes(filter.query.trim().toLowerCase());
+  const ageFiltering = memberAgeRange[0] !== 18 || memberAgeRange[1] !== 78;
+  const visible = matching.filter((row) => {
+    if (!shown.has(row.person.guestId)) return false;
+    if (mode !== "members") return true;
+    const category: MemberCategory =
+      row.person.role === "moderator"
+        ? "Moderators"
+        : row.person.avatar === "female"
+          ? "Woman"
+          : row.person.avatar === "male"
+            ? "Man"
+            : row.person.avatar === "trans"
+              ? "Non-binary"
+              : "Other";
+    return (
+      memberCategories.includes(category) &&
+      (!ageFiltering ||
+        (row.person.age !== undefined &&
+          row.person.age >= memberAgeRange[0] &&
+          row.person.age <= memberAgeRange[1] + 2))
+    );
+  });
+  const roomRows =
+    mode === "chats" && (selection === "all" || selection === "room")
+      ? (
+          roomHistory ??
+          (currentRoom
+            ? [
+                {
+                  ...currentRoom,
+                  slug: roomSlug ?? "",
+                  memberCount: members.filter(
+                    (member) => member.role !== "moderator",
+                  ).length,
+                  visitedAt: undefined,
+                  onRemove: undefined,
+                },
+              ]
+            : [])
+        ).filter((room) =>
+          room.name.toLowerCase().includes(filter.query.trim().toLowerCase()),
+        )
+      : [];
   const sectionFor = (row: SidebarPerson): Section =>
     isBlocked(row)
       ? "blocked"
@@ -294,7 +360,7 @@ export function RoomPanel({
         label={t(mode === "chats" ? "room.searchChats" : "dm.search")}
         clearLabel={t("roomSearch.clear")}
         type="search"
-        inset={false}
+        inset={mode === "chats"}
       />
       {mode !== "chats" && (
         <h3 className="px-2 text-sm font-semibold text-neutral-300">
@@ -328,7 +394,6 @@ export function RoomPanel({
             { value: "favorites", label: t("peopleFilter.favorites") },
             { value: "blocked", label: t("peopleFilter.blocked") },
           ]}
-          inset={false}
         />
       )}
       {mode !== "chats" && (
@@ -338,7 +403,7 @@ export function RoomPanel({
   );
 
   return (
-    <ScrollArea className="people-panel">
+    <div className="people-panel">
       <div className="people-panel-title">
         <SidebarHeading>
           <h3 className="text-sidebar-title tracking-sidebar-title">
@@ -363,23 +428,33 @@ export function RoomPanel({
           )}
           {mode === "members" && (
             <div className="flex items-center gap-2">
-              <Popover className="flex justify-end">
-                <PopoverButton className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover data-open:bg-surface-hover">
-                  <SlidersHorizontal size={16} aria-hidden="true" />
-                  {t("room.filters")}
-                  {filter.filtering && (
-                    <span className="size-status-indicator rounded-full bg-accent" />
-                  )}
-                </PopoverButton>
-                <FloatingPanel>
-                  <PopoverPanel
-                    anchor="bottom end"
-                    className="w-member-filter-panel rounded-xl border border-solid border-border-default bg-surface-raised p-5 shadow-attachment"
-                  >
-                    <div className="flex flex-col gap-3">{peopleControls}</div>
-                  </PopoverPanel>
-                </FloatingPanel>
-              </Popover>
+              <MemberFilters
+                selectedCategories={memberCategories}
+                onCategoriesChange={setMemberCategories}
+                ageRange={memberAgeRange}
+                onAgeRangeChange={setMemberAgeRange}
+                categoryLabels={{
+                  Woman: t("avatar.female"),
+                  Man: t("avatar.male"),
+                  "Non-binary": t("avatar.trans"),
+                  Other: t("avatar.other"),
+                }}
+                categoryIcons={{ "Non-binary": Transgender }}
+                extraActive={filter.filtering}
+              >
+                <SearchField
+                  value={filter.query}
+                  onChange={filter.setQuery}
+                  label={t("dm.search")}
+                  clearLabel={t("roomSearch.clear")}
+                  type="search"
+                />
+                <p className="px-2 text-sm font-semibold text-neutral-300">
+                  {typeof maxMembers === "number"
+                    ? t("room.membersOfMax", { count, max: maxMembers })
+                    : t("room.members", { count })}
+                </p>
+              </MemberFilters>
               {onClose && (
                 <IconButton>
                   <button
@@ -396,13 +471,19 @@ export function RoomPanel({
           )}
         </SidebarHeading>
       </div>
-      {mode !== "members" && (
-        <div className="people-panel-header flex flex-col gap-3">
-          {peopleControls}
-        </div>
-      )}
-      <div className="people-panel-list">
+      <SidebarContent
+        controls={
+          mode === "members" ? undefined : mode === "chats" ? (
+            peopleControls
+          ) : (
+            <div className="flex flex-col gap-3 px-4 pb-3">
+              {peopleControls}
+            </div>
+          )
+        }
+      >
         <ErrorAlert code={error} />
+        <ErrorAlert code={roomHistoryError} />
         {(
           ["chats", "favorites", "blocked", "reports", "staffReports"] as const
         ).map(
@@ -423,7 +504,7 @@ export function RoomPanel({
             ),
         )}
         {!visible.length &&
-          !showCurrentRoom &&
+          roomRows.length === 0 &&
           !lists.chats.loading &&
           !lists.favorites.loading &&
           !lists.blocked.loading &&
@@ -434,7 +515,10 @@ export function RoomPanel({
             </p>
           )}
         <IdentityProvider value={names}>
-          <ul aria-label={t("peopleFilter.list")} className="space-y-1 text-sm">
+          <ul
+            aria-label={t("peopleFilter.list")}
+            className={`${mode === "members" ? "space-y-0.5" : "space-y-1"} text-sm`}
+          >
             {visible.map((row, index) => {
               const { person, thread, chat, profile } = row;
               const previous = visible[index - 1];
@@ -467,6 +551,26 @@ export function RoomPanel({
               const canReport =
                 person.role !== "moderator" &&
                 (memberAction || !!onReportPerson);
+              const directMessage = thread?.entries
+                .slice()
+                .reverse()
+                .find((entry) => !isStatus(entry));
+              const directPreview =
+                directMessage && !isStatus(directMessage)
+                  ? {
+                      text: directMessage.banned
+                        ? t("room.bannedMessage")
+                        : directMessage.text,
+                      own: directMessage.fromGuestId === selfGuestId,
+                      sentAt: directMessage.sentAt,
+                    }
+                  : undefined;
+              const chatPreview =
+                directPreview &&
+                (!chat?.lastMessage ||
+                  directPreview.sentAt >= chat.lastMessage.sentAt)
+                  ? directPreview
+                  : chat?.lastMessage;
               return (
                 <li
                   key={person.guestId}
@@ -484,12 +588,30 @@ export function RoomPanel({
                   )}
                   <PersonListRow
                     person={person}
+                    chatRow={mode === "chats"}
+                    memberRow={mode === "members"}
+                    selected={
+                      mode === "chats" &&
+                      !!selectedPerson &&
+                      (person.guestId === selectedPerson ||
+                        profile?.id === selectedPerson)
+                    }
+                    muted={thread?.muted}
                     self={own}
                     blocked={blocked}
                     favorite={row.favorite}
                     reported={personReports.length > 0}
                     blockedBy={blockedBy}
                     unread={(thread?.unread ?? 0) + (chat?.unread ?? 0)}
+                    chatPreview={mode === "chats" ? chatPreview : undefined}
+                    clockOffset={lists.chats.clockOffset}
+                    presence={
+                      mode === "chats"
+                        ? row.inRoom
+                          ? true
+                          : thread?.present
+                        : undefined
+                    }
                     onMessage={
                       own
                         ? undefined
@@ -508,6 +630,9 @@ export function RoomPanel({
                         ? (openProfile) => (
                             <ActionMenu
                               label={t("person.actions", { name })}
+                              listButton={
+                                mode === "chats" || mode === "members"
+                              }
                               triggerClassName="grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-700 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-700"
                             >
                               <ActionMenuItem onClick={openProfile}>
@@ -647,28 +772,64 @@ export function RoomPanel({
             })}
           </ul>
         </IdentityProvider>
-        {showCurrentRoom && (
+        {roomRows.length > 0 && (
           <section className="mt-4">
             <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
               {t("room.rooms")}
             </h4>
-            <SidebarListItem
-              id={roomSlug ?? ""}
-              name={currentRoom.name}
-              avatar={
-                <Avatar
-                  kind="room"
-                  color="lavender"
-                  theme={currentRoom.theme}
-                />
-              }
-              summary={t("room.members", { count })}
-              selected={currentRoom.selected}
-              onOpen={currentRoom.onOpen}
-            />
+            {roomRows.map((room) => (
+              <div key={room.slug} className="flex min-w-0 items-center gap-1">
+                <div className="min-w-0 flex-1">
+                  <SidebarListItem
+                    id={room.slug}
+                    name={room.name}
+                    avatar={
+                      <Avatar kind="room" color="lavender" theme={room.theme} />
+                    }
+                    summary={
+                      <>
+                        {room.memberCount !== undefined && (
+                          <>
+                            {prototypeT("here", { count: room.memberCount })}{" "}
+                            ·{" "}
+                          </>
+                        )}
+                        {room.lastWroteAt && (
+                          <>
+                            <RelativeTimestamp
+                              sentAt={room.lastWroteAt}
+                              roomActivity
+                            />{" "}
+                            ·{" "}
+                          </>
+                        )}
+                        {room.visitedAt ? (
+                          <RelativeTimestamp
+                            sentAt={room.visitedAt}
+                            roomVisit
+                          />
+                        ) : (
+                          prototypeT("visited")
+                        )}
+                      </>
+                    }
+                    selected={room.selected}
+                    onOpen={room.onOpen}
+                  />
+                </div>
+                {room.onRemove && (
+                  <ActionMenu label={t("person.actions", { name: room.name })}>
+                    <ActionMenuItem onClick={room.onRemove}>
+                      <X aria-hidden="true" className="size-4" />
+                      {t("dm.removeFromList")}
+                    </ActionMenuItem>
+                  </ActionMenu>
+                )}
+              </div>
+            ))}
           </section>
         )}
-      </div>
+      </SidebarContent>
       {report && (
         <ReportDialog
           open
@@ -755,6 +916,6 @@ export function RoomPanel({
           }}
         />
       )}
-    </ScrollArea>
+    </div>
   );
 }

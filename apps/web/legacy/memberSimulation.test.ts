@@ -25,6 +25,38 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("lists the latest live message and falls back when it expires", async () => {
+    vi.useFakeTimers();
+    try {
+      await simulation.request({
+        action: "introduction",
+        target,
+        text: "Hello",
+      });
+      simulation.trigger("accept", target, "");
+      await simulation.request({
+        action: "send",
+        target,
+        key: crypto.randomUUID(),
+        text: "Temporary",
+        retention: "hour",
+      });
+      expect(
+        await simulation.request({ action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastMessage: { text: "Temporary", own: true } }],
+      });
+      vi.advanceTimersByTime(60 * 60 * 1000);
+      expect(
+        await simulation.request({ action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastMessage: { text: "Hello", own: true } }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("keeps a removed private chat hidden until a new message without losing its history", async () => {
     const request = simulation.request;
     await request({ action: "introduction", target, text: "Hello" });

@@ -128,11 +128,13 @@ export function ComposerBar({
   }, [anchor]);
 
   return (
-    <div className="composer-surface sticky bottom-0 z-20 space-y-2 bg-surface-raised py-4">
+    <div className="composer-surface relative z-20 border-t border-solid border-border-divider bg-surface-raised py-4">
       <ScrollToEnd />
-      {alert}
-      {idleDeadline != null && <IdleWarning deadline={idleDeadline} />}
-      <div className="flex min-h-8 min-w-0 flex-col justify-center">
+      <div className="mb-2 empty:hidden">{alert}</div>
+      <div className="mb-2 empty:hidden">
+        {idleDeadline != null && <IdleWarning deadline={idleDeadline} />}
+      </div>
+      <div className="mb-2 flex min-h-8 min-w-0 flex-col justify-center">
         {above}
       </div>
 

@@ -372,18 +372,30 @@ export function createMemberSimulation(self: Member, bio: string) {
         );
         return {
           kind: "private-chats",
-          chats: page.values.map((peer) => ({
-            profile: profile(peer),
-            activityAt: peer.activityAt ?? peer.contact!.introduction!.sentAt,
-            unread:
-              peer.contact?.state === "pending"
-                ? Number(
-                    peer.contact.incoming && !peer.contact.introductionRead,
-                  )
-                : peer.messages.filter(
-                    (value) => !value.own && !value.read && live(value, now),
-                  ).length,
-          })),
+          chats: page.values.map((peer) => {
+            const lastMessage = [
+              ...(peer.contact?.introduction
+                ? [peer.contact.introduction]
+                : []),
+              ...peer.messages,
+            ]
+              .filter((value) => live(value, now))
+              .reverse()
+              .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
+            return {
+              profile: profile(peer),
+              activityAt: peer.activityAt ?? peer.contact!.introduction!.sentAt,
+              unread:
+                peer.contact?.state === "pending"
+                  ? Number(
+                      peer.contact.incoming && !peer.contact.introductionRead,
+                    )
+                  : peer.messages.filter(
+                      (value) => !value.own && !value.read && live(value, now),
+                    ).length,
+              ...(lastMessage ? { lastMessage } : {}),
+            };
+          }),
           nextPage: page.nextPage,
           now,
         };

@@ -177,7 +177,15 @@ export type MemberReply =
     }
   | {
       kind: "private-chats";
-      chats: { profile: MemberProfile; activityAt: string; unread?: number }[];
+      chats: {
+        profile: MemberProfile;
+        activityAt: string;
+        unread?: number;
+        lastMessage?: Pick<
+          MemberMessage,
+          "text" | "own" | "sentAt" | "expiresAt"
+        >;
+      }[];
       nextPage: boolean;
       now: number;
     }

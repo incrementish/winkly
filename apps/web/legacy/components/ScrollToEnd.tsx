@@ -1,38 +1,42 @@
 import { ArrowDown } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { focusMessageBox } from "../focusMessageBox";
+import { ChatScrollContext } from "./ChatScrollContext";
 
 // Scroll positions are fractions on some screens, so the end can be a pixel or so away without being left.
 const AT_END_PX = 2;
 
-// A button in the corner of the message window, above the sticky message bar it is placed in, that shows when the
-// page is scrolled up from the newest message and takes the guest back to it.
+// Return to the newest message when the conversation is scrolled up.
 export function ScrollToEnd() {
   const { t } = useTranslation();
+  const viewport = useContext(ChatScrollContext);
   const [away, setAway] = useState(false);
 
   useEffect(() => {
-    const page = document.documentElement;
+    const page = viewport ?? document.documentElement;
     const update = () =>
       setAway(
         page.scrollHeight - page.scrollTop - page.clientHeight >= AT_END_PX,
       );
     update();
-    window.addEventListener("scroll", update, { passive: true });
+    const scrollTarget = viewport ?? window;
+    scrollTarget.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", update);
     // New messages make the page longer without scrolling it.
     const observer =
       typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
-    observer?.observe(document.body);
+    observer?.observe(
+      viewport?.querySelector(".scroll-content") ?? document.body,
+    );
 
     return () => {
-      window.removeEventListener("scroll", update);
+      scrollTarget.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       observer?.disconnect();
     };
-  }, []);
+  }, [viewport]);
 
   if (!away) return null;
 
@@ -40,12 +44,12 @@ export function ScrollToEnd() {
     <button
       type="button"
       onClick={() => {
-        const page = document.documentElement;
+        const page = viewport ?? document.documentElement;
         const calm =
           typeof matchMedia === "function" &&
           matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-        window.scrollTo({
+        (viewport ?? window).scrollTo({
           top: page.scrollHeight,
           behavior: calm ? "auto" : "smooth",
         });

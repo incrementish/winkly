@@ -51,6 +51,44 @@ export function Timestamp({
   );
 }
 
+export function RelativeTimestamp({
+  sentAt,
+  roomActivity = false,
+  roomVisit = false,
+}: {
+  sentAt: string;
+  roomActivity?: boolean;
+  roomVisit?: boolean;
+}) {
+  const { t, i18n } = useTranslation("prototype");
+  const tick = useSyncExternalStore(subscribe, () =>
+    Math.floor(Date.now() / TICK_MS),
+  );
+  const timestamp = Date.parse(sentAt);
+  const minutes = Math.floor(Math.max(0, tick * TICK_MS - timestamp) / 60_000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+  const label =
+    minutes < 1
+      ? t("now")
+      : minutes < 60
+        ? t("minutesAgo", { count: minutes })
+        : hours < 24
+          ? t("hoursAgo", { count: hours })
+          : days < 7
+            ? t("daysAgo", { count: days })
+            : new Date(timestamp).toLocaleDateString(i18n.resolvedLanguage);
+  return (
+    <time dateTime={sentAt}>
+      {roomActivity
+        ? t("youWrote", { time: label })
+        : roomVisit
+          ? t("visitedAt", { time: label })
+          : label}
+    </time>
+  );
+}
+
 export function PrivateMessageTimestamp({
   sentAt,
   title,

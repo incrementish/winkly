@@ -1,5 +1,6 @@
 import {
   cloneElement,
+  useId,
   type MouseEventHandler,
   type ReactElement,
   type ReactNode,
@@ -26,13 +27,13 @@ export function SidebarRowSurface({
 
 type SidebarListItemProps = {
   id: string;
-  name: string;
+  name: ReactNode;
   avatar: ReactNode;
   summary: ReactNode;
   kind?: "chat" | "member";
   moderator?: boolean;
   status?: string;
-  time?: string;
+  time?: ReactNode;
   nameBadges?: ReactNode;
   leadingBadges?: ReactNode;
   badges?: ReactNode;
@@ -41,6 +42,10 @@ type SidebarListItemProps = {
   highlighted?: boolean;
   unreadLabel?: "Unread" | "Unread notification";
   tabIndex?: number;
+  ariaLabel?: string;
+  description?: string;
+  disabled?: boolean;
+  buttonTestId?: string;
   onOpen: MouseEventHandler<HTMLButtonElement>;
 };
 
@@ -61,9 +66,14 @@ export function SidebarListItem({
   highlighted = false,
   unreadLabel,
   tabIndex,
+  ariaLabel,
+  description,
+  disabled,
+  buttonTestId,
   onOpen,
 }: SidebarListItemProps) {
   const { t } = useTranslation("prototype");
+  const descriptionId = useId();
   return (
     <div
       className="chat-list-item group/sidebar-row relative [&+.chat-list-item]:mt-0.5 [&:has(.chat-list-actions)_:is(.row-name,.row-bottom>span:first-child)]:max-w-sidebar-action-copy [&:has(.chat-list-actions):is(:hover,:has(:focus-visible),:has(.chat-list-actions[data-open]))_:is(.row-time,.row-badges)]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-time]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:mr-avatar touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:opacity-100"
@@ -76,7 +86,21 @@ export function SidebarListItem({
         selected={selected}
         highlighted={highlighted}
       >
-        <button type="button" tabIndex={tabIndex} onClick={onOpen}>
+        <button
+          type="button"
+          tabIndex={tabIndex}
+          aria-label={ariaLabel}
+          aria-describedby={description ? descriptionId : undefined}
+          disabled={disabled}
+          data-testid={buttonTestId}
+          onClick={onOpen}
+          className={disabled ? "disabled:opacity-40" : undefined}
+        >
+          {description && (
+            <span id={descriptionId} className="sr-only">
+              {description}
+            </span>
+          )}
           {selected && (
             <span className="sr-only desktop-current chat-mobile:hidden">
               {t("currentChat")}

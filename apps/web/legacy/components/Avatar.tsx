@@ -57,6 +57,7 @@ export function AvatarIcon({
   titled = true,
   dimmed = false,
   moderator = false,
+  sidebar = false,
 }: {
   avatar: Avatar;
   // The picture an account chose, which takes the place of the symbol; the others have only the symbol.
@@ -70,6 +71,7 @@ export function AvatarIcon({
   // For somebody who is no longer here.
   dimmed?: boolean;
   moderator?: boolean;
+  sidebar?: boolean;
 }) {
   const { t } = useTranslation();
   const known = moderator ? undefined : parsePicture(picture);
@@ -81,11 +83,13 @@ export function AvatarIcon({
   const Icon = look.icon;
   const size = fill
     ? "aspect-square w-full"
-    : large
-      ? "h-14 w-14"
-      : small
-        ? "h-6 w-6"
-        : "h-9 w-9";
+    : sidebar
+      ? "size-avatar"
+      : large
+        ? "h-14 w-14"
+        : small
+          ? "h-6 w-6"
+          : "h-9 w-9";
   const fade = dimmed ? "opacity-50 grayscale" : "";
 
   if (moderator) {
@@ -103,7 +107,7 @@ export function AvatarIcon({
       <span
         aria-hidden="true"
         data-picture={known}
-        className={`inline-flex shrink-0 select-none overflow-hidden rounded-full bg-neutral-800 ring-1 ring-neutral-600 ${size} ${fade}`}
+        className={`inline-flex shrink-0 select-none overflow-hidden rounded-full bg-neutral-800 ${sidebar ? "" : "ring-1 ring-neutral-600"} ${size} ${fade}`}
       >
         {uri && failedPicture !== known ? (
           <img
@@ -115,11 +119,13 @@ export function AvatarIcon({
               profilePhotoKey(known)
                 ? fill
                   ? "(max-width: 416px) calc(25vw - 20.75px), 83px"
-                  : large
-                    ? "56px"
-                    : small
-                      ? "24px"
-                      : "36px"
+                  : sidebar
+                    ? "46px"
+                    : large
+                      ? "56px"
+                      : small
+                        ? "24px"
+                        : "36px"
                 : undefined
             }
             alt=""

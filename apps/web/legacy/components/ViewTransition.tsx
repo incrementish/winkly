@@ -88,7 +88,7 @@ function Slide({
       animate="center"
       exit="exit"
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="flex flex-1 flex-col"
+      className="flex min-h-0 flex-1 flex-col"
       style={
         leaving
           ? {

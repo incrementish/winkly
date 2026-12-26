@@ -1,11 +1,11 @@
-import { MessageSquare, Ban, Flag, Star } from "lucide-react";
+import { MessageSquare, Ban, Flag, Star, ShieldCheck } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DirectThread, Partner } from "../chat/direct";
 import { PLAIN_AVATAR } from "../chat/avatar";
 import type { Member } from "../chat/useChat";
-import { AvatarIcon, GenderMark } from "./Avatar";
+import { AvatarIcon, GenderLabel, GenderMark } from "./Avatar";
 import { ThreadActions } from "./ThreadActions";
 import {
   IdentityName,
@@ -14,7 +14,18 @@ import {
   useIdentityProfile,
 } from "./Identity";
 import { SectionHeading } from "./Typography";
-import { SidebarRowSurface } from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
+import {
+  SidebarListItem,
+  SidebarRowSurface,
+} from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
+import { PresenceDot } from "../../prototype/src/components/people/Avatar/Avatar";
+import {
+  FavoriteTag,
+  MutedTag,
+  SafetyTags,
+} from "../../prototype/src/components/people/PersonTags/PersonTags";
+import { RelativeTimestamp } from "./Timestamp";
+import { MemberCategoryLabel } from "../../prototype/src/components/people/MemberCategoryLabel/MemberCategoryLabel";
 
 const nameClass = (role: Partner["role"]) =>
   role === "moderator" ? "font-bold text-green-400" : undefined;
@@ -152,6 +163,13 @@ export function PersonListRow({
   actions,
   onMessage,
   messageDisabled = false,
+  chatPreview,
+  presence,
+  clockOffset = 0,
+  chatRow = false,
+  memberRow = false,
+  selected = false,
+  muted = false,
 }: {
   person: Partner;
   self?: boolean;
@@ -163,10 +181,190 @@ export function PersonListRow({
   actions?: ReactNode | ((openProfile: () => void) => ReactNode);
   onMessage?: () => void;
   messageDisabled?: boolean;
+  chatPreview?: {
+    text: string;
+    own: boolean;
+    sentAt: string;
+    expiresAt?: string | null;
+  };
+  presence?: boolean;
+  clockOffset?: number;
+  chatRow?: boolean;
+  memberRow?: boolean;
+  selected?: boolean;
+  muted?: boolean;
 }) {
   const { t } = useTranslation();
+  const { t: prototypeT } = useTranslation("prototype");
   const names = useIdentityNames();
   const { openProfile, dialog } = useIdentityProfile(person);
+  const [expiryTick, setExpiryTick] = useState(0);
+  useEffect(() => {
+    if (!chatPreview?.expiresAt) return;
+    const remaining =
+      Date.parse(chatPreview.expiresAt) - (Date.now() + clockOffset);
+    if (remaining <= 0) return;
+    const timer = setTimeout(
+      () => setExpiryTick((value) => value + 1),
+      Math.min(remaining, 2_147_483_647),
+    );
+    return () => clearTimeout(timer);
+  }, [chatPreview?.expiresAt, clockOffset, expiryTick]);
+  const preview =
+    chatPreview &&
+    (!chatPreview.expiresAt ||
+      Date.parse(chatPreview.expiresAt) > Date.now() + clockOffset)
+      ? chatPreview
+      : undefined;
+  if (memberRow) {
+    return (
+      <div data-testid="person-row">
+        <SidebarListItem
+          id={person.guestId}
+          kind="member"
+          name={
+            <>
+              <IdentityName person={person} titled={false} />
+              {self && ` (${t("room.you")})`}
+            </>
+          }
+          nameBadges={
+            <>
+              {favorite && <FavoriteTag />}
+              {muted && <MutedTag />}
+            </>
+          }
+          avatar={
+            <span className="relative shrink-0">
+              <AvatarIcon
+                avatar={person.avatar}
+                picture={person.picture}
+                moderator={person.role === "moderator"}
+                sidebar
+              />
+              <PresenceDot presence="online" />
+            </span>
+          }
+          summary={
+            <MemberCategoryLabel>
+              {person.role === "moderator" ? (
+                <>
+                  <ShieldCheck size={15} aria-hidden="true" />
+                  {prototypeT("moderator")}
+                </>
+              ) : (
+                <GenderLabel avatar={person.avatar} />
+              )}
+              {person.age !== undefined && (
+                <>
+                  {" "}
+                  · <AgeBadge age={person.age} />
+                </>
+              )}
+            </MemberCategoryLabel>
+          }
+          badges={
+            <>
+              <SafetyTags blocked={blocked} reported={reported} />
+              {blockedBy && !blocked && <BlockedByTag compact />}
+              {unread > 0 && (
+                <span className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950">
+                  {unread}
+                </span>
+              )}
+            </>
+          }
+          moderator={person.role === "moderator"}
+          highlighted={unread > 0}
+          ariaLabel={t(
+            self || !onMessage ? "person.profile" : "person.message",
+            {
+              name: names.label(person),
+            },
+          )}
+          description={
+            unread > 0 ? t("dm.unread", { count: unread }) : undefined
+          }
+          disabled={!self && messageDisabled}
+          buttonTestId={self ? undefined : "person-message"}
+          onOpen={self || !onMessage ? openProfile : onMessage}
+          actions={
+            typeof actions === "function" ? actions(openProfile) : actions
+          }
+        />
+        {dialog}
+      </div>
+    );
+  }
+  if (chatRow && onMessage && !self) {
+    const description = [
+      presence === undefined
+        ? null
+        : prototypeT(presence ? "activeNow" : "offline"),
+      unread > 0 ? t("dm.unread", { count: unread }) : null,
+    ]
+      .filter(Boolean)
+      .join(". ");
+    return (
+      <div data-testid="person-row">
+        <SidebarListItem
+          id={person.guestId}
+          name={<IdentityName person={person} titled={false} />}
+          nameBadges={
+            <>
+              <GenderMark avatar={person.avatar} picture={person.picture} />
+              <AgeBadge age={person.age} />
+            </>
+          }
+          avatar={
+            <span className="relative shrink-0">
+              <AvatarIcon
+                avatar={person.avatar}
+                picture={person.picture}
+                moderator={person.role === "moderator"}
+                sidebar
+              />
+              {presence !== undefined && (
+                <PresenceDot presence={presence ? "online" : "offline"} />
+              )}
+            </span>
+          }
+          summary={
+            preview
+              ? `${preview.own ? `${t("members.you")}: ` : ""}${preview.text}`
+              : ""
+          }
+          time={
+            preview ? <RelativeTimestamp sentAt={preview.sentAt} /> : undefined
+          }
+          leadingBadges={
+            <>
+              {favorite && <FavoriteTag />}
+              {muted && <MutedTag />}
+            </>
+          }
+          badges={
+            <>
+              <SafetyTags blocked={blocked} reported={reported} />
+              {blockedBy && !blocked && <BlockedByTag compact />}
+            </>
+          }
+          moderator={person.role === "moderator"}
+          highlighted={unread > 0}
+          selected={selected}
+          ariaLabel={t("person.message", { name: names.label(person) })}
+          description={description}
+          disabled={messageDisabled}
+          buttonTestId="person-message"
+          onOpen={onMessage}
+          actions={
+            typeof actions === "function" ? actions(openProfile) : actions
+          }
+        />
+        {dialog}
+      </div>
+    );
+  }
   const showTrailing = unread > 0 || (!self && person.age !== undefined);
   const content = (
     <>
@@ -226,12 +424,41 @@ export function PersonListRow({
             onClick={onMessage}
             className={contentClass}
           >
-            <AvatarIcon
-              avatar={person.avatar}
-              picture={person.picture}
-              moderator={person.role === "moderator"}
-            />
-            {content}
+            <span className="relative shrink-0">
+              <AvatarIcon
+                avatar={person.avatar}
+                picture={person.picture}
+                moderator={person.role === "moderator"}
+              />
+              {presence !== undefined && (
+                <>
+                  <PresenceDot presence={presence ? "online" : "offline"} />
+                  <span className="sr-only">
+                    {prototypeT(presence ? "activeNow" : "offline")}
+                  </span>
+                </>
+              )}
+            </span>
+            {chatPreview || presence !== undefined ? (
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2">
+                  {content}
+                  {preview && (
+                    <span className="shrink-0 text-micro text-text-caption">
+                      <RelativeTimestamp sentAt={preview.sentAt} />
+                    </span>
+                  )}
+                </span>
+                {preview && (
+                  <span className="mt-inline-tight block truncate text-caption text-text-muted">
+                    {preview.own ? `${t("members.you")}: ` : ""}
+                    {preview.text}
+                  </span>
+                )}
+              </span>
+            ) : (
+              content
+            )}
           </button>
         ) : (
           <IdentityProfile person={person} listButton className={contentClass}>

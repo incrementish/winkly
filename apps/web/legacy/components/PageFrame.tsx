@@ -93,7 +93,9 @@ export function PageFrame({
   }, [accent]);
 
   return (
-    <div className="relative isolate flex min-h-dvh flex-col">
+    <div
+      className={`relative isolate flex flex-col ${wide ? "h-dvh overflow-hidden" : "min-h-dvh"}`}
+    >
       <div
         aria-hidden="true"
         className="site-background"
@@ -119,10 +121,10 @@ export function PageFrame({
       </HeaderFrame>
 
       <main
-        className={`relative flex w-full flex-1 flex-col overflow-x-clip ${flush ? "" : "pb-8"}`}
+        className={`relative flex w-full flex-1 flex-col overflow-x-clip ${wide ? "min-h-0" : ""} ${flush ? "" : "pb-8"}`}
       >
         <div
-          className={`relative mx-auto flex w-full flex-1 flex-col gap-4 ${wide || lobby ? "px-0" : "px-(--page-gutter)"} ${lobby ? "pt-0" : "pt-4"} ${wide || lobby ? "max-w-none" : "max-w-(--page-container-width)"}`}
+          className={`relative mx-auto flex w-full flex-1 flex-col gap-4 ${wide ? "min-h-0" : ""} ${wide || lobby ? "px-0" : "px-(--page-gutter)"} ${lobby ? "pt-0" : "pt-4"} ${wide || lobby ? "max-w-none" : "max-w-(--page-container-width)"}`}
         >
           {children}
         </div>

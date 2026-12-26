@@ -46,7 +46,14 @@ export function usePagedList<K extends Kind>(
     values: Lists[K];
     error: string | null;
     loading: boolean;
-  }>({ request, values: [] as Lists[K], error: null, loading: !!request });
+    clockOffset: number;
+  }>({
+    request,
+    values: [] as Lists[K],
+    error: null,
+    loading: !!request,
+    clockOffset: 0,
+  });
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -56,6 +63,7 @@ export function usePagedList<K extends Kind>(
         values: [] as Lists[K],
         error: null,
         loading: false,
+        clockOffset: 0,
       });
       return;
     }
@@ -64,7 +72,13 @@ export function usePagedList<K extends Kind>(
     setState((previous) =>
       previous.request === request
         ? previous
-        : { request, values: [] as Lists[K], error: null, loading: true },
+        : {
+            request,
+            values: [] as Lists[K],
+            error: null,
+            loading: true,
+            clockOffset: 0,
+          },
     );
     const refresh = async () => {
       if (busy || document.visibilityState === "hidden") return;
@@ -73,11 +87,13 @@ export function usePagedList<K extends Kind>(
         const values: (Chat | MemberProfile | PersonReport)[] = [];
         let page = 1;
         let more = true;
+        let clockOffset = 0;
         while (more) {
           const result = await request(
             { action: kind, page },
             controller.signal,
           );
+          clockOffset = result.now - Date.now();
           if (result.kind === "private-chats" && kind === "private-chats")
             values.push(...result.chats);
           else if (result.kind === "favorites" && kind === "favorites")
@@ -99,6 +115,7 @@ export function usePagedList<K extends Kind>(
             values: values as Lists[K],
             error: null,
             loading: false,
+            clockOffset,
           });
       } catch (failure) {
         if (!controller.signal.aborted)
@@ -108,6 +125,8 @@ export function usePagedList<K extends Kind>(
               previous.request === request ? previous.values : ([] as Lists[K]),
             error: failure instanceof Error ? failure.message : "unavailable",
             loading: false,
+            clockOffset:
+              previous.request === request ? previous.clockOffset : 0,
           }));
       } finally {
         busy = false;
@@ -129,6 +148,7 @@ export function usePagedList<K extends Kind>(
     values: state.request === request ? state.values : ([] as Lists[K]),
     error: state.request === request ? state.error : null,
     loading: state.request === request ? state.loading : !!request,
+    clockOffset: state.request === request ? state.clockOffset : 0,
     retry: () => setRetry((value) => value + 1),
   };
 }

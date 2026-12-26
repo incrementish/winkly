@@ -12,10 +12,11 @@ export const ScrollArea = forwardRef<
   HTMLDivElement,
   HTMLAttributes<HTMLDivElement> & {
     viewportRef?: RefObject<HTMLElement | null>;
+    onViewportChange?: (viewport: HTMLElement | null) => void;
     enabled?: boolean;
   }
 >(function ScrollArea(
-  { viewportRef, enabled = true, children, ...props },
+  { viewportRef, onViewportChange, enabled = true, children, ...props },
   forwardedRef,
 ) {
   const ref = useRef<HTMLDivElement>(null);
@@ -39,12 +40,15 @@ export const ScrollArea = forwardRef<
         pointers: ["mouse", "pen"],
       },
     });
-    if (viewportRef) viewportRef.current = scrollbars.elements().viewport;
+    const viewport = scrollbars.elements().viewport;
+    if (viewportRef) viewportRef.current = viewport;
+    onViewportChange?.(viewport);
     return () => {
       if (viewportRef) viewportRef.current = null;
+      onViewportChange?.(null);
       scrollbars.destroy();
     };
-  }, [enabled, viewportRef]);
+  }, [enabled, viewportRef, onViewportChange]);
 
   return (
     <div ref={setRef} {...props}>

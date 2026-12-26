@@ -10,7 +10,13 @@ import { Plugin } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import type { SuggestionProps } from "@tiptap/suggestion";
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import clsx from "clsx";
 
 import type { Partner } from "../chat/direct";
@@ -25,6 +31,7 @@ import { isTouchScreen } from "../touch";
 import { MentionList } from "./MentionList";
 import { GifAttachment } from "./AttachedGif";
 import { YouTubeAttachment } from "./AttachedYouTube";
+import { ChatScrollContext } from "./ChatScrollContext";
 
 type Composer = ReturnType<typeof useComposer>;
 type Chosen = { id: string; label: string };
@@ -102,6 +109,7 @@ export function MessageInput({
   onTyping?: (active: boolean) => void;
   anchor: HTMLElement | null;
 }) {
+  const viewport = useContext(ChatScrollContext);
   const [suggestion, setSuggestion] = useState<SuggestionProps<
     Partner,
     Chosen
@@ -309,7 +317,7 @@ export function MessageInput({
     matches.length,
   ]);
 
-  // The box growing pushes the page's end down; if the guest was at the end they should still be.
+  // Keep the conversation at its end when the message box grows.
   useEffect(() => {
     const box =
       editor?.view.dom.closest<HTMLElement>(".composer-focus") ??
@@ -322,7 +330,7 @@ export function MessageInput({
       height = box.offsetHeight;
       if (grew === 0) return;
 
-      const page = document.documentElement;
+      const page = viewport ?? document.documentElement;
       const wasAtEnd =
         page.scrollHeight - grew - page.scrollTop - page.clientHeight < 120;
       if (wasAtEnd) page.scrollTop = page.scrollHeight;
@@ -330,7 +338,7 @@ export function MessageInput({
     observer.observe(box);
 
     return () => observer.disconnect();
-  }, [editor]);
+  }, [editor, viewport]);
 
   return (
     <div className={clsx("relative", disabled && "opacity-60")}>
