@@ -1,4 +1,12 @@
-import { Bell, BellOff, Flag, UserRound, X } from "lucide-react";
+import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
+import {
+  Bell,
+  BellOff,
+  Flag,
+  SlidersHorizontal,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -23,6 +31,8 @@ import { FilterTabs } from "../../prototype/src/components/chat/ChatFilters/Chat
 import { SidebarHeading } from "../../prototype/src/components/layout/SidebarHeading/SidebarHeading";
 import { SearchField } from "../../prototype/src/components/ui/SearchField/SearchField";
 import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
+import { FloatingPanel } from "../../prototype/src/components/ui/FloatingPanel/FloatingPanel";
+import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
 
 type Selection = "all" | "room" | "chats" | "favorites" | "blocked";
 type Section =
@@ -53,6 +63,8 @@ const sectionLabels = {
 } as const;
 
 export function RoomPanel({
+  mode = "all",
+  onClose,
   roomSlug,
   members,
   maxMembers,
@@ -72,6 +84,8 @@ export function RoomPanel({
   onReportsChanged,
   onOpenReport,
 }: {
+  mode?: "all" | "members";
+  onClose?: () => void;
   roomSlug?: string;
   members: Member[];
   maxMembers?: number | null;
@@ -157,6 +171,7 @@ export function RoomPanel({
     blockedIds.includes(row.person.guestId) ||
     reportsFor(row.person).length > 0;
   const matching = rows.filter((row) => {
+    if (mode === "members") return row.inRoom;
     if (selection === "blocked") return isBlocked(row);
     if (isBlocked(row)) return false;
     switch (selection) {
@@ -172,7 +187,9 @@ export function RoomPanel({
   });
   const filter = usePeopleFilter(
     matching.map((row) => row.person),
-    roomSlug ? `people:${roomSlug}` : undefined,
+    roomSlug
+      ? `${mode === "members" ? "room-members" : "people"}:${roomSlug}`
+      : undefined,
   );
   const shown = new Set(filter.shown.map((person) => person.guestId));
   const visible = matching.filter((row) => shown.has(row.person.guestId));
@@ -232,30 +249,22 @@ export function RoomPanel({
       setError(failure instanceof Error ? failure.message : "unavailable"),
     );
   };
-
-  return (
-    <ScrollArea className="people-panel">
-      <div className="people-panel-title">
-        <SidebarHeading>
-          <h3 className="text-sidebar-title tracking-sidebar-title">
-            {t("room.panel")}
-          </h3>
-        </SidebarHeading>
-      </div>
-      <div className="people-panel-header flex flex-col gap-3">
-        <SearchField
-          value={filter.query}
-          onChange={filter.setQuery}
-          label={t("dm.search")}
-          clearLabel={t("roomSearch.clear")}
-          type="search"
-          inset={false}
-        />
-        <h3 className="px-2 text-sm font-semibold text-neutral-300">
-          {typeof maxMembers === "number"
-            ? t("room.membersOfMax", { count, max: maxMembers })
-            : t("room.members", { count })}
-        </h3>
+  const peopleControls = (
+    <>
+      <SearchField
+        value={filter.query}
+        onChange={filter.setQuery}
+        label={t("dm.search")}
+        clearLabel={t("roomSearch.clear")}
+        type="search"
+        inset={false}
+      />
+      <h3 className="px-2 text-sm font-semibold text-neutral-300">
+        {typeof maxMembers === "number"
+          ? t("room.membersOfMax", { count, max: maxMembers })
+          : t("room.members", { count })}
+      </h3>
+      {mode !== "members" && (
         <FilterTabs
           label={t("peopleFilter.categories")}
           value={selection}
@@ -266,8 +275,58 @@ export function RoomPanel({
           inset={false}
           toolbar={false}
         />
-        <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
+      )}
+      <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
+    </>
+  );
+
+  return (
+    <ScrollArea className="people-panel">
+      <div className="people-panel-title">
+        <SidebarHeading>
+          <h3 className="text-sidebar-title tracking-sidebar-title">
+            {t(mode === "members" ? "room.peopleButton" : "room.panel")}
+          </h3>
+          {mode === "members" && (
+            <div className="flex items-center gap-2">
+              <Popover className="flex justify-end">
+                <PopoverButton className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover data-open:bg-surface-hover">
+                  <SlidersHorizontal size={16} aria-hidden="true" />
+                  {t("room.filters")}
+                  {filter.filtering && (
+                    <span className="size-status-indicator rounded-full bg-accent" />
+                  )}
+                </PopoverButton>
+                <FloatingPanel>
+                  <PopoverPanel
+                    anchor="bottom end"
+                    className="w-member-filter-panel rounded-xl border border-solid border-border-default bg-surface-raised p-5 shadow-attachment"
+                  >
+                    <div className="flex flex-col gap-3">{peopleControls}</div>
+                  </PopoverPanel>
+                </FloatingPanel>
+              </Popover>
+              {onClose && (
+                <IconButton>
+                  <button
+                    type="button"
+                    className="md:hidden"
+                    aria-label={t("room.closePanel")}
+                    onClick={onClose}
+                  >
+                    <X aria-hidden="true" size={21} />
+                  </button>
+                </IconButton>
+              )}
+            </div>
+          )}
+        </SidebarHeading>
       </div>
+      {mode !== "members" && (
+        <div className="people-panel-header flex flex-col gap-3">
+          {peopleControls}
+        </div>
+      )}
       <div className="people-panel-list">
         <ErrorAlert code={error} />
         {(
@@ -304,6 +363,7 @@ export function RoomPanel({
               const previous = visible[index - 1];
               const section = sectionFor(row);
               const startsSection =
+                mode !== "members" &&
                 section !== "people" &&
                 (!previous || sectionFor(previous) !== section);
               const own = person.guestId === selfGuestId;

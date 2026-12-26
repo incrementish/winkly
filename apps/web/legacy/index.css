@@ -1001,7 +1001,9 @@ html:has([data-room-search] input:focus) {
 @media (min-width: 48rem) {
   [data-chat-view] .composer-surface,
   [data-chat-view] .chat-header-surface {
-    --composer-column-width: calc(100cqw - 1.25rem);
+    --composer-column-width: calc(
+      100cqw - var(--members-panel-width) - 1.25rem
+    );
   }
 
   [data-chat-view] .composer-surface {
@@ -1010,7 +1012,9 @@ html:has([data-room-search] input:focus) {
 
   [data-sidebar-open="true"] .composer-surface,
   [data-sidebar-open="true"] .chat-header-surface {
-    --composer-column-width: calc(100cqw - var(--room-sidebar-width) - 1.25rem);
+    --composer-column-width: calc(
+      100cqw - var(--room-sidebar-width) - var(--members-panel-width) - 1.25rem
+    );
   }
 }
 

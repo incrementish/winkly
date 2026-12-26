@@ -20,6 +20,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
+  UsersRound,
 } from "lucide-react";
 import { useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
@@ -95,6 +96,7 @@ import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
 import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
 import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
 import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
+import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -246,6 +248,7 @@ export function ChatRoom({
   const present = useIsPresent();
   const memberFeatures = useMemberFeatures();
   const [keyboardPanel, setKeyboardPanel] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const roomsButton = useRef<HTMLButtonElement>(null);
   const desktopPanel = useRef<HTMLElement>(null);
   const previousSidebarOpen = useRef(sidebarOpen);
@@ -577,6 +580,7 @@ export function ChatRoom({
     members,
   ]);
   const privateOpen = !!openGuestId || memberConversationOpen;
+  const membersVisible = membersOpen && !privateOpen;
   latestMessageIds.current =
     direct.active && !memberConversation
       ? direct.active.entries
@@ -885,9 +889,11 @@ export function ChatRoom({
     reported: reportedIds.has(guestId),
   });
 
-  function peoplePanel(close?: () => void) {
+  function peoplePanel(close?: () => void, mode: "all" | "members" = "all") {
     return (
       <RoomPanel
+        mode={mode}
+        onClose={mode === "members" ? close : undefined}
         roomSlug={roomSlug}
         members={members}
         maxMembers={maxMembers}
@@ -956,10 +962,10 @@ export function ChatRoom({
           ref={root}
           aria-label={roomName}
           data-sidebar-open={sidebarOpen}
-          className={`@container grid flex-1 gap-y-4 [--room-sidebar-width:20rem] ${
+          className={`@container grid flex-1 gap-y-4 [--room-sidebar-width:20rem] ${membersVisible ? "[--members-panel-width:var(--room-sidebar-width)]" : "[--members-panel-width:0px]"} ${
             sidebarOpen
-              ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)]"
-              : "md:grid-cols-[0px_minmax(0,1fr)]"
+              ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)_var(--members-panel-width)]"
+              : "md:grid-cols-[0px_minmax(0,1fr)_var(--members-panel-width)]"
           }`}
         >
           <>
@@ -1001,6 +1007,23 @@ export function ChatRoom({
                       />
                     }
                     actions={null}
+                    membersToggle={
+                      <IconButton>
+                        <button
+                          type="button"
+                          aria-label={t(
+                            membersVisible
+                              ? "room.hidePeople"
+                              : "room.showPeople",
+                          )}
+                          aria-expanded={membersVisible}
+                          aria-controls={`room-members-${roomSlug}`}
+                          onClick={() => setMembersOpen((open) => !open)}
+                        >
+                          <UsersRound aria-hidden="true" size={21} />
+                        </button>
+                      </IconButton>
+                    }
                   />
                 )}
                 {messageActionFailure && (
@@ -1466,6 +1489,15 @@ export function ChatRoom({
           >
             {peoplePanel()}
           </aside>
+          {membersVisible && (
+            <aside
+              id={`room-members-${roomSlug}`}
+              aria-label={t("room.people")}
+              className="panel fixed inset-x-0 bottom-0 top-(--header-height) z-25 bg-surface-base md:sticky md:top-(--header-height) md:col-start-3 md:row-start-1 md:-mt-4 md:h-[calc(100dvh-var(--header-height))] md:w-(--room-sidebar-width) md:self-start"
+            >
+              {peoplePanel(() => setMembersOpen(false), "members")}
+            </aside>
+          )}
           {present && sidebarToggleTarget && (
             <Popover className="contents">
               {({ open, close }) => (
