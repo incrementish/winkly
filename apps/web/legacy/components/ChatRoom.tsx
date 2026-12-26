@@ -962,12 +962,12 @@ export function ChatRoom({
               className="flex min-w-0 flex-col px-(--page-gutter) md:col-start-2 md:w-full md:max-w-(--page-container-width) md:justify-self-center"
             >
               <div
-                className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 empty:hidden ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
+                className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
               >
                 {!privateOpen && (
                   <ConversationHeader
-                    title={roomName}
-                    roomTitle={roomCategoryName}
+                    title={roomCategoryName}
+                    roomTitle={roomName}
                     roomTheme={roomTheme}
                     favorite={false}
                     muted={false}

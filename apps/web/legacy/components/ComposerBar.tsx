@@ -128,7 +128,7 @@ export function ComposerBar({
   }, [anchor]);
 
   return (
-    <div className="composer-surface sticky bottom-0 z-20 space-y-2 bg-neutral-950 py-4">
+    <div className="composer-surface sticky bottom-0 z-20 space-y-2 bg-surface-raised py-4">
       <ScrollToEnd />
       {alert}
       {idleDeadline != null && <IdleWarning deadline={idleDeadline} />}

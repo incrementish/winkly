@@ -610,7 +610,7 @@ html:has([data-room-search] input:focus) {
 }
 
 .site-background[data-room] {
-  opacity: 0.4;
+  background: var(--color-surface-raised);
 }
 
 :root {
@@ -936,7 +936,7 @@ html:has([data-room-search] input:focus) {
   right: calc(
     (100% - var(--composer-column-width)) / 2 - var(--composer-right-gutter)
   );
-  background-color: var(--color-neutral-950);
+  background-color: var(--color-surface-raised);
   pointer-events: none;
 }
 
@@ -1160,6 +1160,10 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
   scrollbar-gutter: stable;
 }
 
+.panel > .people-panel {
+  background-color: var(--color-surface-base);
+}
+
 .panel .people-panel-header,
 .panel .room-navigation-header {
   padding: var(--panel-padding) calc(var(--panel-padding) - 0.75rem) 0.75rem
@@ -1167,32 +1171,15 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
   background-color: var(--color-neutral-950);
 }
 
+.panel .people-panel-header {
+  background-color: var(--color-surface-base);
+}
+
 .panel .people-panel-list,
 .panel .room-navigation-list {
   position: relative;
   padding: 0 calc(var(--panel-padding) - 0.75rem) var(--panel-padding)
     var(--panel-padding);
-}
-
-@media (min-width: 48rem) {
-  .panel .people-panel-header {
-    background-image:
-      linear-gradient(
-        color-mix(in srgb, var(--color-neutral-950) 60%, transparent),
-        color-mix(in srgb, var(--color-neutral-950) 60%, transparent)
-      ),
-      var(--site-background-image);
-    background-attachment: fixed;
-    background-position: left top;
-    background-repeat: no-repeat;
-    background-size: 100% 100vh;
-  }
-}
-
-@media (forced-colors: active) {
-  .panel .people-panel-header {
-    background-image: none;
-  }
 }
 
 @container panel (height >= 24rem) {

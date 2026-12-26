@@ -1045,7 +1045,7 @@ export function MemberOverlayContent({
               role="alert"
               className={
                 inline
-                  ? "composer-surface sticky bottom-0 z-20 flex flex-wrap items-center gap-2 bg-neutral-950 py-4"
+                  ? "composer-surface sticky bottom-0 z-20 flex flex-wrap items-center gap-2 bg-surface-raised py-4"
                   : "flex flex-wrap items-center gap-2"
               }
             >
@@ -1106,7 +1106,7 @@ export function MemberOverlayContent({
               <div
                 className={
                   inline
-                    ? "composer-surface sticky bottom-0 z-20 flex items-center bg-neutral-950 py-4"
+                    ? "composer-surface sticky bottom-0 z-20 flex items-center bg-surface-raised py-4"
                     : undefined
                 }
               >

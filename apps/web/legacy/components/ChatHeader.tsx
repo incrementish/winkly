@@ -33,7 +33,7 @@ export function ChatHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="chat-header-surface sticky top-(--header-height) z-20 -mt-4 bg-neutral-950">
+    <div className="chat-header-surface sticky top-(--header-height) z-20 -mt-4 bg-surface-raised">
       <div className="mx-auto w-full max-w-(--page-container-width)">
         <ConversationHeaderFrame>
           <div className="flex min-w-0 flex-1 items-center gap-2">
