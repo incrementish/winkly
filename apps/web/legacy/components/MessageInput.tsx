@@ -19,7 +19,7 @@ import {
   mentionLabel,
   suggestMentions,
 } from "../chat/mentions";
-import { plainText } from "../chat/plainText";
+import { plainText, withinMessageLimit } from "../chat/plainText";
 import type { useComposer } from "../chat/useComposer";
 import { isTouchScreen } from "../touch";
 import { MentionList } from "./MentionList";
@@ -218,9 +218,7 @@ export function MessageInput({
         addProseMirrorPlugins: () => [
           new Plugin({
             filterTransaction: (tr) =>
-              !tr.docChanged ||
-              plainText(tr.doc).length <= latest.current.composer.max ||
-              plainText(tr.doc).length <= plainText(tr.before).length,
+              withinMessageLimit(tr, latest.current.composer.max),
           }),
         ],
       }),

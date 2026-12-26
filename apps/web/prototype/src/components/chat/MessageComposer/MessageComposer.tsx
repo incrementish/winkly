@@ -23,6 +23,9 @@ export function MessageComposer({
   inputRef,
   reply,
   onCancelReply,
+  disabled = false,
+  allowImages = true,
+  maxLength,
 }: {
   conversationKey: string;
   name: string;
@@ -37,7 +40,10 @@ export function MessageComposer({
   labelForPerson?: (id: string) => string;
   inputRef?: Ref<PrototypeMessageInputHandle>;
   reply?: ReactNode;
-  onCancelReply: () => void;
+  onCancelReply?: () => void;
+  disabled?: boolean;
+  allowImages?: boolean;
+  maxLength?: number;
 }) {
   const { t } = useTranslation("prototype");
   return (
@@ -60,10 +66,12 @@ export function MessageComposer({
         onSubmit={onSubmit}
       >
         <AttachmentPicker
-          key={conversationKey}
+          key={`${conversationKey}-${disabled}`}
           onEmoji={onEmoji}
           onGif={onGif}
           onYouTube={onYouTube}
+          disabled={disabled}
+          allowImages={allowImages}
         />
         <label id="message-label" className="sr-only" htmlFor="message">
           {t("messagePerson", { name })}
@@ -80,11 +88,13 @@ export function MessageComposer({
           }
           labelForPerson={labelForPerson}
           people={people}
+          disabled={disabled}
+          maxLength={maxLength}
         />
         <button
           type="submit"
           className="grid size-control place-items-center border-0 bg-transparent p-0 text-attachment-accent disabled:cursor-default disabled:opacity-40"
-          disabled={!value.trim()}
+          disabled={disabled || !value.trim()}
           aria-label={t(needsIntroduction ? "sendRequest" : "sendMessage")}
         >
           <Send size={20} />

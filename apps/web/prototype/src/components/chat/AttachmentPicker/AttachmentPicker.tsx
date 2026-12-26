@@ -21,18 +21,28 @@ export function AttachmentPicker({
   onEmoji,
   onGif,
   onYouTube,
+  disabled = false,
+  allowImages = true,
 }: {
   onEmoji: (emoji: string) => void;
   onGif: (url: string) => void;
   onYouTube: (url: string) => void;
+  disabled?: boolean;
+  allowImages?: boolean;
 }) {
   const { t } = useTranslation("prototype");
   const withGifs = !!gifApiKey();
-  const tabs = ["emoji", "image", ...(withGifs ? ["gif"] : []), "youtube"];
+  const tabs = [
+    "emoji",
+    ...(allowImages ? ["image"] : []),
+    ...(withGifs ? ["gif"] : []),
+    "youtube",
+  ];
 
   return (
     <Popover className="attachment-picker relative shrink-0">
       <PopoverButton
+        disabled={disabled}
         className="attachment-button grid size-control place-items-center rounded-full border-0 bg-transparent p-0 text-attachment-accent hover:bg-surface-active data-open:bg-surface-active"
         aria-label={t("addAttachments")}
       >
@@ -85,22 +95,24 @@ export function AttachmentPicker({
                     }}
                   />
                 </TabPanel>
-                <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
-                  <button
-                    type="button"
-                    className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-dropzone bg-surface-dropzone p-4 text-center text-text-primary hover:border-accent hover:bg-surface-dropzone-hover"
-                  >
-                    <ImagePlus
-                      size={32}
-                      className="text-accent"
-                      aria-hidden="true"
-                    />
-                    <strong className="text-body">{t("dragImage")}</strong>
-                    <span className="text-label text-text-muted">
-                      {t("chooseImage")}
-                    </span>
-                  </button>
-                </TabPanel>
+                {allowImages && (
+                  <TabPanel className="flex min-h-0 flex-1 flex-col gap-2.5 p-3">
+                    <button
+                      type="button"
+                      className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border-dropzone bg-surface-dropzone p-4 text-center text-text-primary hover:border-accent hover:bg-surface-dropzone-hover"
+                    >
+                      <ImagePlus
+                        size={32}
+                        className="text-accent"
+                        aria-hidden="true"
+                      />
+                      <strong className="text-body">{t("dragImage")}</strong>
+                      <span className="text-label text-text-muted">
+                        {t("chooseImage")}
+                      </span>
+                    </button>
+                  </TabPanel>
+                )}
                 {withGifs && (
                   <TabPanel className="flex min-h-0 flex-1 flex-col p-3">
                     <GifPane

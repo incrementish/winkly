@@ -5,7 +5,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Compass, PanelRightClose, Send, UsersRound } from "lucide-react";
+import { Compass, PanelRightClose, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { Room } from "../../../../../legacy/api";
@@ -16,6 +16,7 @@ import type {
 } from "../../../../../legacy/chat/types";
 import { timeline } from "../../../../../legacy/chat/roomEvents";
 import { memberAction } from "../../../../../legacy/memberApi";
+import { MAX_MESSAGE_LENGTH } from "../../../../../legacy/chat/limits";
 import { loadDirect, loadSession } from "../../../../../legacy/session";
 import type { LiveRoom, MultiRoomState } from "../../../chat/multiRoomClient";
 import { MessageActions } from "../../chat/MessageActions/MessageActions";
@@ -24,6 +25,8 @@ import { MessageList } from "../../chat/MessageList/MessageList";
 import { MessageReactions } from "../../chat/MessageReactions/MessageReactions";
 import { MessageRow } from "../../chat/MessageRow/MessageRow";
 import { MessageContent } from "../../chat/MessageText/MessageContent";
+import { MessageComposer } from "../../chat/MessageComposer/MessageComposer";
+import type { PrototypeMessageInputHandle } from "../../chat/MessageComposer/PrototypeMessageInput";
 import { ConversationHeader } from "../../chat/ConversationHeader/ConversationHeader";
 import { Conversation } from "../../layout/Conversation/Conversation";
 import { Sidebar } from "../../layout/Sidebar/Sidebar";
@@ -168,6 +171,7 @@ export function LiveRoomChat({
     [onBlockedIdsChange],
   );
   const viewportRef = useRef<HTMLElement | null>(null);
+  const composerRef = useRef<PrototypeMessageInputHandle>(null);
   const stickToBottom = useRef(true);
   const disabled = status !== "connected" || !room.joined;
   const credential =
@@ -482,45 +486,30 @@ export function LiveRoomChat({
               {errorLabel}
             </p>
           )}
-          <form
-            className="composer flex items-center gap-2 border-0 border-t border-solid border-border-divider px-4 py-2.5 chat-mobile:px-3 chat-mobile:pb-safe-area-mobile"
+          <MessageComposer
+            conversationKey={`live-${room.slug}`}
+            name={name}
+            value={draft}
+            onChange={onDraftChange}
             onSubmit={(event) => void submit(event)}
-          >
-            <label htmlFor="live-room-message" className="sr-only">
-              {t("messagePerson", { name })}
-            </label>
-            <textarea
-              id="live-room-message"
-              className="min-w-0 flex-1 resize-none rounded-option border border-solid border-border-default bg-surface-base px-3 py-2 text-body text-text-primary"
-              rows={1}
-              maxLength={500}
-              value={draft}
-              disabled={disabled || busy}
-              placeholder={t("messagePlaceholder")}
-              onChange={(event) => onDraftChange(event.target.value)}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !event.shiftKey &&
-                  !event.ctrlKey &&
-                  !event.metaKey &&
-                  !event.altKey &&
-                  !event.nativeEvent.isComposing
-                ) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
-            <button
-              type="submit"
-              className="grid size-control place-items-center border-0 bg-transparent text-attachment-accent disabled:opacity-40"
-              disabled={disabled || busy || !draft.trim()}
-              aria-label={t("sendMessage")}
-            >
-              <Send size={20} />
-            </button>
-          </form>
+            onEmoji={(emoji) => composerRef.current?.insertEmoji(emoji)}
+            onGif={(url) => composerRef.current?.insertAttachment("gif", url)}
+            onYouTube={(url) =>
+              composerRef.current?.insertAttachment("youtube", url)
+            }
+            needsIntroduction={false}
+            people={room.members
+              .filter((person) => person.guestId !== session?.guestId)
+              .map((person) => ({
+                ...person,
+                role: person.role ?? "guest",
+                avatar: person.avatar ?? "other",
+              }))}
+            inputRef={composerRef}
+            disabled={disabled || busy}
+            allowImages={false}
+            maxLength={MAX_MESSAGE_LENGTH}
+          />
         </section>
       </Conversation>
       <RoomMembersSidebar

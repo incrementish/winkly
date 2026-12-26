@@ -5,6 +5,7 @@ import Mention from "@tiptap/extension-mention";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
 import { UndoRedo } from "@tiptap/extensions";
+import { Plugin } from "@tiptap/pm/state";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { useTranslation } from "react-i18next";
 import type { SuggestionProps } from "@tiptap/suggestion";
@@ -18,7 +19,10 @@ import {
 } from "react";
 import type { Partner } from "../../../../../legacy/chat/direct";
 import { gifOf } from "../../../../../legacy/chat/gifs";
-import { plainText } from "../../../../../legacy/chat/plainText";
+import {
+  plainText,
+  withinMessageLimit,
+} from "../../../../../legacy/chat/plainText";
 import { youtubeUrl } from "../../../../../legacy/chat/youtube";
 import { GifAttachment } from "../../../../../legacy/components/AttachedGif";
 import { YouTubeAttachment } from "../../../../../legacy/components/AttachedYouTube";
@@ -109,9 +113,19 @@ export const PrototypeMessageInput = forwardRef<
     placeholder: string;
     people: Partner[];
     labelForPerson?: (id: string) => string;
+    disabled?: boolean;
+    maxLength?: number;
   }
 >(function PrototypeMessageInput(
-  { value, onChange, placeholder, people, labelForPerson },
+  {
+    value,
+    onChange,
+    placeholder,
+    people,
+    labelForPerson,
+    disabled = false,
+    maxLength,
+  },
   ref,
 ) {
   const { t } = useTranslation("prototype");
@@ -129,6 +143,7 @@ export const PrototypeMessageInput = forwardRef<
     active,
     matches,
     labelForPerson,
+    maxLength,
   });
   useLayoutEffect(() => {
     latest.current = {
@@ -138,6 +153,7 @@ export const PrototypeMessageInput = forwardRef<
       active,
       matches,
       labelForPerson,
+      maxLength,
     };
   });
   const editor = useEditor({
@@ -151,6 +167,16 @@ export const PrototypeMessageInput = forwardRef<
       GifAttachment,
       PrototypeYouTubeAttachment,
       UndoRedo,
+      Extension.create({
+        name: "messageLimit",
+        addProseMirrorPlugins: () => [
+          new Plugin({
+            filterTransaction: (transaction) =>
+              latest.current.maxLength === undefined ||
+              withinMessageLimit(transaction, latest.current.maxLength),
+          }),
+        ],
+      }),
       Extension.create({
         name: "prototypeSend",
         priority: 100.5,
@@ -246,6 +272,9 @@ export const PrototypeMessageInput = forwardRef<
       latest.current.onChange(plainText(editor.state.doc)),
   });
   useEffect(() => {
+    editor?.setEditable(!disabled, false);
+  }, [editor, disabled]);
+  useEffect(() => {
     if (editor && plainText(editor.state.doc) !== value) {
       editor.commands.setContent(documentFor(value, people), {
         emitUpdate: false,
@@ -258,6 +287,7 @@ export const PrototypeMessageInput = forwardRef<
     if (!editor) return;
     const box = editor.view.dom;
     box.setAttribute("aria-placeholder", placeholder);
+    box.setAttribute("aria-disabled", String(disabled));
     if (shown) {
       box.setAttribute("aria-controls", "message-mentions");
       box.setAttribute("aria-activedescendant", `message-mention-${selected}`);
@@ -265,7 +295,7 @@ export const PrototypeMessageInput = forwardRef<
       box.removeAttribute("aria-controls");
       box.removeAttribute("aria-activedescendant");
     }
-  }, [editor, placeholder, shown, selected]);
+  }, [editor, placeholder, shown, selected, disabled]);
   useImperativeHandle(
     ref,
     () => ({
