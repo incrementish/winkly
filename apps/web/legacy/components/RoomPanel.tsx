@@ -15,11 +15,13 @@ import { IdentityProvider } from "./Identity";
 import { ReportDetails } from "./ReportDetails";
 import { useMemberFeatures } from "./MemberFeatures";
 import { PeopleFilterChips, usePeopleFilter } from "./PeopleFilter";
-import { SearchBox } from "./SearchBox";
 import { ReportDialog } from "./ReportDialog";
 import { sidebarPeople } from "./sidebarPeople";
 import type { SidebarPerson } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
+import { FilterTabs } from "../../prototype/src/components/chat/ChatFilters/ChatFilters";
+import { SidebarHeading } from "../../prototype/src/components/layout/SidebarHeading/SidebarHeading";
+import { SearchField } from "../../prototype/src/components/ui/SearchField/SearchField";
 
 type Selection = "all" | "room" | "chats" | "favorites" | "blocked";
 type Section =
@@ -232,40 +234,37 @@ export function RoomPanel({
 
   return (
     <div className="people-panel">
+      <div className="people-panel-title">
+        <SidebarHeading>
+          <h3 className="text-sidebar-title tracking-sidebar-title">
+            {t("room.panel")}
+          </h3>
+        </SidebarHeading>
+      </div>
       <div className="people-panel-header flex flex-col gap-3">
-        <SearchBox
+        <SearchField
           value={filter.query}
           onChange={filter.setQuery}
           label={t("dm.search")}
+          clearLabel={t("roomSearch.clear")}
+          type="search"
+          inset={false}
         />
         <h3 className="px-2 text-sm font-semibold text-neutral-300">
           {typeof maxMembers === "number"
             ? t("room.membersOfMax", { count, max: maxMembers })
             : t("room.members", { count })}
         </h3>
-        <div
-          role="group"
-          aria-label={t("peopleFilter.categories")}
-          className="flex flex-wrap gap-1"
-        >
-          {(["all", "room", "chats", "favorites", "blocked"] as const).map(
-            (value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={selection === value}
-                onClick={() => setSelection(value)}
-                className={`rounded-md border px-2 py-1 text-xs ${
-                  selection === value
-                    ? "border-indigo-400 bg-indigo-500/30 text-white"
-                    : "border-neutral-700 text-neutral-300 hover:bg-neutral-800"
-                }`}
-              >
-                {t(`peopleFilter.${value}`)}
-              </button>
-            ),
-          )}
-        </div>
+        <FilterTabs
+          label={t("peopleFilter.categories")}
+          value={selection}
+          onChange={setSelection}
+          options={(
+            ["all", "room", "chats", "favorites", "blocked"] as const
+          ).map((value) => ({ value, label: t(`peopleFilter.${value}`) }))}
+          inset={false}
+          toolbar={false}
+        />
         <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
       </div>
       <div className="people-panel-list">

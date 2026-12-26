@@ -12,6 +12,9 @@
 @source "../prototype/src/components/people/PersonTags/PersonTags.tsx";
 @source "../prototype/src/components/layout/SiteHeader/SiteHeader.tsx";
 @source "../prototype/src/components/rooms/RoomsHero/RoomsHero.tsx";
+@source "../prototype/src/components/chat/ChatFilters/ChatFilters.tsx";
+@source "../prototype/src/components/layout/SidebarHeading/SidebarHeading.tsx";
+@source "../prototype/src/components/ui/SearchField/SearchField.tsx";
 
 /* The greys of the interface, after Teams' dark theme: neutral, with none of the blue of Tailwind's slate. 950 is the page,
    900 what sits on it (panels, menus), 800 what sits on those (bubbles, fields), 700 borders and hovers. */
