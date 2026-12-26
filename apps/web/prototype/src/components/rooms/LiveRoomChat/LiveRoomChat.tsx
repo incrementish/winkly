@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import type { Room } from "../../../../../legacy/api";
 import type { ActionResult, Session } from "../../../../../legacy/chat/types";
+import { memberAction } from "../../../../../legacy/memberApi";
 import type { LiveRoom, MultiRoomState } from "../../../chat/multiRoomClient";
 import { MessageActions } from "../../chat/MessageActions/MessageActions";
 import { MessageBubble } from "../../chat/MessageBubble/MessageBubble";
@@ -89,6 +90,7 @@ export function LiveRoomChat({
   name,
   theme,
   session,
+  accountToken,
   ownGuestIds,
   status,
   connectionError,
@@ -105,6 +107,7 @@ export function LiveRoomChat({
   name: string;
   theme: string;
   session: Session | null;
+  accountToken?: string;
   ownGuestIds: string[];
   status: MultiRoomState["status"];
   connectionError?: string;
@@ -406,48 +409,246 @@ export function LiveRoomChat({
         theme={theme}
         onClose={() => onMembersOpen(false)}
       >
-        <div className="space-y-4 p-3">
-          <section aria-label={t("livePeopleOnline")}>
-            <h3 className="text-label font-bold text-text-muted">
-              {t("livePeopleOnline")}
-            </h3>
+        <LiveRoomPeople
+          key={session?.guestId}
+          room={room}
+          session={session}
+          accountToken={accountToken}
+          ownGuestIds={ownGuestIds}
+          disabled={disabled}
+        />
+      </RoomMembersSidebar>
+    </>
+  );
+}
+
+type BlockedPerson = { id: string; nickname: string };
+
+async function loadBlockedPeople(credential: string, signal?: AbortSignal) {
+  const people: BlockedPerson[] = [];
+  let page = 1;
+  let more = true;
+  while (more) {
+    const result = await memberAction(
+      credential,
+      { action: "blocked", page },
+      signal,
+    );
+    if (result.kind !== "blocked") throw new Error("unavailable");
+    people.push(...result.people.map(({ profile }) => profile));
+    more = result.nextPage;
+    page += 1;
+  }
+  return people;
+}
+
+function LiveRoomPeople({
+  room,
+  session,
+  accountToken,
+  ownGuestIds,
+  disabled,
+}: {
+  room: LiveRoom;
+  session: Session | null;
+  accountToken?: string;
+  ownGuestIds: string[];
+  disabled: boolean;
+}) {
+  const { t } = useTranslation("prototype");
+  const credential =
+    session?.role === "guest" && session.resumeSecret
+      ? `guest:${session.guestId}.${session.resumeSecret}`
+      : session?.role === "member"
+        ? accountToken
+        : undefined;
+  const [blocked, setBlocked] = useState<BlockedPerson[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
+  const [revision, setRevision] = useState(0);
+
+  useEffect(() => {
+    if (!credential) return;
+    const controller = new AbortController();
+    setLoading(true);
+    setLoadError(false);
+    void loadBlockedPeople(credential, controller.signal)
+      .then((people) => {
+        if (!controller.signal.aborted) setBlocked(people);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setLoadError(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [credential, revision]);
+
+  async function changeBlock(target: string, action: "block" | "unblock") {
+    if (!credential || disabled || busy || loading || loadError) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await memberAction(credential, { action, target });
+      if (result.kind !== "ok") throw new Error("unavailable");
+      setLoading(true);
+      try {
+        setBlocked(await loadBlockedPeople(credential));
+      } catch {
+        setLoadError(true);
+      } finally {
+        setLoading(false);
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "unavailable");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const canChange =
+    !!credential && !disabled && !busy && !loading && !loadError;
+  const targetPattern =
+    /^(m-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
+
+  return (
+    <div className="space-y-4 p-3">
+      <section aria-label={t("livePeopleOnline")}>
+        <h3 className="text-label font-bold text-text-muted">
+          {t("livePeopleOnline")}
+        </h3>
+        <ul className="m-0 list-none p-0">
+          {room.members.map((person) => {
+            const isBlocked = blocked.some(
+              (entry) => entry.id === person.guestId,
+            );
+            const canBlock =
+              credential &&
+              person.role !== "moderator" &&
+              person.guestId !== session?.guestId &&
+              !ownGuestIds.includes(person.guestId) &&
+              targetPattern.test(person.guestId);
+            return (
+              <li
+                key={person.guestId}
+                className="flex items-center justify-between gap-2 py-2 text-body"
+              >
+                <span>{person.nickname}</span>
+                {canBlock &&
+                  (isBlocked ? (
+                    <span className="text-label text-text-muted">
+                      {t("blocked")}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
+                      disabled={!canChange}
+                      aria-label={t("liveBlockPerson", {
+                        name: person.nickname,
+                      })}
+                      onClick={() => void changeBlock(person.guestId, "block")}
+                    >
+                      {t("block")}
+                    </button>
+                  ))}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+      <section aria-label={t("livePeopleRecent")}>
+        <h3 className="text-label font-bold text-text-muted">
+          {t("livePeopleRecent")}
+        </h3>
+        {room.recentError && (
+          <p role="alert" className="text-label text-dialog-error">
+            {t("livePeopleRecentError")}
+          </p>
+        )}
+        <ul className="m-0 list-none p-0">
+          {room.recent
+            .filter(
+              (person) =>
+                !room.members.some(
+                  (member) => member.guestId === person.guestId,
+                ),
+            )
+            .map((person) => (
+              <li
+                key={person.guestId}
+                className="py-2 text-body text-text-muted"
+              >
+                {person.nickname}
+              </li>
+            ))}
+        </ul>
+      </section>
+      {credential && (
+        <section aria-label={t("liveBlockedPeople")}>
+          <h3 className="text-label font-bold text-text-muted">
+            {t("liveBlockedPeople")}
+          </h3>
+          <p className="text-label text-text-muted">
+            {t(
+              session?.role === "guest"
+                ? "liveGuestBlockDescription"
+                : "liveBlockDescription",
+            )}
+          </p>
+          {loading && <p role="status">{t("liveBlockedLoading")}</p>}
+          {loadError && (
+            <div role="alert" className="text-label text-dialog-error">
+              <p>{t("liveBlockedError")}</p>
+              <button
+                type="button"
+                onClick={() => setRevision((value) => value + 1)}
+              >
+                {t("liveRoomsRetry")}
+              </button>
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="text-label text-dialog-error">
+              {t(`errors.${error}`, {
+                ns: "media",
+                defaultValue: t("errors.unavailable", { ns: "media" }),
+              })}
+            </p>
+          )}
+          {!loading && !loadError && blocked.length === 0 && (
+            <p className="text-label text-text-muted">
+              {t("liveNoBlockedPeople")}
+            </p>
+          )}
+          {!loadError && (
             <ul className="m-0 list-none p-0">
-              {room.members.map((person) => (
-                <li key={person.guestId} className="py-2 text-body">
-                  {person.nickname}
+              {blocked.map((person) => (
+                <li
+                  key={person.id}
+                  className="flex items-center justify-between gap-2 py-2 text-body"
+                >
+                  <span>{person.nickname}</span>
+                  <button
+                    type="button"
+                    className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
+                    disabled={!canChange}
+                    aria-label={t("liveUnblockPerson", {
+                      name: person.nickname,
+                    })}
+                    onClick={() => void changeBlock(person.id, "unblock")}
+                  >
+                    {t("unblock")}
+                  </button>
                 </li>
               ))}
             </ul>
-          </section>
-          <section aria-label={t("livePeopleRecent")}>
-            <h3 className="text-label font-bold text-text-muted">
-              {t("livePeopleRecent")}
-            </h3>
-            {room.recentError && (
-              <p role="alert" className="text-label text-dialog-error">
-                {t("livePeopleRecentError")}
-              </p>
-            )}
-            <ul className="m-0 list-none p-0">
-              {room.recent
-                .filter(
-                  (person) =>
-                    !room.members.some(
-                      (member) => member.guestId === person.guestId,
-                    ),
-                )
-                .map((person) => (
-                  <li
-                    key={person.guestId}
-                    className="py-2 text-body text-text-muted"
-                  >
-                    {person.nickname}
-                  </li>
-                ))}
-            </ul>
-          </section>
-        </div>
-      </RoomMembersSidebar>
-    </>
+          )}
+        </section>
+      )}
+    </div>
   );
 }
