@@ -86,6 +86,7 @@ export const en: LegalTexts = {
         heading: 'What we handle, and why',
         items: [
           'Your nickname, avatar picture, gender and any birth date or age you provide. Your public profile and age are shown to others; your full birth date and login username are not. A birth date is used to calculate your age.',
+          'When you leave a room or disconnect, your nickname, avatar, picture and age may appear to others as a recent visitor for up to 30 minutes. Redis also keeps server-only identifiers for ban checks during that period.',
           'Messages in public rooms and their reactions. A bounded recent history is kept in Redis so people who join can catch up; older messages are trimmed and the history expires one hour after the room’s last message by default. Reported messages may be retained separately as described below.',
           'Live private messages involving guests are relayed without server storage and stay in your browser tab until you close it.',
           'Member profiles include optional bio, interests, languages and city or region and are visible only to signed-in members. Blocks and contact permissions are stored with accounts.',
@@ -137,6 +138,7 @@ export const en: LegalTexts = {
         heading: 'How long we keep it',
         items: [
           'Public messages and the address hash with them: about an hour.',
+          'Recent room-visitor details and their server-only identifiers: up to 30 minutes after leaving or disconnecting.',
           'A ban: until it runs out or is lifted.',
           'A report: at most 90 days.',
           'An account: until you delete it in your profile, or ask us to.',

@@ -1,11 +1,16 @@
-import { Hash, type LucideIcon } from "lucide-react";
+import { type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { Room } from "../../../../../legacy/api";
 import { useRooms } from "../../../../../legacy/components/Lobby";
 import type { RoomCategory } from "../../../../../../../shared/roomCategories.mjs";
+import { RoomListItem } from "../RoomListItem/RoomListItem";
 import { RoomSection } from "../RoomSection/RoomSection";
 
 export function LiveRoomList({
   sections,
+  onOpen,
+  joinedRooms,
+  busy,
 }: {
   sections: {
     category: RoomCategory;
@@ -14,6 +19,9 @@ export function LiveRoomList({
     theme: string;
     icon: LucideIcon;
   }[];
+  onOpen: (room: Room) => void;
+  joinedRooms: string[];
+  busy: boolean;
 }) {
   const { t } = useTranslation("prototype");
   const { state, retry, liveUpdates } = useRooms(true);
@@ -62,35 +70,21 @@ export function LiveRoomList({
             description={description}
             theme={theme}
             icon={<Icon size={20} aria-hidden="true" />}
-            interactive={false}
           >
-            <ul className="m-0 list-none p-1.5">
+            <div className="p-1.5">
               {rooms.map((room) => (
-                <li
+                <RoomListItem
                   key={room.slug}
-                  className="flex min-h-room-row min-w-0 items-center gap-2.5 px-3 py-control-inset"
-                  title={room.description ?? undefined}
-                >
-                  <Hash
-                    size={17}
-                    className="shrink-0 text-room-accent"
-                    aria-hidden="true"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-body font-semibold">
-                    {room.name}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 text-caption text-text-room-meta">
-                    <span
-                      className="size-status-indicator rounded-full bg-status-online"
-                      aria-hidden="true"
-                    />
-                    {room.memberCount === undefined
-                      ? t("liveRoomsCountUnavailable")
-                      : t("liveRoomsCount", { count: room.memberCount })}
-                  </span>
-                </li>
+                  name={room.name}
+                  fullName={room.name}
+                  description={room.description ?? ""}
+                  people={room.memberCount}
+                  joined={joinedRooms.includes(room.slug)}
+                  disabled={busy}
+                  onOpen={() => onOpen(room)}
+                />
               ))}
-            </ul>
+            </div>
           </RoomSection>
         );
       })}

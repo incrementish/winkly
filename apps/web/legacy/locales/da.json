@@ -562,7 +562,12 @@
       "guest": {
         "what": "En gæsts kaldenavn, billede, køn og eventuel fødselsdato eller alder",
         "where": "I serverens hukommelse, mens du er forbundet, og i denne fane i din browser",
-        "howLong": "Serveren glemmer dem, når forbindelsen slutter; fanen, når den lukkes"
+        "howLong": "Forbindelsesdata glemmes, når forbindelsen slutter; nogle oplysninger om rumbesøgende gemmes som beskrevet nedenfor. Fanen beholder sin kopi, indtil den lukkes."
+      },
+      "recent": {
+        "what": "Nylige rumbesøgendes navne, avatarer, billeder, aldre og identifikatorer kun til serveren",
+        "where": "Redis; rummet viser besøgendes offentlige oplysninger, men ikke identifikatorerne",
+        "howLong": "Op til 30 minutter efter rummet forlades eller forbindelsen afbrydes"
       },
       "account": {
         "what": "En konto: brugernavn, visningsnavn, billede, køn, fødselsdato eller alder, gemte indstillinger, et adgangskodehash hvis valgt samt tilknyttede loginudbydere og eventuel e-mail fra dem",

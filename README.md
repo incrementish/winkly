@@ -2,7 +2,7 @@
 
 Winkly is a monorepo with a web client, chat server and admin app. The default web client is transitioning from the legacy real-time chat to a new interface.
 
-**The new default frontend is not production-ready.** Its live room directory is read-only; joining live rooms is not yet available. Preview rooms, messages, profiles and most interactions are simulated and do not reach other people. Sign-in and account creation use the configured backend. Do not treat its sample legal text or simulated chat as the live service.
+**The new default frontend is not production-ready.** Its live room directory now connects to live room chat, but this integration needs end-to-end verification and many features remain unavailable. Preview rooms, messages, profiles and most interactions are simulated and do not reach other people. Sign-in and account creation use the configured backend. Do not treat its sample legal text or simulated chat as the live service.
 
 | App                                            | What it is                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -56,8 +56,8 @@ Password and configured provider sign-in use the existing backend, including pro
 Account tokens are restored and refreshed using the legacy account storage; passwords are never stored.
 Password account creation uses a temporary verified guest connection. The preview guest and simulated chat history
 are not real chat sessions and are not transferred to the account.
-Logged-out room clicks open a Join room dialog instead of entering the room. Enter a display name to join as a guest,
-or use the sign-in form. Entering a room remains simulated.
+Logged-out room clicks open a Join room dialog. Live rooms connect with the supplied guest or account identity;
+preview room interactions remain simulated. Joined live rooms and their messages are not yet restored on page reload.
 The header's Sign in dialog also offers guest entry with just a display name, without selecting a room first.
 Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the registration form directly.
 Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.

@@ -37,9 +37,12 @@ import {
   AccountError,
   fetchAccount,
   fetchStaffSession,
+  SignInError,
+  type Room,
 } from "../../legacy/api";
 import {
   clearSession,
+  loadSession,
   loadModerator,
   onSignedOutElsewhere,
   saveModerator,
@@ -83,6 +86,11 @@ import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
 import { SiteFooter } from "./components/layout/SiteFooter/SiteFooter";
 import { RoomsOverview } from "./components/rooms/RoomsOverview/RoomsOverview";
 import { LiveRoomList } from "./components/rooms/LiveRoomList/LiveRoomList";
+import {
+  LiveRoomChat,
+  LiveRoomSidebar,
+} from "./components/rooms/LiveRoomChat/LiveRoomChat";
+import { useLiveChat } from "./chat/useLiveChat";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -1821,6 +1829,17 @@ export function PrototypeApp({
       ? (loadAccount()?.token ?? loadModerator()?.token)
       : undefined,
   );
+  const liveChat = useLiveChat(persistSession);
+  const [liveRoomNames, setLiveRoomNames] = useState<Record<string, Room>>({});
+  const [liveDrafts, setLiveDrafts] = useState<Record<string, string>>({});
+  const [activeLiveRoom, setActiveLiveRoom] = useState<string | null>(null);
+  const [pendingLiveRoom, setPendingLiveRoom] = useState<Room | null>(null);
+  const [liveError, setLiveError] = useState<string | null>(null);
+  const [liveConnecting, setLiveConnecting] = useState(false);
+  const liveAttemptRef = useRef(0);
+  const liveAccountRef = useRef<{ nickname: string; token: string } | null>(
+    null,
+  );
   const [showMovements, setShowMovements] = useState(loadShowMovements);
   const notificationPreferences = useNotificationPreferences(accountToken);
   const accountAvatar = usePictureUri(accountPicture);
@@ -2129,7 +2148,10 @@ export function PrototypeApp({
   const selected =
     chats.find((chat) => chat.id === selectedId) ?? initialChats[0];
   const autoHideSidebar =
-    tabletViewport && membersOpen && !showRooms && selected.kind === "room";
+    tabletViewport &&
+    membersOpen &&
+    ((!showRooms && selected.kind === "room") ||
+      (showRooms && liveRoomsView && activeLiveRoom !== null));
   const sidebarHidden = mobileViewport
     ? mobileChat
     : sidebarCollapsed || autoHideSidebar;
@@ -2240,6 +2262,7 @@ export function PrototypeApp({
         }
         setShowRooms(true);
         setMembersOpen(false);
+        if (route.view === "rooms" && liveRoomsView) setActiveLiveRoom(null);
         return;
       }
       let chat =
@@ -2273,7 +2296,7 @@ export function PrototypeApp({
       setMembersOpen(route.view === "room" && route.people);
     }
     return navigation.subscribe(onPopState);
-  }, [chats, signedIn, navigation]);
+  }, [chats, signedIn, navigation, liveRoomsView]);
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 700px)");
     const tablet = window.matchMedia(
@@ -2697,6 +2720,67 @@ export function PrototypeApp({
     enterRoom(room);
   }
 
+  async function openLiveRoom(room: Room) {
+    if (liveConnecting) return;
+    const attempt = ++liveAttemptRef.current;
+    setLiveError(null);
+    setLiveRoomNames((current) => ({ ...current, [room.slug]: room }));
+    let client = liveChat.client;
+    if (
+      client &&
+      (liveChat.state?.status === "connecting" ||
+        liveChat.state?.status === "reconnecting")
+    ) {
+      setLiveError("connection_lost");
+      return;
+    }
+    if (!client || liveChat.state?.status !== "connected") {
+      const saved = persistSession ? loadSession() : null;
+      const nickname = guestName ?? accountDisplayName;
+      const token = accountToken;
+      const resume = saved?.nickname === nickname ? saved.resume : undefined;
+      if (!signedIn || (!token && !resume)) {
+        setPendingLiveRoom(room);
+        setSignInOpen("options");
+        return;
+      }
+      setLiveConnecting(true);
+      const result = await liveChat.connect(nickname, { token, resume });
+      if (attempt !== liveAttemptRef.current) return;
+      setLiveConnecting(false);
+      if (!result.ok) {
+        setLiveError(result.error);
+        return;
+      }
+      client = result.client;
+      if (persistSession)
+        saveSession({
+          nickname,
+          ...(token ? { token } : {}),
+          guestIds: [
+            ...new Set([...(saved?.guestIds ?? []), result.session.guestId]),
+          ],
+          ...(result.session.resumeSecret
+            ? {
+                resume: {
+                  guestId: result.session.guestId,
+                  secret: result.session.resumeSecret,
+                },
+              }
+            : {}),
+        });
+    }
+    const result = await client.join(room.slug);
+    if (attempt !== liveAttemptRef.current) return;
+    if (!result.ok) {
+      setLiveError(result.error);
+      return;
+    }
+    setActiveLiveRoom(room.slug);
+    setMobileChat(true);
+    setMembersOpen(!mobileViewport);
+  }
+
   function enterRoom(room: DiscoverRoom) {
     const newChat = newRoomChat(room);
     if (!chats.some((chat) => chat.id === room.id)) {
@@ -2711,9 +2795,17 @@ export function PrototypeApp({
     setShowRooms(true);
     setMobileChat(true);
     setMembersOpen(false);
+    setActiveLiveRoom(null);
   }
 
   function signOut() {
+    liveAttemptRef.current += 1;
+    liveChat.disconnect();
+    setLiveConnecting(false);
+    setActiveLiveRoom(null);
+    setLiveRoomNames({});
+    setLiveDrafts({});
+    setLiveError(null);
     if (persistSession) {
       clearAccount();
       clearSession();
@@ -2723,6 +2815,7 @@ export function PrototypeApp({
     setAccountPicture(undefined);
     setAccountToken(undefined);
     setPendingRoom(null);
+    setPendingLiveRoom(null);
     setSidebarCollapsed(false);
     setProfileId(null);
     openRooms();
@@ -3184,10 +3277,11 @@ export function PrototypeApp({
           setShowRooms(true);
           setMobileChat(true);
           setMembersOpen(false);
+          setActiveLiveRoom(null);
         }}
         onSettings={() => setSettingsOpen(true)}
       >
-        {signedIn && (
+        {signedIn && !(liveRoomsView && showRooms && !legalPage) && (
           <NotificationPopover
             buttonRef={notificationButtonRef}
             count={notificationCount}
@@ -3280,8 +3374,13 @@ export function PrototypeApp({
                 : localAvatar
           }
           isGuest={!!guestName}
-          onProfile={() =>
-            guestName ? setSignInOpen("options") : setProfileId("n7q2f6d4")
+          onProfile={
+            liveRoomsView && showRooms && !legalPage
+              ? undefined
+              : () =>
+                  guestName
+                    ? setSignInOpen("options")
+                    : setProfileId("n7q2f6d4")
           }
           onSignOut={signOut}
           onSignIn={() => setSignInOpen("login")}
@@ -3295,7 +3394,9 @@ export function PrototypeApp({
       >
         {t(
           liveRoomsView && showRooms && !legalPage
-            ? "liveRoomsNotice"
+            ? activeLiveRoom
+              ? "liveChatNotice"
+              : "liveRoomsNotice"
             : "previewNotice",
         )}
       </div>
@@ -3318,9 +3419,22 @@ export function PrototypeApp({
       )}
       <AppLayout>
         <main
-          className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarHidden ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
+          className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarHidden ? "sidebar-collapsed" : ""} ${membersOpen && ((!showRooms && selected.kind === "room") || (showRooms && liveRoomsView && activeLiveRoom && !legalPage)) ? "show-room-members" : ""}`}
         >
-          {signedIn && (
+          {signedIn && liveRoomsView && showRooms && !legalPage && (
+            <LiveRoomSidebar
+              hidden={sidebarHidden}
+              active={activeLiveRoom}
+              rooms={liveChat.state?.rooms ?? {}}
+              names={liveRoomNames}
+              onBrowse={openRooms}
+              onOpen={(slug) => {
+                const room = liveRoomNames[slug];
+                if (room) void openLiveRoom(room);
+              }}
+            />
+          )}
+          {signedIn && (!liveRoomsView || !showRooms || !!legalPage) && (
             <ChatSidebar
               ref={chatSidebarRef}
               hidden={sidebarHidden}
@@ -3379,7 +3493,9 @@ export function PrototypeApp({
                       summary={
                         chat.kind === "room" ? (
                           <>
-                            {t("here", { count: roomForChat(chat.id).people })}{" "}
+                            {t("here", {
+                              count: roomForChat(chat.id).people,
+                            })}{" "}
                             ·{" "}
                             {chat.activityAt !== undefined
                               ? t("youWrote", {
@@ -3541,6 +3657,47 @@ export function PrototypeApp({
                     contactEmail={CONTACT_EMAIL}
                     onNavigate={openLegalPage}
                   />
+                ) : showRooms &&
+                  liveRoomsView &&
+                  activeLiveRoom &&
+                  liveChat.state?.rooms[activeLiveRoom] ? (
+                  <LiveRoomChat
+                    room={liveChat.state.rooms[activeLiveRoom]}
+                    name={liveRoomNames[activeLiveRoom]?.name ?? activeLiveRoom}
+                    theme={liveRoomNames[activeLiveRoom]?.category ?? "casual"}
+                    session={liveChat.state.session}
+                    ownGuestIds={loadSession()?.guestIds ?? []}
+                    status={liveChat.state.status}
+                    connectionError={liveChat.state.error}
+                    draft={liveDrafts[activeLiveRoom] ?? ""}
+                    onDraftChange={(value) =>
+                      setLiveDrafts((current) => ({
+                        ...current,
+                        [activeLiveRoom]: value,
+                      }))
+                    }
+                    membersOpen={membersOpen}
+                    onMembersOpen={setMembersOpen}
+                    onBrowse={openRooms}
+                    onLeave={async () => {
+                      const result = liveChat.client
+                        ? await liveChat.client.leave(activeLiveRoom)
+                        : { ok: false as const, error: "connection_lost" };
+                      if (result.ok) {
+                        setActiveLiveRoom(null);
+                        setMembersOpen(false);
+                      }
+                      return result;
+                    }}
+                    onSend={(text) =>
+                      liveChat.client
+                        ? liveChat.client.send(activeLiveRoom, text)
+                        : Promise.resolve({
+                            ok: false as const,
+                            error: "connection_lost",
+                          })
+                    }
+                  />
                 ) : showRooms ? (
                   <RoomsOverview
                     onNavigate={openLegalPage}
@@ -3563,11 +3720,34 @@ export function PrototypeApp({
                             </button>
                           ))}
                         </div>
-                        {liveRoomsView && (
-                          <p className="mb-4 text-label text-text-muted">
-                            {t("liveRoomsReadOnly")}
+                        {liveRoomsView && liveConnecting && (
+                          <p
+                            role="status"
+                            className="mb-4 text-label text-text-muted"
+                          >
+                            {t("liveRoomConnecting")}
                           </p>
                         )}
+                        {liveRoomsView &&
+                          (liveError ?? liveChat.state?.error) && (
+                            <p
+                              role="alert"
+                              className="mb-4 text-label text-dialog-error"
+                            >
+                              {(liveError ?? liveChat.state?.error) ===
+                              "room_limit"
+                                ? t("liveRoomLimit")
+                                : t(
+                                    `errors.${liveError ?? liveChat.state?.error}`,
+                                    {
+                                      ns: "media",
+                                      defaultValue: t("errors.connection", {
+                                        ns: "media",
+                                      }),
+                                    },
+                                  )}
+                            </p>
+                          )}
                       </>
                     }
                     hero={
@@ -3587,6 +3767,11 @@ export function PrototypeApp({
                   >
                     {liveRoomsView ? (
                       <LiveRoomList
+                        onOpen={(room) => void openLiveRoom(room)}
+                        busy={liveConnecting}
+                        joinedRooms={Object.values(liveChat.state?.rooms ?? {})
+                          .filter((room) => room.joined)
+                          .map((room) => room.slug)}
                         sections={roomSections.map(({ category, icon }) => ({
                           category: liveRoomCategories[category],
                           title: t(`roomSections.${category}.title`),
@@ -4379,25 +4564,76 @@ export function PrototypeApp({
       {signInOpen && (
         <SignInDialog
           initialView={signInOpen}
-          claimName={guestName}
+          claimName={pendingLiveRoom ? null : guestName}
           returnPath={
-            pendingRoom
-              ? `/rooms/${encodeURIComponent(pendingRoom.id)}`
-              : undefined
+            pendingLiveRoom
+              ? "/"
+              : pendingRoom
+                ? `/rooms/${encodeURIComponent(pendingRoom.id)}`
+                : undefined
           }
           onClaim={(input, nickname, humanToken) =>
             claimAccount(nickname, humanToken, input)
           }
           room={
-            pendingRoom
-              ? { name: localizedRoomFullName(pendingRoom, i18n.language) }
-              : null
+            pendingLiveRoom
+              ? { name: pendingLiveRoom.name }
+              : pendingRoom
+                ? { name: localizedRoomFullName(pendingRoom, i18n.language) }
+                : null
           }
           onClose={() => {
+            if (liveConnecting) return;
             setSignInOpen(false);
             setPendingRoom(null);
+            setPendingLiveRoom(null);
           }}
-          onSignIn={(name) => {
+          onSignIn={async (name, humanToken) => {
+            if (pendingLiveRoom) {
+              const attempt = ++liveAttemptRef.current;
+              const identity = name
+                ? { nickname: name, token: undefined }
+                : liveAccountRef.current;
+              if (!identity) throw new SignInError("connection");
+              setLiveConnecting(true);
+              const result = await liveChat.connect(identity.nickname, {
+                token: identity.token,
+                humanToken,
+              });
+              if (attempt !== liveAttemptRef.current)
+                throw new SignInError("connection_lost");
+              if (!result.ok) {
+                setLiveConnecting(false);
+                throw new SignInError(result.error);
+              }
+              if (persistSession) {
+                saveSession({
+                  nickname: identity.nickname,
+                  ...(identity.token ? { token: identity.token } : {}),
+                  guestIds: [result.session.guestId],
+                  ...(result.session.resumeSecret
+                    ? {
+                        resume: {
+                          guestId: result.session.guestId,
+                          secret: result.session.resumeSecret,
+                        },
+                      }
+                    : {}),
+                });
+              }
+              const joined = await result.client.join(pendingLiveRoom.slug);
+              if (attempt !== liveAttemptRef.current)
+                throw new SignInError("connection_lost");
+              setLiveConnecting(false);
+              if (joined.ok) {
+                setActiveLiveRoom(pendingLiveRoom.slug);
+                setMobileChat(true);
+                setMembersOpen(!mobileViewport);
+              } else {
+                setLiveError(joined.error);
+              }
+              setPendingLiveRoom(null);
+            }
             setSignedIn(true);
             setGuestName(name ?? null);
             setSidebarCollapsed(false);
@@ -4407,6 +4643,10 @@ export function PrototypeApp({
           }}
           onAccount={(session) => {
             if ("profile" in session) {
+              liveAccountRef.current = {
+                nickname: session.profile.nickname,
+                token: session.token,
+              };
               if (persistSession) {
                 clearSession();
                 saveAccount(accountOf(session));
@@ -4415,6 +4655,10 @@ export function PrototypeApp({
               setAccountPicture(session.profile.picture);
               setAccountToken(persistSession ? session.token : undefined);
             } else {
+              liveAccountRef.current = {
+                nickname: session.name,
+                token: session.token,
+              };
               if (persistSession) {
                 clearAccount();
                 clearSession();

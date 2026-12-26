@@ -67,6 +67,7 @@ const DATA = [
   "messages",
   "private",
   "guest",
+  "recent",
   "account",
   "address",
   "reports",

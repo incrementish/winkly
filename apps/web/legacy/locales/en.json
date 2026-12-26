@@ -562,7 +562,12 @@
       "guest": {
         "what": "A guest's nickname, picture, gender, and any birth date or age",
         "where": "In the server's memory while you are connected, and in this tab of your browser",
-        "howLong": "The server forgets them when the connection ends; the tab, when it is closed"
+        "howLong": "Connection data is forgotten when the connection ends; some room-visitor details are retained as described below. The tab keeps its copy until closed."
+      },
+      "recent": {
+        "what": "Recent room visitors' names, avatars, pictures, ages and server-only identifiers",
+        "where": "Redis; the room shows visitors' public details but not the identifiers",
+        "howLong": "Up to 30 minutes after leaving or disconnecting"
       },
       "account": {
         "what": "An account: username, display name, picture, gender, birth date or age, saved preferences, a password hash if set, and linked sign-in providers and any email they supply",

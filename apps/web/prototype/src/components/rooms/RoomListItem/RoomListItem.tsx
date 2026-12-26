@@ -9,22 +9,25 @@ export function RoomListItem({
   people,
   joined = false,
   favorite = false,
+  disabled = false,
   onOpen,
 }: {
   name: string;
   fullName: string;
   description: string;
-  people: number;
+  people?: number;
   joined?: boolean;
   favorite?: boolean;
+  disabled?: boolean;
   onOpen: () => void;
 }) {
   const { t } = useTranslation("prototype");
   return (
     <button
       type="button"
-      data-grid-item
-      className="room-list-row flex min-h-room-row w-full min-w-0 items-center gap-2.5 rounded-option border-0 bg-transparent px-3 py-control-inset text-left text-inherit hover:bg-surface-option-selected focus-visible:bg-surface-option-selected focus-visible:outline-none!"
+      data-grid-item={disabled ? undefined : ""}
+      disabled={disabled}
+      className="room-list-row flex min-h-room-row w-full min-w-0 items-center gap-2.5 rounded-option border-0 bg-transparent px-3 py-control-inset text-left text-inherit enabled:hover:bg-surface-option-selected focus-visible:bg-surface-option-selected focus-visible:outline-none! disabled:opacity-50"
       onClick={onOpen}
       title={description}
     >
@@ -45,10 +48,12 @@ export function RoomListItem({
         aria-hidden="true"
       >
         <span className="size-status-indicator rounded-full bg-status-online" />
-        {people}
+        {people ?? "—"}
       </span>
       <span className="sr-only">
-        {t(joined ? "roomHereOpen" : "roomHereJoin", { count: people })}
+        {people === undefined
+          ? t("liveRoomsCountUnavailable")
+          : t(joined ? "roomHereOpen" : "roomHereJoin", { count: people })}
       </span>
       <ArrowRight
         size={15}

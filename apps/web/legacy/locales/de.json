@@ -562,7 +562,12 @@
       "guest": {
         "what": "Spitzname, Bild, Geschlecht und gegebenenfalls Geburtsdatum oder Alter eines Gasts",
         "where": "Im Speicher des Servers, solange du verbunden bist, und in diesem Tab deines Browsers",
-        "howLong": "Der Server vergisst sie, wenn die Verbindung endet; der Tab, wenn er geschlossen wird"
+        "howLong": "Verbindungsdaten werden beim Verbindungsende vergessen; einige Angaben zu Raumbesuchen bleiben wie unten beschrieben erhalten. Der Tab behält seine Kopie bis zum Schließen."
+      },
+      "recent": {
+        "what": "Namen, Avatare, Bilder, Alter und nur serverseitige Kennungen kürzlicher Raumbesucher",
+        "where": "Redis; der Raum zeigt öffentliche Angaben, aber keine Kennungen",
+        "howLong": "Bis zu 30 Minuten nach Verlassen oder Verbindungsabbruch"
       },
       "account": {
         "what": "Ein Konto: Benutzername, Anzeigename, Bild, Geschlecht, Geburtsdatum oder Alter, gespeicherte Einstellungen, gegebenenfalls ein Passwort-Hash sowie verknüpfte Anmeldedienste und deren gegebenenfalls übermittelte E-Mail-Adresse",

@@ -86,6 +86,7 @@ export const da: LegalTexts = {
         heading: 'Hvad vi behandler, og hvorfor',
         items: [
           'Dit kaldenavn, avatarbillede, køn og eventuel fødselsdato eller alder. Din offentlige profil og alder vises for andre; din fulde fødselsdato og dit loginbrugernavn gør ikke. En fødselsdato bruges til at beregne din alder.',
+          'Når du forlader et rum eller afbryder forbindelsen, kan dit kaldenavn, din avatar, dit billede og din alder vises for andre som en nylig besøgende i op til 30 minutter. Redis gemmer også identifikatorer, som kun serveren bruger til at kontrollere udelukkelser, i denne periode.',
           'Beskeder i offentlige rum og deres reaktioner. En begrænset, nyere historik gemmes i Redis, så nye deltagere kan følge med. Ældre beskeder fjernes, og historikken udløber som standard en time efter rummets seneste besked. Anmeldte beskeder kan gemmes særskilt som beskrevet nedenfor.',
           'Private livebeskeder med gæster videresendes uden serverlagring og bliver i browserfanen, til du lukker den.',
           'Medlemsprofiler har valgfri beskrivelse, interesser, sprog og by eller region og er kun synlige for medlemmer med login. Blokeringer og kontakttilladelser gemmes med konti.',
@@ -137,6 +138,7 @@ export const da: LegalTexts = {
         heading: 'Hvor længe vi gemmer det',
         items: [
           'Offentlige beskeder og adressens hashværdi sammen med dem: cirka en time.',
+          'Oplysninger om nylige rumbesøg og identifikatorer kun til serveren: op til 30 minutter efter rummet forlades eller forbindelsen afbrydes.',
           'En udelukkelse: til den udløber eller ophæves.',
           'En anmeldelse: højst 90 dage.',
           'En konto: til du sletter den i din profil eller beder os om det.',

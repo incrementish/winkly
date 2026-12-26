@@ -134,7 +134,7 @@ export function SignInDialog({
   initialView = "options",
 }: {
   onClose: () => void;
-  onSignIn: (guestName?: string) => void;
+  onSignIn: (guestName?: string, humanToken?: string) => void | Promise<void>;
   onAccount?: (
     session: AccountSession | ModeratorSession,
   ) => void | Promise<void>;
@@ -230,7 +230,7 @@ export function SignInDialog({
           humanToken || undefined,
         );
         await onAccount?.(session);
-        onSignIn();
+        await onSignIn();
       } catch (cause) {
         setError(authErrorCode(cause));
       } finally {
@@ -263,7 +263,7 @@ export function SignInDialog({
           saveTermsAccepted(termsVersion);
           await onAccount?.(session);
         }
-        onSignIn();
+        await onSignIn();
       } catch (cause) {
         setError(authErrorCode(cause));
       } finally {
@@ -360,16 +360,24 @@ export function SignInDialog({
           <AuthDivider>{t("joinAnonymously")}</AuthDivider>
           <form
             className="auth-form grid gap-4"
-            onSubmit={(event) => {
+            onSubmit={async (event) => {
               event.preventDefault();
-              if (humanToken === null) return;
+              if (humanToken === null || busy) return;
               const name = normalizeNickname(displayName);
               if (!name) {
                 setError("invalidNickname");
                 return;
               }
-              saveTermsAccepted(termsVersion);
-              onSignIn(name);
+              setBusy(true);
+              setError("");
+              try {
+                await onSignIn(name, humanToken || undefined);
+                saveTermsAccepted(termsVersion);
+              } catch (cause) {
+                setError(authErrorCode(cause));
+              } finally {
+                setBusy(false);
+              }
             }}
           >
             <AuthField>
@@ -421,7 +429,12 @@ export function SignInDialog({
             </label>
             {error && (
               <p className="text-label text-dialog-error" role="alert">
-                {t(error)}
+                {error === "invalidNickname"
+                  ? t(error)
+                  : t(`errors.${error}`, {
+                      ns: "media",
+                      defaultValue: t("errors.connection", { ns: "media" }),
+                    })}
               </p>
             )}
             <AuthSubmit disabled={humanToken === null || busy}>

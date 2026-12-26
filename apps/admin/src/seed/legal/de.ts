@@ -86,6 +86,7 @@ export const de: LegalTexts = {
         heading: 'Was wir verarbeiten, und warum',
         items: [
           'Deinen Spitznamen, dein Avatarbild, Geschlecht und gegebenenfalls Geburtsdatum oder Alter. Dein öffentliches Profil und Alter werden anderen angezeigt; dein vollständiges Geburtsdatum und dein Anmeldebenutzername nicht. Ein Geburtsdatum dient zur Berechnung des Alters.',
+          'Wenn du einen Raum verlässt oder die Verbindung abbricht, können dein Spitzname, Avatar, Bild und Alter anderen bis zu 30 Minuten lang als kürzlicher Besuch angezeigt werden. Redis speichert in dieser Zeit auch nur serverseitige Kennungen zur Prüfung von Sperren.',
           'Nachrichten in öffentlichen Räumen und ihre Reaktionen. Ein begrenzter aktueller Verlauf bleibt in Redis, damit neu Hinzugekommene nachlesen können. Ältere Nachrichten werden entfernt; standardmäßig verfällt der Verlauf eine Stunde nach der letzten Raumnachricht. Gemeldete Nachrichten können wie unten beschrieben separat aufbewahrt werden.',
           'Private Livenachrichten mit Gästen werden ohne Serverspeicherung weitergeleitet und bleiben im Browser-Tab, bis er geschlossen wird.',
           'Mitgliederprofile enthalten freiwillige Beschreibung, Interessen, Sprachen und Stadt oder Region und sind nur angemeldeten Mitgliedern zugänglich. Sperren und Kontakterlaubnisse werden mit Konten gespeichert.',
@@ -137,6 +138,7 @@ export const de: LegalTexts = {
         heading: 'Wie lange wir Daten aufbewahren',
         items: [
           'Öffentliche Nachrichten und der Adress-Hashwert dazu: etwa eine Stunde.',
+          'Angaben zu kürzlichen Raumbesuchen und ihre nur serverseitigen Kennungen: bis zu 30 Minuten nach Verlassen oder Verbindungsabbruch.',
           'Eine Sperre: bis sie abläuft oder aufgehoben wird.',
           'Eine Meldung: höchstens 90 Tage.',
           'Ein Konto: bis du es in deinem Profil löschst oder uns darum bittest.',

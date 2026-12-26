@@ -26,7 +26,7 @@ export function AccountControls({
   displayName: string;
   avatarSrc?: string;
   isGuest: boolean;
-  onProfile: () => void;
+  onProfile?: () => void;
   onSettings: () => void;
   onSignOut: () => void;
   onSignIn: () => void;
@@ -49,18 +49,20 @@ export function AccountControls({
         </MenuButton>
       </HeaderControl>
       <MenuPanel anchor="bottom end">
-        <MenuAction
-          icon={
-            isGuest ? (
-              <LogIn size={18} aria-hidden="true" />
-            ) : (
-              <UserRound size={18} aria-hidden="true" />
-            )
-          }
-          onClick={onProfile}
-        >
-          {t(isGuest ? "claimAccount" : "yourProfile")}
-        </MenuAction>
+        {onProfile && (
+          <MenuAction
+            icon={
+              isGuest ? (
+                <LogIn size={18} aria-hidden="true" />
+              ) : (
+                <UserRound size={18} aria-hidden="true" />
+              )
+            }
+            onClick={onProfile}
+          >
+            {t(isGuest ? "claimAccount" : "yourProfile")}
+          </MenuAction>
+        )}
         <MenuAction
           icon={<Settings size={18} aria-hidden="true" />}
           onClick={onSettings}

@@ -306,6 +306,10 @@ export class MultiRoomClient {
         const { [slug]: _removed, ...rooms } = this.state.rooms;
         this.publish({ rooms });
       }
+      if (result.error === "connection_lost" && this.socket.connected) {
+        this.socket.disconnect();
+        this.socket.connect();
+      }
     }
     return result;
   }

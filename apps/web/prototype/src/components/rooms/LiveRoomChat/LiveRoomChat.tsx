@@ -1,0 +1,375 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Compass, PanelRightClose, Send, UsersRound } from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import type { Room } from "../../../../../legacy/api";
+import type { ActionResult, Session } from "../../../../../legacy/chat/types";
+import type { LiveRoom, MultiRoomState } from "../../../chat/multiRoomClient";
+import { MessageBubble } from "../../chat/MessageBubble/MessageBubble";
+import { MessageList } from "../../chat/MessageList/MessageList";
+import { MessageRow } from "../../chat/MessageRow/MessageRow";
+import { MessageContent } from "../../chat/MessageText/MessageContent";
+import { ConversationHeader } from "../../chat/ConversationHeader/ConversationHeader";
+import { Conversation } from "../../layout/Conversation/Conversation";
+import { Sidebar } from "../../layout/Sidebar/Sidebar";
+import { SidebarContent } from "../../layout/SidebarContent/SidebarContent";
+import { SidebarHeading } from "../../layout/SidebarHeading/SidebarHeading";
+import { SidebarListEmpty } from "../../layout/SidebarList/SidebarList";
+import { SidebarListItem } from "../../layout/SidebarListItem/SidebarListItem";
+import { Avatar } from "../../people/Avatar/Avatar";
+import { MessageAvatar } from "../../people/Avatar/MessageAvatar";
+import { RoomMembersSidebar } from "../../people/RoomMembersSidebar/RoomMembersSidebar";
+import { IconButton } from "../../ui/IconButton/IconButton";
+
+export function LiveRoomSidebar({
+  hidden,
+  active,
+  rooms,
+  names,
+  onBrowse,
+  onOpen,
+}: {
+  hidden: boolean;
+  active: string | null;
+  rooms: Record<string, LiveRoom>;
+  names: Record<string, Room>;
+  onBrowse: () => void;
+  onOpen: (slug: string) => void;
+}) {
+  const { t } = useTranslation("prototype");
+  return (
+    <Sidebar>
+      <aside
+        id="chat-sidebar"
+        className={`transition-sidebar-margin duration-240 ease-sidebar motion-reduce:transition-none chat-mobile:ml-0 chat-mobile:[.show-chat_&]:hidden chat-mobile:[.sidebar-collapsed:not(.show-chat)_&]:flex ${hidden ? "-ml-sidebar" : ""}`}
+        aria-label={t("chats")}
+        aria-hidden={hidden}
+        inert={hidden}
+      >
+        <SidebarHeading>
+          <h1>{t("chats")}</h1>
+          <button
+            type="button"
+            className="browse-rooms-button inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover"
+            onClick={onBrowse}
+          >
+            <Compass size={16} aria-hidden="true" />
+            {t("rooms")}
+          </button>
+        </SidebarHeading>
+        <SidebarContent>
+          {Object.values(rooms).map((room) => (
+            <SidebarListItem
+              key={room.slug}
+              id={room.slug}
+              name={names[room.slug]?.name ?? room.slug}
+              avatar={<Avatar kind="room" color="lavender" />}
+              summary={
+                room.joined
+                  ? t("here", { count: room.members.length })
+                  : t("liveRoomDisconnected")
+              }
+              selected={active === room.slug}
+              onOpen={() => onOpen(room.slug)}
+            />
+          ))}
+          {Object.keys(rooms).length === 0 && (
+            <SidebarListEmpty>{t("noChats")}</SidebarListEmpty>
+          )}
+        </SidebarContent>
+      </aside>
+    </Sidebar>
+  );
+}
+
+export function LiveRoomChat({
+  room,
+  name,
+  theme,
+  session,
+  ownGuestIds,
+  status,
+  connectionError,
+  draft,
+  onDraftChange,
+  membersOpen,
+  onMembersOpen,
+  onBrowse,
+  onLeave,
+  onSend,
+}: {
+  room: LiveRoom;
+  name: string;
+  theme: string;
+  session: Session | null;
+  ownGuestIds: string[];
+  status: MultiRoomState["status"];
+  connectionError?: string;
+  draft: string;
+  onDraftChange: (value: string) => void;
+  membersOpen: boolean;
+  onMembersOpen: (open: boolean) => void;
+  onBrowse: () => void;
+  onLeave: () => Promise<ActionResult>;
+  onSend: (text: string) => Promise<ActionResult>;
+}) {
+  const { t } = useTranslation("prototype");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const viewportRef = useRef<HTMLElement | null>(null);
+  const stickToBottom = useRef(true);
+  const disabled = status !== "connected" || !room.joined;
+
+  useEffect(() => {
+    setError(null);
+    stickToBottom.current = true;
+  }, [room.slug]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (viewport && stickToBottom.current)
+      viewport.scrollTop = viewport.scrollHeight;
+  }, [room.slug, room.messages.length]);
+
+  useEffect(() => {
+    const viewport = viewportRef.current;
+    if (!viewport) return;
+    const update = () => {
+      stickToBottom.current =
+        viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 40;
+    };
+    viewport.addEventListener("scroll", update);
+    return () => viewport.removeEventListener("scroll", update);
+  }, [room.slug]);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (disabled || busy || !draft.trim()) return;
+    setBusy(true);
+    stickToBottom.current = true;
+    const result = await onSend(draft);
+    setBusy(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    setError(null);
+    onDraftChange("");
+    stickToBottom.current = true;
+  }
+
+  async function leave() {
+    if (busy) return;
+    setBusy(true);
+    const result = await onLeave();
+    setBusy(false);
+    if (!result.ok) setError(result.error);
+  }
+
+  const shownError = error ?? room.error ?? connectionError;
+  const errorLabel =
+    shownError === "room_limit"
+      ? t("liveRoomLimit")
+      : shownError
+        ? t(`errors.${shownError}`, {
+            ns: "media",
+            defaultValue: t("errors.connection", { ns: "media" }),
+          })
+        : null;
+
+  return (
+    <>
+      <Conversation>
+        <section className="flex min-h-0 flex-1 flex-col" aria-label={name}>
+          <ConversationHeader
+            title={name}
+            roomTitle={t("liveRooms")}
+            roomTheme={theme}
+            favorite={false}
+            muted={false}
+            blocked={false}
+            reported={false}
+            searching={false}
+            backToRoom={false}
+            onBack={onBrowse}
+            avatar={<Avatar kind="room" color="lavender" theme={theme} />}
+            search={null}
+            actions={
+              <button
+                type="button"
+                className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
+                onClick={() => void leave()}
+                disabled={disabled || busy}
+              >
+                {t("liveRoomLeave")}
+              </button>
+            }
+            membersToggle={
+              <IconButton>
+                <button
+                  type="button"
+                  aria-label={t(
+                    membersOpen ? "collapseMembers" : "roomMembers",
+                  )}
+                  aria-controls="room-members-sidebar"
+                  aria-expanded={membersOpen}
+                  onClick={() => onMembersOpen(!membersOpen)}
+                >
+                  {membersOpen ? (
+                    <PanelRightClose size={20} />
+                  ) : (
+                    <UsersRound size={20} />
+                  )}
+                </button>
+              </IconButton>
+            }
+          />
+          {disabled && (
+            <p role="status" className="px-4 py-2 text-label text-text-muted">
+              {t(
+                status === "reconnecting"
+                  ? "liveRoomReconnecting"
+                  : "liveRoomDisconnected",
+              )}
+            </p>
+          )}
+          <MessageList name={name} viewportRef={viewportRef}>
+            {room.messages.map((message) => {
+              const own =
+                message.guestId !== "" &&
+                (message.guestId === session?.guestId ||
+                  ownGuestIds.includes(message.guestId));
+              return (
+                <MessageRow
+                  key={message.id}
+                  messageId={message.id}
+                  own={own}
+                  avatar={
+                    <MessageAvatar>
+                      {message.nickname.slice(0, 1).toUpperCase()}
+                    </MessageAvatar>
+                  }
+                  sender={
+                    !own && !message.banned ? message.nickname : undefined
+                  }
+                >
+                  <MessageBubble own={own}>
+                    {message.banned ? (
+                      t(
+                        message.hidden
+                          ? "room.hiddenMessage"
+                          : "room.bannedMessage",
+                        { ns: "media" },
+                      )
+                    ) : (
+                      <MessageContent
+                        text={message.text}
+                        people={message.mentions ?? []}
+                        labelForPerson={(id) =>
+                          message.mentions?.find(
+                            (person) => person.guestId === id,
+                          )?.nickname ?? id
+                        }
+                      />
+                    )}
+                  </MessageBubble>
+                </MessageRow>
+              );
+            })}
+          </MessageList>
+          {errorLabel && (
+            <p role="alert" className="px-4 py-2 text-label text-dialog-error">
+              {errorLabel}
+            </p>
+          )}
+          <form
+            className="composer flex items-center gap-2 border-0 border-t border-solid border-border-divider px-4 py-2.5 chat-mobile:px-3 chat-mobile:pb-safe-area-mobile"
+            onSubmit={(event) => void submit(event)}
+          >
+            <label htmlFor="live-room-message" className="sr-only">
+              {t("messagePerson", { name })}
+            </label>
+            <textarea
+              id="live-room-message"
+              className="min-w-0 flex-1 resize-none rounded-option border border-solid border-border-default bg-surface-base px-3 py-2 text-body text-text-primary"
+              rows={1}
+              maxLength={500}
+              value={draft}
+              disabled={disabled || busy}
+              placeholder={t("messagePlaceholder")}
+              onChange={(event) => onDraftChange(event.target.value)}
+              onKeyDown={(event) => {
+                if (
+                  event.key === "Enter" &&
+                  !event.shiftKey &&
+                  !event.ctrlKey &&
+                  !event.metaKey &&
+                  !event.altKey &&
+                  !event.nativeEvent.isComposing
+                ) {
+                  event.preventDefault();
+                  event.currentTarget.form?.requestSubmit();
+                }
+              }}
+            />
+            <button
+              type="submit"
+              className="grid size-control place-items-center border-0 bg-transparent text-attachment-accent disabled:opacity-40"
+              disabled={disabled || busy || !draft.trim()}
+              aria-label={t("sendMessage")}
+            >
+              <Send size={20} />
+            </button>
+          </form>
+        </section>
+      </Conversation>
+      <RoomMembersSidebar
+        open={membersOpen}
+        theme={theme}
+        onClose={() => onMembersOpen(false)}
+      >
+        <div className="space-y-4 p-3">
+          <section aria-label={t("livePeopleOnline")}>
+            <h3 className="text-label font-bold text-text-muted">
+              {t("livePeopleOnline")}
+            </h3>
+            <ul className="m-0 list-none p-0">
+              {room.members.map((person) => (
+                <li key={person.guestId} className="py-2 text-body">
+                  {person.nickname}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section aria-label={t("livePeopleRecent")}>
+            <h3 className="text-label font-bold text-text-muted">
+              {t("livePeopleRecent")}
+            </h3>
+            {room.recentError && (
+              <p role="alert" className="text-label text-dialog-error">
+                {t("livePeopleRecentError")}
+              </p>
+            )}
+            <ul className="m-0 list-none p-0">
+              {room.recent
+                .filter(
+                  (person) =>
+                    !room.members.some(
+                      (member) => member.guestId === person.guestId,
+                    ),
+                )
+                .map((person) => (
+                  <li
+                    key={person.guestId}
+                    className="py-2 text-body text-text-muted"
+                  >
+                    {person.nickname}
+                  </li>
+                ))}
+            </ul>
+          </section>
+        </div>
+      </RoomMembersSidebar>
+    </>
+  );
+}
