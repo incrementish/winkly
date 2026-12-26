@@ -15,6 +15,9 @@
 @source "../prototype/src/components/chat/ChatFilters/ChatFilters.tsx";
 @source "../prototype/src/components/layout/SidebarHeading/SidebarHeading.tsx";
 @source "../prototype/src/components/ui/SearchField/SearchField.tsx";
+@source "../prototype/src/components/chat/ConversationHeader/ConversationHeader.tsx";
+@source "../prototype/src/components/people/Avatar/Avatar.tsx";
+@source "../prototype/src/components/ui/IconButton/IconButton.tsx";
 
 /* The greys of the interface, after Teams' dark theme: neutral, with none of the blue of Tailwind's slate. 950 is the page,
    900 what sits on it (panels, menus), 800 what sits on those (bubbles, fields), 700 borders and hovers. */
@@ -50,9 +53,9 @@ h1 {
   font-size: 2rem;
 }
 
-#room-heading {
+.conversation-header h2 {
   font-family: var(--font-sans);
-  font-size: var(--text-xl);
+  font-size: var(--text-copy);
   font-weight: var(--font-weight-semibold);
   letter-spacing: normal;
   line-height: var(--text-xl--line-height);

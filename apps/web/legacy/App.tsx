@@ -66,9 +66,9 @@ import {
   MemberFeaturesProvider,
   MemberInboxButton,
 } from "./components/MemberFeatures";
-import { RoomHeading, RoomNavigation } from "./components/RoomSwitcher";
+import { RoomNavigation } from "./components/RoomSwitcher";
+import { roomTheme } from "./roomThemes";
 import { QueueDialog } from "./components/QueueDialog";
-import { RoomSearch } from "./components/RoomSearch";
 import { IdentityProvider } from "./components/Identity";
 import { createIdentityDirectory } from "./identity";
 import { TabNotice } from "./components/TabNotice";
@@ -1171,7 +1171,6 @@ export function App({
               <>
                 {chat.roomSlug && chat.session ? (
                   <div className="flex min-w-0 max-w-[calc(100%-8rem)] items-center gap-1 sm:max-w-[35%]">
-                    <h1 className="sr-only">{t("app.title")}</h1>
                     {!mobileSidebar && (
                       <button
                         type="button"
@@ -1204,14 +1203,9 @@ export function App({
                         className="inline-flex shrink-0 md:hidden"
                       />
                     )}
-                    <span
-                      aria-hidden="true"
-                      className="ml-1 h-5 w-px shrink-0 bg-[var(--room-border,var(--color-neutral-800))]"
-                    />
-                    <RoomHeading
-                      slug={chat.roomSlug}
-                      name={currentRoom?.name ?? chat.roomSlug}
-                    />
+                    <h1 className="inline-flex min-w-0 items-center gap-inline">
+                      <BrandMark name={t("app.title")} />
+                    </h1>
                   </div>
                 ) : page ? (
                   <Link
@@ -1232,16 +1226,6 @@ export function App({
                   </h1>
                 )}
                 <div className="flex shrink-0 items-center gap-1 sm:gap-2 md:contents">
-                  {chat.roomSlug && chat.session && !chat.direct.active && (
-                    <RoomSearch
-                      key={chat.roomSlug}
-                      roomSlug={chat.roomSlug}
-                      roomName={currentRoom?.name ?? chat.roomSlug}
-                      messages={chat.messages}
-                      threads={chat.direct.threads}
-                      ownGuestIds={chat.ownGuestIds}
-                    />
-                  )}
                   <div className="relative flex shrink-0 items-center gap-1 sm:gap-2">
                     <MemberInboxButton />
                     {settled && !account && !chat.session && (
@@ -1337,6 +1321,14 @@ export function App({
                   key={chat.roomSlug}
                   roomSlug={chat.roomSlug}
                   roomName={currentRoom?.name ?? chat.roomSlug}
+                  roomTheme={currentRoom?.category ?? "casual"}
+                  roomCategoryName={t(
+                    `lobby.categories.${
+                      roomTheme(chat.roomSlug).group === "admin"
+                        ? "admin"
+                        : (currentRoom?.category ?? "casual")
+                    }.title`,
+                  )}
                   sidebarOpen={sidebarOpen}
                   focusSidebar={focusSidebar}
                   unreadCount={unreadCount}

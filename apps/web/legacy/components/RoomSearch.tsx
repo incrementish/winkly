@@ -126,7 +126,7 @@ export function RoomSearch({
           elements.reference.getBoundingClientRect().bottom;
         const headerBottom = field.current
           ?.closest("header")
-          ?.parentElement?.getBoundingClientRect().bottom;
+          ?.getBoundingClientRect().bottom;
         return (
           Math.max(0, (headerBottom ?? referenceBottom) - referenceBottom) + 8
         );
@@ -143,9 +143,7 @@ export function RoomSearch({
           );
           const headerBottom = Math.max(
             referenceBottom,
-            field.current
-              ?.closest("header")
-              ?.parentElement?.getBoundingClientRect().bottom ??
+            field.current?.closest("header")?.getBoundingClientRect().bottom ??
               referenceBottom,
           );
           elements.floating.style.maxHeight = `max(0px, min(${availableHeight}px, calc(var(--composer-top, 100dvh) - ${headerBottom}px - 1rem)))`;

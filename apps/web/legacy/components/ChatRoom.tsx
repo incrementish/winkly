@@ -85,6 +85,9 @@ import {
 } from "./Identity";
 import { useMemberFeatures } from "./MemberFeatures";
 import { ThreadActions } from "./ThreadActions";
+import { RoomSearch } from "./RoomSearch";
+import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
+import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -158,6 +161,8 @@ function runAuthor(item: TimelineItem): string | undefined {
 interface ChatRoomProps {
   roomSlug: string;
   roomName: string;
+  roomTheme?: string;
+  roomCategoryName: string;
   sidebarOpen?: boolean;
   focusSidebar?: boolean;
   unreadCount?: number;
@@ -200,6 +205,8 @@ interface ChatRoomProps {
 export function ChatRoom({
   roomSlug,
   roomName,
+  roomTheme = "casual",
+  roomCategoryName,
   sidebarOpen = true,
   focusSidebar = false,
   unreadCount = 0,
@@ -940,7 +947,7 @@ export function ChatRoom({
       <MentionsProvider value={mentions}>
         <section
           ref={root}
-          aria-labelledby="room-heading"
+          aria-label={roomName}
           data-sidebar-open={sidebarOpen}
           className={`@container grid flex-1 gap-y-4 [--room-sidebar-width:20rem] ${
             sidebarOpen
@@ -955,8 +962,40 @@ export function ChatRoom({
               className="flex min-w-0 flex-col px-(--page-gutter) md:col-start-2 md:w-full md:max-w-(--page-container-width) md:justify-self-center"
             >
               <div
-                className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 pt-4 empty:hidden ${privateOpen ? "chat-slide-forward" : ""}`}
+                className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-neutral-950 pb-2 empty:hidden ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
               >
+                {!privateOpen && (
+                  <ConversationHeader
+                    title={roomName}
+                    roomTitle={roomCategoryName}
+                    roomTheme={roomTheme}
+                    favorite={false}
+                    muted={false}
+                    blocked={false}
+                    reported={false}
+                    searching={false}
+                    backToRoom={false}
+                    avatar={
+                      <Avatar
+                        kind="room"
+                        color="lavender"
+                        theme={roomTheme}
+                        small
+                      />
+                    }
+                    search={
+                      <RoomSearch
+                        key={roomSlug}
+                        roomSlug={roomSlug}
+                        roomName={roomName}
+                        messages={messages}
+                        threads={direct.threads}
+                        ownGuestIds={ownGuestIds}
+                      />
+                    }
+                    actions={null}
+                  />
+                )}
                 {messageActionFailure && (
                   <ErrorAlert
                     code={messageActionFailure.error}

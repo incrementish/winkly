@@ -14,10 +14,12 @@ function HeaderExample({
   room,
   muted,
   favorite,
+  noBack,
 }: {
   room: boolean;
   muted: boolean;
   favorite: boolean;
+  noBack?: boolean;
 }) {
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState("");
@@ -39,7 +41,7 @@ function HeaderExample({
         reported={false}
         searching={searching}
         backToRoom={false}
-        onBack={() => {}}
+        onBack={noBack ? undefined : () => {}}
         avatar={
           room ? (
             <Avatar kind="room" color="lavender" theme="casual" small />
@@ -96,5 +98,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Person: Story = {};
 export const Room: Story = { args: { room: true } };
+export const RoomWithoutBack: Story = { args: { room: true, noBack: true } };
 export const Muted: Story = { args: { muted: true } };
 export const Plain: Story = { args: { favorite: false } };

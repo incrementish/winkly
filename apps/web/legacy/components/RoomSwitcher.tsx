@@ -4,19 +4,6 @@ import { useTranslation } from "react-i18next";
 import type { Room } from "../api";
 import { groupRoomsByCategory, roomVars } from "../roomThemes";
 import { RoomIcon } from "./RoomIcon";
-import { ContentHeading } from "./Typography";
-
-export function RoomHeading({ slug, name }: { slug: string; name: string }) {
-  return (
-    <ContentHeading
-      id="room-heading"
-      className="flex min-w-0 items-center gap-1.5 px-2"
-    >
-      <RoomIcon slug={slug} />
-      <span className="truncate">{name}</span>
-    </ContentHeading>
-  );
-}
 
 export function RoomNavigation({
   rooms,
