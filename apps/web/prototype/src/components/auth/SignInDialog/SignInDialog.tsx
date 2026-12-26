@@ -1,18 +1,26 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useId,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { DialogTitle } from "@headlessui/react";
-import { LogIn, UserRound, UserRoundPlus } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, LogIn, UserRoundPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { LegalPageName } from "../../../../../src/legal";
 import {
   authStartUrl,
-  fetchAuthProviders,
+  fetchAuthConfiguration,
   signInPassword,
   SignInError,
   type AccountSession,
   type PasswordClaim,
 } from "../../../../../src/api";
 import { providerIcon } from "../../../../../src/components/ProviderIcons";
+import { providerName } from "../../../../../src/components/AccountOptions";
 import { HumanCheck } from "../../../../../src/components/HumanCheck";
+import { normalizeNickname } from "../../../../../src/nickname";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
 function AuthProviderButton({
@@ -20,17 +28,23 @@ function AuthProviderButton({
   children,
   label,
   onClick,
+  disabled,
+  title,
 }: {
   icon: ReactNode;
   children: ReactNode;
   label?: string;
   onClick: () => void;
+  disabled?: boolean;
+  title?: string;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
-      className="flex flex-1 flex-col items-center gap-2 rounded-lg border-0 bg-surface-notification px-2 py-3.5 text-caption! text-white hover:brightness-115"
+      title={title}
+      disabled={disabled}
+      className="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-lg border-0 bg-surface-notification px-1 text-caption! text-white enabled:hover:brightness-115 disabled:cursor-not-allowed! disabled:opacity-50"
       onClick={onClick}
     >
       {icon}
@@ -86,7 +100,7 @@ function AuthSubmit({
     <button
       type="submit"
       disabled={disabled}
-      className="flex items-center justify-center gap-2 rounded-lg border-0 bg-dialog-action p-3 text-white hover:brightness-115"
+      className="flex items-center justify-center gap-2 rounded-lg border-0 bg-dialog-action px-3 py-2 text-white enabled:hover:brightness-115 disabled:cursor-not-allowed! disabled:opacity-50"
     >
       {children}
     </button>
@@ -125,22 +139,31 @@ export function SignInDialog({
   onLegal: (page: LegalPageName) => void;
   room?: { name: string } | null;
   claimName?: string | null;
-  initialView?: "options" | "signup";
+  initialView?: "options" | "login" | "signup";
 }) {
   const { t } = useTranslation("prototype");
-  const [providers, setProviders] = useState<string[]>([]);
+  const passwordId = useId();
+  const [providers, setProviders] = useState<string[]>();
+  const [providersUnavailable, setProvidersUnavailable] = useState(false);
   const [view, setView] = useState<"options" | "login" | "signup">(initialView);
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [humanToken, setHumanToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const providerChoices = [
+    ...new Set(["google", "facebook", "discord", ...(providers ?? [])]),
+  ];
 
   useEffect(() => {
     let cancelled = false;
-    void fetchAuthProviders().then((list) => {
-      if (!cancelled) setProviders(list);
+    setProvidersUnavailable(false);
+    void fetchAuthConfiguration().then((configuration) => {
+      if (cancelled) return;
+      if (configuration) setProviders(configuration.providers);
+      else setProvidersUnavailable(true);
     });
     return () => {
       cancelled = true;
@@ -150,6 +173,7 @@ export function SignInDialog({
   function changeView(next: typeof view) {
     setView(next);
     setPassword("");
+    setPasswordVisible(false);
     setConfirmation("");
     setError("");
     setHumanToken(null);
@@ -216,7 +240,7 @@ export function SignInDialog({
     <DialogFrame
       open
       onClose={onClose}
-      panelClassName="auth-panel w-dialog-auth text-left [&_button:hover]:brightness-115"
+      panelClassName="auth-panel w-dialog-auth text-left"
     >
       <DialogClose />
       <DialogTitle className="pr-10 text-section-title">
@@ -231,47 +255,68 @@ export function SignInDialog({
                 : t("signIn")}
       </DialogTitle>
       {view === "signup" && !claimName && (
-        <p className="mt-2! mb-5! text-label text-text-muted">
+        <p className="mt-4! mb-5! text-label text-text-muted">
           {t("createAccountIntro")}
         </p>
       )}
       {claimName && (
-        <p className="mt-2! mb-5! text-label text-text-muted">
+        <p className="mt-4! mb-5! text-label text-text-muted">
           {t("claimAccountIntro", { name: claimName })}
         </p>
       )}
       {room && (
         <p className="mt-2! mb-5! text-label text-text-muted">{room.name}</p>
       )}
-      <div className="auth-providers mt-5 flex gap-2">
-        {view === "options" && (
-          <AuthProviderButton
-            icon={<LogIn size={22} aria-hidden="true" />}
-            onClick={() => changeView(claimName ? "signup" : "login")}
-          >
-            {t(claimName ? "localLogin" : "login")}
-          </AuthProviderButton>
-        )}
-        {providers.map((provider) => {
-          const Icon = providerIcon(provider);
-          const name = t(provider, { defaultValue: provider });
-          const returnPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-          return (
+      {view === "options" && !claimName && (
+        <p className="mt-4! text-label text-text-muted">
+          {t("continueWithAccount")}
+        </p>
+      )}
+      {providerChoices.length > 0 && (
+        <div className="auth-providers mt-5 flex gap-2">
+          {view === "options" && (
             <AuthProviderButton
-              key={provider}
-              icon={<Icon className="size-5.5" aria-hidden="true" />}
-              label={t(claimName ? "connectProvider" : "continueProvider", {
-                name,
-              })}
-              onClick={() => {
-                window.location.assign(authStartUrl(provider, returnPath));
-              }}
+              icon={<LogIn size={20} aria-hidden="true" />}
+              onClick={() => changeView(claimName ? "signup" : "login")}
             >
-              {name}
+              {t("localAccount")}
             </AuthProviderButton>
-          );
-        })}
-      </div>
+          )}
+          {providerChoices.map((provider) => {
+            const Icon = providerIcon(provider);
+            const name = providerName(provider);
+            const enabled = providers?.includes(provider) ?? false;
+            const returnPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+            return (
+              <AuthProviderButton
+                key={provider}
+                icon={<Icon className="size-5" aria-hidden="true" />}
+                disabled={!enabled}
+                title={
+                  providersUnavailable
+                    ? t("providersUnavailable")
+                    : !enabled
+                      ? t("providerUnavailable", { name })
+                      : name
+                }
+                label={t(claimName ? "connectProvider" : "continueProvider", {
+                  name,
+                })}
+                onClick={() => {
+                  window.location.assign(authStartUrl(provider, returnPath));
+                }}
+              >
+                {name}
+              </AuthProviderButton>
+            );
+          })}
+        </div>
+      )}
+      {providersUnavailable && (
+        <p role="status" className="sr-only">
+          {t("providersUnavailable")}
+        </p>
+      )}
       {!claimName && view === "options" && (
         <>
           <AuthDivider>{t("joinAnonymously")}</AuthDivider>
@@ -280,18 +325,19 @@ export function SignInDialog({
             onSubmit={(event) => {
               event.preventDefault();
               if (humanToken === null) return;
-              const name = displayName.trim();
+              const name = normalizeNickname(displayName);
               if (!name) {
-                setError("enterDisplayName");
+                setError("invalidNickname");
                 return;
               }
               onSignIn(name);
             }}
           >
             <AuthField>
-              {t("displayName")}
+              {t("nickname")}
               <input
-                autoComplete="off"
+                autoComplete="nickname"
+                maxLength={24}
                 required
                 value={displayName}
                 onChange={(event) => {
@@ -300,19 +346,48 @@ export function SignInDialog({
                 }}
               />
             </AuthField>
+            <p className="text-caption text-text-muted">{t("nicknameHint")}</p>
             <HumanCheck
               action="guest_join"
               onToken={setHumanToken}
               busy={busy}
             />
+            <label className="flex items-start gap-2 rounded-lg bg-surface-base p-3 text-label leading-room-description">
+              <input
+                type="checkbox"
+                className="mt-1 accent-dialog-input-focus"
+                required
+              />
+              <span>
+                {t("acceptTermsPrefix")}{" "}
+                <a
+                  className="text-text-link underline"
+                  href="/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("terms")}
+                </a>{" "}
+                {t("and")}{" "}
+                <a
+                  className="text-text-link underline"
+                  href="/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t("privacy")}
+                </a>
+                .
+              </span>
+            </label>
             {error && (
               <p className="text-label text-dialog-error" role="alert">
                 {t(error)}
               </p>
             )}
             <AuthSubmit disabled={humanToken === null || busy}>
-              <UserRound size={18} aria-hidden="true" />
-              {t("joinGuest")}
+              <ArrowRight size={18} aria-hidden="true" />
+              {t("continue")}
             </AuthSubmit>
           </form>
         </>
@@ -325,20 +400,38 @@ export function SignInDialog({
           <form className="auth-form grid gap-4" onSubmit={submitCredentials}>
             <AuthField>
               {t(view === "signup" ? "username" : "usernameOrEmail")}
-              <input name="username" autoComplete="off" required />
+              <input name="username" autoComplete="username" required />
             </AuthField>
             <AuthField>
               {t("password")}
-              <input
-                type="password"
-                autoComplete="new-password"
-                required
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  setError("");
-                }}
-              />
+              <div className="relative">
+                <input
+                  id={passwordId}
+                  type={passwordVisible ? "text" : "password"}
+                  autoComplete={
+                    view === "signup" ? "new-password" : "current-password"
+                  }
+                  className="pr-10!"
+                  required
+                  value={password}
+                  onChange={(event) => {
+                    setPassword(event.target.value);
+                    setError("");
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label={t(
+                    passwordVisible ? "hidePassword" : "showPassword",
+                  )}
+                  aria-controls={passwordId}
+                  aria-pressed={passwordVisible}
+                  className="absolute inset-y-0 right-1 flex items-center justify-center rounded-lg border-0 bg-transparent px-2 text-text-muted hover:text-white"
+                  onClick={() => setPasswordVisible(!passwordVisible)}
+                >
+                  {passwordVisible ? <EyeOff size={20} /> : <Eye size={20} />}
+                </button>
+              </div>
             </AuthField>
             {view === "signup" && (
               <>

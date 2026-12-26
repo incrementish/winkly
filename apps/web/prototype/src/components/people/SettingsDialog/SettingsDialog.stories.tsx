@@ -5,7 +5,7 @@ import { SettingsDialog } from "./SettingsDialog";
 function Example() {
   const [open, setOpen] = useState(true);
   return open ? (
-    <SettingsDialog onClose={() => setOpen(false)} />
+    <SettingsDialog signedIn onClose={() => setOpen(false)} />
   ) : (
     <button type="button" onClick={() => setOpen(true)}>
       Open settings

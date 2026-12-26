@@ -1784,9 +1784,9 @@ export function PrototypeApp({
       ? (discoverRooms.find((room) => room.id === requestedRoute.id) ?? null)
       : null,
   );
-  const [signInOpen, setSignInOpen] = useState<false | "options" | "signup">(
-    pendingRoom !== null ? "options" : false,
-  );
+  const [signInOpen, setSignInOpen] = useState<
+    false | "options" | "login" | "signup"
+  >(pendingRoom !== null ? "options" : false);
   useEffect(() => {
     if (
       !initialSession.signedIn &&
@@ -3132,7 +3132,7 @@ export function PrototypeApp({
             setProfileId(null);
             openRooms();
           }}
-          onSignIn={() => setSignInOpen("options")}
+          onSignIn={() => setSignInOpen("login")}
           onSignUp={() => setSignInOpen("signup")}
           onSettings={() => setSettingsOpen(true)}
           onNavigate={openLegalPage}
@@ -4240,7 +4240,10 @@ export function PrototypeApp({
         }
       />
       {settingsOpen && (
-        <SettingsDialog onClose={() => setSettingsOpen(false)} />
+        <SettingsDialog
+          signedIn={signedIn}
+          onClose={() => setSettingsOpen(false)}
+        />
       )}
       <ReportDetailsDialog
         open={reportId !== null}
