@@ -1,11 +1,18 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { useNotificationPreferences } from "../../../../../legacy/useNotificationPreferences";
 import { SettingsDialog } from "./SettingsDialog";
 
 function Example() {
   const [open, setOpen] = useState(true);
+  const [movements, setMovements] = useState(false);
+  const notifications = useNotificationPreferences();
   return open ? (
-    <SettingsDialog signedIn onClose={() => setOpen(false)} />
+    <SettingsDialog
+      movements={{ checked: movements, onChange: setMovements }}
+      notifications={notifications}
+      onClose={() => setOpen(false)}
+    />
   ) : (
     <button type="button" onClick={() => setOpen(true)}>
       Open settings

@@ -36,7 +36,9 @@ Run `npm run storybook` and open http://localhost:6006 to explore the prototype 
 Stories use local mock state and do not connect to the backend. New reusable prototype components keep their stories
 beside the component; the remaining prototype is being extracted incrementally.
 The profile menu offers a mock profile editor and settings. Profile edits are not saved to the account and last only
-until reload. Language changes persist in the browser. Other settings are visual previews.
+until reload. Language and chat-activity preferences persist in the browser; sound preferences persist in the browser
+when signed out and on the account when signed in. Sounds are off by default and can be previewed in settings.
+Chat-activity messages and automatic sounds will apply once live chat is connected.
 Profile photos and up to five gallery images are saved immediately as WebP files in the Git-ignored
 `apps/web/prototype/local-images` folder. Gallery images retain their aspect ratio within 500×500 pixels; profile
 photos use the existing square crop. This development-server storage is shared by local browser sessions, has no

@@ -46,6 +46,8 @@ import {
   saveSession,
 } from "../../legacy/session";
 import { ageFromBirthDate } from "../../legacy/profile";
+import { loadShowMovements, saveShowMovements } from "../../legacy/preferences";
+import { useNotificationPreferences } from "../../legacy/useNotificationPreferences";
 import { getCountryCode, getCountryFlag } from "./countries";
 import type { Partner } from "../../legacy/chat/direct";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
@@ -1804,6 +1806,13 @@ export function PrototypeApp({
       ? loadAccount()?.picture
       : undefined,
   );
+  const [accountToken, setAccountToken] = useState(() =>
+    persistSession && initialSignedIn === undefined
+      ? (loadAccount()?.token ?? loadModerator()?.token)
+      : undefined,
+  );
+  const [showMovements, setShowMovements] = useState(loadShowMovements);
+  const notificationPreferences = useNotificationPreferences(accountToken);
   const accountAvatar = usePictureUri(accountPicture);
   useEffect(() => {
     if (!persistSession) return;
@@ -1834,6 +1843,7 @@ export function PrototypeApp({
           saveAccount(renewed);
           setAccountDisplayName(renewed.nickname);
           setAccountPicture(renewed.picture);
+          setAccountToken(renewed.token);
         })
         .catch((cause: unknown) => {
           if (
@@ -1846,6 +1856,7 @@ export function PrototypeApp({
             clearSession();
             setSignedIn(false);
             setAccountPicture(undefined);
+            setAccountToken(undefined);
             navigation.replace("/");
             setLegalPage(null);
             setShowRooms(true);
@@ -1870,6 +1881,7 @@ export function PrototypeApp({
           ) {
             clearSession();
             setSignedIn(false);
+            setAccountToken(undefined);
             navigation.replace("/");
             setLegalPage(null);
             setShowRooms(true);
@@ -2696,6 +2708,7 @@ export function PrototypeApp({
     setSignedIn(false);
     setGuestName(null);
     setAccountPicture(undefined);
+    setAccountToken(undefined);
     setPendingRoom(null);
     setSidebarCollapsed(false);
     setProfileId(null);
@@ -3269,6 +3282,23 @@ export function PrototypeApp({
       >
         {t("previewNotice")}
       </div>
+      {!settingsOpen && notificationPreferences.status.endsWith("error") && (
+        <div
+          role="alert"
+          className="flex items-center justify-center gap-3 bg-surface-warning px-4 py-2 text-label text-text-primary"
+        >
+          {t(`notifications.${notificationPreferences.status}`, {
+            ns: "media",
+          })}
+          <button
+            type="button"
+            onClick={notificationPreferences.retry}
+            className="rounded-option border-0 bg-surface-base px-3 py-1 text-text-primary hover:bg-surface-hover"
+          >
+            {t("notifications.retry", { ns: "media" })}
+          </button>
+        </div>
+      )}
       <AppLayout>
         <main
           className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarHidden ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
@@ -4321,6 +4351,7 @@ export function PrototypeApp({
               }
               setAccountDisplayName(session.profile.nickname);
               setAccountPicture(session.profile.picture);
+              setAccountToken(persistSession ? session.token : undefined);
             } else {
               if (persistSession) {
                 clearAccount();
@@ -4330,6 +4361,7 @@ export function PrototypeApp({
               }
               setAccountDisplayName(session.name);
               setAccountPicture(undefined);
+              setAccountToken(persistSession ? session.token : undefined);
             }
             setGuestName(null);
           }}
@@ -4405,8 +4437,18 @@ export function PrototypeApp({
       />
       {settingsOpen && (
         <SettingsDialog
-          signedIn={signedIn}
-          onClose={() => setSettingsOpen(false)}
+          movements={{
+            checked: showMovements,
+            onChange: (checked) => {
+              setShowMovements(checked);
+              saveShowMovements(checked);
+            },
+          }}
+          notifications={notificationPreferences}
+          onClose={() => {
+            notificationPreferences.flush();
+            setSettingsOpen(false);
+          }}
         />
       )}
       <ReportDetailsDialog
