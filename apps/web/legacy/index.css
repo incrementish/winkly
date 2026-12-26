@@ -616,6 +616,12 @@ html:has([data-room-search] input:focus) {
   background: var(--color-surface-raised);
 }
 
+@media (min-width: 48rem) {
+  .site-background[data-room] {
+    background: var(--color-surface-canvas);
+  }
+}
+
 :root {
   --chat-transition-duration: 250ms;
   --chat-chrome-transition-duration: 500ms;
@@ -993,9 +999,18 @@ html:has([data-room-search] input:focus) {
 }
 
 @media (min-width: 48rem) {
+  [data-chat-view] .composer-surface,
+  [data-chat-view] .chat-header-surface {
+    --composer-column-width: calc(100cqw - 1.25rem);
+  }
+
+  [data-chat-view] .composer-surface {
+    --composer-content-gutter: var(--page-gutter);
+  }
+
   [data-sidebar-open="true"] .composer-surface,
   [data-sidebar-open="true"] .chat-header-surface {
-    --composer-column-width: calc(100cqw - var(--room-sidebar-width));
+    --composer-column-width: calc(100cqw - var(--room-sidebar-width) - 1.25rem);
   }
 }
 

@@ -966,10 +966,10 @@ export function ChatRoom({
             <div
               ref={chatColumn}
               data-chat-view=""
-              className="flex min-w-0 flex-col px-(--page-gutter) md:col-start-2 md:w-full md:max-w-(--page-container-width) md:justify-self-center"
+              className="flex min-w-0 flex-col bg-surface-raised px-(--page-gutter) md:col-start-2 md:mx-2.5 md:-mt-1.5 md:mb-2.5 md:rounded-event md:border md:border-solid md:border-border-shell"
             >
               <div
-                className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
+                className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden md:-mx-(--page-gutter) md:mt-0 md:rounded-t-event md:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
               >
                 {!privateOpen && (
                   <ConversationHeader
