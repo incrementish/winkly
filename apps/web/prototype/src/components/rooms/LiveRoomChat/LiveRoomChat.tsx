@@ -8,7 +8,9 @@ import type {
   ReportReason,
   Session,
 } from "../../../../../legacy/chat/types";
+import { timeline } from "../../../../../legacy/chat/roomEvents";
 import { memberAction } from "../../../../../legacy/memberApi";
+import { loadDirect, loadSession } from "../../../../../legacy/session";
 import type { LiveRoom, MultiRoomState } from "../../../chat/multiRoomClient";
 import { MessageActions } from "../../chat/MessageActions/MessageActions";
 import { MessageBubble } from "../../chat/MessageBubble/MessageBubble";
@@ -99,6 +101,7 @@ export function LiveRoomChat({
   theme,
   session,
   accountToken,
+  showMovements,
   ownGuestIds,
   status,
   connectionError,
@@ -117,6 +120,7 @@ export function LiveRoomChat({
   theme: string;
   session: Session | null;
   accountToken?: string;
+  showMovements: boolean;
   ownGuestIds: string[];
   status: MultiRoomState["status"];
   connectionError?: string;
@@ -147,6 +151,7 @@ export function LiveRoomChat({
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState<LiveReportSelection | null>(null);
   const [safetyRevision, setSafetyRevision] = useState(0);
+  const [blockedIds, setBlockedIds] = useState<string[] | null>(null);
   const viewportRef = useRef<HTMLElement | null>(null);
   const stickToBottom = useRef(true);
   const disabled = status !== "connected" || !room.joined;
@@ -189,7 +194,13 @@ export function LiveRoomChat({
     const viewport = viewportRef.current;
     if (viewport && stickToBottom.current)
       viewport.scrollTop = viewport.scrollHeight;
-  }, [room.slug, room.messages.length]);
+  }, [
+    room.slug,
+    room.messages.length,
+    room.events.length,
+    showMovements,
+    blockedIds,
+  ]);
 
   useEffect(() => {
     const viewport = viewportRef.current;
@@ -310,7 +321,39 @@ export function LiveRoomChat({
             </p>
           )}
           <MessageList name={name} viewportRef={viewportRef}>
-            {room.messages.map((message) => {
+            {timeline(
+              room.messages,
+              showMovements && blockedIds
+                ? room.events.filter(
+                    (event) => !blockedIds.includes(event.guestId),
+                  )
+                : [],
+            ).map((item) => {
+              if (item.kind === "event") {
+                const event = item.event;
+                const own =
+                  event.guestId === session?.guestId ||
+                  ownGuestIds.includes(event.guestId);
+                return (
+                  <p
+                    key={`event:${event.id}`}
+                    className="self-center text-label text-text-muted"
+                  >
+                    {t(
+                      own
+                        ? event.event === "joined"
+                          ? "room.youJoined"
+                          : "room.youLeft"
+                        : event.event === "joined"
+                          ? "room.joined"
+                          : "room.left",
+                      { ns: "media", name: event.nickname },
+                    )}
+                  </p>
+                );
+              }
+              if (item.kind !== "message") return null;
+              const { message } = item;
               const own =
                 message.guestId !== "" &&
                 (message.guestId === session?.guestId ||
@@ -479,6 +522,7 @@ export function LiveRoomChat({
           disabled={disabled}
           refreshKey={safetyRevision}
           onReport={reportPerson}
+          onBlockedChange={setBlockedIds}
         />
       </RoomMembersSidebar>
       {reporting && credential && (
@@ -523,6 +567,7 @@ function LiveRoomPeople({
   disabled,
   refreshKey,
   onReport,
+  onBlockedChange,
 }: {
   room: LiveRoom;
   session: Session | null;
@@ -531,6 +576,7 @@ function LiveRoomPeople({
   disabled: boolean;
   refreshKey: number;
   onReport: (target: string, name: string) => void;
+  onBlockedChange: (ids: string[] | null) => void;
 }) {
   const { t } = useTranslation("prototype");
   const credential =
@@ -547,13 +593,26 @@ function LiveRoomPeople({
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
-    if (!credential) return;
+    onBlockedChange(null);
+    if (!credential) {
+      if (session?.role === "moderator") {
+        onBlockedChange(
+          loadSession()?.resume?.guestId === session.guestId
+            ? loadDirect().blockedIds
+            : [],
+        );
+      }
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     setLoadError(false);
     void loadBlockedPeople(credential, controller.signal)
       .then((people) => {
-        if (!controller.signal.aborted) setBlocked(people);
+        if (!controller.signal.aborted) {
+          setBlocked(people);
+          onBlockedChange(people.map((person) => person.id));
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setLoadError(true);
@@ -562,7 +621,14 @@ function LiveRoomPeople({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [credential, revision, refreshKey]);
+  }, [
+    credential,
+    session?.guestId,
+    session?.role,
+    revision,
+    refreshKey,
+    onBlockedChange,
+  ]);
 
   async function changeBlock(target: string, action: "block" | "unblock") {
     if (!credential || disabled || busy || loading || loadError) return;
@@ -572,8 +638,11 @@ function LiveRoomPeople({
       const result = await memberAction(credential, { action, target });
       if (result.kind !== "ok") throw new Error("unavailable");
       setLoading(true);
+      onBlockedChange(null);
       try {
-        setBlocked(await loadBlockedPeople(credential));
+        const people = await loadBlockedPeople(credential);
+        setBlocked(people);
+        onBlockedChange(people.map((person) => person.id));
       } catch {
         setLoadError(true);
       } finally {

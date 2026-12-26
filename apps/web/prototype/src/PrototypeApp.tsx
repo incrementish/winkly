@@ -3810,6 +3810,7 @@ export function PrototypeApp({
                     theme={liveRoomNames[activeLiveRoom]?.category ?? "casual"}
                     session={liveChat.state.session}
                     accountToken={accountToken}
+                    showMovements={showMovements}
                     ownGuestIds={loadSession()?.guestIds ?? []}
                     status={liveChat.state.status}
                     connectionError={liveChat.state.error}

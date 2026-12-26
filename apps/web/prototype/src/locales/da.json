@@ -102,7 +102,7 @@
   "imagesLoading": "Indlæser lokale billeder…",
   "imageLoadError": "Lokal billedlagring er ikke tilgængelig. Genstart prototypens udviklingsserver og prøv igen.",
   "settingsPreview": "Chatindstillinger",
-  "settingsPreviewHint": "Chataktivitet og automatiske lyde virker, når livechatten er tilsluttet.",
+  "settingsPreviewHint": "Chataktivitet gælder i aktive rum. Automatiske lyde er endnu ikke tilgængelige.",
   "showMovements": "Vis når personer kommer og går",
   "notificationSounds": "Notifikationslyde",
   "logOut": "Log ud",

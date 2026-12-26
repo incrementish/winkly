@@ -102,7 +102,7 @@
   "imagesLoading": "Loading local images…",
   "imageLoadError": "Local image storage is unavailable. Restart the prototype development server and try again.",
   "settingsPreview": "Chat preferences",
-  "settingsPreviewHint": "Chat activity and automatic sounds will apply when live chat is connected.",
+  "settingsPreviewHint": "Chat activity applies in live rooms. Automatic sounds aren't available yet.",
   "showMovements": "Show people joining and leaving",
   "notificationSounds": "Notification sounds",
   "logOut": "Log out",

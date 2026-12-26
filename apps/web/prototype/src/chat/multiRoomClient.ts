@@ -7,7 +7,14 @@ import {
   applyRedaction,
   mergeHistory,
   parseMessage,
+  strings,
 } from "../../../legacy/chat/messages";
+import {
+  eventsFromHistory,
+  mergeEvents,
+  parseRoomEvent,
+  type RoomEvent,
+} from "../../../legacy/chat/roomEvents";
 import { parseReactions } from "../../../legacy/chat/reactions";
 import { HANDSHAKE_ERRORS } from "../../../legacy/chat/reconnect";
 import type { Resume } from "../../../legacy/chat/socket";
@@ -28,6 +35,7 @@ export interface LiveRoom {
   members: Member[];
   recent: RecentVisitor[];
   messages: ChatMessage[];
+  events: RoomEvent[];
   error?: string;
   recentError?: boolean;
 }
@@ -48,7 +56,14 @@ function isMember(value: unknown): value is Member {
 }
 
 function emptyRoom(slug: string): LiveRoom {
-  return { slug, joined: false, members: [], recent: [], messages: [] };
+  return {
+    slug,
+    joined: false,
+    members: [],
+    recent: [],
+    messages: [],
+    events: [],
+  };
 }
 
 function applyReactionUpdate(
@@ -95,6 +110,7 @@ export class MultiRoomClient {
     }
   >();
   private recentTimer?: ReturnType<typeof setTimeout>;
+  private readonly redactedGuests = new Map<string, Set<string>>();
 
   constructor(nickname: string, options: ConnectOptions = {}) {
     this.resume = options.resume;
@@ -176,6 +192,7 @@ export class MultiRoomClient {
         this.generation += 1;
         this.pendingJoins.clear();
         this.pendingHistory.clear();
+        this.redactedGuests.clear();
         this.clearRecentTimer();
         this.publish({ rooms: {}, status: "connected", error: notice.reason });
       } else {
@@ -231,14 +248,30 @@ export class MultiRoomClient {
         messages: mergeHistory(room.messages, [message], room.slug),
       }));
     });
+    this.socket.on("room:event", (value: unknown) => {
+      const event = parseRoomEvent(value);
+      if (!event || this.redactedGuests.get(event.roomSlug)?.has(event.guestId))
+        return;
+      this.updateRoom(event.roomSlug, (room) => ({
+        ...room,
+        events: mergeEvents(room.events, [event]).slice(-200),
+      }));
+    });
     this.socket.on("message:redacted", (value: unknown) => {
       if (!isRecord(value) || typeof value.roomSlug !== "string") return;
+      const banned = strings(value.guestIds);
+      banned.delete("");
+      const known =
+        this.redactedGuests.get(value.roomSlug) ?? new Set<string>();
+      for (const id of banned) known.add(id);
+      this.redactedGuests.set(value.roomSlug, known);
       this.pendingHistory
         .get(value.roomSlug)
         ?.notices.push({ kind: "redacted", value });
       this.updateRoom(value.roomSlug, (room) => ({
         ...room,
         messages: applyRedaction(room.messages, value, room.slug),
+        events: room.events.filter((event) => !banned.has(event.guestId)),
       }));
     });
     this.socket.on("message:hidden", (value: unknown) => {
@@ -258,7 +291,11 @@ export class MultiRoomClient {
         pending.cleared = true;
         pending.notices = [];
       }
-      this.updateRoom(value.roomSlug, (room) => ({ ...room, messages: [] }));
+      this.updateRoom(value.roomSlug, (room) => ({
+        ...room,
+        messages: [],
+        events: [],
+      }));
     });
     this.socket.on("reaction:update", (value: unknown) => {
       if (
@@ -292,6 +329,7 @@ export class MultiRoomClient {
     this.generation += 1;
     this.pendingJoins.clear();
     this.pendingHistory.clear();
+    this.redactedGuests.clear();
     this.clearRecentTimer();
     this.socket.disconnect();
     this.publish({ status: "disconnected", session: null, rooms: {} });
@@ -332,6 +370,7 @@ export class MultiRoomClient {
     const result = await this.request("room:leave", { slug });
     if (result.ok) {
       const { [slug]: _removed, ...rooms } = this.state.rooms;
+      this.redactedGuests.delete(slug);
       this.publish({ rooms });
       this.scheduleRecentExpiry();
     }
@@ -387,6 +426,13 @@ export class MultiRoomClient {
       let messages = pending.cleared
         ? room.messages
         : mergeHistory(room.messages, answer.history, slug);
+      const events = pending.cleared
+        ? room.events
+        : mergeEvents(room.events, eventsFromHistory(answer.history, slug))
+            .filter(
+              (event) => !this.redactedGuests.get(slug)?.has(event.guestId),
+            )
+            .slice(-200);
       for (const notice of pending.notices) {
         if (notice.kind === "redacted")
           messages = applyRedaction(messages, notice.value, slug);
@@ -394,7 +440,7 @@ export class MultiRoomClient {
           messages = applyHidden(messages, notice.value, slug);
         else messages = applyReactionUpdate(messages, notice.value);
       }
-      return { ...room, joined: true, error: undefined, messages };
+      return { ...room, joined: true, error: undefined, messages, events };
     });
     return { ok: true };
   }
