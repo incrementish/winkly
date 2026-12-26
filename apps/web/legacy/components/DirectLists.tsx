@@ -14,6 +14,7 @@ import {
   useIdentityProfile,
 } from "./Identity";
 import { SectionHeading } from "./Typography";
+import { SidebarRowSurface } from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
 
 const nameClass = (role: Partner["role"]) =>
   role === "moderator" ? "font-bold text-green-400" : undefined;
@@ -207,56 +208,42 @@ export function PersonListRow({
       )}
     </>
   );
-  const contentClass =
-    "flex h-9 min-w-0 flex-1 items-center gap-2 rounded px-2 py-1 text-left";
-  const unreadClass =
-    "bg-amber-400/15 ring-1 ring-inset ring-amber-400 motion-safe:animate-pulse";
+  const contentClass = "min-w-0 flex-1 gap-2 disabled:opacity-40";
 
   return (
-    <div
-      data-testid="person-row"
-      className={`flex min-w-0 items-center gap-1 rounded ${
-        onMessage && !self
-          ? ""
-          : unread > 0
-            ? unreadClass
-            : self
-              ? "bg-neutral-800/40"
-              : ""
-      }`}
-    >
-      {onMessage && !self ? (
-        <button
-          type="button"
-          data-testid="person-message"
-          aria-label={t("person.message", { name: names.label(person) })}
-          disabled={messageDisabled}
-          onClick={onMessage}
-          className={`${contentClass} disabled:opacity-40 ${unread > 0 ? `${unreadClass} enabled:hover:bg-amber-400/25` : "enabled:hover:bg-neutral-800"}`}
-        >
-          <AvatarIcon
-            avatar={person.avatar}
-            picture={person.picture}
-            moderator={person.role === "moderator"}
-            small
-          />
-          {content}
-        </button>
-      ) : (
-        <IdentityProfile
-          person={person}
-          listButton
-          className={`${contentClass} hover:bg-neutral-800`}
-        >
-          <AvatarIcon
-            avatar={person.avatar}
-            picture={person.picture}
-            moderator={person.role === "moderator"}
-            small
-          />
-          {content}
-        </IdentityProfile>
-      )}
+    <div data-testid="person-row" className="flex min-w-0 items-center gap-1">
+      <SidebarRowSurface
+        kind="member"
+        moderator={person.role === "moderator"}
+        highlighted={unread > 0}
+      >
+        {onMessage && !self ? (
+          <button
+            type="button"
+            data-testid="person-message"
+            aria-label={t("person.message", { name: names.label(person) })}
+            disabled={messageDisabled}
+            onClick={onMessage}
+            className={contentClass}
+          >
+            <AvatarIcon
+              avatar={person.avatar}
+              picture={person.picture}
+              moderator={person.role === "moderator"}
+            />
+            {content}
+          </button>
+        ) : (
+          <IdentityProfile person={person} listButton className={contentClass}>
+            <AvatarIcon
+              avatar={person.avatar}
+              picture={person.picture}
+              moderator={person.role === "moderator"}
+            />
+            {content}
+          </IdentityProfile>
+        )}
+      </SidebarRowSurface>
       {!self && (
         <div className="flex shrink-0 items-center">
           {typeof actions === "function" ? actions(openProfile) : actions}

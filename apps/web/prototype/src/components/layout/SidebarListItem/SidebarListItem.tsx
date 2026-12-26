@@ -1,5 +1,28 @@
-import type { MouseEventHandler, ReactNode } from "react";
+import {
+  cloneElement,
+  type MouseEventHandler,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { useTranslation } from "react-i18next";
+
+export function SidebarRowSurface({
+  children,
+  kind = "chat",
+  moderator = false,
+  selected = false,
+  highlighted = false,
+}: {
+  children: ReactElement<{ className?: string }>;
+  kind?: "chat" | "member";
+  moderator?: boolean;
+  selected?: boolean;
+  highlighted?: boolean;
+}) {
+  return cloneElement(children, {
+    className: `chat-row flex w-full items-center gap-3 rounded-list-item border-0 p-2.5 text-left text-inherit focus-visible:-outline-offset-2! ${highlighted ? "bg-surface-sidebar-unread hover:bg-surface-sidebar-unread-hover" : selected ? "bg-surface-sidebar-selected" : moderator ? "bg-surface-sidebar-moderator" : "bg-transparent"} ${!highlighted && moderator ? "hover:bg-surface-sidebar-moderator-hover" : !highlighted && !selected ? "hover:bg-surface-sidebar-hover" : ""} ${selected ? `${highlighted ? "" : "chat-mobile:bg-transparent"} chat-mobile:hover:bg-surface-sidebar-hover` : ""} ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row [&_strong]:text-text-sidebar-moderator [&_.member-category-label]:text-text-sidebar-moderator [&_.member-category-label_svg]:text-text-sidebar-moderator" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""} ${children.props.className ?? ""}`,
+  });
+}
 
 type SidebarListItemProps = {
   id: string;
@@ -47,52 +70,56 @@ export function SidebarListItem({
       data-chat-id={kind === "chat" ? id : undefined}
       data-member-id={kind === "member" ? id : undefined}
     >
-      <button
-        type="button"
-        className={`chat-row flex w-full items-center gap-3 rounded-list-item border-0 p-2.5 text-left text-inherit focus-visible:-outline-offset-2! ${highlighted ? "bg-surface-sidebar-unread hover:bg-surface-sidebar-unread-hover" : selected ? "bg-surface-sidebar-selected" : moderator ? "bg-surface-sidebar-moderator" : "bg-transparent"} ${!highlighted && moderator ? "hover:bg-surface-sidebar-moderator-hover" : !highlighted && !selected ? "hover:bg-surface-sidebar-hover" : ""} ${selected ? `${highlighted ? "" : "chat-mobile:bg-transparent"} chat-mobile:hover:bg-surface-sidebar-hover` : ""} ${kind === "member" ? "member-row" : ""} ${moderator ? "moderator-row [&_strong]:text-text-sidebar-moderator [&_.member-category-label]:text-text-sidebar-moderator [&_.member-category-label_svg]:text-text-sidebar-moderator" : ""} ${selected ? "selected" : ""} ${highlighted ? "unread" : ""}`}
-        tabIndex={tabIndex}
-        onClick={onOpen}
+      <SidebarRowSurface
+        kind={kind}
+        moderator={moderator}
+        selected={selected}
+        highlighted={highlighted}
       >
-        {selected && (
-          <span className="sr-only desktop-current chat-mobile:hidden">
-            {t("currentChat")}
-          </span>
-        )}
-        {status && <span className="sr-only">{status}</span>}
-        {unreadLabel && (
-          <span className="sr-only">
-            {t(
-              unreadLabel === "Unread" ? "unreadSingle" : "unreadNotifications",
-              { count: 1 },
-            )}
-          </span>
-        )}
-        {avatar}
-        <span className="row-copy min-w-0 flex-1">
-          <span className="row-top flex items-center justify-between gap-inline-compact">
-            <span className="row-name flex min-w-0 flex-1 items-center gap-inline-tight text-inherit">
-              <strong className="truncate text-body">{name}</strong>
-              {nameBadges}
+        <button type="button" tabIndex={tabIndex} onClick={onOpen}>
+          {selected && (
+            <span className="sr-only desktop-current chat-mobile:hidden">
+              {t("currentChat")}
             </span>
-            {time !== undefined && (
-              <span className="row-time shrink-0 text-micro text-text-caption">
-                {time}
+          )}
+          {status && <span className="sr-only">{status}</span>}
+          {unreadLabel && (
+            <span className="sr-only">
+              {t(
+                unreadLabel === "Unread"
+                  ? "unreadSingle"
+                  : "unreadNotifications",
+                { count: 1 },
+              )}
+            </span>
+          )}
+          {avatar}
+          <span className="row-copy min-w-0 flex-1">
+            <span className="row-top flex items-center justify-between gap-inline-compact">
+              <span className="row-name flex min-w-0 flex-1 items-center gap-inline-tight text-inherit">
+                <strong className="truncate text-body">{name}</strong>
+                {nameBadges}
               </span>
-            )}
-          </span>
-          <span className="row-bottom mt-inline-tight flex items-center justify-between gap-inline-compact text-caption text-text-muted">
-            <span className="flex min-w-0 flex-1 items-center gap-1.5">
-              <span className="inline-flex shrink-0 items-center gap-1.5 after:block after:h-3 after:w-px after:bg-status-separator empty:hidden">
-                {leadingBadges}
+              {time !== undefined && (
+                <span className="row-time shrink-0 text-micro text-text-caption">
+                  {time}
+                </span>
+              )}
+            </span>
+            <span className="row-bottom mt-inline-tight flex items-center justify-between gap-inline-compact text-caption text-text-muted">
+              <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5 after:block after:h-3 after:w-px after:bg-status-separator empty:hidden">
+                  {leadingBadges}
+                </span>
+                <span className="truncate">{summary}</span>
               </span>
-              <span className="truncate">{summary}</span>
-            </span>
-            <span className="row-badges inline-flex shrink-0 items-center gap-inline-tight empty:hidden">
-              {badges}
+              <span className="row-badges inline-flex shrink-0 items-center gap-inline-tight empty:hidden">
+                {badges}
+              </span>
             </span>
           </span>
-        </span>
-      </button>
+        </button>
+      </SidebarRowSurface>
       {actions}
     </div>
   );
