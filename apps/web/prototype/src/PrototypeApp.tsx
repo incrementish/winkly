@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -53,6 +54,8 @@ import {
 import { ageFromBirthDate } from "../../legacy/profile";
 import { loadShowMovements, saveShowMovements } from "../../legacy/preferences";
 import { useNotificationPreferences } from "../../legacy/useNotificationPreferences";
+import { prepareNotificationSound } from "../../legacy/notificationSound";
+import { notificationChannel } from "../../../../shared/notificationPreferences.mjs";
 import { getCountryCode, getCountryFlag } from "./countries";
 import type { Partner } from "../../legacy/chat/direct";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
@@ -1872,6 +1875,25 @@ export function PrototypeApp({
   );
   const [showMovements, setShowMovements] = useState(loadShowMovements);
   const notificationPreferences = useNotificationPreferences(accountToken);
+  const liveClient = liveChat.client;
+  const updateLiveBlockedIds = useCallback(
+    (ids: string[] | null) => liveClient?.setBlockedIds(ids),
+    [liveClient],
+  );
+  const joinSoundEnabled = notificationChannel(
+    notificationPreferences.value,
+    "joins",
+  ).enabled;
+  useEffect(() => {
+    if (!joinSoundEnabled) return;
+    const unlock = () => void prepareNotificationSound();
+    window.addEventListener("pointerdown", unlock, true);
+    window.addEventListener("keydown", unlock, true);
+    return () => {
+      window.removeEventListener("pointerdown", unlock, true);
+      window.removeEventListener("keydown", unlock, true);
+    };
+  }, [joinSoundEnabled]);
   const accountAvatar = usePictureUri(accountPicture);
   useEffect(() => {
     if (!persistSession) return;
@@ -3811,6 +3833,7 @@ export function PrototypeApp({
                     session={liveChat.state.session}
                     accountToken={accountToken}
                     showMovements={showMovements}
+                    onBlockedIdsChange={updateLiveBlockedIds}
                     ownGuestIds={loadSession()?.guestIds ?? []}
                     status={liveChat.state.status}
                     connectionError={liveChat.state.error}

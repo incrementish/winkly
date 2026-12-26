@@ -2,6 +2,8 @@ import { io, type Socket } from "socket.io-client";
 
 import { CHAT_SERVER_URL } from "../../../legacy/config";
 import { isRecord } from "../../../legacy/isRecord";
+import { playNotificationSound } from "../../../legacy/notificationSound";
+import { loadSession } from "../../../legacy/session";
 import {
   applyHidden,
   applyRedaction,
@@ -111,6 +113,7 @@ export class MultiRoomClient {
   >();
   private recentTimer?: ReturnType<typeof setTimeout>;
   private readonly redactedGuests = new Map<string, Set<string>>();
+  private blockedIds: Set<string> | null = null;
 
   constructor(nickname: string, options: ConnectOptions = {}) {
     this.resume = options.resume;
@@ -252,6 +255,17 @@ export class MultiRoomClient {
       const event = parseRoomEvent(value);
       if (!event || this.redactedGuests.get(event.roomSlug)?.has(event.guestId))
         return;
+      const room = this.state.rooms[event.roomSlug];
+      if (
+        room?.joined &&
+        !room.events.some((existing) => existing.id === event.id) &&
+        event.event === "joined" &&
+        this.blockedIds &&
+        !this.blockedIds.has(event.guestId) &&
+        event.guestId !== this.state.session?.guestId &&
+        !(loadSession()?.guestIds ?? []).includes(event.guestId)
+      )
+        void playNotificationSound({ kind: "joins" });
       this.updateRoom(event.roomSlug, (room) => ({
         ...room,
         events: mergeEvents(room.events, [event]).slice(-200),
@@ -322,6 +336,10 @@ export class MultiRoomClient {
 
   connect(): void {
     if (!this.disposed) this.socket.connect();
+  }
+
+  setBlockedIds(ids: string[] | null): void {
+    if (!this.disposed) this.blockedIds = ids ? new Set(ids) : null;
   }
 
   disconnect(): void {

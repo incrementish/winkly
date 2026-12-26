@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Compass, PanelRightClose, Send, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -114,6 +120,7 @@ export function LiveRoomChat({
   onSend,
   onReact,
   onReportMessages,
+  onBlockedIdsChange,
 }: {
   room: LiveRoom;
   name: string;
@@ -139,6 +146,7 @@ export function LiveRoomChat({
     note: string | undefined,
     key: string,
   ) => Promise<ActionResult>;
+  onBlockedIdsChange: (ids: string[] | null) => void;
 }) {
   const { t, i18n } = useTranslation("prototype");
   const [error, setError] = useState<string | null>(null);
@@ -152,6 +160,13 @@ export function LiveRoomChat({
   const [reporting, setReporting] = useState<LiveReportSelection | null>(null);
   const [safetyRevision, setSafetyRevision] = useState(0);
   const [blockedIds, setBlockedIds] = useState<string[] | null>(null);
+  const updateBlockedIds = useCallback(
+    (ids: string[] | null) => {
+      setBlockedIds(ids);
+      onBlockedIdsChange(ids);
+    },
+    [onBlockedIdsChange],
+  );
   const viewportRef = useRef<HTMLElement | null>(null);
   const stickToBottom = useRef(true);
   const disabled = status !== "connected" || !room.joined;
@@ -522,7 +537,7 @@ export function LiveRoomChat({
           disabled={disabled}
           refreshKey={safetyRevision}
           onReport={reportPerson}
-          onBlockedChange={setBlockedIds}
+          onBlockedChange={updateBlockedIds}
         />
       </RoomMembersSidebar>
       {reporting && credential && (
