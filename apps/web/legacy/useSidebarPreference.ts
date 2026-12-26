@@ -7,7 +7,7 @@ export function useSidebarPreference(token?: string, initiallyClosed = false) {
   const [mobile, setMobile] = useState(
     () =>
       typeof matchMedia === "function" &&
-      matchMedia("(max-width: 47.999rem)").matches,
+      matchMedia("(max-width: 700px)").matches,
   );
   const [mobileOpen, setMobileOpen] = useState(false);
   const [status, setStatus] = useState<
@@ -20,7 +20,7 @@ export function useSidebarPreference(token?: string, initiallyClosed = false) {
 
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
-    const media = matchMedia("(max-width: 47.999rem)");
+    const media = matchMedia("(max-width: 700px)");
     const resize = (event: MediaQueryListEvent) => {
       setMobile(event.matches);
       setMobileOpen(false);

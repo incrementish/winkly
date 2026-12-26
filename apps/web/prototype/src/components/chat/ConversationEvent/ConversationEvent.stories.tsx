@@ -24,6 +24,13 @@ export const Blocked: Story = {};
 export const Unblocked: Story = {
   args: { event: { kind: "unblocked", sentAt: "Today at 10:32" } },
 };
+export const LiveEventLabel: Story = {
+  args: {
+    label: "You have reported and blocked Maya Jensen.",
+    timestamp: <time dateTime="2026-01-01T10:32:00Z">Today at 10:32</time>,
+    event: { kind: "person-reported", sentAt: "2026-01-01T10:32:00Z" },
+  },
+};
 export const BlockedBy: Story = {
   args: { event: { kind: "blocked-by", sentAt: "Today at 10:32" } },
 };

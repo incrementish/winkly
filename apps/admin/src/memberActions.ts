@@ -721,6 +721,18 @@ async function perform(
           events: memberEventsFor(contact?.conversationEvents, String(actor), now),
           blockedBy: Boolean(contact?.blockedBy?.some((value) => idOf(value) !== actor)),
           reports: await ownMessageReports(),
+          ...(command.page === 1 &&
+          contact?.introducedAt &&
+          (contact.state === 'pending' || contact.state === 'accepted')
+            ? {
+                request: {
+                  own: idOf(contact.initiator) === actor,
+                  sentAt: contact.introducedAt,
+                  messageKey: introductionIsLive(contact, now) ? `intro-${contact.id}` : null,
+                  acceptedAt: contact.acceptedAt ?? null,
+                },
+              }
+            : {}),
         }
         if (!contact || blockOnly(contact) || contact.state !== 'accepted') {
           reply = {

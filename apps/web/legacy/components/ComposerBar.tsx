@@ -128,7 +128,7 @@ export function ComposerBar({
   }, [anchor]);
 
   return (
-    <div className="composer-surface relative z-20 border-t border-solid border-border-divider bg-surface-raised py-4">
+    <div className="composer-surface relative z-20 min-h-conversation-footer border-t border-solid border-border-divider bg-surface-raised py-4">
       <ScrollToEnd />
       <div className="mb-2 empty:hidden">{alert}</div>
       <div className="mb-2 empty:hidden">

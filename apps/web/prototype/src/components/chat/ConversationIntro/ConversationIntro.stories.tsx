@@ -43,6 +43,21 @@ export const ContactRequest: Story = {
     requestMessage: "Hi! It would be lovely to get to know you.",
   },
 };
+export const PendingIncomingRequest: Story = {
+  args: {
+    ...ContactRequest.args,
+    children: (
+      <>
+        <button type="button" className="rounded-lg bg-surface-hover px-3 py-2">
+          Accept
+        </button>
+        <button type="button" className="rounded-lg bg-surface-hover px-3 py-2">
+          Decline
+        </button>
+      </>
+    ),
+  },
+};
 export const NoMessages: Story = {
   args: {
     ...NewConversation.args,

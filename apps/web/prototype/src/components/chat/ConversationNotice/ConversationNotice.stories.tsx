@@ -25,6 +25,26 @@ export const Outgoing: Story = {
 export const Declined: Story = {
   args: { kind: "declined", name: "Maya", onRespond: () => {} },
 };
+export const Restricted: Story = {
+  args: {
+    kind: "restriction",
+    message: "You have blocked Maya.",
+    description: "Messages and reactions are unavailable.",
+    action: {
+      id: "unblock-direct",
+      ariaLabel: "Unblock Maya",
+      label: "Unblock",
+      onClick: () => {},
+    },
+  },
+};
+export const RestrictedWithoutAction: Story = {
+  args: {
+    kind: "restriction",
+    message: "Maya has blocked you.",
+    description: "Messages and reactions are unavailable.",
+  },
+};
 export const Blocked: Story = {
   args: {
     kind: "read-only",

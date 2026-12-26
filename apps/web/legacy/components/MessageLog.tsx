@@ -121,7 +121,7 @@ export function MessageLog({
     getScrollElement: () => viewport,
     estimateSize: () => 112,
     overscan: 5,
-    gap: 14,
+    gap: 0,
     paddingStart: 12,
     paddingEnd: 12,
     scrollMargin: margin,
@@ -407,7 +407,7 @@ export function MessageLog({
           role="log"
           aria-live={enabled ? "off" : "polite"}
           aria-label={label}
-          className="flex min-h-40 flex-1 flex-col gap-3.5 py-3 [&>*]:shrink-0"
+          className="flex min-h-40 flex-1 flex-col py-3 [&>*]:shrink-0"
           style={
             enabled
               ? {

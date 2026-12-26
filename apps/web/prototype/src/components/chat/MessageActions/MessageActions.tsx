@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { Flag, Reply } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ReactionPicker } from "../ReactionPicker/ReactionPicker";
+import { MessageActionsFrame } from "./MessageActionsFrame";
 
 function MessageActionButton({
   children,
@@ -47,24 +48,14 @@ export function MessageActions({
   const canReact = !readOnly && (!own || allowOwnReaction);
   const canReport = !own && !!onReport;
   return (
-    <div
-      className={`message-actions invisible absolute right-0 bottom-message-actions-offset z-3 flex w-max rounded-xl border border-solid border-border-default bg-surface-base shadow-message-actions after:absolute after:inset-x-0 after:top-full after:h-1.5 ${readOnly && !own ? "flex-row items-center py-inset-minimal pr-1 pl-inline-compact" : "flex-col p-inset-minimal"}`}
+    <MessageActionsFrame
+      time={time}
+      timeId={timeId}
+      compact={readOnly && !own}
+      label={t(readOnly ? "messageActions" : "messageReactionsActions")}
     >
-      <span
-        className="message-action-time whitespace-nowrap px-inline-compact py-1 text-center text-micro text-text-secondary"
-        id={timeId}
-      >
-        {time}
-      </span>
       {(canReact || canReport) && (
-        <div
-          className="message-action-controls flex items-center gap-0.5"
-          data-bar
-          role="group"
-          aria-label={t(
-            readOnly ? "messageActions" : "messageReactionsActions",
-          )}
-        >
+        <>
           {canReact && (
             <>
               {["👍", "❤️", "😆", "😮"].map((emoji) => (
@@ -107,8 +98,8 @@ export function MessageActions({
               <Flag size={18} aria-hidden="true" />
             </MessageActionButton>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </MessageActionsFrame>
   );
 }

@@ -22,6 +22,9 @@
   --spacing-message-list-inset: 22px;
   --spacing-sidebar-empty-inset: 22px;
   --spacing-control: 38px;
+  --spacing-conversation-footer: calc(
+    2 * 1rem + 2rem + 0.5rem + var(--spacing-control) + 1px
+  );
   --spacing-search-field: 39px;
   --spacing-reaction-button: 30px;
   --spacing-avatar: 46px;

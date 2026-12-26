@@ -778,54 +778,50 @@ export function RoomPanel({
               {t("room.rooms")}
             </h4>
             {roomRows.map((room) => (
-              <div key={room.slug} className="flex min-w-0 items-center gap-1">
-                <div className="min-w-0 flex-1">
-                  <SidebarListItem
-                    id={room.slug}
-                    name={room.name}
-                    avatar={
-                      <Avatar kind="room" color="lavender" theme={room.theme} />
-                    }
-                    summary={
+              <SidebarListItem
+                key={room.slug}
+                id={room.slug}
+                name={room.name}
+                avatar={
+                  <Avatar kind="room" color="lavender" theme={room.theme} />
+                }
+                summary={
+                  <>
+                    {room.memberCount !== undefined && (
+                      <>{prototypeT("here", { count: room.memberCount })} · </>
+                    )}
+                    {room.lastWroteAt && (
                       <>
-                        {room.memberCount !== undefined && (
-                          <>
-                            {prototypeT("here", { count: room.memberCount })}{" "}
-                            ·{" "}
-                          </>
-                        )}
-                        {room.lastWroteAt && (
-                          <>
-                            <RelativeTimestamp
-                              sentAt={room.lastWroteAt}
-                              roomActivity
-                            />{" "}
-                            ·{" "}
-                          </>
-                        )}
-                        {room.visitedAt ? (
-                          <RelativeTimestamp
-                            sentAt={room.visitedAt}
-                            roomVisit
-                          />
-                        ) : (
-                          prototypeT("visited")
-                        )}
+                        <RelativeTimestamp
+                          sentAt={room.lastWroteAt}
+                          roomActivity
+                        />{" "}
+                        ·{" "}
                       </>
-                    }
-                    selected={room.selected}
-                    onOpen={room.onOpen}
-                  />
-                </div>
-                {room.onRemove && (
-                  <ActionMenu label={t("person.actions", { name: room.name })}>
-                    <ActionMenuItem onClick={room.onRemove}>
-                      <X aria-hidden="true" className="size-4" />
-                      {t("dm.removeFromList")}
-                    </ActionMenuItem>
-                  </ActionMenu>
-                )}
-              </div>
+                    )}
+                    {room.visitedAt ? (
+                      <RelativeTimestamp sentAt={room.visitedAt} roomVisit />
+                    ) : (
+                      prototypeT("visited")
+                    )}
+                  </>
+                }
+                selected={room.selected}
+                onOpen={room.onOpen}
+                actions={
+                  room.onRemove && (
+                    <ActionMenu
+                      label={t("person.actions", { name: room.name })}
+                      listButton
+                    >
+                      <ActionMenuItem onClick={room.onRemove}>
+                        <X aria-hidden="true" className="size-4" />
+                        {t("dm.removeFromList")}
+                      </ActionMenuItem>
+                    </ActionMenu>
+                  )
+                }
+              />
             ))}
           </section>
         )}

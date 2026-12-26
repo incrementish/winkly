@@ -294,6 +294,14 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
     kind: z.literal("conversation"),
     profile: memberProfileSchema,
     messages: z.array(message),
+    request: z
+      .object({
+        own: z.boolean(),
+        sentAt: z.string().datetime(),
+        messageKey: z.string().nullable(),
+        acceptedAt: z.string().datetime().nullable(),
+      })
+      .optional(),
     events: z.array(conversationEvent).default([]),
     reports: z.array(reportedMessage).default([]),
     blockedBy: z.boolean().default(false),

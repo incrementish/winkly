@@ -75,6 +75,7 @@ interface Contact {
   state: "pending" | "accepted" | "declined";
   introduction: string | null;
   introducedAt: number | null;
+  acceptedAt?: number;
   introductionExpiresAt: number | null;
   introductionRetentionVersion?: 1;
   // The emoji the recipient gave the introduction.
@@ -491,6 +492,7 @@ async function perform(
       value.state = "pending";
       value.introduction = command.text;
       value.introducedAt = now;
+      delete value.acceptedAt;
       value.messageActivityAt = now;
       value.hiddenFrom = [];
       value.introductionExpiresAt = messageExpiresAt(
@@ -525,6 +527,7 @@ async function perform(
         value.introductionExpiresAt = null;
       } else {
         value.state = "accepted";
+        value.acceptedAt = now;
       }
       await save(value, now);
       return ok;
@@ -720,6 +723,21 @@ async function perform(
         events: memberEventsFor(contact?.events, actor, now),
         blockedBy: Boolean(contact?.blockedBy.some((id) => id !== actor)),
         reports: ownMessageReports(),
+        ...(command.page === 1 &&
+        contact?.introducedAt != null &&
+        (contact.state === "pending" || contact.state === "accepted")
+          ? {
+              request: {
+                own: contact.initiator === actor,
+                sentAt: iso(contact.introducedAt),
+                messageKey: liveIntroduction(contact, now)
+                  ? introductionKey(contact)
+                  : null,
+                acceptedAt:
+                  contact.acceptedAt == null ? null : iso(contact.acceptedAt),
+              },
+            }
+          : {}),
       };
       if (!contact || blockOnly(contact) || contact.state !== "accepted") {
         return {

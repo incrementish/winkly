@@ -13,12 +13,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  Popover,
-  PopoverBackdrop,
-  PopoverButton,
-  PopoverPanel,
-} from "@headlessui/react";
-import {
   Megaphone,
   LogOut,
   PanelLeftClose,
@@ -64,13 +58,7 @@ import { dropHeldScroll } from "../scrollHold";
 import { useReloadUiContext } from "../reloadUi";
 import { NAV_STOP_CLASS, navStop, useRowNavigation } from "../rowNavigation";
 import { DirectChat } from "./DirectChat";
-import { PersonStatusTags } from "./DirectLists";
-import { AvatarIcon } from "./Avatar";
-import {
-  CHAT_PERSON_BUTTON_CLASS,
-  ChatBackButton,
-  ChatHeader,
-} from "./ChatHeader";
+import { BackToChatsContext } from "./ChatHeader";
 import { ComposerBar } from "./ComposerBar";
 import { Timestamp } from "./Timestamp";
 import { hasModeratorStyle } from "./messagePresentation";
@@ -92,14 +80,8 @@ import { RoomPanel, type SidebarRoom } from "./RoomPanel";
 import { sidebarPeople } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
-import {
-  IdentityActionsProvider,
-  IdentityName,
-  IdentityProfile,
-  useIdentityNames,
-} from "./Identity";
+import { IdentityActionsProvider, useIdentityNames } from "./Identity";
 import { useMemberFeatures } from "./MemberFeatures";
-import { ThreadActions } from "./ThreadActions";
 import { RoomSearch } from "./RoomSearch";
 import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
 import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
@@ -244,6 +226,23 @@ function ChatRoomContent({
   const present = useIsPresent();
   const memberFeatures = useMemberFeatures();
   const [keyboardPanel, setKeyboardPanel] = useState(false);
+  const [mobilePanelOpen, setMobilePanelOpen] = useState(false);
+  const mobilePanel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!mobilePanelOpen || !keyboardPanel) return;
+    mobilePanel.current
+      ?.querySelector<HTMLInputElement>("input")
+      ?.focus({ preventScroll: true });
+  }, [mobilePanelOpen, keyboardPanel]);
+  useEffect(() => {
+    if (typeof matchMedia !== "function") return;
+    const media = matchMedia("(max-width: 700px)");
+    const resize = (event: MediaQueryListEvent) => {
+      if (!event.matches) setMobilePanelOpen(false);
+    };
+    media.addEventListener("change", resize);
+    return () => media.removeEventListener("change", resize);
+  }, []);
   const location = useLocation();
   const navigate = useNavigate();
   const desktopPanel = useRef<HTMLElement>(null);
@@ -799,6 +798,11 @@ function ChatRoomContent({
     transitionChat(false, direct.close);
   }
 
+  function showMobileChats() {
+    onMembersOpenChange(false);
+    setMobilePanelOpen(true);
+  }
+
   // Whether somebody is in the room; while the connection is down nobody can be told to have left.
   const hasLeft = (guestId: string) => connected && !direct.isPresent(guestId);
 
@@ -1066,8 +1070,8 @@ function ChatRoomContent({
           data-sidebar-open={sidebarOpen}
           className={`@container grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-y-4 [--room-sidebar-width:var(--spacing-sidebar)] ${membersVisible ? "[--members-panel-width:var(--room-sidebar-width)]" : "[--members-panel-width:0px]"} ${
             sidebarOpen
-              ? "md:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)_var(--members-panel-width)]"
-              : "md:grid-cols-[0px_minmax(0,1fr)_var(--members-panel-width)]"
+              ? "min-[701px]:grid-cols-[var(--room-sidebar-width)_minmax(0,1fr)_var(--members-panel-width)]"
+              : "min-[701px]:grid-cols-[0px_minmax(0,1fr)_var(--members-panel-width)]"
           }`}
         >
           <>
@@ -1078,11 +1082,11 @@ function ChatRoomContent({
               className={
                 mainViewOpen
                   ? "hidden"
-                  : "flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-raised px-(--page-gutter) md:col-start-2 md:mx-2.5 md:-mt-1.5 md:mb-2.5 md:rounded-event md:border md:border-solid md:border-border-shell"
+                  : `flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-raised px-(--page-gutter) min-[701px]:col-start-2 min-[701px]:mx-2.5 min-[701px]:-mt-1.5 min-[701px]:mb-2.5 min-[701px]:rounded-event min-[701px]:border min-[701px]:border-solid min-[701px]:border-border-shell ${mobilePanelOpen || membersVisible ? "chat-mobile:hidden" : ""}`
               }
             >
               <div
-                className={`relative z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden md:-mx-(--page-gutter) md:mt-0 md:rounded-t-event md:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
+                className={`relative z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden min-[701px]:-mx-(--page-gutter) min-[701px]:mt-0 min-[701px]:rounded-t-event min-[701px]:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
               >
                 {!privateOpen && (
                   <ConversationHeader
@@ -1095,6 +1099,7 @@ function ChatRoomContent({
                     reported={false}
                     searching={false}
                     backToRoom={false}
+                    onBack={showMobileChats}
                     avatar={
                       <Avatar
                         kind="room"
@@ -1168,119 +1173,75 @@ function ChatRoomContent({
 
               <div className="flex min-h-0 flex-1 flex-col">
                 {(direct.active || memberConversation) && (
-                  <div className="chat-slide-forward flex min-h-0 flex-1 flex-col">
-                    {direct.active && !memberConversation && (
-                      <ChatHeader
-                        back={<ChatBackButton onClick={closeConversation} />}
-                        person={
-                          <>
-                            <IdentityProfile
-                              person={direct.active}
-                              className={CHAT_PERSON_BUTTON_CLASS}
-                            >
-                              <AvatarIcon
-                                avatar={direct.active.avatar}
-                                picture={direct.active.picture}
-                              />
-                              <IdentityName person={direct.active} />
-                            </IdentityProfile>
-                            {direct.active.role === "moderator" && (
-                              <span className="rounded bg-green-500/20 px-1.5 py-0.5 text-xs font-semibold uppercase text-green-300">
-                                {t("room.moderatorBadge")}
-                              </span>
-                            )}
-                            <PersonStatusTags
-                              {...statusFor(direct.active.guestId)}
-                              onViewReport={
-                                statusFor(direct.active.guestId).reported
-                                  ? () => {
-                                      if (direct.active)
-                                        setReporting({
-                                          author: direct.active,
-                                        });
-                                    }
-                                  : undefined
-                              }
-                            />
-                          </>
-                        }
-                        actions={
-                          <ThreadActions
-                            thread={direct.active}
-                            name={names.label(direct.active)}
-                            blocked={direct.blockedIds.includes(
-                              direct.active.guestId,
-                            )}
-                            onSetMuted={direct.setMuted}
-                            onReport={() => {
-                              if (direct.active)
-                                setReporting({ author: direct.active });
-                            }}
-                            onViewReport={
-                              statusFor(direct.active.guestId).reported
-                                ? () => {
-                                    if (direct.active)
-                                      setReporting({ author: direct.active });
-                                  }
-                                : undefined
-                            }
-                            onSetBlocked={(guestId, blocked) =>
-                              void setBlocked(guestId, blocked)
-                            }
-                          />
-                        }
-                      />
-                    )}
-                    {direct.active && !memberConversation && (
-                      <DirectChat
-                        key={direct.active.guestId}
-                        draftKey={`composer:private:${direct.active.guestId}`}
-                        partner={direct.active}
-                        typing={typing}
-                        typingBlockedIds={[
-                          ...direct.blockedIds,
-                          ...direct.blockedByIds,
-                        ]}
-                        pauseFollowing={pauseFollowing}
-                        onHoverChange={changeHover}
-                        newMessageCount={newMessageCount}
-                        ownGuestIds={ownGuestIds}
-                        ownNickname={session.nickname}
-                        present={direct.isPresent(direct.active.guestId)}
-                        blocked={direct.blockedIds.includes(
-                          direct.active.guestId,
-                        )}
-                        blockedBy={direct.blockedByIds.includes(
-                          direct.active.guestId,
-                        )}
-                        onSend={(text) =>
-                          direct.send(direct.active!.guestId, text)
-                        }
-                        onReact={(messageId, emoji) =>
-                          void direct.react(
-                            direct.active!.guestId,
-                            messageId,
-                            emoji,
-                          )
-                        }
-                        onSetBlocked={(blocked) =>
-                          direct.setBlocked(direct.active!.guestId, blocked)
-                        }
-                        onViewReport={
-                          statusFor(direct.active.guestId).reported
-                            ? () => {
-                                if (direct.active)
-                                  setReporting({ author: direct.active });
-                              }
-                            : undefined
-                        }
-                        idleDeadline={idleDeadline}
-                      />
-                    )}
+                  <BackToChatsContext.Provider value={showMobileChats}>
+                    <div className="chat-slide-forward flex min-h-0 flex-1 flex-col">
+                      {direct.active && !memberConversation && (
+                        <DirectChat
+                          key={direct.active.guestId}
+                          draftKey={`composer:private:${direct.active.guestId}`}
+                          partner={direct.active}
+                          onClose={closeConversation}
+                          onSetMuted={direct.setMuted}
+                          onHeaderSetBlocked={(blocked) =>
+                            void setBlocked(direct.active!.guestId, blocked)
+                          }
+                          onReport={() => {
+                            if (direct.active)
+                              setReporting({ author: direct.active });
+                          }}
+                          favorite={statusFor(direct.active.guestId).favorite}
+                          muted={Boolean(
+                            direct.threads.find(
+                              (thread) =>
+                                thread.guestId === direct.active?.guestId,
+                            )?.muted,
+                          )}
+                          typing={typing}
+                          typingBlockedIds={[
+                            ...direct.blockedIds,
+                            ...direct.blockedByIds,
+                          ]}
+                          pauseFollowing={pauseFollowing}
+                          onHoverChange={changeHover}
+                          newMessageCount={newMessageCount}
+                          ownGuestIds={ownGuestIds}
+                          ownNickname={session.nickname}
+                          present={direct.isPresent(direct.active.guestId)}
+                          blocked={direct.blockedIds.includes(
+                            direct.active.guestId,
+                          )}
+                          blockedBy={direct.blockedByIds.includes(
+                            direct.active.guestId,
+                          )}
+                          onSend={(text) =>
+                            direct.send(direct.active!.guestId, text)
+                          }
+                          onReact={(messageId, emoji) =>
+                            void direct.react(
+                              direct.active!.guestId,
+                              messageId,
+                              emoji,
+                            )
+                          }
+                          onSetBlocked={(blocked) =>
+                            direct.setBlocked(direct.active!.guestId, blocked)
+                          }
+                          onViewReport={
+                            statusFor(direct.active.guestId).reported
+                              ? () => {
+                                  if (direct.active)
+                                    setReporting({ author: direct.active });
+                                }
+                              : undefined
+                          }
+                          idleDeadline={idleDeadline}
+                        />
+                      )}
 
-                    {/* Stays in the page, out of sight, while a private chat is open: drawing a long room again is what made coming back slow. After the private chat in the page, so that the keyboard's way to the box finds that one first. */}
-                    {memberConversation}
-                  </div>
+                      {/* Stays in the page, out of sight, while a private chat is open: drawing a long room again is what made coming back slow. After the private chat in the page, so that the keyboard's way to the box finds that one first. */}
+                      {memberConversation}
+                    </div>
+                  </BackToChatsContext.Provider>
                 )}
                 <div
                   hidden={privateOpen}
@@ -1608,7 +1569,9 @@ function ChatRoomContent({
           </>
 
           {mainViewOpen && (
-            <div className="show-chat sticky top-(--header-height) -mt-4 flex h-[calc(100dvh-var(--header-height))] min-w-0 md:col-start-2 md:row-start-1">
+            <div
+              className={`show-chat sticky top-(--header-height) -mt-4 flex h-[calc(100dvh-var(--header-height))] min-w-0 min-[701px]:col-start-2 min-[701px]:row-start-1 ${mobilePanelOpen ? "chat-mobile:hidden" : ""}`}
+            >
               {openSitePage
                 ? sitePage(openSitePage, setMainView)
                 : roomsOverview?.(() => setMainView(null), setMainView)}
@@ -1620,7 +1583,7 @@ function ChatRoomContent({
             aria-label={t("room.chats")}
             aria-hidden={!sidebarOpen}
             inert={!sidebarOpen}
-            className="panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 aria-hidden:pointer-events-none md:sticky md:top-(--header-height) md:col-start-1 md:row-start-1 md:-mt-4 md:block md:w-(--room-sidebar-width) md:self-start md:aria-hidden:-ml-(--room-sidebar-width)"
+            className="panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 aria-hidden:pointer-events-none min-[701px]:sticky min-[701px]:top-(--header-height) min-[701px]:col-start-1 min-[701px]:row-start-1 min-[701px]:-mt-4 min-[701px]:block min-[701px]:w-(--room-sidebar-width) min-[701px]:self-start min-[701px]:aria-hidden:-ml-(--room-sidebar-width)"
           >
             {peoplePanel()}
           </aside>
@@ -1628,67 +1591,78 @@ function ChatRoomContent({
             <aside
               id={`room-members-${roomSlug}`}
               aria-label={t("room.people")}
-              className="panel fixed inset-x-0 bottom-0 top-(--header-height) z-25 bg-surface-base md:sticky md:top-(--header-height) md:col-start-3 md:row-start-1 md:-mt-4 md:h-[calc(100dvh-var(--header-height))] md:w-(--room-sidebar-width) md:self-start"
+              className="panel fixed inset-x-0 bottom-0 top-(--header-height) z-25 bg-surface-base min-[701px]:sticky min-[701px]:top-(--header-height) min-[701px]:col-start-3 min-[701px]:row-start-1 min-[701px]:-mt-4 min-[701px]:h-[calc(100dvh-var(--header-height))] min-[701px]:w-(--room-sidebar-width) min-[701px]:self-start"
             >
               {peoplePanel(() => onMembersOpenChange(false), "members")}
             </aside>
           )}
           {present && sidebarToggleTarget && (
-            <Popover className="contents">
-              {({ open, close }) => (
-                <>
-                  {createPortal(
-                    <HeaderControl>
-                      <PopoverButton
-                        aria-label={`${t(open ? "room.hidePanel" : "room.showPanel")}${!open && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
-                        title={t(open ? "room.hidePanel" : "room.showPanel")}
-                        onPointerDown={() => setKeyboardPanel(false)}
-                        onKeyDownCapture={(event) => {
-                          if (event.key === "Enter" || event.key === " ")
-                            setKeyboardPanel(true);
-                        }}
-                        className="relative shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400"
-                      >
-                        {open ? (
-                          <PanelLeftClose aria-hidden="true" size={21} />
-                        ) : (
-                          <PanelLeftOpen aria-hidden="true" size={21} />
-                        )}
-                        {!open && unreadCount > 0 && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
-                          >
-                            {unreadCount}
-                          </span>
-                        )}
-                      </PopoverButton>
-                    </HeaderControl>,
-                    sidebarToggleTarget,
-                  )}
-                  <PopoverBackdrop
-                    static
-                    data-people-backdrop=""
-                    style={{
-                      opacity: open ? 1 : 0,
-                      pointerEvents: open ? "auto" : "none",
+            <>
+              {createPortal(
+                <HeaderControl>
+                  <button
+                    type="button"
+                    aria-label={`${t(mobilePanelOpen ? "room.hidePanel" : "room.showPanel")}${!mobilePanelOpen && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                    title={t(
+                      mobilePanelOpen ? "room.hidePanel" : "room.showPanel",
+                    )}
+                    aria-expanded={mobilePanelOpen}
+                    aria-controls={`mobile-room-sidebar-${roomSlug}`}
+                    onClick={() =>
+                      mobilePanelOpen
+                        ? setMobilePanelOpen(false)
+                        : showMobileChats()
+                    }
+                    onPointerDown={() => setKeyboardPanel(false)}
+                    onKeyDownCapture={(event) => {
+                      if (event.key === "Enter" || event.key === " ")
+                        setKeyboardPanel(true);
                     }}
-                    className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40 transition-opacity duration-200 motion-reduce:transition-none md:hidden"
-                  />
-                  <PopoverPanel
-                    as="aside"
-                    aria-label={t("room.chats")}
-                    aria-hidden={!open}
-                    inert={!open}
-                    focus={keyboardPanel}
-                    static
-                    className="panel fixed left-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-(--room-sidebar-width) max-w-[calc(100vw-3rem)] border-r border-neutral-800 bg-neutral-950 transition-transform duration-200 aria-hidden:-translate-x-full aria-hidden:pointer-events-none motion-reduce:transition-none md:hidden"
+                    className="relative shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400"
                   >
-                    {peoplePanel(close)}
-                  </PopoverPanel>
-                </>
+                    {mobilePanelOpen ? (
+                      <PanelLeftClose aria-hidden="true" size={21} />
+                    ) : (
+                      <PanelLeftOpen aria-hidden="true" size={21} />
+                    )}
+                    {!mobilePanelOpen && unreadCount > 0 && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
+                      >
+                        {unreadCount}
+                      </span>
+                    )}
+                  </button>
+                </HeaderControl>,
+                sidebarToggleTarget,
               )}
-            </Popover>
+              <aside
+                ref={mobilePanel}
+                id={`mobile-room-sidebar-${roomSlug}`}
+                aria-label={t("room.chats")}
+                aria-hidden={!mobilePanelOpen}
+                inert={!mobilePanelOpen}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Escape" &&
+                    !event.defaultPrevented &&
+                    !(event.target as HTMLElement).closest(
+                      '[role="menu"], [role="dialog"]',
+                    )
+                  ) {
+                    event.preventDefault();
+                    setMobilePanelOpen(false);
+                    sidebarToggleTarget
+                      .querySelector<HTMLButtonElement>("button")
+                      ?.focus();
+                  }
+                }}
+                className={`panel fixed inset-x-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] bg-surface-base min-[701px]:hidden ${mobilePanelOpen ? "" : "hidden"}`}
+              >
+                {peoplePanel(() => setMobilePanelOpen(false))}
+              </aside>
+            </>
           )}
         </section>
         {reporting && (

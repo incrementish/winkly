@@ -1,8 +1,10 @@
 import { ArrowLeft } from "lucide-react";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConversationHeaderFrame } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeaderFrame";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
+
+export const BackToChatsContext = createContext<(() => void) | null>(null);
 
 export function ChatBackButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();
@@ -33,7 +35,7 @@ export function ChatHeader({
   children?: ReactNode;
 }) {
   return (
-    <div className="chat-header-surface sticky top-(--header-height) z-20 -mt-4 bg-surface-raised md:mt-0">
+    <div className="chat-header-surface relative z-20 bg-surface-raised">
       <div className="mx-auto w-full max-w-(--page-container-width)">
         <ConversationHeaderFrame>
           <div className="flex min-w-0 flex-1 items-center gap-2">

@@ -1,4 +1,5 @@
 import { Ban, Flag } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 export type ConversationEventData = {
@@ -19,9 +20,13 @@ export type ConversationEventData = {
 export function ConversationEvent({
   event,
   name,
+  label,
+  timestamp,
 }: {
   event: ConversationEventData;
   name: string;
+  label?: string;
+  timestamp?: ReactNode;
 }) {
   const { t } = useTranslation("prototype");
   const labels: Record<ConversationEventData["kind"], string> = {
@@ -44,7 +49,7 @@ export function ConversationEvent({
         className="mt-0.5 shrink-0 text-text-event-icon"
       />
       <div>
-        <p className="m-0">{labels[event.kind]}</p>
+        <p className="m-0">{label ?? labels[event.kind]}</p>
         {event.sourceRoom && (
           <p className="m-0 mt-1! text-caption text-text-secondary">
             {t("fromGeneralChat", { room: event.sourceRoom })}
@@ -56,7 +61,7 @@ export function ConversationEvent({
           </blockquote>
         )}
         <span className="mt-1 block text-micro text-text-faint">
-          {event.sentAt}
+          {timestamp ?? event.sentAt}
         </span>
       </div>
     </div>

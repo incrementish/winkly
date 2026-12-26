@@ -1,8 +1,19 @@
-import { Ban, Bell, BellOff, Flag, UserCheck, X } from "lucide-react";
+import {
+  Ban,
+  Bell,
+  BellOff,
+  Flag,
+  MoreHorizontal,
+  UserCheck,
+  UserRound,
+  X,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DirectThread } from "../chat/direct";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
+import { ActionMenu as PrototypeActionMenu } from "../../prototype/src/components/ui/ActionMenu/ActionMenu";
 
 export function ThreadActions({
   thread,
@@ -14,6 +25,9 @@ export function ThreadActions({
   onRemove,
   onViewReport,
   onReport,
+  onViewProfile,
+  trigger,
+  avatar,
 }: {
   thread: Pick<DirectThread, "guestId" | "nickname" | "role" | "muted">;
   name: string;
@@ -24,13 +38,22 @@ export function ThreadActions({
   onRemove?: (guestId: string) => void;
   onViewReport?: () => void;
   onReport?: () => void;
+  onViewProfile?: () => void;
+  trigger?: "avatar" | "header";
+  avatar?: ReactNode;
 }) {
   const { t } = useTranslation();
   const label = t("person.actions", { name });
   const BlockIcon = blocked ? UserCheck : Ban;
 
-  return (
-    <ActionMenu label={label} title={label} width={menuWidth}>
+  const items = (
+    <>
+      {onViewProfile && (
+        <ActionMenuItem onClick={onViewProfile}>
+          <UserRound aria-hidden="true" className="size-4" />
+          {t("person.viewProfile")}
+        </ActionMenuItem>
+      )}
       <ActionMenuItem
         aria-label={t(thread.muted ? "dm.unmuteFrom" : "dm.muteFrom", {
           name,
@@ -75,6 +98,20 @@ export function ThreadActions({
           {t("dm.removeFromList")}
         </ActionMenuItem>
       )}
+    </>
+  );
+  return trigger ? (
+    <PrototypeActionMenu
+      name={name}
+      iconButton={trigger === "header"}
+      alignEnd={trigger === "header"}
+      content={trigger === "avatar" ? avatar : <MoreHorizontal size={22} />}
+    >
+      {items}
+    </PrototypeActionMenu>
+  ) : (
+    <ActionMenu label={label} title={label} width={menuWidth}>
+      {items}
     </ActionMenu>
   );
 }

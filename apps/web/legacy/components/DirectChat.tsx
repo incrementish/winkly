@@ -1,5 +1,4 @@
-import { useState, type SubmitEvent } from "react";
-import { Ban, Flag, UserCheck } from "lucide-react";
+import { useContext, useRef, useState, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DirectEntry, DirectMessage, Partner } from "../chat/direct";
@@ -12,12 +11,20 @@ import { TypingIndicator } from "./TypingIndicator";
 import { useRetryCountdown } from "../chat/useRetryCountdown";
 import { focusMessageBox } from "../focusMessageBox";
 import { ComposerBar } from "./ComposerBar";
-import { composerButton } from "./composerControls";
 import { MessageLog } from "./MessageLog";
-import { Notice } from "./Notice";
 import { ErrorAlert } from "./ErrorAlert";
+import { IdleWarning } from "./IdleWarning";
 import { MessageGroup, StatusRow } from "./MessageRow";
-import { useIdentityNames } from "./Identity";
+import { useIdentityNames, useIdentityProfile } from "./Identity";
+import { AvatarIcon } from "./Avatar";
+import { BackToChatsContext } from "./ChatHeader";
+import { ThreadActions } from "./ThreadActions";
+import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
+import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
+import { MessageSearch } from "../../prototype/src/components/chat/MessageSearch/MessageSearch";
+import { MessageSearchResults } from "../../prototype/src/components/chat/MessageList/MessageList";
+import { ConversationNotice } from "../../prototype/src/components/chat/ConversationNotice/ConversationNotice";
+import { PresenceDot } from "../../prototype/src/components/people/Avatar/Avatar";
 
 // What somebody wrote one after another is shown together; a message whose author was banned is on its own.
 const entryAuthor = (entry: DirectEntry) =>
@@ -37,6 +44,12 @@ interface DirectChatProps {
   onReact: (messageId: string, emoji: string) => void;
   onSetBlocked: (blocked: boolean) => Promise<ActionResult>;
   onViewReport?: () => void;
+  onReport: () => void;
+  onClose: () => void;
+  onSetMuted: (guestId: string, muted: boolean) => void;
+  onHeaderSetBlocked: (blocked: boolean) => void;
+  favorite: boolean;
+  muted: boolean;
   idleDeadline: number | null;
   typing?: TypingApi;
   typingBlockedIds?: readonly string[];
@@ -57,6 +70,12 @@ export function DirectChat({
   onReact,
   onSetBlocked,
   onViewReport,
+  onReport,
+  onClose,
+  onSetMuted,
+  onHeaderSetBlocked,
+  favorite,
+  muted,
   idleDeadline,
   typing,
   typingBlockedIds,
@@ -66,7 +85,22 @@ export function DirectChat({
 }: DirectChatProps) {
   const { t } = useTranslation();
   const names = useIdentityNames();
+  const backToChats = useContext(BackToChatsContext);
   const partnerName = names.label(partner);
+  const { openProfile, dialog } = useIdentityProfile({ ...partner, present });
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const query = searchQuery.trim().toLocaleLowerCase();
+  const entries = query
+    ? partner.entries.filter(
+        (entry) =>
+          !isStatus(entry) &&
+          !entry.banned &&
+          entry.text.toLocaleLowerCase().includes(query),
+      )
+    : partner.entries;
   const composer = useComposer(draftKey);
   const [failure, setFailure] = useState<ActionResult & { ok: false }>();
   useRetryCountdown(failure, setFailure);
@@ -97,18 +131,107 @@ export function DirectChat({
 
   const waiting =
     failure?.error === "rate_limited" && failure.retryAfterSeconds;
+  const avatarActions = (large = false) => (
+    <ThreadActions
+      thread={{ ...partner, muted }}
+      name={partnerName}
+      blocked={blocked}
+      onSetMuted={onSetMuted}
+      onSetBlocked={(_, value) => onHeaderSetBlocked(value)}
+      onViewProfile={openProfile}
+      onViewReport={onViewReport}
+      onReport={onReport}
+      trigger="avatar"
+      avatar={
+        <span
+          className={
+            large
+              ? "relative grid size-avatar-large place-items-center [&_[data-avatar]]:size-avatar-large [&_[data-picture]]:size-avatar-large"
+              : "relative grid size-avatar place-items-center [&_[data-avatar]]:size-avatar [&_[data-picture]]:size-avatar"
+          }
+        >
+          <AvatarIcon avatar={partner.avatar} picture={partner.picture} />
+          <PresenceDot presence={present ? "online" : "offline"} />
+        </span>
+      }
+    />
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
+      {dialog}
+      <div className="chat-header-surface relative z-20 -mx-(--page-gutter) bg-surface-raised">
+        <ConversationHeader
+          title={partnerName}
+          personStatus={[
+            partner.role === "moderator" ? t("room.moderatorBadge") : null,
+            t(present ? "activeNow" : "offline", { ns: "prototype" }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+          favorite={favorite}
+          muted={muted}
+          blocked={blocked}
+          reported={Boolean(onViewReport)}
+          searching={searchOpen}
+          backToRoom={false}
+          onBack={backToChats ?? onClose}
+          avatar={avatarActions()}
+          search={
+            <MessageSearch
+              open={searchOpen}
+              name={partnerName}
+              value={searchQuery}
+              onChange={setSearchQuery}
+              onOpen={() => {
+                setSearchOpen(true);
+                requestAnimationFrame(() => searchInput.current?.focus());
+              }}
+              onClose={() => {
+                setSearchOpen(false);
+                setSearchQuery("");
+                requestAnimationFrame(() => searchButton.current?.focus());
+              }}
+              onDismissEmpty={() => setSearchOpen(false)}
+              inputRef={searchInput}
+              buttonRef={searchButton}
+            />
+          }
+          actions={
+            <ThreadActions
+              thread={{ ...partner, muted }}
+              name={partnerName}
+              blocked={blocked}
+              onSetMuted={onSetMuted}
+              onSetBlocked={(_, value) => onHeaderSetBlocked(value)}
+              onViewProfile={openProfile}
+              onViewReport={onViewReport}
+              onReport={onReport}
+              trigger="header"
+            />
+          }
+        />
+      </div>
       <MessageLog
         label={label}
         pauseFollowing={pauseFollowing}
         onHoverChange={onHoverChange}
       >
-        {partner.entries.length === 0 && (
-          <li className="text-neutral-500">{t("dm.empty")}</li>
+        {query && (
+          <li>
+            <MessageSearchResults count={entries.length} />
+          </li>
         )}
-        {runs(partner.entries, entryAuthor).map((run) => {
+        {!query && partner.entries.length === 0 && (
+          <li>
+            <ConversationIntro
+              avatar={avatarActions(true)}
+              name={partnerName}
+              description={t("dm.empty")}
+            />
+          </li>
+        )}
+        {runs(entries, entryAuthor).map((run) => {
           const first = run[0];
 
           if (isStatus(first)) {
@@ -150,97 +273,111 @@ export function DirectChat({
                 banned: message.banned,
                 reactions: message.reactions,
               }))}
-              reactions={{ ownIds: ownGuestIds, onReact }}
+              reactions={
+                present && !blocked && !blockedBy
+                  ? { ownIds: ownGuestIds, onReact }
+                  : undefined
+              }
             />
           );
         })}{" "}
       </MessageLog>
 
-      <ComposerBar
-        composer={composer}
-        id="direct-message"
-        typing={
-          typing
-            ? { update: typing.update, toGuestId: partner.guestId }
-            : undefined
-        }
-        label={t("dm.label", { name: partnerName })}
-        placeholder={
-          blocked
-            ? t("dm.blockedPlaceholder", { name: partnerName })
-            : t("room.messagePlaceholder")
-        }
-        disabled={!present || blocked || blockedBy}
-        onSubmit={handleSubmit}
-        idleDeadline={idleDeadline}
-        alert={
+      {!present || blocked || blockedBy ? (
+        <div className="composer-surface relative z-20 px-0!">
+          {idleDeadline != null && <IdleWarning deadline={idleDeadline} />}
+          {newMessageCount > 0 && (
+            <p role="status" className="text-sm text-neutral-400">
+              {t("room.newMessages", { count: newMessageCount })}
+            </p>
+          )}
           <ErrorAlert
             code={
               failure ? (waiting ? "rate_limited_wait" : failure.error) : null
             }
-            values={{
-              seconds: failure?.retryAfterSeconds,
-              name: partnerName,
-            }}
+            values={{ seconds: failure?.retryAfterSeconds, name: partnerName }}
             onDismiss={() => setFailure(undefined)}
           />
-        }
-        above={
-          <>
-            {blocked && (
-              <Notice role="status" tone="error" icon={Ban}>
-                {t("dm.blocked", { name: partnerName })}
-              </Notice>
+          <ConversationNotice
+            kind="restriction"
+            message={t(
+              blocked
+                ? onViewReport
+                  ? "members.youReported"
+                  : "members.youBlocked"
+                : blockedBy
+                  ? "members.blockedBy"
+                  : "dm.away",
+              { name: partnerName },
             )}
-
-            {!present && (
-              <Notice role="status">
-                {t("dm.away", { name: partnerName })}
-              </Notice>
-            )}
-            <div className="flex min-h-8 min-w-0 items-center gap-2">
-              <div className="min-w-0 flex-1">
-                <TypingIndicator
-                  writers={
-                    typing?.writers.filter(
-                      (writer) => writer.guestId === partner.guestId,
-                    ) ?? []
+            description={t("members.messagesUnavailable")}
+            action={
+              blocked
+                ? {
+                    id: "unblock-direct",
+                    ariaLabel: onViewReport
+                      ? t("report.view")
+                      : t("dm.unblock", { name: partnerName }),
+                    label: t(onViewReport ? "report.view" : "dm.unblockAction"),
+                    onClick: () =>
+                      onViewReport ? onViewReport() : void unblock(),
                   }
-                  blockedIds={typingBlockedIds}
-                />
-              </div>
-              {newMessageCount > 0 && (
-                <p role="status" className="shrink-0 text-sm text-neutral-400">
-                  {t("room.newMessages", { count: newMessageCount })}
-                </p>
-              )}
-            </div>
-          </>
-        }
-        actions={
-          blocked ? (
-            <button
-              key="unblock"
-              type="button"
-              id="unblock-direct"
-              onClick={() => (onViewReport ? onViewReport() : void unblock())}
-              aria-label={
-                onViewReport
-                  ? t("report.view")
-                  : t("dm.unblock", { name: partnerName })
+                : undefined
+            }
+          />
+        </div>
+      ) : (
+        <ComposerBar
+          composer={composer}
+          id="direct-message"
+          typing={
+            typing
+              ? { update: typing.update, toGuestId: partner.guestId }
+              : undefined
+          }
+          label={t("dm.label", { name: partnerName })}
+          placeholder={t("room.messagePlaceholder")}
+          disabled={false}
+          onSubmit={handleSubmit}
+          idleDeadline={idleDeadline}
+          alert={
+            <ErrorAlert
+              code={
+                failure ? (waiting ? "rate_limited_wait" : failure.error) : null
               }
-              className={`${composerButton} gap-2 px-3 text-neutral-200`}
-            >
-              {onViewReport ? (
-                <Flag aria-hidden="true" className="h-5 w-5" />
-              ) : (
-                <UserCheck aria-hidden="true" className="h-5 w-5" />
-              )}
-              {t(onViewReport ? "report.view" : "dm.unblockAction")}
-            </button>
-          ) : undefined
-        }
-      />
+              values={{
+                seconds: failure?.retryAfterSeconds,
+                name: partnerName,
+              }}
+              onDismiss={() => setFailure(undefined)}
+            />
+          }
+          above={
+            <>
+              <div className="flex min-h-8 min-w-0 items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <TypingIndicator
+                    writers={
+                      typing?.writers.filter(
+                        (writer) => writer.guestId === partner.guestId,
+                      ) ?? []
+                    }
+                    blockedIds={typingBlockedIds}
+                  />
+                </div>
+                {newMessageCount > 0 && (
+                  <p
+                    role="status"
+                    className="shrink-0 text-sm text-neutral-400"
+                  >
+                    {t("room.newMessages", { count: newMessageCount })}
+                  </p>
+                )}
+              </div>
+            </>
+          }
+        />
+      )}
     </div>
   );
 }

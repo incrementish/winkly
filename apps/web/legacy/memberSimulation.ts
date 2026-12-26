@@ -48,6 +48,8 @@ type Contact = {
   incoming: boolean;
   introduction: MemberMessage | null;
   introductionRead?: boolean;
+  introducedAt?: string;
+  acceptedAt?: string;
 };
 type Peer = {
   person: Member;
@@ -175,7 +177,9 @@ export function createMemberSimulation(self: Member, bio: string) {
       contact.state !== (action === "reopen" ? "declined" : "pending")
     )
       throw unavailable();
+    contact.introducedAt ??= contact.introduction?.sentAt;
     contact.state = action === "decline" ? "declined" : "accepted";
+    if (action !== "decline") contact.acceptedAt = new Date().toISOString();
     if (action === "decline") contact.introduction = null;
   };
   const block = (
@@ -199,6 +203,7 @@ export function createMemberSimulation(self: Member, bio: string) {
     else peer.blockedBy = on;
     if (incoming && on) peer.favorite = false;
     if (on && peer.contact?.state === "pending") {
+      peer.contact.introducedAt ??= peer.contact.introduction?.sentAt;
       peer.contact.state = "declined";
       peer.contact.introduction = null;
     }
@@ -491,10 +496,26 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "conversation": {
         const peer = peerFor(command.target);
+        const contact = peer.contact;
+        const intro = contact?.introduction;
+        const introducedAt = contact?.introducedAt ?? intro?.sentAt;
         const status = {
           events: memberEventsFor(peer.events, "self", now),
           blockedBy: peer.blockedBy,
           reports: ownMessageReports(peer.id),
+          ...(command.page === 1 &&
+          contact &&
+          introducedAt &&
+          (contact.state === "pending" || contact.state === "accepted")
+            ? {
+                request: {
+                  own: !contact.incoming,
+                  sentAt: introducedAt,
+                  messageKey: intro && live(intro, now) ? intro.key : null,
+                  acceptedAt: contact.acceptedAt ?? null,
+                },
+              }
+            : {}),
         };
         const page = paginate(
           peer.messages
@@ -503,7 +524,6 @@ export function createMemberSimulation(self: Member, bio: string) {
           command.page,
           50,
         );
-        const intro = peer.contact?.introduction;
         return {
           kind: "conversation",
           ...status,

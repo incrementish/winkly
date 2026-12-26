@@ -193,6 +193,12 @@ export type MemberReply =
       kind: "conversation";
       profile: MemberProfile;
       messages: MemberMessage[];
+      request?: {
+        own: boolean;
+        sentAt: string;
+        messageKey: string | null;
+        acceptedAt: string | null;
+      };
       events?: MemberConversationEvent[];
       reports?: MemberMessageReport[];
       blockedBy?: boolean;

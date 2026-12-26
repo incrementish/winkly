@@ -133,7 +133,6 @@ export function MemberInlineComposer(
           ? { update: typing.update, toGuestId: props.target }
           : undefined
       }
-      actions={sentIntroduction ? <></> : undefined}
       above={
         sentIntroduction ? (
           <p role="status" className="text-sm text-neutral-400">

@@ -3,9 +3,10 @@ import type { ReactNode } from "react";
 type ConversationIntroProps = {
   avatar: ReactNode;
   name: string;
-  description: string;
+  description: ReactNode;
   detail?: boolean;
-  requestMessage?: string;
+  requestMessage?: ReactNode;
+  children?: ReactNode;
 };
 
 export function ConversationIntro({
@@ -14,6 +15,7 @@ export function ConversationIntro({
   description,
   detail = false,
   requestMessage,
+  children,
 }: ConversationIntroProps) {
   return (
     <div className="conversation-intro flex flex-col items-center py-7 text-center [&_.avatar]:size-avatar-large [&_.avatar]:text-intro-avatar">
@@ -31,6 +33,11 @@ export function ConversationIntro({
         >
           {requestMessage}
         </blockquote>
+      )}
+      {children && (
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {children}
+        </div>
       )}
     </div>
   );

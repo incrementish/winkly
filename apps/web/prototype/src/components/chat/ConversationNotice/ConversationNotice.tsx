@@ -15,14 +15,29 @@ type ConversationNoticeProps =
       onRespond: (accept: boolean) => void;
       busy?: boolean;
       incomingLabels?: { prompt: string; accept: string; decline: string };
+    }
+  | {
+      kind: "restriction";
+      message: string;
+      description: string;
+      action?: {
+        label: string;
+        onClick: () => void;
+        disabled?: boolean;
+        id?: string;
+        ariaLabel?: string;
+      };
     };
+
+const noticeButton =
+  "rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active disabled:opacity-50";
 
 export function ConversationNotice(props: ConversationNoticeProps) {
   const { t } = useTranslation("prototype");
   if (props.kind === "read-only") {
     return (
       <div
-        className="read-only-notice grid gap-1.5 border-0 border-t border-solid border-surface-hover bg-surface-warning px-4 pt-3 pb-safe-area-bottom text-label text-text-warning"
+        className="read-only-notice grid min-h-conversation-footer content-center gap-1.5 border-0 border-t border-solid border-surface-hover bg-surface-warning px-4 pt-3 pb-safe-area-bottom text-label text-text-warning"
         role="status"
       >
         {(props.reported || props.blocked) && (
@@ -49,17 +64,36 @@ export function ConversationNotice(props: ConversationNoticeProps) {
 
   return (
     <div
-      className="request-notice flex flex-wrap items-center justify-between gap-2.5 border-0 border-t border-solid border-border-divider bg-surface-request px-4 py-2.5 text-label text-text-request chat-mobile:px-3 chat-mobile:pt-2 chat-mobile:pb-safe-area-mobile"
-      role="status"
+      className="request-notice flex min-h-conversation-footer flex-wrap content-end items-center justify-between gap-2.5 border-0 border-t border-solid border-border-divider bg-surface-raised px-4 pt-2.5 pb-4 text-label text-text-request chat-mobile:px-3 chat-mobile:pt-2 chat-mobile:pb-safe-area-mobile"
+      role={props.kind === "restriction" ? "alert" : "status"}
     >
-      {props.kind === "incoming" ? (
+      {props.kind === "restriction" ? (
+        <>
+          <div className="min-w-0 flex-1">
+            <p>{props.message}</p>
+            <p className="mt-1.5">{props.description}</p>
+          </div>
+          {props.action && (
+            <button
+              type="button"
+              id={props.action.id}
+              aria-label={props.action.ariaLabel}
+              disabled={props.action.disabled}
+              className={noticeButton}
+              onClick={props.action.onClick}
+            >
+              {props.action.label}
+            </button>
+          )}
+        </>
+      ) : props.kind === "incoming" ? (
         <>
           <p>{props.incomingLabels?.prompt ?? t("acceptRequestPrompt")}</p>
           <div className="flex gap-2">
             <button
               type="button"
               disabled={props.busy}
-              className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
+              className={noticeButton}
               onClick={() => props.onRespond(true)}
             >
               {props.incomingLabels?.accept ?? t("accept")}
@@ -67,7 +101,7 @@ export function ConversationNotice(props: ConversationNoticeProps) {
             <button
               type="button"
               disabled={props.busy}
-              className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
+              className={noticeButton}
               onClick={() => props.onRespond(false)}
             >
               {props.incomingLabels?.decline ?? t("decline")}
@@ -81,7 +115,7 @@ export function ConversationNotice(props: ConversationNoticeProps) {
             <button
               type="button"
               disabled={props.busy}
-              className="rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active"
+              className={noticeButton}
               onClick={() => props.onRespond(true)}
             >
               {t("allowMessages")}

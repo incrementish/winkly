@@ -259,11 +259,11 @@ export function App({
   const [tabletSidebar, setTabletSidebar] = useState(
     () =>
       typeof matchMedia === "function" &&
-      matchMedia("(min-width: 48rem) and (max-width: 950px)").matches,
+      matchMedia("(min-width: 701px) and (max-width: 950px)").matches,
   );
   useEffect(() => {
     if (typeof matchMedia !== "function") return;
-    const media = matchMedia("(min-width: 48rem) and (max-width: 950px)");
+    const media = matchMedia("(min-width: 701px) and (max-width: 950px)");
     const update = (event: MediaQueryListEvent) =>
       setTabletSidebar(event.matches);
     media.addEventListener("change", update);
@@ -1295,7 +1295,7 @@ export function App({
                             if (autoHideSidebar) setMembersRoom(null);
                             else setSidebarOpen(!sidebarOpen);
                           }}
-                          className="relative hidden shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 md:grid"
+                          className="relative hidden shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 min-[701px]:grid"
                         >
                           {sidebarOpen ? (
                             <PanelLeftClose aria-hidden="true" size={21} />
@@ -1316,7 +1316,7 @@ export function App({
                     {mobileSidebar && (
                       <span
                         ref={setSidebarToggleTarget}
-                        className="inline-flex shrink-0 md:hidden"
+                        className="inline-flex shrink-0 min-[701px]:hidden"
                       />
                     )}
                     <h1 className="inline-flex min-w-0 items-center gap-inline">

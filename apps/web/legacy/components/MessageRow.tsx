@@ -1,5 +1,12 @@
 import clsx from "clsx";
-import { memo, useContext, useEffect, useRef, type CSSProperties } from "react";
+import {
+  memo,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  type CSSProperties,
+} from "react";
 import { useTranslation } from "react-i18next";
 
 import type { Avatar } from "../chat/avatar";
@@ -14,10 +21,11 @@ import { GifImage } from "./GifImage";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import { MessageEntry, type ReactionOptions } from "./MessageEntry";
 import { MentionedText } from "./Mentions";
-import { PrivateMessageTimestamp, Timestamp } from "./Timestamp";
+import { Timestamp } from "./Timestamp";
 import { hasModeratorStyle, messagePresentation } from "./messagePresentation";
 import { MessageEffectsContext } from "./messageEffects";
 import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
+import { MessageRow as PrototypeMessageRow } from "../../prototype/src/components/chat/MessageRow/MessageRow";
 import {
   IdentityName,
   IdentityProfile,
@@ -99,6 +107,7 @@ function MessageGroupView({
   virtualStyle?: CSSProperties;
 }) {
   const { t } = useTranslation();
+  const timePrefix = useId();
   const person = guestId
     ? { guestId, nickname, role, avatar, picture }
     : undefined;
@@ -127,7 +136,6 @@ function MessageGroupView({
   }, [effects, messages, mine]);
   const moderator = hasModeratorStyle({ role, moderatorStyle });
   const appearance = messagePresentation({ mine, moderator, direct: !!direct });
-  const last = messages[messages.length - 1];
   const hasPersonActions = Boolean(person && !mine && identityActions);
 
   const gifBubble = (url: string) =>
@@ -139,16 +147,13 @@ function MessageGroupView({
       <GifImage url={url} />
     );
 
-  const bubbleStyle = clsx(
-    appearance.bubble,
-    appearance.variant === "sent" && "rounded-br-sm",
-    appearance.variant === "received" && "rounded-bl-sm",
-  );
+  const bubbleStyle = appearance.bubble;
 
   const words = (message: GroupMessage, banned?: boolean) => (
     /* Rendered as text, never as HTML. */
     <p
       className={clsx(
+        "bubble",
         MESSAGE_BUBBLE_TEXT_CLASS,
         bubbleStyle,
         direct && "py-1",
@@ -230,87 +235,100 @@ function MessageGroupView({
       data-side={appearance.side}
       data-message-variant={appearance.variant}
       {...(direct ? { "data-kind": "direct" } : {})}
-      className={clsx(
-        "@container -mx-2 flex min-w-0 items-start gap-2 rounded-lg px-2 py-1",
-        mine && "flex-row-reverse",
-      )}
+      className="@container flow-root min-w-0"
     >
-      {!mine && !privateChat && (
-        <span aria-hidden="true" className="w-9 shrink-0" />
-      )}
-      <div
-        className={clsx(
-          "flex min-w-0 max-w-[80%] flex-col gap-1",
-          mine ? "items-end" : "items-start",
-        )}
-      >
-        {!privateChat && (
-          <div className="flex max-w-full flex-wrap items-center gap-2 px-3 text-xs">
-            {/* What the guest wrote needs no name, as in Teams; a private message still says who it is to. */}
-            {(!mine || direct) && (
-              <span
-                className={`${
-                  direct
-                    ? "font-semibold"
-                    : moderator
-                      ? "font-bold"
-                      : "font-semibold"
-                } ${appearance.label}`}
-              >
-                {direct ? (
-                  direct.label
-                ) : person ? (
-                  <IdentityName person={person} />
-                ) : (
-                  nickname
-                )}
-              </span>
-            )}
-            {(!mine || direct) && (
-              <GenderMark avatar={avatar} picture={picture} />
-            )}
-            <PersonStatusTags
-              favorite={favorite}
-              blocked={blocked}
-              reported={reported || !!reportedMessage}
-              onViewReport={viewReport}
-              reportTitle={reportedMessage ? t("report.reported") : undefined}
-            />
-            {!direct && moderator && (
-              <span className="rounded bg-green-500/20 px-1.5 py-0.5 font-semibold uppercase text-green-300">
-                {t("room.moderatorBadge")}
-              </span>
-            )}
-            {last && (
-              <Timestamp sentAt={last.sentAt} className="text-neutral-500" />
-            )}
-          </div>
-        )}
-        {messages.map((message, index) => {
-          const stop = nav
-            ? navStop(message.id, message.id === nav.stopId)
-            : privateChat
-              ? navStop(message.id, true)
-              : undefined;
-          const reactable = reactions && !message.banned;
-          const hasGif =
-            !message.banned &&
-            messageParts(message.text).some((part) => part.gif);
-          const shortcuts = [
-            ...(reactable && !mine ? ["R"] : []),
-            ...(hasGif ? ["P"] : []),
-          ];
-          const keyShortcut =
-            shortcuts.length > 0
-              ? { "aria-keyshortcuts": shortcuts.join(" ") }
-              : {};
+      {messages.map((message, index) => {
+        const timeId = `${timePrefix}-${index}`;
+        const stop = nav
+          ? navStop(message.id, message.id === nav.stopId)
+          : privateChat
+            ? navStop(message.id, true)
+            : undefined;
+        const reactable = reactions && !message.banned;
+        const hasGif =
+          !message.banned &&
+          messageParts(message.text).some((part) => part.gif);
+        const shortcuts = [
+          ...(reactable && !mine ? ["R"] : []),
+          ...(hasGif ? ["P"] : []),
+        ];
+        const keyShortcut =
+          shortcuts.length > 0
+            ? { "aria-keyshortcuts": shortcuts.join(" ") }
+            : {};
 
-          return (
+        return (
+          <PrototypeMessageRow
+            key={message.id}
+            own={mine}
+            continuation={index > 0}
+            hasNext={index < messages.length - 1}
+            avatar={
+              !mine && (
+                <span
+                  data-message-avatar
+                  className="person-avatar-button flex shrink-0"
+                  onClick={onSeen}
+                >
+                  {person ? (
+                    <IdentityProfile person={person} tabIndex={-1}>
+                      <AvatarIcon
+                        avatar={avatar}
+                        picture={picture}
+                        moderator={moderator}
+                        dimmed={gone}
+                      />
+                    </IdentityProfile>
+                  ) : (
+                    <AvatarIcon
+                      avatar={avatar}
+                      picture={picture}
+                      moderator={moderator}
+                      dimmed={gone}
+                    />
+                  )}
+                </span>
+              )
+            }
+            sender={
+              !privateChat && index === 0 && (!mine || direct) ? (
+                <>
+                  <span
+                    className={clsx(moderator && "font-bold", appearance.label)}
+                  >
+                    {direct ? (
+                      direct.label
+                    ) : person ? (
+                      <IdentityName person={person} />
+                    ) : (
+                      nickname
+                    )}
+                  </span>
+                  <GenderMark avatar={avatar} picture={picture} />
+                  <PersonStatusTags
+                    compact
+                    favorite={favorite}
+                    blocked={blocked}
+                    reported={reported || !!reportedMessage}
+                    onViewReport={viewReport}
+                    reportTitle={
+                      reportedMessage ? t("report.reported") : undefined
+                    }
+                  />
+                  {!direct && moderator && (
+                    <span className="font-semibold uppercase text-green-300">
+                      {t("room.moderatorBadge")}
+                    </span>
+                  )}
+                </>
+              ) : undefined
+            }
+          >
             <MessageEntry
-              key={message.id}
               id={message.id}
               mine={mine}
-              barOverTimestamp={privateChat}
+              sentAt={message.sentAt}
+              timeId={timeId}
               reactions={reactable ? reactions : undefined}
               reacted={message.reactions ?? []}
               onReport={onReport && !mine ? () => onReport(message) : undefined}
@@ -329,36 +347,12 @@ function MessageGroupView({
                 ) : undefined
               }
             >
-              <div className={clsx("relative", privateChat && "pt-4")}>
-                {!privateChat && !mine && index === messages.length - 1 && (
-                  <span
-                    data-message-avatar
-                    onClick={onSeen}
-                    className="absolute bottom-0 right-full mr-2 flex"
-                  >
-                    {person ? (
-                      <IdentityProfile person={person} tabIndex={-1}>
-                        <AvatarIcon
-                          avatar={avatar}
-                          picture={picture}
-                          moderator={moderator}
-                          dimmed={gone}
-                        />
-                      </IdentityProfile>
-                    ) : (
-                      <AvatarIcon
-                        avatar={avatar}
-                        picture={picture}
-                        moderator={moderator}
-                        dimmed={gone}
-                      />
-                    )}
-                  </span>
-                )}
+              <div className="relative">
                 <div
                   data-message-id={message.id}
                   {...stop}
                   {...keyShortcut}
+                  aria-describedby={timeId}
                   onClick={(event) => {
                     onSeen?.();
                     if (
@@ -391,17 +385,11 @@ function MessageGroupView({
                 >
                   {bubble(message)}
                 </div>
-                {privateChat && (
-                  <PrivateMessageTimestamp
-                    sentAt={message.sentAt}
-                    mine={mine}
-                  />
-                )}
               </div>
             </MessageEntry>
-          );
-        })}
-      </div>
+          </PrototypeMessageRow>
+        );
+      })}
     </li>
   );
 }

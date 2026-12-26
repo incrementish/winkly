@@ -1,5 +1,5 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
-import { SmilePlus, TriangleAlert } from "lucide-react";
+import { Flag, SmilePlus } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -19,6 +19,7 @@ import { EmojiPane } from "./EmojiPane";
 import { FocusSearch } from "./FocusSearch";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 import { useReactionFollow } from "./useReactionFollow";
+import { MessageActionsFrame } from "../../prototype/src/components/chat/MessageActions/MessageActionsFrame";
 
 export interface ReactionOptions {
   // Every id this guest has had, to tell which reactions are theirs.
@@ -113,16 +114,21 @@ function toggleGifOnP(event: KeyboardEvent<HTMLElement>) {
 export function MessageEntry({
   id,
   mine,
+  sentAt,
+  timeId,
+  timestampTitle,
   reactions,
   reacted,
   onReport,
   reported = false,
   actions,
-  barOverTimestamp = false,
   children,
 }: {
   id: string;
   mine: boolean;
+  sentAt: string;
+  timeId: string;
+  timestampTitle?: string;
   // Absent where messages cannot be reacted to.
   reactions?: ReactionOptions;
   reacted: Reaction[];
@@ -130,11 +136,11 @@ export function MessageEntry({
   onReport?: () => void;
   reported?: boolean;
   actions?: ReactNode;
-  barOverTimestamp?: boolean;
   // The bubble and whatever makes it clickable or focusable.
   children: ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const { t: prototypeT } = useTranslation("prototype");
   const addRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const followReaction = useReactionFollow(
@@ -182,51 +188,23 @@ export function MessageEntry({
       )}
     </>
   );
-  // What others gave to the guest's own message, which the guest cannot add to.
-  const readOnlyChips = reactions && !canReact && reacted.length > 0 && (
-    <div className="mt-1 flex flex-wrap items-center justify-end gap-1">
+  const readOnlyChips = !canReact && reacted.length > 0 && (
+    <div
+      className={`message-reactions relative -mt-2 flex flex-wrap gap-0.5 ${mine ? "justify-end pr-2" : "justify-start pl-2"}`}
+    >
       {reacted.map((reaction) => (
         <span
           key={reaction.emoji}
           role="img"
           title={names(reaction)}
           aria-label={chipLabel(reaction)}
-          className={`flex h-7 items-center justify-center gap-1 rounded-full border border-neutral-700 bg-neutral-800 text-xs text-neutral-300 ${reaction.users.length > 1 ? "min-w-7 px-2" : "w-7"}`}
+          className={`flex h-6 items-center justify-center gap-1 rounded-full bg-surface-base text-xs ${reaction.users.length > 1 ? "min-w-6 px-1" : "w-6"}`}
         >
           {chipContent(reaction)}
         </span>
       ))}
     </div>
   );
-
-  if (!canReact && !onReport && !actions) {
-    if (!reactions) {
-      return (
-        <div
-          data-message
-          className="relative max-w-full"
-          onKeyDown={(event) => {
-            if (!onMessageKey(event)) toggleGifOnP(event);
-          }}
-        >
-          {children}
-        </div>
-      );
-    }
-
-    return (
-      <div
-        data-message
-        className="relative flex max-w-full flex-col"
-        onKeyDown={(event) => {
-          if (!onMessageKey(event)) toggleGifOnP(event);
-        }}
-      >
-        {children}
-        {readOnlyChips}
-      </div>
-    );
-  }
 
   const ownIds = reactions?.ownIds ?? [];
   const isMine = (reaction: Reaction) =>
@@ -371,15 +349,30 @@ export function MessageEntry({
         <div
           data-bar
           data-held={barHeld || undefined}
-          className={`pointer-events-none absolute inset-x-0 z-20 hidden ${barOverTimestamp ? "bottom-[calc(100%-1rem)]" : "bottom-full"} ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
+          className={`pointer-events-none absolute inset-x-0 bottom-full z-20 hidden ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
         >
           <div
             ref={pillRef}
-            className="pointer-events-auto min-w-0 max-w-full shrink-0 pb-1"
+            className="pointer-events-auto w-max shrink-0 pb-1.5"
           >
-            <div className="grid min-w-0 max-w-full grid-cols-1 rounded-xl border border-neutral-700 bg-neutral-900 shadow-lg">
+            <MessageActionsFrame
+              positioned={false}
+              timeId={timeId}
+              time={
+                <time dateTime={sentAt} title={timestampTitle}>
+                  {new Date(sentAt).toLocaleString(i18n.resolvedLanguage, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </time>
+              }
+              label={prototypeT("messageReactionsActions")}
+            >
               {(canReact || onReport || actions) && (
-                <div className="flex items-center justify-end gap-0.5 p-0.5">
+                <>
                   {canReact && (
                     <>
                       {QUICK_REACTIONS.map((emoji) => (
@@ -394,7 +387,7 @@ export function MessageEntry({
                             pick(emoji);
                             setBarHeld(false);
                           }}
-                          className="size-7 shrink-0 rounded-full text-base outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400 aria-pressed:bg-indigo-500/30"
+                          className="grid size-reaction-button shrink-0 place-items-center rounded-full text-reaction! outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400 aria-pressed:bg-surface-selected"
                         >
                           {emoji}
                         </button>
@@ -402,18 +395,11 @@ export function MessageEntry({
                       <AddReaction
                         onPick={pick}
                         buttonRef={addRef}
-                        className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                        className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
                       />
                     </>
                   )}
-                  {canReact && (actions || onReport) && (
-                    <span
-                      aria-hidden
-                      className="mx-1 h-5 w-px shrink-0 bg-neutral-700"
-                    />
-                  )}
-                  {actions}
-                  {onReport && !actions && (
+                  {onReport && (
                     <button
                       type="button"
                       tabIndex={-1}
@@ -428,23 +414,21 @@ export function MessageEntry({
                         )
                           setBarHeld(false);
                       }}
-                      className="grid size-7 shrink-0 place-items-center rounded-full text-neutral-300 outline-none hover:bg-neutral-700 focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
                     >
-                      <TriangleAlert
-                        aria-hidden="true"
-                        className="size-[18px]"
-                      />
+                      <Flag aria-hidden="true" size={18} />
                     </button>
                   )}
-                </div>
+                  {actions}
+                </>
               )}
-            </div>
+            </MessageActionsFrame>
           </div>
         </div>
       </div>
       {readOnlyChips}
       {canReact && reacted.length > 0 && (
-        <div className="mt-1 flex flex-wrap items-center gap-1">
+        <div className="message-reactions relative -mt-2 flex flex-wrap justify-end gap-0.5 pr-2">
           {reacted.map((reaction) => (
             <button
               key={reaction.emoji}
@@ -455,10 +439,10 @@ export function MessageEntry({
               aria-pressed={isMine(reaction)}
               tabIndex={-1}
               onClick={() => pick(reaction.emoji)}
-              className={`flex h-7 items-center justify-center gap-1 rounded-full border text-xs focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400 ${reaction.users.length > 1 ? "min-w-7 px-2" : "w-7"} ${
+              className={`flex h-6 items-center justify-center gap-1 rounded-full text-xs focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400 ${reaction.users.length > 1 ? "min-w-6 px-1" : "w-6"} ${
                 isMine(reaction)
-                  ? "border-indigo-400 bg-indigo-500/20 text-indigo-100"
-                  : "border-neutral-700 bg-neutral-800 text-neutral-300 hover:bg-neutral-700"
+                  ? "bg-surface-base text-indigo-100"
+                  : "bg-surface-base text-neutral-300 hover:bg-surface-selected"
               }`}
             >
               {chipContent(reaction)}
@@ -466,7 +450,7 @@ export function MessageEntry({
           ))}
           <AddReaction
             onPick={pick}
-            className="grid size-7 place-items-center rounded-full border border-neutral-700 bg-neutral-800 text-neutral-400 hover:bg-neutral-700"
+            className="grid size-6 place-items-center rounded-full bg-surface-base text-neutral-400 hover:bg-surface-selected"
           />
         </div>
       )}

@@ -1,4 +1,4 @@
-import { MapPin, Pencil, UserRound } from "lucide-react";
+import { MapPin, MoreHorizontal, Pencil, UserRound } from "lucide-react";
 import {
   useCallback,
   useContext,
@@ -7,10 +7,12 @@ import {
   useId,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 import {
   type MemberCommand,
+  type MemberConversationEvent,
   type MemberMessage,
   type MemberProfile,
   type MemberReply,
@@ -30,8 +32,8 @@ import { Button } from "./Button";
 import {
   CHAT_PERSON_BUTTON_CLASS,
   CHAT_PERSON_NAME_CLASS,
+  BackToChatsContext,
   ChatBackButton,
-  ChatHeader,
 } from "./ChatHeader";
 import { ErrorAlert } from "./ErrorAlert";
 import { TextareaField } from "./Field";
@@ -44,7 +46,7 @@ import { Modal } from "./Modal";
 import { Notice } from "./Notice";
 import { ProfileListField } from "./ProfileListField";
 import type { ReportCandidate } from "./PersonReportDialog";
-import { PrivateMessageTimestamp, Timestamp } from "./Timestamp";
+import { RelativeTimestamp, Timestamp } from "./Timestamp";
 import { PersonStatusTags } from "./DirectLists";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import {
@@ -55,6 +57,17 @@ import {
 import { messagePresentation } from "./messagePresentation";
 import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
 import { ConversationNotice } from "../../prototype/src/components/chat/ConversationNotice/ConversationNotice";
+import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
+import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
+import { MessageSearch } from "../../prototype/src/components/chat/MessageSearch/MessageSearch";
+import { MessageSearchResults } from "../../prototype/src/components/chat/MessageList/MessageList";
+import { MessageRow as PrototypeMessageRow } from "../../prototype/src/components/chat/MessageRow/MessageRow";
+import {
+  ConversationEvent,
+  type ConversationEventData,
+} from "../../prototype/src/components/chat/ConversationEvent/ConversationEvent";
+import { PresenceDot } from "../../prototype/src/components/people/Avatar/Avatar";
+import { ActionMenu as PrototypeActionMenu } from "../../prototype/src/components/ui/ActionMenu/ActionMenu";
 import {
   ChatScrollContext,
   useChatScrollRegistration,
@@ -79,6 +92,16 @@ function commandFor(view: View, page = 1): MemberCommand {
   if (view.kind === "conversation")
     return { action: "conversation", target: view.target, page };
   return { action: "profile", target: view.target };
+}
+
+function conversationEventKind(
+  event: MemberConversationEvent,
+): ConversationEventData["kind"] {
+  if (!event.own)
+    return event.event === "blocked" ? "blocked-by" : "unblocked-by";
+  if (event.event === "reported") return "person-reported";
+  if (event.event === "report-withdrawn") return "person-report-withdrawn";
+  return event.event;
 }
 
 export function MemberOverlay({
@@ -162,6 +185,8 @@ export function MemberOverlayContent({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
+  const backToChats = useContext(BackToChatsContext);
+  const timePrefix = useId();
   const viewport = useContext(ChatScrollContext);
   const registerViewport = useChatScrollRegistration();
   const returnTo = view.kind === "profile" ? view.returnTo : undefined;
@@ -196,6 +221,18 @@ export function MemberOverlayContent({
   const [saved, setSaved] = useState(false);
   const [page, setPage] = useState(1);
   const [clock, setClock] = useState(initialValue?.now ?? Date.now());
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchPages, setSearchPages] = useState<
+    { message: MemberMessage; page: number }[]
+  >([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [searchRevision, setSearchRevision] = useState(0);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  const searching = searchOpen && Boolean(searchQuery.trim());
+  const searchTarget = view.kind === "conversation" ? view.target : null;
   const historyList = useRef<HTMLUListElement | null>(null);
   const restoreHistory = useCallback(
     (element: HTMLUListElement | null) => {
@@ -320,9 +357,56 @@ export function MemberOverlayContent({
     reply?.kind === "conversation" ? reply.messages : EMPTY_MESSAGES;
   const requests = reply?.kind === "inbox" ? reply.requests : EMPTY_REQUESTS;
   useEffect(() => {
+    if (!searching || !searchTarget) return;
+    const controller = new AbortController();
+    const load = async () => {
+      setSearchLoading(true);
+      setSearchError(null);
+      try {
+        const found: { message: MemberMessage; page: number }[] = [];
+        let currentPage = 1;
+        let nextPage: boolean;
+        do {
+          const value = await request(
+            { action: "conversation", target: searchTarget, page: currentPage },
+            controller.signal,
+          );
+          if (controller.signal.aborted) return;
+          if (value.kind !== "conversation") throw new Error("unavailable");
+          found.push(
+            ...value.messages.map((message) => ({
+              message,
+              page: currentPage,
+            })),
+          );
+          nextPage = value.nextPage;
+          currentPage++;
+        } while (nextPage);
+        if (!controller.signal.aborted)
+          setSearchPages([
+            ...new Map(
+              found.map((result) => [result.message.key, result]),
+            ).values(),
+          ]);
+      } catch (failure) {
+        if (!controller.signal.aborted) {
+          setSearchPages([]);
+          setSearchError(
+            failure instanceof Error ? failure.message : "unavailable",
+          );
+        }
+      } finally {
+        if (!controller.signal.aborted) setSearchLoading(false);
+      }
+    };
+    void load();
+    return () => controller.abort();
+  }, [request, searchTarget, searching, searchRevision, revision]);
+  useEffect(() => {
     const now = Date.now() + offset.current;
     const deadline = [
       ...messages,
+      ...searchPages.map(({ message }) => message),
       ...requests.map((request) => request.message),
     ]
       .map((message) =>
@@ -336,7 +420,7 @@ export function MemberOverlayContent({
       Math.max(0, deadline - now),
     );
     return () => clearTimeout(timeout);
-  }, [messages, requests, clock]);
+  }, [messages, requests, searchPages, clock]);
   const liveRequests = requests.filter(
     ({ message }) =>
       !message.expiresAt || Date.parse(message.expiresAt) > clock,
@@ -351,6 +435,7 @@ export function MemberOverlayContent({
         features?.refreshFavorites();
       if (!active.current) return true;
       await refresh();
+      if (searching) setSearchRevision((value) => value + 1);
       return true;
     } catch (failure) {
       if (active.current)
@@ -386,6 +471,41 @@ export function MemberOverlayContent({
         <span className="min-w-0 truncate">{profile.nickname}</span>
       </>
     );
+    if (inline && conversation) {
+      return (
+        <button
+          type="button"
+          className="flex min-w-0 items-center gap-inline-loose rounded-filter border-0 bg-transparent p-0 text-left hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring"
+          onClick={() => showProfile(profile)}
+        >
+          <AvatarIcon
+            avatar={parseAvatar(profile.avatar)}
+            picture={profile.picture ?? undefined}
+          />
+          <span className="flex min-w-0 flex-col gap-inline-tight">
+            <span className={`${CHAT_PERSON_NAME_CLASS} truncate`}>
+              {profile.nickname}
+            </span>
+            <span className="flex items-center gap-1.5 text-caption text-text-status">
+              <PersonStatusTags
+                compact
+                favorite={profile.favorite}
+                blocked={profile.blocked}
+              />
+              {profile.contact === "accepted"
+                ? t("members.contactAccepted")
+                : profile.contact === "incoming"
+                  ? t("members.personRequestedContact", {
+                      name: profile.nickname,
+                    })
+                  : profile.pendingIntroduction !== null
+                    ? t("members.youRequestedContact")
+                    : null}
+            </span>
+          </span>
+        </button>
+      );
+    }
     return inline ? (
       <button
         type="button"
@@ -425,7 +545,10 @@ export function MemberOverlayContent({
   const reportCandidate = (message: MemberMessage): ReportCandidate => ({
     kind: "private",
     key: message.key,
-    page,
+    page: searching
+      ? (searchPages.find((result) => result.message.key === message.key)
+          ?.page ?? page)
+      : page,
     text: message.text,
     sentAt: message.sentAt,
   });
@@ -477,45 +600,91 @@ export function MemberOverlayContent({
   ) => {
     personReports.openReport(profile, reportCandidate(message));
   };
-  const profileActions = (profile: MemberProfile, message?: MemberMessage) => (
-    <ActionMenu label={t("person.actions", { name: profile.nickname })}>
-      {message && (
-        <ActionMenuItem onClick={() => showProfile(profile)}>
-          <UserRound aria-hidden="true" className="size-4" />
-          {t("person.viewProfile")}
-        </ActionMenuItem>
-      )}
-      {profile.favoritable && (
-        <FavoritePersonAction
-          favorite={profile.favorite}
-          unavailable={profile.blocked || profile.contact === "unavailable"}
-          disabled={busy}
-          onClick={() =>
-            void act({
-              action: profile.favorite ? "unfavorite" : "favorite",
-              target: profile.id,
-            })
+  const profileActions = (
+    profile: MemberProfile,
+    message?: MemberMessage,
+    trigger?: "avatar" | "intro" | "header" | "message",
+  ) => {
+    const present = features?.simulation?.here.some(
+      (person) => person.id === profile.id,
+    );
+    const items = (
+      <>
+        {(message || trigger) && (
+          <ActionMenuItem onClick={() => showProfile(profile)}>
+            <UserRound aria-hidden="true" className="size-4" />
+            {t("person.viewProfile")}
+          </ActionMenuItem>
+        )}
+        {profile.favoritable && (
+          <FavoritePersonAction
+            favorite={profile.favorite}
+            unavailable={profile.blocked || profile.contact === "unavailable"}
+            disabled={busy}
+            onClick={() =>
+              void act({
+                action: profile.favorite ? "unfavorite" : "favorite",
+                target: profile.id,
+              })
+            }
+          />
+        )}
+        {personReports.ready && !personReports.reported && (
+          <BlockPersonAction
+            blocked={profile.blocked}
+            disabled={busy}
+            onClick={() =>
+              void act({
+                action: profile.blocked ? "unblock" : "block",
+                target: profile.id,
+              })
+            }
+          />
+        )}
+        {personReports.itemFor(
+          profile,
+          message ? reportCandidate(message) : undefined,
+        )}
+      </>
+    );
+    if (trigger) {
+      return (
+        <PrototypeActionMenu
+          name={profile.nickname}
+          iconButton={trigger === "header"}
+          alignEnd={trigger === "header"}
+          content={
+            trigger === "header" ? (
+              <MoreHorizontal size={22} />
+            ) : (
+              <span
+                className={
+                  trigger === "intro"
+                    ? "relative grid size-avatar-large place-items-center [&_[data-avatar]]:size-avatar-large [&_[data-picture]]:size-avatar-large"
+                    : trigger === "message"
+                      ? "relative grid size-9 place-items-center"
+                      : "relative grid size-avatar place-items-center [&_[data-avatar]]:size-avatar [&_[data-picture]]:size-avatar"
+                }
+              >
+                <AvatarIcon
+                  avatar={parseAvatar(profile.avatar)}
+                  picture={profile.picture ?? undefined}
+                />
+                {present && <PresenceDot presence="online" />}
+              </span>
+            )
           }
-        />
-      )}
-      {personReports.ready && !personReports.reported && (
-        <BlockPersonAction
-          blocked={profile.blocked}
-          disabled={busy}
-          onClick={() =>
-            void act({
-              action: profile.blocked ? "unblock" : "block",
-              target: profile.id,
-            })
-          }
-        />
-      )}
-      {personReports.itemFor(
-        profile,
-        message ? reportCandidate(message) : undefined,
-      )}
-    </ActionMenu>
-  );
+        >
+          {items}
+        </PrototypeActionMenu>
+      );
+    }
+    return (
+      <ActionMenu label={t("person.actions", { name: profile.nickname })}>
+        {items}
+      </ActionMenu>
+    );
+  };
   const messageContent = (message: MemberMessage) => {
     const bubble = `${messagePresentation({ mine: message.own, moderator: false, direct: false }).bubble} ${message.own ? "rounded-br-sm" : "rounded-bl-sm"}`;
     const parts = messageParts(message.text);
@@ -548,10 +717,13 @@ export function MemberOverlayContent({
       </div>
     );
   };
-  const messageBody = (profile: MemberProfile, message: MemberMessage) => {
-    // Nothing can be reacted to before the contact is accepted.
+  const messageEntry = (
+    profile: MemberProfile,
+    message: MemberMessage,
+    children: ReactNode,
+  ) => {
+    const timeId = `${timePrefix}-${message.key}`;
     const reactable = profile.contact === "accepted" && !restricted;
-    // Only the recipient reacts, so what a message has is its recipient's.
     const reacted: Reaction[] = message.reactions.map((emoji) => ({
       emoji,
       users: [
@@ -561,95 +733,155 @@ export function MemberOverlayContent({
       ],
     }));
     return (
+      <MessageEntry
+        id={message.key}
+        mine={message.own}
+        sentAt={message.sentAt}
+        timeId={timeId}
+        timestampTitle={
+          message.expiresAt
+            ? t("members.expires", {
+                time: new Date(message.expiresAt).toLocaleString([], {
+                  dateStyle: "short",
+                  timeStyle: "short",
+                }),
+              })
+            : undefined
+        }
+        reactions={
+          reactable
+            ? {
+                ownIds: [SELF_REACTOR],
+                onReact: (key, emoji) =>
+                  void act({ action: "react", target: profile.id, key, emoji }),
+              }
+            : undefined
+        }
+        reacted={reacted}
+        actions={message.own ? undefined : profileActions(profile, message)}
+        onReport={
+          message.own ? undefined : () => openMessageReport(profile, message)
+        }
+        reported={!!reportFor(message)}
+      >
+        {children}
+      </MessageEntry>
+    );
+  };
+  const messageBody = (
+    profile: MemberProfile,
+    message: MemberMessage,
+    continuation: boolean,
+    hasNext: boolean,
+  ) => {
+    const timeId = `${timePrefix}-${message.key}`;
+    return (
       <li
         key={message.key}
         data-side={message.own ? "right" : "left"}
-        className={`flex min-w-0 items-end gap-2 ${message.own ? "flex-row-reverse" : ""}`}
+        className="@container flow-root min-w-0"
       >
-        <div
-          className={`flex min-w-0 max-w-[80%] flex-col gap-1 ${message.own ? "items-end" : "items-start"}`}
+        <PrototypeMessageRow
+          own={message.own}
+          continuation={continuation}
+          hasNext={hasNext}
+          avatar={
+            message.own
+              ? undefined
+              : profileActions(profile, undefined, "message")
+          }
         >
-          {!message.own &&
-            (profile.favorite ||
-              profile.blocked ||
-              reportFor(message) ||
-              personReports.reported) && (
-              <div className="flex max-w-full flex-wrap items-center gap-x-2 text-xs">
-                <PersonStatusTags
-                  favorite={profile.favorite}
-                  blocked={profile.blocked}
-                  reported={!!reportFor(message) || personReports.reported}
-                  onViewReport={
-                    reportFor(message)
-                      ? () => openMessageReport(profile, message)
-                      : personReports.reported
-                        ? personReports.openDetails
-                        : undefined
-                  }
-                  reportTitle={
-                    reportFor(message) ? t("report.reported") : undefined
-                  }
-                />
-              </div>
-            )}
-          <MessageEntry
-            id={message.key}
-            mine={message.own}
-            barOverTimestamp
-            reactions={
-              reactable
-                ? {
-                    ownIds: [SELF_REACTOR],
-                    onReact: (key, emoji) =>
-                      void act({
-                        action: "react",
-                        target: profile.id,
-                        key,
-                        emoji,
-                      }),
-                  }
-                : undefined
-            }
-            reacted={reacted}
-            actions={message.own ? undefined : profileActions(profile, message)}
-            onReport={
-              message.own
-                ? undefined
-                : () => openMessageReport(profile, message)
-            }
-            reported={!!reportFor(message)}
-          >
-            <div className="relative max-w-full pt-4">
+          {messageEntry(
+            profile,
+            message,
+            <div className="relative max-w-full">
               <div
                 {...navStop(message.key, true)}
+                aria-describedby={timeId}
                 className={`max-w-full rounded-2xl ${NAV_STOP_CLASS}`}
               >
                 {messageContent(message)}
               </div>
-              <PrivateMessageTimestamp
-                sentAt={message.sentAt}
-                mine={message.own}
-                title={
-                  message.expiresAt
-                    ? t("members.expires", {
-                        time: new Date(message.expiresAt).toLocaleString([], {
-                          dateStyle: "short",
-                          timeStyle: "short",
-                        }),
-                      })
-                    : undefined
-                }
-              />
-            </div>
-          </MessageEntry>
-        </div>
+            </div>,
+          )}
+        </PrototypeMessageRow>
       </li>
+    );
+  };
+  const restrictionNotice = (profile: MemberProfile) => {
+    const message = t(
+      profile.blocked
+        ? personReports.reported
+          ? "members.youReported"
+          : "members.youBlocked"
+        : denied
+          ? "members.contactUnavailable"
+          : "members.blockedBy",
+      { name: profile.nickname },
+    );
+    const label = t(personReports.reported ? "report.view" : "members.unblock");
+    const onAction = () => {
+      if (personReports.reported) personReports.openDetails();
+      else void act({ action: "unblock", target: profile.id });
+    };
+    const disabled = busy || !personReports.ready;
+    return inline ? (
+      <div className="composer-surface relative z-20 px-0!">
+        <ConversationNotice
+          kind="restriction"
+          message={message}
+          description={t("members.messagesUnavailable")}
+          action={
+            profile.blocked ? { label, onClick: onAction, disabled } : undefined
+          }
+        />
+      </div>
+    ) : (
+      <div role="alert" className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-neutral-400">{message}</span>
+        {profile.blocked && (
+          <Button disabled={disabled} onClick={onAction}>
+            {label}
+          </Button>
+        )}
+      </div>
     );
   };
   const ConversationComposer = inline ? MemberInlineComposer : MemberComposer;
   const backToRoom = <ChatBackButton onClick={() => setView(null)} />;
   const conversationLost =
     view.kind === "conversation" && reply?.kind !== "conversation";
+  const pendingRequest =
+    inline &&
+    !restricted &&
+    reply?.kind === "conversation" &&
+    (reply.profile.contact === "incoming" ||
+      reply.profile.pendingIntroduction !== null);
+  const requestDetails =
+    inline && reply?.kind === "conversation" ? reply.request : undefined;
+  const needsRequest =
+    inline &&
+    !restricted &&
+    reply?.kind === "conversation" &&
+    reply.profile.contact === "none";
+  const showRequestIntro =
+    needsRequest ||
+    pendingRequest ||
+    (reply?.kind === "conversation" &&
+      reply.profile.contact === "accepted" &&
+      requestDetails !== undefined);
+  const requestMessage =
+    pendingRequest || requestDetails
+      ? messages.find(
+          (message) =>
+            (requestDetails
+              ? message.key === requestDetails.messageKey
+              : reply?.kind === "conversation" &&
+                message.own === (reply.profile.contact !== "incoming")) &&
+            (!message.expiresAt || Date.parse(message.expiresAt) > clock),
+        )
+      : undefined;
+  const requestSentAt = requestDetails?.sentAt ?? requestMessage?.sentAt;
   const lostContact = conversationLost && contact && (
     <span
       className={`flex min-w-0 items-center gap-5 ${inline ? CHAT_PERSON_NAME_CLASS : "text-3xl font-semibold leading-tight sm:text-4xl"}`}
@@ -991,11 +1223,49 @@ export function MemberOverlayContent({
       {reply?.kind === "conversation" && (
         <>
           {inline ? (
-            <ChatHeader
-              back={backToRoom}
-              person={person(reply.profile, true)}
-              actions={profileActions(reply.profile)}
-            />
+            <div className="chat-header-surface relative z-20 -mx-(--page-gutter) bg-surface-raised">
+              <ConversationHeader
+                title={reply.profile.nickname}
+                personStatus={
+                  features?.simulation?.here.some(
+                    (profile) => profile.id === reply.profile.id,
+                  )
+                    ? t("activeNow", { ns: "prototype" })
+                    : undefined
+                }
+                favorite={reply.profile.favorite}
+                muted={false}
+                blocked={reply.profile.blocked}
+                reported={personReports.reported}
+                searching={searchOpen}
+                backToRoom={false}
+                onBack={backToChats ?? (() => setView(null))}
+                avatar={profileActions(reply.profile, undefined, "avatar")}
+                search={
+                  <MessageSearch
+                    open={searchOpen}
+                    name={reply.profile.nickname}
+                    value={searchQuery}
+                    onChange={setSearchQuery}
+                    onOpen={() => {
+                      setSearchOpen(true);
+                      requestAnimationFrame(() => searchInput.current?.focus());
+                    }}
+                    onClose={() => {
+                      setSearchOpen(false);
+                      setSearchQuery("");
+                      requestAnimationFrame(() =>
+                        searchButton.current?.focus(),
+                      );
+                    }}
+                    onDismissEmpty={() => setSearchOpen(false)}
+                    inputRef={searchInput}
+                    buttonRef={searchButton}
+                  />
+                }
+                actions={profileActions(reply.profile, undefined, "header")}
+              />
+            </div>
           ) : (
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-3">
@@ -1021,123 +1291,221 @@ export function MemberOverlayContent({
               aria-label={t("dm.title", { name: reply.profile.nickname })}
               className={
                 inline
-                  ? "flex min-h-40 flex-1 flex-col gap-3.5 pb-3 pt-8 [&>*]:shrink-0"
+                  ? "flex min-h-40 flex-1 flex-col gap-3.5 py-message-list-inset chat-mobile:py-3.5 [&>*]:shrink-0"
                   : "flex max-h-[45dvh] flex-col gap-3.5 overflow-y-auto pb-3 pt-8"
               }
             >
-              {reply.profile.contact === "accepted" && (
+              {inline && !searching && (page > 1 || reply.nextPage) && (
+                <li className="flex flex-wrap justify-center gap-2">
+                  {page > 1 && (
+                    <Button onClick={() => setPage(page - 1)}>
+                      {t("members.previous")}
+                    </Button>
+                  )}
+                  {reply.nextPage && (
+                    <Button onClick={() => setPage(page + 1)}>
+                      {t("members.next")}
+                    </Button>
+                  )}
+                </li>
+              )}
+              {searching && (
+                <li>
+                  {searchLoading ? (
+                    <p
+                      role="status"
+                      className="pt-3 text-center text-label text-text-muted"
+                    >
+                      {t("members.loading")}
+                    </p>
+                  ) : searchError ? (
+                    <>
+                      <ErrorAlert code={searchError} />
+                      <Button
+                        onClick={() => setSearchRevision((value) => value + 1)}
+                      >
+                        {t("members.retry")}
+                      </Button>
+                    </>
+                  ) : (
+                    <MessageSearchResults
+                      count={
+                        searchPages.filter(
+                          ({ message }) =>
+                            (!message.expiresAt ||
+                              Date.parse(message.expiresAt) > clock) &&
+                            message.text
+                              .toLocaleLowerCase()
+                              .includes(searchQuery.trim().toLocaleLowerCase()),
+                        ).length
+                      }
+                    />
+                  )}
+                </li>
+              )}
+              {!searching && showRequestIntro && (
+                <li>
+                  <ConversationIntro
+                    avatar={profileActions(reply.profile, undefined, "intro")}
+                    name={reply.profile.nickname}
+                    detail
+                    description={
+                      <>
+                        {needsRequest
+                          ? t("members.requestIntroduction")
+                          : t(
+                              (requestDetails?.own ??
+                                reply.profile.contact !== "incoming")
+                                ? "members.youRequestedContact"
+                                : "members.personRequestedContact",
+                              { name: reply.profile.nickname },
+                            )}
+                        {requestSentAt && (
+                          <>
+                            {" · "}
+                            <RelativeTimestamp sentAt={requestSentAt} />
+                          </>
+                        )}
+                      </>
+                    }
+                    requestMessage={
+                      requestMessage &&
+                      (pendingRequest
+                        ? requestMessage.text
+                        : messageEntry(
+                            reply.profile,
+                            requestMessage,
+                            <span
+                              {...navStop(requestMessage.key, true)}
+                              aria-describedby={`${timePrefix}-${requestMessage.key}`}
+                              className={`block ${NAV_STOP_CLASS}`}
+                            >
+                              {requestMessage.text}
+                            </span>,
+                          ))
+                    }
+                  >
+                    {reply.profile.contact === "incoming" && (
+                      <>
+                        {(["accept", "decline"] as const).map((action) => (
+                          <Button
+                            key={action}
+                            disabled={busy}
+                            onClick={() =>
+                              void act({
+                                action,
+                                target: reply.profile.id,
+                              })
+                            }
+                          >
+                            {t(`members.${action}`)}
+                          </Button>
+                        ))}
+                        {requestMessage &&
+                          reportButton(reply.profile, requestMessage)}
+                      </>
+                    )}
+                  </ConversationIntro>
+                </li>
+              )}
+              {!searching &&
+                requestDetails &&
+                reply.profile.contact === "accepted" && (
+                  <StatusRow
+                    text={t(
+                      requestDetails.own
+                        ? "members.personAcceptedContact"
+                        : "members.youAcceptedContact",
+                      { name: reply.profile.nickname },
+                    )}
+                    sentAt={requestDetails.acceptedAt ?? undefined}
+                  />
+                )}
+              {!searching && reply.profile.contact === "accepted" && (
                 <StatusRow text={t("members.expiryExplanation")} />
               )}
               {[
-                ...messages
+                ...(searching
+                  ? searchLoading || searchError
+                    ? []
+                    : searchPages.map(({ message }) => message)
+                  : messages
+                )
                   .filter(
                     (message) =>
                       (!message.expiresAt ||
                         Date.parse(message.expiresAt) > clock) &&
-                      reply.profile.pendingIntroduction === null,
+                      (searching
+                        ? message.text
+                            .toLocaleLowerCase()
+                            .includes(searchQuery.trim().toLocaleLowerCase())
+                        : (!showRequestIntro ||
+                            message.key !== requestDetails?.messageKey) &&
+                          !pendingRequest &&
+                          reply.profile.pendingIntroduction === null),
                   )
                   .map((message) => ({
                     sentAt: message.sentAt,
-                    node: messageBody(reply.profile, message),
+                    message,
                   })),
-                ...(reply.events ?? []).map((event) => ({
+                ...(searching ? [] : (reply.events ?? [])).map((event) => ({
                   sentAt: event.sentAt,
+                  message: undefined,
                   node: (
-                    <StatusRow
-                      key={event.key}
-                      sentAt={event.sentAt}
-                      text={t(
-                        event.own
-                          ? `members.chatEvents.${event.event}`
-                          : event.event === "blocked"
-                            ? "members.blockedBy"
-                            : "members.unblockedBy",
-                        { name: reply.profile.nickname },
-                      )}
-                    />
+                    <li key={event.key} className="flex justify-center">
+                      <ConversationEvent
+                        event={{
+                          kind: conversationEventKind(event),
+                          sentAt: event.sentAt,
+                        }}
+                        name={reply.profile.nickname}
+                        timestamp={<Timestamp sentAt={event.sentAt} />}
+                        label={t(
+                          event.own
+                            ? `members.chatEvents.${event.event}`
+                            : event.event === "blocked"
+                              ? "members.blockedBy"
+                              : "members.unblockedBy",
+                          { name: reply.profile.nickname },
+                        )}
+                      />
+                    </li>
                   ),
                 })),
               ]
                 .sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt))
-                .map(({ node }) => node)}
+                .map((item, index, entries) =>
+                  item.message
+                    ? messageBody(
+                        reply.profile,
+                        item.message,
+                        entries[index - 1]?.message?.own === item.message.own,
+                        entries[index + 1]?.message?.own === item.message.own,
+                      )
+                    : item.node,
+                )}
             </ul>
           </ScrollArea>
-          {reply.profile.contact === "incoming" &&
-            !restricted &&
-            (inline ? (
-              <div className="composer-surface sticky bottom-0 z-20">
-                <ConversationNotice
-                  kind="incoming"
-                  name={reply.profile.nickname}
-                  busy={busy}
-                  incomingLabels={{
-                    prompt: t("members.acceptRequestPrompt"),
-                    accept: t("members.accept"),
-                    decline: t("members.decline"),
-                  }}
-                  onRespond={(accept) =>
+          {reply.profile.contact === "incoming" && !restricted && !inline && (
+            <div className="flex gap-2">
+              {(["accept", "decline"] as const).map((action) => (
+                <Button
+                  key={action}
+                  disabled={busy}
+                  onClick={() =>
                     void act({
-                      action: accept ? "accept" : "decline",
+                      action,
                       target: reply.profile.id,
                     })
                   }
-                />
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                {(["accept", "decline"] as const).map((action) => (
-                  <Button
-                    key={action}
-                    disabled={busy}
-                    onClick={() =>
-                      void act({
-                        action,
-                        target: reply.profile.id,
-                      })
-                    }
-                  >
-                    {t(`members.${action}`)}
-                  </Button>
-                ))}
-              </div>
-            ))}
-          {restricted ? (
-            <div
-              role="alert"
-              className={
-                inline
-                  ? "composer-surface sticky bottom-0 z-20 flex flex-wrap items-center gap-2 bg-surface-raised py-4"
-                  : "flex flex-wrap items-center gap-2"
-              }
-            >
-              <span className="text-sm text-neutral-400">
-                {t(
-                  reply.profile.blocked
-                    ? personReports.reported
-                      ? "members.youReported"
-                      : "members.youBlocked"
-                    : "members.blockedBy",
-                  { name: reply.profile.nickname },
-                )}
-              </span>
-              {reply.profile.blocked && (
-                <Button
-                  disabled={busy || !personReports.ready}
-                  onClick={() => {
-                    if (personReports.reported) personReports.openDetails();
-                    else
-                      void act({
-                        action: "unblock",
-                        target: reply.profile.id,
-                      });
-                  }}
                 >
-                  {t(
-                    personReports.reported ? "report.view" : "members.unblock",
-                  )}
+                  {t(`members.${action}`)}
                 </Button>
-              )}
+              ))}
             </div>
+          )}
+          {pendingRequest ? null : restricted ? (
+            restrictionNotice(reply.profile)
           ) : reply.profile.contact === "none" ||
             reply.profile.contact === "accepted" ||
             reply.profile.pendingIntroduction !== null ? (
@@ -1181,20 +1549,23 @@ export function MemberOverlayContent({
           )}
         </>
       )}
-      {reply && "nextPage" in reply && (
-        <div className="flex gap-2">
-          {page > 1 && (
-            <Button onClick={() => setPage(page - 1)}>
-              {t("members.previous")}
-            </Button>
-          )}
-          {reply.nextPage && (
-            <Button onClick={() => setPage(page + 1)}>
-              {t("members.next")}
-            </Button>
-          )}
-        </div>
-      )}
+      {!searching &&
+        reply &&
+        "nextPage" in reply &&
+        !(inline && reply.kind === "conversation") && (
+          <div className="flex gap-2">
+            {page > 1 && (
+              <Button onClick={() => setPage(page - 1)}>
+                {t("members.previous")}
+              </Button>
+            )}
+            {reply.nextPage && (
+              <Button onClick={() => setPage(page + 1)}>
+                {t("members.next")}
+              </Button>
+            )}
+          </div>
+        )}
     </div>
   );
 }
