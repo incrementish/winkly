@@ -21,12 +21,12 @@ import { useTranslation } from "react-i18next";
 
 import { fetchRooms, localizeRoom, type Room } from "../api";
 import { createLobbySocket, type CreateLobbySocket } from "../chat/socket";
-import { groupRoomsByCategory, roomVars } from "../roomThemes";
+import { groupRoomsByCategory } from "../roomThemes";
 import { LoadError, Loading } from "./LoadState";
-import { RoomIcon } from "./RoomIcon";
 import { ContentHeading } from "./Typography";
 import { RoomSection } from "../../prototype/src/components/rooms/RoomSection/RoomSection";
 import { RoomListItem } from "../../prototype/src/components/rooms/RoomListItem/RoomListItem";
+import { RoomsHero } from "../../prototype/src/components/rooms/RoomsHero/RoomsHero";
 
 type RoomsState =
   | { status: "loading" }
@@ -43,6 +43,15 @@ const categoryIcons = {
   trans: NonBinary,
   other: MessageCircle,
 };
+
+const heroIcons = [
+  { id: "casual", theme: "casual", icon: UsersRound },
+  { id: "dating", theme: "dating", icon: Heart },
+  { id: "naughty", theme: "naughty", icon: Flame },
+  { id: "men", theme: "men", icon: Mars },
+  { id: "women", theme: "women", icon: Venus },
+  { id: "trans", theme: "trans", icon: NonBinary },
+];
 
 export function useRooms(
   lobbyOpen = false,
@@ -196,68 +205,18 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
       aria-labelledby="lobby-heading"
       className="flex flex-1 flex-col gap-12"
     >
-      <div className="lobby-hero site-overlay">
+      <div className="lobby-hero">
         {notice && (
           <div className="relative z-10 mx-auto flex w-full max-w-(--page-container-width) flex-col gap-4 px-(--page-gutter) pt-6">
             {notice}
           </div>
         )}
-        <div className="lobby-hero-content">
-          <div className="relative z-10 flex min-w-0 flex-col gap-2">
-            <h2 className="lobby-hero-title text-white">
-              {t("lobby.heroTagline")}
-            </h2>
-            <p className="max-w-xl text-base leading-7 text-neutral-400 sm:text-xl">
-              {t("lobby.intro")}
-            </p>
-          </div>
-          <div
-            aria-hidden="true"
-            className="relative hidden aspect-square w-full md:block"
-          >
-            <div
-              className="lobby-decor-icon lobby-decor-dating grid size-10 place-items-center"
-              style={roomVars("dating")}
-            >
-              <RoomIcon slug="dating" className="size-5" />
-            </div>
-            <div
-              className="lobby-decor-icon lobby-decor-gaming grid size-10 place-items-center"
-              style={roomVars("gaming")}
-            >
-              <RoomIcon slug="gaming" className="size-5" />
-            </div>
-            <div
-              className="lobby-decor-icon lobby-decor-music grid size-10 place-items-center"
-              style={roomVars("music")}
-            >
-              <RoomIcon slug="music" className="size-5" />
-            </div>
-            <div
-              className="lobby-decor-icon lobby-decor-tech grid size-10 place-items-center"
-              style={roomVars("tech-talk")}
-            >
-              <RoomIcon slug="tech-talk" className="size-5" />
-            </div>
-            <div
-              className="lobby-decor-icon lobby-decor-general grid size-10 place-items-center"
-              style={roomVars("general")}
-            >
-              <RoomIcon slug="general" className="size-5" />
-            </div>
-            <div
-              className="lobby-decor-icon lobby-decor-random grid size-10 place-items-center"
-              style={roomVars("random")}
-            >
-              <RoomIcon slug="random" className="size-5" />
-            </div>
-            <div className="absolute inset-0 z-10 grid place-items-center">
-              <div className="lobby-brand-mark grid size-16 place-items-center">
-                <img src="/favicon.svg" alt="" className="size-12" />
-              </div>
-            </div>
-          </div>
-        </div>
+        <RoomsHero
+          icons={heroIcons}
+          title={t("lobby.heroTagline")}
+          description={t("lobby.intro")}
+          headingLevel="h2"
+        />
       </div>
 
       <div className="lobby-rooms mx-auto flex w-full flex-1 flex-col gap-4">

@@ -22,3 +22,6 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+export const NestedHeading: Story = {
+  args: { headingLevel: "h2", title: "Good conversations start with a hello" },
+};

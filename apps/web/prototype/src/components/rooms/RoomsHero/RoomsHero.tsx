@@ -4,18 +4,22 @@ import { useTranslation } from "react-i18next";
 export function RoomsHero({
   icons,
   description,
+  title,
+  headingLevel: Heading = "h1",
 }: {
   icons: { id: string; theme: string; icon: LucideIcon }[];
   description?: string;
+  title?: string;
+  headingLevel?: "h1" | "h2";
 }) {
   const { t } = useTranslation("prototype");
   return (
     <div className="rooms-hero @container w-full border-0 border-b border-solid border-border-hero bg-rooms-hero">
       <div className="rooms-hero-content mx-auto grid min-h-rooms-hero w-site-content-width grid-cols-rooms-hero items-center gap-8 px-8 py-rooms-hero-inset compact-rooms:min-h-auto compact-rooms:grid-cols-1 chat-mobile:px-4">
         <div className="flex min-w-0 max-w-rooms-hero-copy flex-col gap-2">
-          <h1 className="font-rooms-hero text-rooms-hero! leading-rooms-hero font-normal tracking-rooms-hero! text-balance wrap-break-word">
-            {t("roomsHeroTitle")}
-          </h1>
+          <Heading className="font-rooms-hero text-rooms-hero! leading-rooms-hero font-normal tracking-rooms-hero! text-balance wrap-break-word">
+            {title ?? t("roomsHeroTitle")}
+          </Heading>
           <p className="max-w-rooms-hero-description text-rooms-hero-description leading-7 text-text-primary">
             {description ?? t("roomsHeroDescription")}
           </p>

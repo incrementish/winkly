@@ -28,7 +28,7 @@ describe("the pages of the site", () => {
     const hero = document.querySelector(".lobby-hero");
     if (!hero) throw new Error("The lobby hero should be visible");
 
-    const decorations = [...hero.querySelectorAll(".lobby-decor-icon")];
+    const decorations = [...hero.querySelectorAll(".rooms-decor-icon")];
     expect(decorations).toHaveLength(6);
     expect(hero.querySelector(".lobby-decor-orbit")).toBeNull();
 
@@ -44,14 +44,13 @@ describe("the pages of the site", () => {
       )
       .join(" ");
     expect(icons).toContain("lucide-heart");
-    expect(icons).toContain("lucide-gamepad-2");
-    expect(icons).toContain("lucide-music");
-    expect(icons).toContain("lucide-cpu");
-    expect(icons).toContain("lucide-message-circle");
-    expect(icons).toContain("lucide-dices");
-    expect(hero.querySelector(".z-10 img")).toHaveAttribute(
-      "src",
-      "/favicon.svg",
+    expect(icons).toContain("lucide-users-round");
+    expect(icons).toContain("lucide-flame");
+    expect(icons).toContain("lucide-mars");
+    expect(icons).toContain("lucide-venus");
+    expect(icons).toContain("lucide-non-binary");
+    expect(hero.querySelector(".rooms-hero-art > div svg")).toHaveClass(
+      "lucide-messages-square",
     );
   });
 
