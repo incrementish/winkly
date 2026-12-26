@@ -12,6 +12,7 @@ const meta = {
     document: en.terms,
     updated: en.updated,
     contactEmail: "support@example.com",
+    onNavigate: () => {},
   },
   decorators: [
     (Story) => (

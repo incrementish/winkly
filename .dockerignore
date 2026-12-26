@@ -1,6 +1,7 @@
 node_modules
 **/node_modules
 **/dist
+**/legacy-dist
 **/.next
 **/.env
 **/.env.*
@@ -10,3 +11,7 @@ deploy
 .github
 **/playwright-report
 **/test-results
+**/test-results-current
+**/storybook-static
+.playwright-mcp
+apps/web/prototype/local-images

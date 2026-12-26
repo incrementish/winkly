@@ -181,12 +181,12 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 // How the site is built and where the data goes, for the owner to understand it and for anybody who wants to judge
 // whether to trust it. It says only what is true of what runs. (The tab's title is the app's; see App.)
-export function AboutPage() {
-  const { t } = useTranslation();
+export function AboutPage({ embedded = false }: { embedded?: boolean }) {
+  const { t } = useTranslation(embedded ? "media" : undefined);
 
   return (
     <div className="flex flex-col gap-4">
-      <Breadcrumb title={t("about.title")} />
+      {!embedded && <Breadcrumb title={t("about.title")} />}
 
       <article className="space-y-8 text-neutral-200">
         <div className="space-y-2">
@@ -314,9 +314,20 @@ export function AboutPage() {
 
         <Section title={t("about.buildTitle")}>
           <p>{t("about.build")}</p>
-          <ButtonLink href={SOURCE_URL} target="_blank" rel="noopener">
-            {t("about.source")}
-          </ButtonLink>
+          {embedded ? (
+            <a
+              href={SOURCE_URL}
+              target="_blank"
+              rel="noopener"
+              className="text-text-link underline hover:text-text-link-hover focus-visible:outline-2 focus-visible:outline-focus-ring"
+            >
+              {t("about.source")}
+            </a>
+          ) : (
+            <ButtonLink href={SOURCE_URL} target="_blank" rel="noopener">
+              {t("about.source")}
+            </ButtonLink>
+          )}
         </Section>
 
         <Section title={t("about.limitsTitle")}>
@@ -334,7 +345,7 @@ export function AboutPage() {
         </Section>
       </article>
 
-      <SiteFooter />
+      {!embedded && <SiteFooter />}
     </div>
   );
 }

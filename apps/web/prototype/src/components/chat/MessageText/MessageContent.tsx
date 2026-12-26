@@ -1,6 +1,6 @@
-import { messageParts } from "../../../../../src/chat/gifs";
-import { GifImage } from "../../../../../src/components/GifImage";
-import { YouTubeEmbed } from "../../../../../src/components/YouTubeEmbed";
+import { messageParts } from "../../../../../legacy/chat/gifs";
+import { GifImage } from "../../../../../legacy/components/GifImage";
+import { YouTubeEmbed } from "../../../../../legacy/components/YouTubeEmbed";
 import { MessageText } from "./MessageText";
 
 export function MessageContent({

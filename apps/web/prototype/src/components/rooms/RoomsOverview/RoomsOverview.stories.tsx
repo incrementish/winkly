@@ -45,6 +45,7 @@ function RoomsOverviewExample() {
           <ConversationLayout>
             <div>
               <RoomsOverview
+                onNavigate={(page) => setSelected(page)}
                 hero={
                   <RoomsHero
                     icons={sections.map(({ theme, icon }) => ({

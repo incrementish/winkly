@@ -231,7 +231,10 @@ jobs:
 
       - name: Run the end-to-end tests
         timeout-minutes: 15
-        run: npm run test:e2e --workspace apps/web -- --fully-parallel --shard=${{ matrix.shard }}/4
+        run: npm run test:e2e:legacy --workspace apps/web -- --fully-parallel --shard=${{ matrix.shard }}/4
+      - name: Check current frontend entry
+        if: matrix.shard == 1
+        run: npm run test:e2e --workspace apps/web
 
       - name: Summarize browser timings and reliability
         if: always()
@@ -248,6 +251,7 @@ jobs:
           path: |
             apps/web/playwright-report
             apps/web/test-results
+            apps/web/test-results-current
             admin.log
           retention-days: 7
 

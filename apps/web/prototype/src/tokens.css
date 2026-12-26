@@ -62,8 +62,7 @@
   --spacing-room-header-end-mobile: 63px;
   --spacing-intro-request-max: min(420px, 90%);
   --spacing-event-width: min(440px, 100%);
-  --spacing-legal-width: min(780px, 100%);
-  --spacing-rooms-overview-width: min(1440px, 100%);
+  --spacing-site-content-width: min(1440px, 100%);
   --spacing-rooms-hero-copy: 640px;
   --spacing-rooms-hero-inset: clamp(32px, 4.5vw, 64px);
   --spacing-rooms-hero-description: 576px;

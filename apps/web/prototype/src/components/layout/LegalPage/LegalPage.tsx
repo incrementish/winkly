@@ -1,6 +1,7 @@
-import { withContact } from "../../../../../src/legal";
+import { withContact } from "../../../../../legacy/legal";
 import { ScrollArea } from "../ScrollArea/ScrollArea";
 import { Conversation } from "../Conversation/Conversation";
+import { SiteFooter, type SitePage } from "../SiteFooter/SiteFooter";
 
 type LegalDocument = {
   title: string;
@@ -11,16 +12,18 @@ export function LegalPage({
   document,
   updated,
   contactEmail,
+  onNavigate,
 }: {
   document: LegalDocument;
   updated: string;
   contactEmail: string;
+  onNavigate: (page: SitePage) => void;
 }) {
   return (
-    <Conversation>
-      <section className="legal-page" aria-label={document.title}>
-        <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto">
-          <div className="legal-page-content mx-auto w-legal-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">
+    <Conversation flat>
+      <section className="legal-page border-0" aria-label={document.title}>
+        <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col">
+          <div className="legal-page-content mx-auto w-site-content-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">
             <article>
               <h1 className="text-page-title!">{document.title}</h1>
               <p className="legal-version my-3! text-label leading-prose text-text-legal-version wrap-anywhere">
@@ -67,6 +70,7 @@ export function LegalPage({
               ))}
             </article>
           </div>
+          <SiteFooter onNavigate={onNavigate} />
         </ScrollArea>
       </section>
     </Conversation>

@@ -1,21 +1,24 @@
+@layer theme, base, utilities;
 @import "tailwindcss/theme.css" layer(theme);
-@import "tailwindcss/utilities.css" layer(utilities);
+@import "tailwindcss/utilities.css" layer(utilities) source(none);
 @import "@fontsource-variable/roboto";
 @import "@fontsource/bebas-neue/400.css";
 @import "overlayscrollbars/overlayscrollbars.css";
 @import "./tokens.css";
 
 @source ".";
-@source "../../src/components/EmojiPane.tsx";
-@source "../../src/components/GifPane.tsx";
-@source "../../src/components/YouTubePane.tsx";
-@source "../../src/components/YouTubeEmbed.tsx";
-@source "../../src/components/GifImage.tsx";
-@source "../../src/components/AttachedGif.tsx";
-@source "../../src/components/AttachedYouTube.tsx";
-@source "../../src/components/SearchBox.tsx";
-@source "../../src/components/Typography.tsx";
-@source "../../src/components/composerControls.tsx";
+@source "../../legacy/components/EmojiPane.tsx";
+@source "../../legacy/components/GifPane.tsx";
+@source "../../legacy/components/YouTubePane.tsx";
+@source "../../legacy/components/YouTubeEmbed.tsx";
+@source "../../legacy/components/GifImage.tsx";
+@source "../../legacy/components/AttachedGif.tsx";
+@source "../../legacy/components/AttachedYouTube.tsx";
+@source "../../legacy/components/SearchBox.tsx";
+@source "../../legacy/components/Typography.tsx";
+@source "../../legacy/components/composerControls.tsx";
+@source "../../legacy/components/AboutPage.tsx";
+@source "../../legacy/components/Button.tsx";
 
 .os-theme-winkly {
   --os-size: 12px;
@@ -92,15 +95,29 @@ input.profile-option-search[data-keyboard-focus="true"]:focus {
   border: 0;
 }
 
-h1,
-h2,
-h3,
-p {
+h1:not(:where(.prototype-about *)),
+h2:not(:where(.prototype-about *)),
+h3:not(:where(.prototype-about *)),
+p:not(:where(.prototype-about *)) {
   margin: 0;
 }
-h1 {
+h1:not(:where(.prototype-about *)) {
   font-size: var(--text-sidebar-title);
   letter-spacing: var(--tracking-sidebar-title);
+}
+
+@layer base {
+  .prototype-about :where(h1, h2, h3, p, dl, dd, ul, ol) {
+    margin: 0;
+  }
+  .prototype-about :where(ul, ol) {
+    padding: 0;
+    list-style: none;
+  }
+  .prototype-about :where(h1, h2, h3) {
+    font-size: inherit;
+    font-weight: inherit;
+  }
 }
 [data-room-theme="casual"] {
   --room-accent: #d0d2d7;

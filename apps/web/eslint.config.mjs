@@ -31,17 +31,23 @@ export default defineConfig([
   },
   {
     // Config and Playwright files run in Node.
-    files: ["*.{ts,mjs}", "e2e/**/*.ts", "scripts/**/*.{ts,mjs}"],
+    files: [
+      "*.{ts,mjs}",
+      "legacy/vite.config.ts",
+      "e2e/**/*.ts",
+      "e2e-current/**/*.ts",
+      "scripts/**/*.{ts,mjs}",
+    ],
     languageOptions: { globals: { ...globals.node } },
   },
   {
     // Fakes and assertions are looser than the app on purpose.
-    files: ["**/*.test.{ts,tsx}", "src/test/**"],
+    files: ["**/*.test.{ts,tsx}", "legacy/test/**"],
     rules: { "@typescript-eslint/no-explicit-any": "off" },
   },
   {
     // Needs type information, so only for the files the TypeScript project covers.
-    files: ["src/**/*.{ts,tsx}", "e2e/**/*.ts"],
+    files: ["legacy/**/*.{ts,tsx}", "e2e/**/*.ts", "e2e-current/**/*.ts"],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -52,6 +58,7 @@ export default defineConfig([
   },
   globalIgnores([
     "dist/",
+    "legacy-dist/",
     "prototype/dist/",
     "storybook-static/",
     "playwright-report/",

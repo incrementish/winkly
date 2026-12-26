@@ -14,6 +14,7 @@ COPY apps/web/package.json apps/web/
 RUN npm ci --workspace apps/web --ignore-scripts
 COPY shared shared
 COPY apps/web apps/web
+COPY apps/admin/src/seed/legal apps/admin/src/seed/legal
 ARG VITE_CHAT_SERVER_URL
 ENV VITE_CHAT_SERVER_URL=$VITE_CHAT_SERVER_URL
 RUN npm run build --workspace apps/web

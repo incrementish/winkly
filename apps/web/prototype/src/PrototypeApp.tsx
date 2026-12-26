@@ -25,19 +25,21 @@ import {
   Venus,
   type LucideIcon,
 } from "lucide-react";
-import { onMessageKey } from "../../src/messageKeys";
-import { accountOf, saveAccount } from "../../src/account";
-import { ageFromBirthDate } from "../../src/profile";
+import { onMessageKey } from "../../legacy/messageKeys";
+import { accountOf, saveAccount } from "../../legacy/account";
+import { ageFromBirthDate } from "../../legacy/profile";
 import { getCountryCode, getCountryFlag } from "./countries";
-import type { Partner } from "../../src/chat/direct";
+import type { Partner } from "../../legacy/chat/direct";
 import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
 import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
 import {
   PersonActionMenu,
   RoomActionMenu,
 } from "./components/chat/ChatActionMenu/ChatActionMenu";
-import { useRowNavigation } from "../../src/rowNavigation";
-import type { LegalPageName } from "../../src/legal";
+import { useRowNavigation } from "../../legacy/rowNavigation";
+import type { LegalPageName } from "../../legacy/legal";
+import { AboutPage } from "../../legacy/components/AboutPage";
+import { CONTACT_EMAIL } from "../../legacy/config";
 import { en as legalEn } from "../../../admin/src/seed/legal/en";
 import { da as legalDa } from "../../../admin/src/seed/legal/da";
 import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
@@ -52,10 +54,12 @@ import {
 } from "./components/chat/MessageList/MessageList";
 import { MessageText } from "./components/chat/MessageText/MessageText";
 import { MessageContent } from "./components/chat/MessageText/MessageContent";
-import { messageParts } from "../../src/chat/gifs";
+import { messageParts } from "../../legacy/chat/gifs";
 import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
 import { LegalPage } from "./components/layout/LegalPage/LegalPage";
+import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
+import { SiteFooter } from "./components/layout/SiteFooter/SiteFooter";
 import { RoomsOverview } from "./components/rooms/RoomsOverview/RoomsOverview";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
@@ -1546,15 +1550,19 @@ function markChatRead(chat: Chat): Chat {
 type PrototypeRoute =
   | { view: "rooms" }
   | { view: "chats" }
-  | { view: "legal"; page: LegalPageName }
+  | { view: "legal"; page: LegalPageName | "about" }
   | { view: "room"; id: string; people: boolean }
   | { view: "person"; id: string };
 
 function readPrototypeRoute(path: string): PrototypeRoute {
   if (path === "/" || path === "/rooms") return { view: "rooms" };
   if (path === "/chats") return { view: "chats" };
-  if (path === "/terms" || path === "/privacy") {
-    return { view: "legal", page: path === "/terms" ? "terms" : "privacy" };
+  if (path === "/terms" || path === "/privacy" || path === "/about") {
+    return {
+      view: "legal",
+      page:
+        path === "/terms" ? "terms" : path === "/privacy" ? "privacy" : "about",
+    };
   }
 
   const parts = path.split("/");
@@ -1697,7 +1705,7 @@ function readSession(): PrototypeSession {
   };
   try {
     const stored = sessionStorage.getItem(sessionKey);
-    if (stored === null) return { ...loggedOut, signedIn: true };
+    if (stored === null) return loggedOut;
     const value: unknown = JSON.parse(stored);
     if (
       typeof value === "object" &&
@@ -1862,7 +1870,7 @@ export function PrototypeApp({
   const [showRooms, setShowRooms] = useState(
     initialRoute.view !== "room" && initialRoute.view !== "person",
   );
-  const [legalPage, setLegalPage] = useState<LegalPageName | null>(
+  const [legalPage, setLegalPage] = useState<LegalPageName | "about" | null>(
     initialRoute.view === "legal" ? initialRoute.page : null,
   );
   const [filter, setFilter] = useState<Filter>("All");
@@ -2577,7 +2585,7 @@ export function PrototypeApp({
     setMembersOpen(false);
   }
 
-  function openLegalPage(page: LegalPageName) {
+  function openLegalPage(page: LegalPageName | "about") {
     navigation.push(`/${page}`);
     setLegalPage(page);
     setShowRooms(true);
@@ -3027,12 +3035,7 @@ export function PrototypeApp({
           setMobileChat(true);
           setMembersOpen(false);
         }}
-        onNavigate={openLegalPage}
         onSettings={() => setSettingsOpen(true)}
-        titles={{
-          terms: legalText.terms.title,
-          privacy: legalText.privacy.title,
-        }}
       >
         {signedIn && (
           <NotificationPopover
@@ -3135,13 +3138,14 @@ export function PrototypeApp({
           onSignIn={() => setSignInOpen("login")}
           onSignUp={() => setSignInOpen("signup")}
           onSettings={() => setSettingsOpen(true)}
-          onNavigate={openLegalPage}
-          titles={{
-            terms: legalText.terms.title,
-            privacy: legalText.privacy.title,
-          }}
         />
       </SiteHeader>
+      <div
+        role="status"
+        className="bg-surface-warning px-4 py-2 text-center text-label text-text-primary"
+      >
+        {t("previewNotice")}
+      </div>
       <AppLayout>
         <main
           className={`app ${!signedIn ? "logged-out show-chat" : mobileChat ? "show-chat" : ""} ${sidebarHidden ? "sidebar-collapsed" : ""} ${!showRooms && selected.kind === "room" && membersOpen ? "show-room-members" : ""}`}
@@ -3345,15 +3349,31 @@ export function PrototypeApp({
           <div className="center-column flex min-h-0 min-w-0 flex-1 flex-col chat-mobile:contents">
             <ConversationLayout>
               <div>
-                {legalPage ? (
+                {legalPage === "about" ? (
+                  <Conversation flat>
+                    <section
+                      className="border-0"
+                      aria-label={t("media:about.title")}
+                    >
+                      <ScrollArea className="min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col">
+                        <div className="prototype-about mx-auto w-site-content-width p-8 leading-normal chat-mobile:px-4">
+                          <AboutPage embedded />
+                        </div>
+                        <SiteFooter onNavigate={openLegalPage} />
+                      </ScrollArea>
+                    </section>
+                  </Conversation>
+                ) : legalPage ? (
                   <LegalPage
                     key={legalPage}
                     document={legalText[legalPage]}
                     updated={legalText.updated}
-                    contactEmail="support@example.com"
+                    contactEmail={CONTACT_EMAIL}
+                    onNavigate={openLegalPage}
                   />
                 ) : showRooms ? (
                   <RoomsOverview
+                    onNavigate={openLegalPage}
                     hero={
                       <RoomsHero
                         icons={roomSections.map(({ category, icon }) => ({

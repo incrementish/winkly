@@ -15,5 +15,13 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "e2e", "scripts", "vite.config.ts", "playwright.config.ts"]
+  "include": [
+    "legacy",
+    "e2e",
+    "e2e-current",
+    "scripts",
+    "vite.config.ts",
+    "playwright.config.ts",
+    "playwright.legacy.config.ts"
+  ]
 }

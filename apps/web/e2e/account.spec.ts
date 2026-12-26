@@ -7,8 +7,8 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { accountOf, KEY, type Account } from "../src/account";
-import type { AccountSession } from "../src/api";
+import { accountOf, KEY, type Account } from "../legacy/account";
+import type { AccountSession } from "../legacy/api";
 import { waitForRooms } from "./chatServer";
 import { CHAT_SERVER_URL, E2E, WEB_URL } from "./constants";
 import { PayloadApi } from "./payload";

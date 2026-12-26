@@ -1103,9 +1103,9 @@ test("reactions follow the bottom only when the reader is already there", async 
       const paths = [
         "/node_modules/.vite/deps/react.js",
         "/node_modules/.vite/deps/react-dom_client.js",
-        "/src/components/MessageLog.tsx",
-        "/src/components/MessageRow.tsx",
-        "/src/chat/avatar.ts",
+        "/components/MessageLog.tsx",
+        "/components/MessageRow.tsx",
+        "/chat/avatar.ts",
       ];
       const [
         { default: React },
@@ -1352,9 +1352,9 @@ test("empty and short virtual logs stay bottom aligned", async ({
         "/node_modules/.vite/deps/react.js",
         "/node_modules/.vite/deps/react-dom_client.js",
         "/node_modules/.vite/deps/react-dom.js",
-        "/src/components/MessageLog.tsx",
-        "/src/components/MessageRow.tsx",
-        "/src/chat/avatar.ts",
+        "/components/MessageLog.tsx",
+        "/components/MessageRow.tsx",
+        "/chat/avatar.ts",
       ];
       const [
         { default: React },
@@ -1462,10 +1462,10 @@ test("bounded message log keeps every keyboard destination reachable", async ({
         const reactPath = "/node_modules/.vite/deps/react.js";
         const clientPath = "/node_modules/.vite/deps/react-dom_client.js";
         const domPath = "/node_modules/.vite/deps/react-dom.js";
-        const logPath = "/src/components/MessageLog.tsx";
-        const rowPath = "/src/components/MessageRow.tsx";
-        const avatarPath = "/src/chat/avatar.ts";
-        const navigationPath = "/src/rowNavigation.ts";
+        const logPath = "/components/MessageLog.tsx";
+        const rowPath = "/components/MessageRow.tsx";
+        const avatarPath = "/chat/avatar.ts";
+        const navigationPath = "/rowNavigation.ts";
         const [
           { default: React },
           {
@@ -1566,7 +1566,7 @@ test("bounded message log keeps every keyboard destination reachable", async ({
                 flushSync(() => root.render(React.createElement(Harness)));
               },
               showVirtualSearch: async () => {
-                const searchPath = "/src/components/RoomSearch.tsx";
+                const searchPath = "/components/RoomSearch.tsx";
                 const { RoomSearch } = await import(searchPath);
                 const header = document.createElement("header");
                 header.style.cssText =

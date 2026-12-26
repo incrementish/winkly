@@ -11,7 +11,7 @@ import {
   Venus,
   type LucideIcon,
 } from "lucide-react";
-import { useGridNavigation } from "../../../../../src/gridNavigation";
+import { useGridNavigation } from "../../../../../legacy/gridNavigation";
 import { AgeFilter } from "../AgeFilter/AgeFilter";
 import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
 

@@ -73,11 +73,18 @@ export function createChecks(mode, files = []) {
       "apps/chat-server",
     ),
     npmCheck("Web build", "run", "build", "--workspace", "apps/web"),
+    npmCheck(
+      "Current browser tests",
+      "run",
+      "test:e2e",
+      "--workspace",
+      "apps/web",
+    ),
     {
       ...npmCheck(
         "Browser tests",
         "run",
-        "test:e2e",
+        "test:e2e:legacy",
         "--workspace",
         "apps/web",
       ),

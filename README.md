@@ -1,6 +1,8 @@
 # Winkly
 
-A real-time chat for guests and members: public rooms, private messages, password and provider accounts, moderators and bans. A monorepo with three apps:
+Winkly is a monorepo with a web client, chat server and admin app. The default web client is transitioning from the legacy real-time chat to a new interface.
+
+**The new default frontend is not production-ready.** Rooms, messages, profiles and most interactions are simulated; they do not reach other people. Password sign-in contacts the configured backend, but OAuth callback handling and account claiming are not yet integrated. Do not treat its sample legal text or simulated chat as the live service.
 
 | App                                            | What it is                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -21,9 +23,12 @@ npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to st
 the Docker engine. The Docker Desktop CLI must be available; on Linux, start the Docker daemon manually. The first-time
 setup still requires Docker to be running before `npm run setup`.
 
-For the standalone chat prototype, run `npm run dev:prototype` and open
-http://localhost:5174. It uses mock data and needs no backend; chat changes disappear on reload. Its source is in
-[`apps/web/prototype`](apps/web/prototype). Search the chat list in the sidebar or messages in the current
+The new frontend runs at http://localhost:5173 with `npm run dev:web` and is the default web build. Its source is in
+[`apps/web/prototype`](apps/web/prototype). Run the previous frontend separately with `npm run dev:legacy` at
+http://localhost:5174; its source is in [`apps/web/legacy`](apps/web/legacy). The standalone `npm run dev:prototype`
+alias also uses port 5174, so it cannot run alongside the legacy server.
+
+The new frontend uses mock chat data; chat changes disappear on reload. Search the chat list in the sidebar or messages in the current
 conversation; notifications and profile are visual placeholders.
 Opening an empty private conversation does not add it to the chat list. Sent or received messages, requests and
 conversation events do; favorites and blocked or reported people remain available in their respective filters.
@@ -37,22 +42,22 @@ Profile photos and up to five gallery images are saved immediately as WebP files
 photos use the existing square crop. This development-server storage is shared by local browser sessions, has no
 account isolation, and is not included in production builds. Use only images suitable for a shared development folder.
 Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`), Privacy policy (`/privacy`) and
-settings are in the account menu when signed in, or the grid-icon menu when signed out. Legal text is local sample data.
+About (`/about`) are linked from the footer. Settings are in the account menu when signed in, or accessed directly from
+the header when signed out. Legal text is local sample data.
 Room discovery uses `/`; the old `/rooms` URL redirects there. Individual room URLs remain `/rooms/<room-id>`.
 Its full-width dark hero includes floating room icons on desktop, with reduced-motion support. Prototype fonts load before the interface renders to avoid layout shifts.
 Room section headings and descriptions target WCAG AAA text contrast (7:1); category icons target AA non-text contrast (3:1).
 Use the header's Chats toggle to show or hide the sidebar on desktop and mobile.
 The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
 Choose Log out in the profile menu to preview the logged-out layout without the Chats sidebar or account controls.
-The header's Sign in button opens mock Login, Google, Facebook and Sign up flows; completing one restores the
-signed-in layout. Use made-up credentials only. No authentication requests are made. Session storage remembers
-logged-out, guest and member status and display names across reloads in the same tab; passwords are never stored.
+Password sign-in makes a real request to the configured chat server. Provider buttons reflect its configuration, but
+provider callbacks are not integrated in the new frontend, and account claiming is unavailable. Session storage remembers
+preview guest and member status and display names across reloads in the same tab; passwords are never stored.
 Logged-out room clicks open a Join room dialog instead of entering the room. Enter a display name to join as a guest,
-or use any mock sign-in/sign-up option to enter the selected room as a member.
+or use the sign-in form. Entering a room remains simulated.
 The header's Sign in dialog also offers guest entry with just a display name, without selecting a room first.
 Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the registration form directly.
-Guests can choose Claim account in the profile menu to add local login details or connect Google/Facebook,
-keeping their display name and current chat in the simulation.
+The guest account-claim UI is a placeholder and cannot yet create an account.
 Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
 Favorite and muted indicators appear below the chat name in the conversation header and sidebar; the notification indicator appears only when notifications are off.
 The notification panel groups mock activity by chat, excluding muted and removed chats. Groups with multiple items expand to show activity labels, icons, one-line message previews, read status and timestamps for messages, contact requests, mentions, replies and reactions. Opening a chat or room marks its notifications as read while keeping up to three per private chat and ten per room; dismissing removes an individual notification. Room notifications also expire with their target messages. Blocking and reporting do not create notifications. Notification state is in-memory.

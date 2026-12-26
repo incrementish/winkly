@@ -19,8 +19,6 @@ function AccountExample({
         isGuest={guest}
         onProfile={() => setResult(guest ? "Claim account" : "Your profile")}
         onSettings={() => setResult("Settings")}
-        onNavigate={(page) => setResult(page)}
-        titles={{ terms: "Terms of use", privacy: "Privacy policy" }}
         onSignOut={() => setResult("Log out")}
         onSignIn={() => setResult("Sign in")}
         onSignUp={() => setResult("Sign up")}

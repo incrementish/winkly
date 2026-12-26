@@ -1,32 +1,37 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
+import { localImages } from "./prototype/localImages";
 
 const nodeTests = [
-  "src/chat/age.test.ts",
-  "src/chat/clock.test.ts",
-  "src/chat/gifs.test.ts",
-  "src/chat/mentions.test.ts",
-  "src/chat/picture.test.ts",
-  "src/chat/roomEvents.test.ts",
-  "src/chat/runs.test.ts",
-  "src/chat/youtube.test.ts",
-  "src/components/messagePresentation.test.ts",
-  "src/nickname.test.ts",
-  "src/profile.test.ts",
-  "src/roomThemes.test.ts",
-  "src/serverParity.test.ts",
+  "legacy/chat/age.test.ts",
+  "legacy/chat/clock.test.ts",
+  "legacy/chat/gifs.test.ts",
+  "legacy/chat/mentions.test.ts",
+  "legacy/chat/picture.test.ts",
+  "legacy/chat/roomEvents.test.ts",
+  "legacy/chat/runs.test.ts",
+  "legacy/chat/youtube.test.ts",
+  "legacy/components/messagePresentation.test.ts",
+  "legacy/nickname.test.ts",
+  "legacy/profile.test.ts",
+  "legacy/roomThemes.test.ts",
+  "legacy/serverParity.test.ts",
   "scripts/**/*.test.ts",
 ];
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), localImages()],
   server: {
     // chat-server only allows this origin through CORS.
     port: 5173,
     strictPort: true,
     watch: {
-      ignored: ["**/playwright-report/**", "**/test-results/**"],
+      ignored: [
+        "**/playwright-report/**",
+        "**/test-results/**",
+        "**/local-images/**",
+      ],
     },
   },
   test: {
@@ -48,8 +53,8 @@ export default defineConfig({
         test: {
           name: "ui",
           environment: "jsdom",
-          setupFiles: ["./src/test/setup.ts"],
-          include: ["src/**/*.test.{ts,tsx}"],
+          setupFiles: ["./legacy/test/setup.ts"],
+          include: ["legacy/**/*.test.{ts,tsx}"],
           exclude: [...configDefaults.exclude, ...nodeTests],
         },
       },

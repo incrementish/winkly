@@ -8,8 +8,8 @@ test("sidebar and room messages show yellow favorite stars and distinct block/re
     const paths = [
       "/node_modules/.vite/deps/react.js",
       "/node_modules/.vite/deps/react-dom_client.js",
-      "/src/components/DirectLists.tsx",
-      "/src/components/MessageRow.tsx",
+      "/components/DirectLists.tsx",
+      "/components/MessageRow.tsx",
     ];
     const [
       { default: React },
@@ -88,7 +88,7 @@ for (const width of [1280, 375]) {
       const paths = [
         "/node_modules/.vite/deps/react.js",
         "/node_modules/.vite/deps/react-dom_client.js",
-        "/src/components/MessageEntry.tsx",
+        "/components/MessageEntry.tsx",
       ];
       const [{ default: React }, { default: ReactDOM }, { MessageEntry }] =
         await Promise.all(paths.map((path) => import(path)));

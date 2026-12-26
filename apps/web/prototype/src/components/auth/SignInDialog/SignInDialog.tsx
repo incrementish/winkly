@@ -8,7 +8,7 @@ import {
 import { DialogTitle } from "@headlessui/react";
 import { ArrowRight, Eye, EyeOff, LogIn, UserRoundPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { LegalPageName } from "../../../../../src/legal";
+import type { LegalPageName } from "../../../../../legacy/legal";
 import {
   authStartUrl,
   fetchAuthConfiguration,
@@ -16,11 +16,11 @@ import {
   SignInError,
   type AccountSession,
   type PasswordClaim,
-} from "../../../../../src/api";
-import { providerIcon } from "../../../../../src/components/ProviderIcons";
-import { providerName } from "../../../../../src/components/AccountOptions";
-import { HumanCheck } from "../../../../../src/components/HumanCheck";
-import { normalizeNickname } from "../../../../../src/nickname";
+} from "../../../../../legacy/api";
+import { providerIcon } from "../../../../../legacy/components/ProviderIcons";
+import { providerName } from "../../../../../legacy/components/AccountOptions";
+import { HumanCheck } from "../../../../../legacy/components/HumanCheck";
+import { normalizeNickname } from "../../../../../legacy/nickname";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
 function AuthProviderButton({

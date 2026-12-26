@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useGridNavigation } from "../../../../../src/gridNavigation";
+import { useGridNavigation } from "../../../../../legacy/gridNavigation";
 
 export function RoomSection({
   title,
