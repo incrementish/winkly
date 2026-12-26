@@ -37,6 +37,8 @@ import {
   AccountError,
   fetchAccount,
   fetchStaffSession,
+  fetchRooms,
+  localizeRoom,
   SignInError,
   type Room,
 } from "../../legacy/api";
@@ -91,6 +93,11 @@ import {
   LiveRoomSidebar,
 } from "./components/rooms/LiveRoomChat/LiveRoomChat";
 import { useLiveChat } from "./chat/useLiveChat";
+import {
+  clearLiveRooms,
+  loadLiveRooms,
+  saveLiveRooms,
+} from "./chat/liveRoomSession";
 import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
 import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
 import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
@@ -1830,6 +1837,7 @@ export function PrototypeApp({
       : undefined,
   );
   const liveChat = useLiveChat(persistSession);
+  const disconnectLive = liveChat.disconnect;
   const [liveRoomNames, setLiveRoomNames] = useState<Record<string, Room>>({});
   const [liveDrafts, setLiveDrafts] = useState<Record<string, string>>({});
   const [activeLiveRoom, setActiveLiveRoom] = useState<string | null>(null);
@@ -1837,6 +1845,28 @@ export function PrototypeApp({
   const [liveError, setLiveError] = useState<string | null>(null);
   const [liveConnecting, setLiveConnecting] = useState(false);
   const liveAttemptRef = useRef(0);
+  const [initialLiveRooms] = useState(() => {
+    if (
+      !persistSession ||
+      initialSignedIn !== undefined ||
+      !initialSession.signedIn
+    )
+      return null;
+    const saved = loadSession();
+    const token = loadAccount()?.token ?? loadModerator()?.token;
+    if (
+      !saved?.resume ||
+      (initialSession.guestName
+        ? saved.token || saved.nickname !== initialSession.guestName
+        : !token || saved.token !== token)
+    )
+      return null;
+    return loadLiveRooms(saved.resume.guestId);
+  });
+  const [restoringLiveRooms, setRestoringLiveRooms] = useState(
+    initialLiveRooms !== null,
+  );
+  const [liveRestoreFailed, setLiveRestoreFailed] = useState(false);
   const liveAccountRef = useRef<{ nickname: string; token: string } | null>(
     null,
   );
@@ -1881,6 +1911,11 @@ export function PrototypeApp({
             cause instanceof AccountError &&
             cause.code === "invalid_token"
           ) {
+            liveAttemptRef.current += 1;
+            disconnectLive();
+            clearLiveRooms();
+            setRestoringLiveRooms(false);
+            setLiveConnecting(false);
             clearAccount();
             clearSession();
             setSignedIn(false);
@@ -1908,6 +1943,11 @@ export function PrototypeApp({
             cause instanceof AccountError &&
             cause.code === "invalid_token"
           ) {
+            liveAttemptRef.current += 1;
+            disconnectLive();
+            clearLiveRooms();
+            setRestoringLiveRooms(false);
+            setLiveConnecting(false);
             clearSession();
             setSignedIn(false);
             setAccountToken(undefined);
@@ -1922,7 +1962,7 @@ export function PrototypeApp({
     return () => {
       cancelled = true;
     };
-  }, [persistSession, initialSignedIn, navigation]);
+  }, [persistSession, initialSignedIn, navigation, disconnectLive]);
   const [requestedRoute] = useState(() =>
     readPrototypeRoute(navigation.getPath()),
   );
@@ -2040,6 +2080,105 @@ export function PrototypeApp({
   const [membersOpen, setMembersOpen] = useState(
     initialRoute.view === "room" && initialRoute.people,
   );
+  const connectLive = liveChat.connect;
+  useEffect(() => {
+    if (!initialLiveRooms) return;
+    const saved = loadSession();
+    if (!saved?.resume || saved.resume.guestId !== initialLiveRooms.guestId) {
+      setRestoringLiveRooms(false);
+      setLiveRestoreFailed(true);
+      setLiveError("connection_lost");
+      return;
+    }
+    let cancelled = false;
+    const attempt = ++liveAttemptRef.current;
+    setLiveConnecting(true);
+    const restore = async () => {
+      let available: Room[];
+      try {
+        available = await fetchRooms();
+      } catch (error) {
+        if (!cancelled && attempt === liveAttemptRef.current) {
+          console.error("Unable to load rooms for restoration.", error);
+          setLiveError("connection");
+          setLiveRestoreFailed(true);
+          setLiveConnecting(false);
+          setRestoringLiveRooms(false);
+        }
+        return;
+      }
+      if (cancelled || attempt !== liveAttemptRef.current) return;
+      const rooms = available.map((room) =>
+        localizeRoom(room, i18n.resolvedLanguage),
+      );
+      setLiveRoomNames(
+        Object.fromEntries(rooms.map((room) => [room.slug, room])),
+      );
+      const result = await connectLive(saved.nickname, {
+        token: saved.token,
+        resume: saved.resume,
+      });
+      if (cancelled || attempt !== liveAttemptRef.current) return;
+      if (!result.ok) {
+        setLiveError(result.error);
+        setLiveRestoreFailed(true);
+      } else {
+        for (const slug of initialLiveRooms.rooms) {
+          const joined = await result.client.join(slug);
+          if (cancelled || attempt !== liveAttemptRef.current) return;
+          if (!joined.ok) {
+            setLiveError(joined.error);
+            setLiveRestoreFailed(true);
+            setLiveConnecting(false);
+            setRestoringLiveRooms(false);
+            return;
+          }
+        }
+        if (initialLiveRooms.active) {
+          setActiveLiveRoom(initialLiveRooms.active);
+          setMobileChat(true);
+          setMembersOpen(!window.matchMedia("(max-width: 700px)").matches);
+        }
+      }
+      if (!cancelled && attempt === liveAttemptRef.current) {
+        setLiveConnecting(false);
+        setRestoringLiveRooms(false);
+      }
+    };
+    void restore();
+    return () => {
+      cancelled = true;
+    };
+  }, [connectLive, i18n, initialLiveRooms]);
+  useEffect(() => {
+    if (
+      !persistSession ||
+      restoringLiveRooms ||
+      liveRestoreFailed ||
+      liveChat.state?.status !== "connected" ||
+      !liveChat.state.session
+    )
+      return;
+    const saved = loadSession();
+    if (saved?.resume?.guestId !== liveChat.state.session.guestId) return;
+    const rooms = Object.values(liveChat.state.rooms)
+      .filter((room) => room.joined)
+      .map((room) => room.slug);
+    saveLiveRooms({
+      guestId: saved.resume.guestId,
+      rooms,
+      active:
+        activeLiveRoom && rooms.includes(activeLiveRoom)
+          ? activeLiveRoom
+          : null,
+    });
+  }, [
+    persistSession,
+    restoringLiveRooms,
+    liveRestoreFailed,
+    liveChat.state,
+    activeLiveRoom,
+  ]);
   const [returnToRoom, setReturnToRoom] = useState<{
     personId: string;
     roomId: string;
@@ -2722,6 +2861,7 @@ export function PrototypeApp({
 
   async function openLiveRoom(room: Room) {
     if (liveConnecting) return;
+    setLiveRestoreFailed(false);
     const attempt = ++liveAttemptRef.current;
     setLiveError(null);
     setLiveRoomNames((current) => ({ ...current, [room.slug]: room }));
@@ -2802,11 +2942,14 @@ export function PrototypeApp({
     liveAttemptRef.current += 1;
     liveChat.disconnect();
     setLiveConnecting(false);
+    setRestoringLiveRooms(false);
+    setLiveRestoreFailed(false);
     setActiveLiveRoom(null);
     setLiveRoomNames({});
     setLiveDrafts({});
     setLiveError(null);
     if (persistSession) {
+      clearLiveRooms();
       clearAccount();
       clearSession();
     }

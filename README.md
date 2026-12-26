@@ -57,7 +57,7 @@ Account tokens are restored and refreshed using the legacy account storage; pass
 Password account creation uses a temporary verified guest connection. The preview guest and simulated chat history
 are not real chat sessions and are not transferred to the account.
 Logged-out room clicks open a Join room dialog. Live rooms connect with the supplied guest or account identity;
-preview room interactions remain simulated. Joined live rooms and their messages are not yet restored on page reload.
+preview room interactions remain simulated. Joined live rooms are restored per tab after reload, using available server history.
 The header's Sign in dialog also offers guest entry with just a display name, without selecting a room first.
 Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the registration form directly.
 Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
