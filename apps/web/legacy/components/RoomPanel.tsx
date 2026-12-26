@@ -22,6 +22,7 @@ import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
 import { FilterTabs } from "../../prototype/src/components/chat/ChatFilters/ChatFilters";
 import { SidebarHeading } from "../../prototype/src/components/layout/SidebarHeading/SidebarHeading";
 import { SearchField } from "../../prototype/src/components/ui/SearchField/SearchField";
+import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
 
 type Selection = "all" | "room" | "chats" | "favorites" | "blocked";
 type Section =
@@ -233,7 +234,7 @@ export function RoomPanel({
   };
 
   return (
-    <div className="people-panel">
+    <ScrollArea className="people-panel">
       <div className="people-panel-title">
         <SidebarHeading>
           <h3 className="text-sidebar-title tracking-sidebar-title">
@@ -596,6 +597,6 @@ export function RoomPanel({
           }}
         />
       )}
-    </div>
+    </ScrollArea>
   );
 }
