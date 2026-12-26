@@ -17,6 +17,7 @@
 @source "../prototype/src/components/ui/SearchField/SearchField.tsx";
 @source "../prototype/src/components/chat/ConversationHeader/ConversationHeader.tsx";
 @source "../prototype/src/components/chat/ConversationHeader/ConversationHeaderFrame.tsx";
+@source "../prototype/src/components/chat/ConversationIntro/ConversationIntro.tsx";
 @source "../prototype/src/components/people/Avatar/Avatar.tsx";
 @source "../prototype/src/components/ui/IconButton/IconButton.tsx";
 @source "../prototype/src/components/chat/MessageComposer/ComposerFrame.tsx";

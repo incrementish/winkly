@@ -88,6 +88,7 @@ import { ThreadActions } from "./ThreadActions";
 import { RoomSearch } from "./RoomSearch";
 import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
 import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
+import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -1142,6 +1143,19 @@ export function ChatRoom({
                   onBlur={rows.onBlur}
                   onKeyDownCapture={rows.onKeyDownCapture}
                 >
+                  <li key="room-intro">
+                    <ConversationIntro
+                      avatar={
+                        <Avatar
+                          kind="room"
+                          color="lavender"
+                          theme={roomTheme}
+                        />
+                      }
+                      name={`${roomCategoryName} · ${roomName}`}
+                      description={t("room.intro")}
+                    />
+                  </li>
                   {runs(items, runAuthor).map((run) => {
                     const first = run[0];
 

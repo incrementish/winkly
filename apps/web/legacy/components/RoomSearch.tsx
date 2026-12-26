@@ -29,6 +29,7 @@ import { useTabText } from "../tabDraft";
 import { useReloadUiContext } from "../reloadUi";
 import { revealMessage } from "../messageNavigation";
 import { useIdentityNames } from "./Identity";
+import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
 
 type SearchMessage = Pick<
   ChatMessage,
@@ -253,7 +254,7 @@ export function RoomSearch({
     <div
       ref={root}
       data-room-search
-      className="relative shrink-0 md:min-w-0 md:max-w-xl md:flex-1"
+      className={`relative shrink-0 ${open ? "md:w-full md:max-w-xl" : ""}`}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}
@@ -261,27 +262,28 @@ export function RoomSearch({
         if (event.key !== "Escape" || !open) return;
         event.preventDefault();
         event.stopPropagation();
-        if (
-          typeof matchMedia === "function" &&
-          matchMedia("(max-width: 47.999rem)").matches
-        )
-          trigger.current?.focus();
-        else field.current?.focus();
         setOpen(false);
+        requestAnimationFrame(() => trigger.current?.focus());
       }}
     >
-      <button
-        ref={trigger}
-        type="button"
-        aria-label={t("roomSearch.field")}
-        title={t("roomSearch.field")}
-        aria-expanded={open}
-        aria-controls={searchId}
-        onClick={() => setOpen(!open)}
-        className="control-icon button-outline size-9 focus-visible:outline-2 focus-visible:outline-indigo-400 md:hidden"
-      >
-        <Search aria-hidden="true" className="size-5" />
-      </button>
+      {!open && (
+        <IconButton>
+          <button
+            ref={trigger}
+            type="button"
+            aria-label={t("roomSearch.field")}
+            title={t("roomSearch.field")}
+            aria-expanded={false}
+            aria-controls={searchId}
+            onClick={() => {
+              setOpen(true);
+              requestAnimationFrame(() => field.current?.focus());
+            }}
+          >
+            <Search aria-hidden="true" size={21} />
+          </button>
+        </IconButton>
+      )}
       <form
         id={searchId}
         noValidate
@@ -290,7 +292,7 @@ export function RoomSearch({
           event.preventDefault();
           if (expanded && results[0]) choose(results[0]);
         }}
-        className={`relative max-md:fixed max-md:inset-x-(--page-gutter) max-md:top-[calc(var(--header-height)+0.5rem)] max-md:z-50 max-md:rounded-md max-md:shadow-xl ${open ? "" : "max-md:hidden"}`}
+        className={`relative max-md:fixed max-md:inset-x-(--page-gutter) max-md:top-[calc(var(--header-height)+0.5rem)] max-md:z-50 max-md:rounded-md max-md:shadow-xl ${open ? "" : "hidden"}`}
       >
         <Search
           aria-hidden="true"
@@ -323,22 +325,21 @@ export function RoomSearch({
             if (open) keys.focus();
             else setOpen(true);
           }}
-          className="h-9 w-full rounded-md border border-[var(--room-border,var(--color-neutral-700))] bg-[var(--room-card,var(--color-neutral-900))] pr-9 pl-9 text-sm outline-offset-2 [&::-webkit-search-cancel-button]:hidden"
+          className="h-control w-full rounded-filter border-0 bg-surface-hover pr-9 pl-9 text-body text-text-message outline-offset-2 placeholder:text-text-placeholder [&::-webkit-search-cancel-button]:hidden"
         />
-        {query && (
-          <button
-            type="button"
-            aria-label={t("roomSearch.clear")}
-            title={t("roomSearch.clear")}
-            onClick={() => {
-              setQuery("");
-              field.current?.focus();
-            }}
-            className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-neutral-400 hover:text-neutral-100"
-          >
-            <X aria-hidden="true" className="size-4" />
-          </button>
-        )}
+        <button
+          type="button"
+          aria-label={t("roomSearch.close")}
+          title={t("roomSearch.close")}
+          onClick={() => {
+            setQuery("");
+            setOpen(false);
+            requestAnimationFrame(() => trigger.current?.focus());
+          }}
+          className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-neutral-400 hover:text-neutral-100"
+        >
+          <X aria-hidden="true" className="size-4" />
+        </button>
       </form>
       {expanded && (
         <div
