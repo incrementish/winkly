@@ -16,6 +16,7 @@ import type {
   ChatMessage,
   ConnectOptions,
   Member,
+  ReportReason,
   Session,
 } from "../../../legacy/chat/types";
 
@@ -350,6 +351,22 @@ export class MultiRoomClient {
       roomSlug: slug,
       messageId,
       emoji,
+    });
+  }
+
+  reportMessages(
+    slug: string,
+    messageIds: string[],
+    reason: ReportReason,
+    note: string | undefined,
+    key: string,
+  ): Promise<ActionResult> {
+    return this.request("message:report", {
+      roomSlug: slug,
+      messageIds,
+      reason,
+      ...(note ? { note } : {}),
+      key,
     });
   }
 

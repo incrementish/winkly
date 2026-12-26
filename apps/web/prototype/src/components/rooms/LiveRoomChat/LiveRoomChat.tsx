@@ -3,7 +3,11 @@ import { Compass, PanelRightClose, Send, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import type { Room } from "../../../../../legacy/api";
-import type { ActionResult, Session } from "../../../../../legacy/chat/types";
+import type {
+  ActionResult,
+  ReportReason,
+  Session,
+} from "../../../../../legacy/chat/types";
 import { memberAction } from "../../../../../legacy/memberApi";
 import type { LiveRoom, MultiRoomState } from "../../../chat/multiRoomClient";
 import { MessageActions } from "../../chat/MessageActions/MessageActions";
@@ -23,6 +27,10 @@ import { Avatar } from "../../people/Avatar/Avatar";
 import { MessageAvatar } from "../../people/Avatar/MessageAvatar";
 import { RoomMembersSidebar } from "../../people/RoomMembersSidebar/RoomMembersSidebar";
 import { IconButton } from "../../ui/IconButton/IconButton";
+import { LiveReportDialog, type LiveReportSelection } from "./LiveReportDialog";
+
+const reportableTarget =
+  /^(m-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
 
 export function LiveRoomSidebar({
   hidden,
@@ -102,6 +110,7 @@ export function LiveRoomChat({
   onLeave,
   onSend,
   onReact,
+  onReportMessages,
 }: {
   room: LiveRoom;
   name: string;
@@ -119,6 +128,13 @@ export function LiveRoomChat({
   onLeave: () => Promise<ActionResult>;
   onSend: (text: string) => Promise<ActionResult>;
   onReact: (messageId: string, emoji: string) => Promise<ActionResult>;
+  onReportMessages: (
+    slug: string,
+    ids: string[],
+    reason: ReportReason,
+    note: string | undefined,
+    key: string,
+  ) => Promise<ActionResult>;
 }) {
   const { t, i18n } = useTranslation("prototype");
   const [error, setError] = useState<string | null>(null);
@@ -129,9 +145,40 @@ export function LiveRoomChat({
   const [pendingReactions, setPendingReactions] = useState<string[]>([]);
   const reactingRef = useRef(new Set<string>());
   const [busy, setBusy] = useState(false);
+  const [reporting, setReporting] = useState<LiveReportSelection | null>(null);
+  const [safetyRevision, setSafetyRevision] = useState(0);
   const viewportRef = useRef<HTMLElement | null>(null);
   const stickToBottom = useRef(true);
   const disabled = status !== "connected" || !room.joined;
+  const credential =
+    session?.role === "guest" && session.resumeSecret
+      ? `guest:${session.guestId}.${session.resumeSecret}`
+      : session?.role === "member"
+        ? accountToken
+        : undefined;
+
+  useEffect(() => {
+    setReporting(null);
+  }, [session?.guestId]);
+
+  function reportPerson(target: string, nickname: string, selected?: string) {
+    if (!credential || disabled) return;
+    setReporting({
+      target,
+      name: nickname,
+      roomSlug: room.slug,
+      candidates: room.messages
+        .filter((message) => message.guestId === target && !message.banned)
+        .map((message) => ({
+          kind: "room",
+          roomSlug: room.slug,
+          key: message.id,
+          text: message.text,
+          sentAt: message.sentAt,
+        })),
+      ...(selected ? { selected } : {}),
+    });
+  }
 
   useEffect(() => {
     setError(null);
@@ -353,6 +400,20 @@ export function LiveRoomChat({
                     tabIndex={0}
                     reactions={ownReactions}
                     onToggleReaction={(emoji) => void react(message.id, emoji)}
+                    onReport={
+                      credential &&
+                      !disabled &&
+                      !message.banned &&
+                      message.role !== "moderator" &&
+                      reportableTarget.test(message.guestId)
+                        ? () =>
+                            reportPerson(
+                              message.guestId,
+                              message.nickname,
+                              message.id,
+                            )
+                        : undefined
+                    }
                   />
                 </MessageRow>
               );
@@ -416,8 +477,20 @@ export function LiveRoomChat({
           accountToken={accountToken}
           ownGuestIds={ownGuestIds}
           disabled={disabled}
+          refreshKey={safetyRevision}
+          onReport={reportPerson}
         />
       </RoomMembersSidebar>
+      {reporting && credential && (
+        <LiveReportDialog
+          key={`${session?.guestId}:${reporting.target}:${reporting.roomSlug}`}
+          selection={reporting}
+          credential={credential}
+          reportMessages={onReportMessages}
+          onChanged={() => setSafetyRevision((value) => value + 1)}
+          onClose={() => setReporting(null)}
+        />
+      )}
     </>
   );
 }
@@ -448,12 +521,16 @@ function LiveRoomPeople({
   accountToken,
   ownGuestIds,
   disabled,
+  refreshKey,
+  onReport,
 }: {
   room: LiveRoom;
   session: Session | null;
   accountToken?: string;
   ownGuestIds: string[];
   disabled: boolean;
+  refreshKey: number;
+  onReport: (target: string, name: string) => void;
 }) {
   const { t } = useTranslation("prototype");
   const credential =
@@ -485,7 +562,7 @@ function LiveRoomPeople({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [credential, revision]);
+  }, [credential, revision, refreshKey]);
 
   async function changeBlock(target: string, action: "block" | "unblock") {
     if (!credential || disabled || busy || loading || loadError) return;
@@ -511,9 +588,6 @@ function LiveRoomPeople({
 
   const canChange =
     !!credential && !disabled && !busy && !loading && !loadError;
-  const targetPattern =
-    /^(m-[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/;
-
   return (
     <div className="space-y-4 p-3">
       <section aria-label={t("livePeopleOnline")}>
@@ -530,31 +604,47 @@ function LiveRoomPeople({
               person.role !== "moderator" &&
               person.guestId !== session?.guestId &&
               !ownGuestIds.includes(person.guestId) &&
-              targetPattern.test(person.guestId);
+              reportableTarget.test(person.guestId);
             return (
               <li
                 key={person.guestId}
                 className="flex items-center justify-between gap-2 py-2 text-body"
               >
                 <span>{person.nickname}</span>
-                {canBlock &&
-                  (isBlocked ? (
-                    <span className="text-label text-text-muted">
-                      {t("blocked")}
-                    </span>
-                  ) : (
+                {canBlock && (
+                  <span className="flex items-center gap-2">
+                    {isBlocked ? (
+                      <span className="text-label text-text-muted">
+                        {t("blocked")}
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
+                        disabled={!canChange}
+                        aria-label={t("liveBlockPerson", {
+                          name: person.nickname,
+                        })}
+                        onClick={() =>
+                          void changeBlock(person.guestId, "block")
+                        }
+                      >
+                        {t("block")}
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
-                      disabled={!canChange}
-                      aria-label={t("liveBlockPerson", {
+                      disabled={disabled}
+                      aria-label={t("liveReportPerson", {
                         name: person.nickname,
                       })}
-                      onClick={() => void changeBlock(person.guestId, "block")}
+                      onClick={() => onReport(person.guestId, person.nickname)}
                     >
-                      {t("block")}
+                      {t("reportPerson")}
                     </button>
-                  ))}
+                  </span>
+                )}
               </li>
             );
           })}
@@ -632,17 +722,30 @@ function LiveRoomPeople({
                   className="flex items-center justify-between gap-2 py-2 text-body"
                 >
                   <span>{person.nickname}</span>
-                  <button
-                    type="button"
-                    className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
-                    disabled={!canChange}
-                    aria-label={t("liveUnblockPerson", {
-                      name: person.nickname,
-                    })}
-                    onClick={() => void changeBlock(person.id, "unblock")}
-                  >
-                    {t("unblock")}
-                  </button>
+                  <span className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
+                      disabled={disabled}
+                      aria-label={t("liveReportPerson", {
+                        name: person.nickname,
+                      })}
+                      onClick={() => onReport(person.id, person.nickname)}
+                    >
+                      {t("reportPerson")}
+                    </button>
+                    <button
+                      type="button"
+                      className="rounded-option border-0 bg-surface-tab px-3 py-2 text-label text-text-tab hover:bg-surface-hover disabled:opacity-50"
+                      disabled={!canChange}
+                      aria-label={t("liveUnblockPerson", {
+                        name: person.nickname,
+                      })}
+                      onClick={() => void changeBlock(person.id, "unblock")}
+                    >
+                      {t("unblock")}
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>

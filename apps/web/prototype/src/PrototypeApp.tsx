@@ -3853,6 +3853,20 @@ export function PrototypeApp({
                             error: "connection_lost",
                           })
                     }
+                    onReportMessages={(slug, ids, reason, note, key) =>
+                      liveChat.client
+                        ? liveChat.client.reportMessages(
+                            slug,
+                            ids,
+                            reason,
+                            note,
+                            key,
+                          )
+                        : Promise.resolve({
+                            ok: false as const,
+                            error: "connection_lost",
+                          })
+                    }
                   />
                 ) : showRooms ? (
                   <RoomsOverview

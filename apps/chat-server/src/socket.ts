@@ -2697,13 +2697,15 @@ export function createSocketServer(
       reply({ ok: true });
     });
 
-    // Reports a message in the guest's room. Enough different addresses hide it for everybody (at once when a moderator
+    // Reports a message in a joined room. Enough different addresses hide it for everybody (at once when a moderator
     // reports it); the admin keeps a copy of what was reported, for a moderator to judge.
     socket.on("message:report", async (payload: unknown, ack?: Ack) => {
       const reply = ackOf(ack);
-      const slug = data.roomSlug;
+      const slug = data.roomSlugs
+        ? stringField(payload, "roomSlug")
+        : data.roomSlug;
 
-      if (!slug) {
+      if (!slug || !joinedRooms().includes(slug)) {
         return reply({ ok: false, error: "not_in_room" });
       }
 
@@ -2770,7 +2772,7 @@ export function createSocketServer(
             batchKey,
             {
               hideAt: env.REPORT_HIDE_THRESHOLD,
-              hideNow: moderating(),
+              hideNow: moderating(slug),
               report: {
                 reason: reason as ReportReason,
                 note: note.data || null,
@@ -2823,7 +2825,7 @@ export function createSocketServer(
           { guestId: data.guestId, ipHash: data.identityHash },
           {
             hideAt: env.REPORT_HIDE_THRESHOLD,
-            hideNow: moderating(),
+            hideNow: moderating(slug),
             report: {
               reason: reason as ReportReason,
               note: note.data || null,
