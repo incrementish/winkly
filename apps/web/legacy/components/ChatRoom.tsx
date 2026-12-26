@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -17,6 +18,7 @@ import {
 } from "@headlessui/react";
 import {
   Megaphone,
+  LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,
@@ -24,6 +26,7 @@ import {
 } from "lucide-react";
 import { useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
+import { useLocation, useNavigate } from "react-router";
 
 import type {
   ActionResult,
@@ -82,7 +85,7 @@ import type { MessageReport } from "../../../../shared/reportDetails.mjs";
 import { RoomPanel } from "./RoomPanel";
 import { sidebarPeople } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
-import { ReloadPopover } from "./ReloadMenu";
+import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import {
   IdentityActionsProvider,
   IdentityName,
@@ -100,59 +103,6 @@ import { IconButton } from "../../prototype/src/components/ui/IconButton/IconBut
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
-
-function RoomNavigationPanel({
-  open,
-  keyboardPanel,
-  roomSlug,
-  children,
-}: {
-  open: boolean;
-  keyboardPanel: boolean;
-  roomSlug: string;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation();
-  const ui = useReloadUiContext();
-  const [restoring, setRestoring] = useState(
-    () => ui?.menu === "rooms" && !ui.dialog,
-  );
-  const panel = useRef<HTMLElement>(null);
-  const restoredOpen = useRef(false);
-  useLayoutEffect(() => {
-    if (!restoring) return;
-    if (!open) {
-      if (restoredOpen.current || (ui?.ready && ui.menu !== "rooms"))
-        setRestoring(false);
-      return;
-    }
-    restoredOpen.current = true;
-    // Restored panels appear in place before subsequent toggles can animate.
-    const frame = requestAnimationFrame(() => {
-      panel.current?.getBoundingClientRect();
-      setRestoring(false);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [open, restoring, ui?.menu, ui?.ready]);
-
-  return (
-    <PopoverPanel
-      ref={panel}
-      as="aside"
-      id={`room-navigation-${roomSlug}`}
-      data-room-navigation=""
-      aria-label={t("lobby.heading")}
-      aria-hidden={!open}
-      inert={!open}
-      focus={keyboardPanel}
-      static
-      style={restoring && open ? { translate: "none" } : undefined}
-      className={`panel fixed right-0 top-(--header-height) z-25 h-[calc(100dvh-var(--header-height))] w-64 max-w-[calc(100vw-3rem)] border-l border-neutral-800 bg-neutral-950 ${restoring ? "transition-none" : "transition-transform"} duration-200 aria-hidden:translate-x-full aria-hidden:pointer-events-none motion-reduce:transition-none`}
-    >
-      {children}
-    </PopoverPanel>
-  );
-}
 
 // Who an item in the log is by, so that what somebody wrote in a row is shown together. A private message is by its
 // sender to one person, and a message whose author was banned stands alone.
@@ -177,8 +127,8 @@ interface ChatRoomProps {
   unreadCount?: number;
   sidebarToggleTarget?: HTMLElement | null;
   roomsToggleTarget?: HTMLElement | null;
-  onRefreshRooms?: () => void;
-  roomsPanel?: ReactNode;
+  roomsOverview?: (close: () => void) => ReactNode;
+  onLeave?: () => void;
   // Absent or null means the room has no limit.
   maxMembers?: number | null;
   session: Session;
@@ -221,8 +171,8 @@ export function ChatRoom({
   unreadCount = 0,
   sidebarToggleTarget,
   roomsToggleTarget,
-  onRefreshRooms,
-  roomsPanel,
+  roomsOverview,
+  onLeave,
   maxMembers,
   session,
   ownGuestIds,
@@ -249,7 +199,8 @@ export function ChatRoom({
   const memberFeatures = useMemberFeatures();
   const [keyboardPanel, setKeyboardPanel] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
-  const roomsButton = useRef<HTMLButtonElement>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
   const desktopPanel = useRef<HTMLElement>(null);
   const previousSidebarOpen = useRef(sidebarOpen);
   useEffect(() => {
@@ -506,6 +457,36 @@ export function ChatRoom({
   const memberConversationOpen = !!memberConversation;
   const memberConversationTarget = memberFeatures?.conversationTarget ?? null;
   const ui = useReloadUiContext();
+  const roomsOpen =
+    new URLSearchParams(location.search).get("view") === "rooms" ||
+    ui?.menu === "rooms";
+  function setRoomsOpen(open: boolean) {
+    if (open === Boolean(roomsOpen) && ui?.menu !== "rooms") return;
+    const params = new URLSearchParams(location.search);
+    if (open) {
+      params.set("view", "rooms");
+      params.delete("chat");
+      direct.close();
+      memberFeatures?.closeConversation();
+    } else params.delete("view");
+    if (params.get("menu") === "rooms") params.delete("menu");
+    if (ui?.menu === "rooms") ui.closeMenu("rooms");
+    navigate(
+      {
+        pathname: location.pathname,
+        search: params.size ? `?${params}` : "",
+        hash: location.hash,
+      },
+      { preventScrollReset: true },
+    );
+  }
+  const revealPrivateConversation = useEffectEvent(() => {
+    if (roomsOpen && (openGuestId || memberConversationTarget))
+      setRoomsOpen(false);
+  });
+  useEffect(() => {
+    revealPrivateConversation();
+  }, [roomsOpen, openGuestId, memberConversationTarget]);
   const privateAddress = useRef<{
     room: string;
     address: string | null;
@@ -580,7 +561,7 @@ export function ChatRoom({
     members,
   ]);
   const privateOpen = !!openGuestId || memberConversationOpen;
-  const membersVisible = membersOpen && !privateOpen;
+  const membersVisible = membersOpen && !privateOpen && !roomsOpen;
   latestMessageIds.current =
     direct.active && !memberConversation
       ? direct.active.entries
@@ -737,6 +718,7 @@ export function ChatRoom({
   ];
 
   function openConversation(partner: Partner) {
+    if (roomsOpen) setRoomsOpen(false);
     transitionChat(true, () => {
       const offlineSimulatedMember =
         partner.role === "member" &&
@@ -896,13 +878,15 @@ export function ChatRoom({
     return (
       <RoomPanel
         mode={mode}
+        roomsSelected={Boolean(roomsOpen)}
         onClose={mode === "members" ? close : undefined}
         currentRoom={{
           name: `${roomCategoryName} · ${roomName}`,
           theme: roomTheme,
-          selected: !privateOpen,
+          selected: !privateOpen && !roomsOpen,
           onOpen: () => {
             close?.();
+            if (roomsOpen) setRoomsOpen(false);
             if (privateOpen)
               transitionChat(false, () => {
                 direct.close();
@@ -911,10 +895,10 @@ export function ChatRoom({
           },
         }}
         onBrowseRooms={
-          roomsPanel && roomsToggleTarget
+          roomsOverview
             ? () => {
                 close?.();
-                roomsButton.current?.click();
+                setRoomsOpen(true);
               }
             : undefined
         }
@@ -959,6 +943,7 @@ export function ChatRoom({
         }
         onOpenFavorite={(target) => {
           close?.();
+          if (roomsOpen) setRoomsOpen(false);
           memberFeatures?.openConversation(target);
         }}
       />
@@ -996,7 +981,12 @@ export function ChatRoom({
             <div
               ref={chatColumn}
               data-chat-view=""
-              className="flex min-w-0 flex-col bg-surface-raised px-(--page-gutter) md:col-start-2 md:mx-2.5 md:-mt-1.5 md:mb-2.5 md:rounded-event md:border md:border-solid md:border-border-shell"
+              inert={roomsOpen}
+              className={
+                roomsOpen
+                  ? "hidden"
+                  : "flex min-w-0 flex-col bg-surface-raised px-(--page-gutter) md:col-start-2 md:mx-2.5 md:-mt-1.5 md:mb-2.5 md:rounded-event md:border md:border-solid md:border-border-shell"
+              }
             >
               <div
                 className={`sticky top-(--header-height) z-20 -mt-4 space-y-2 bg-surface-raised pb-2 empty:hidden md:-mx-(--page-gutter) md:mt-0 md:rounded-t-event md:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward pt-4" : ""}`}
@@ -1030,7 +1020,16 @@ export function ChatRoom({
                         ownGuestIds={ownGuestIds}
                       />
                     }
-                    actions={null}
+                    actions={
+                      onLeave && (
+                        <ActionMenu label={t("room.actions")}>
+                          <ActionMenuItem onClick={onLeave}>
+                            <LogOut aria-hidden="true" className="size-4" />
+                            {t("room.leave")}
+                          </ActionMenuItem>
+                        </ActionMenu>
+                      )
+                    }
                     membersToggle={
                       <IconButton>
                         <button
@@ -1503,6 +1502,11 @@ export function ChatRoom({
             </div>
           </>
 
+          {roomsOpen && roomsOverview && (
+            <div className="show-chat sticky top-(--header-height) -mt-4 flex h-[calc(100dvh-var(--header-height))] min-w-0 md:col-start-2 md:row-start-1">
+              {roomsOverview(() => setRoomsOpen(false))}
+            </div>
+          )}
           <aside
             ref={desktopPanel}
             id={`room-sidebar-${roomSlug}`}
@@ -1579,55 +1583,22 @@ export function ChatRoom({
               )}
             </Popover>
           )}
-          {present && roomsPanel && roomsToggleTarget && (
-            <ReloadPopover
-              name="rooms"
-              className="contents"
-              button={roomsButton}
-            >
-              {({ open }) => (
-                <>
-                  {createPortal(
-                    <PopoverButton
-                      ref={roomsButton}
-                      aria-label={t(open ? "room.hideRooms" : "room.showRooms")}
-                      title={t(open ? "room.hideRooms" : "room.showRooms")}
-                      onClick={() => {
-                        if (!open) onRefreshRooms?.();
-                      }}
-                      onPointerDown={() => setKeyboardPanel(false)}
-                      onKeyDownCapture={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          setKeyboardPanel(true);
-                          if (!open) onRefreshRooms?.();
-                        }
-                      }}
-                      className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
-                    >
-                      <PanelRight aria-hidden="true" className="size-5" />
-                    </PopoverButton>,
-                    roomsToggleTarget,
-                  )}
-                  <PopoverBackdrop
-                    static
-                    data-rooms-backdrop=""
-                    style={{
-                      opacity: open ? 1 : 0,
-                      pointerEvents: open ? "auto" : "none",
-                    }}
-                    className="fixed inset-x-0 bottom-0 top-(--header-height) z-20 bg-black/40 transition-opacity duration-200 motion-reduce:transition-none"
-                  />
-                  <RoomNavigationPanel
-                    open={open}
-                    keyboardPanel={keyboardPanel}
-                    roomSlug={roomSlug}
-                  >
-                    {roomsPanel}
-                  </RoomNavigationPanel>
-                </>
-              )}
-            </ReloadPopover>
-          )}
+          {present &&
+            roomsOverview &&
+            roomsToggleTarget &&
+            createPortal(
+              <button
+                type="button"
+                aria-label={t(roomsOpen ? "room.hideRooms" : "room.showRooms")}
+                aria-pressed={Boolean(roomsOpen)}
+                title={t(roomsOpen ? "room.hideRooms" : "room.showRooms")}
+                onClick={() => setRoomsOpen(!roomsOpen)}
+                className="button-outline inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-white/3 text-(--room-accent) hover:bg-neutral-800 focus-visible:outline-2 focus-visible:outline-indigo-400"
+              >
+                <PanelRight aria-hidden="true" className="size-5" />
+              </button>,
+              roomsToggleTarget,
+            )}
         </section>
         {reporting && (
           <PersonReportDialog

@@ -13,6 +13,9 @@
 @source "../prototype/src/components/layout/SiteHeader/SiteHeader.tsx";
 @source "../prototype/src/components/layout/HeaderControl/HeaderControl.tsx";
 @source "../prototype/src/components/rooms/RoomsHero/RoomsHero.tsx";
+@source "../prototype/src/components/rooms/RoomsOverview/RoomsOverview.tsx";
+@source "../prototype/src/components/layout/Conversation/Conversation.tsx";
+@source "../prototype/src/components/layout/SiteFooter/SiteFooter.tsx";
 @source "../prototype/src/components/chat/ChatFilters/ChatFilters.tsx";
 @source "../prototype/src/components/layout/SidebarHeading/SidebarHeading.tsx";
 @source "../prototype/src/components/ui/SearchField/SearchField.tsx";
@@ -572,17 +575,20 @@ html:has([data-room-search] input:focus) {
   border-bottom: 1px solid #ffffff14;
 }
 
-.lobby-hero .rooms-hero h2 {
+.lobby-hero .rooms-hero h2,
+.rooms-overview .rooms-hero h1 {
   font-family: var(--font-rooms-hero);
   font-weight: 400;
   line-height: var(--leading-rooms-hero);
+  letter-spacing: var(--tracking-rooms-hero);
 }
 
 .lobby-rooms {
   max-width: var(--container-5xl);
 }
 
-.lobby-rooms .rooms-section h3 {
+.lobby-rooms .rooms-section h3,
+.rooms-overview .rooms-section h2 {
   font-family: var(--font-sans);
   font-size: var(--text-section-title);
   font-weight: 600;

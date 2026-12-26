@@ -70,6 +70,7 @@ export function RoomPanel({
   onClose,
   currentRoom,
   onBrowseRooms,
+  roomsSelected = false,
   roomSlug,
   members,
   maxMembers,
@@ -98,6 +99,7 @@ export function RoomPanel({
     onOpen: () => void;
   };
   onBrowseRooms?: () => void;
+  roomsSelected?: boolean;
   roomSlug?: string;
   members: Member[];
   maxMembers?: number | null;
@@ -352,7 +354,8 @@ export function RoomPanel({
             <button
               type="button"
               onClick={onBrowseRooms}
-              className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover"
+              aria-current={roomsSelected ? "page" : undefined}
+              className={`inline-flex items-center gap-inline-compact rounded-lg border-0 px-inline-loose py-2 text-label! font-semibold! ${roomsSelected ? "bg-surface-tab-selected text-text-tab-selected" : "bg-surface-tab text-text-tab hover:bg-surface-hover"}`}
             >
               <Compass size={16} aria-hidden="true" />
               {t("room.rooms")}

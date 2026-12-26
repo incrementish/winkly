@@ -9,11 +9,13 @@ export function RoomsOverview({
   notice,
   children,
   onNavigate,
+  openLinksInNewTab,
 }: {
   hero: ReactNode;
   notice?: ReactNode;
   children: ReactNode;
   onNavigate: (page: SitePage) => void;
+  openLinksInNewTab?: boolean;
 }) {
   const { t } = useTranslation("prototype");
   return (
@@ -27,7 +29,10 @@ export function RoomsOverview({
               {children}
             </div>
           </div>
-          <SiteFooter onNavigate={onNavigate} />
+          <SiteFooter
+            onNavigate={onNavigate}
+            openInNewTab={openLinksInNewTab}
+          />
         </ScrollArea>
       </section>
     </Conversation>

@@ -25,6 +25,8 @@ import {
 
 import { BrandMark } from "../prototype/src/components/layout/SiteHeader/SiteHeader";
 import { HeaderControl } from "../prototype/src/components/layout/HeaderControl/HeaderControl";
+import { RoomsOverview } from "../prototype/src/components/rooms/RoomsOverview/RoomsOverview";
+import { RoomsHero } from "../prototype/src/components/rooms/RoomsHero/RoomsHero";
 import {
   AccountError,
   deleteAccount,
@@ -60,7 +62,7 @@ import { Button } from "./components/Button";
 import { ErrorAlert } from "./components/ErrorAlert";
 import { SiteFooter } from "./components/LegalLinks";
 import { legalDocOf, LegalPage } from "./components/LegalPage";
-import { Lobby, useRooms } from "./components/Lobby";
+import { heroIcons, Lobby, RoomDirectory, useRooms } from "./components/Lobby";
 import { MainMenu } from "./components/MainMenu";
 import { NicknameDialog } from "./components/NicknameDialog";
 import { SettingsDialog } from "./components/SettingsDialog";
@@ -72,7 +74,6 @@ import {
   MemberFeaturesProvider,
   MemberInboxButton,
 } from "./components/MemberFeatures";
-import { RoomNavigation } from "./components/RoomSwitcher";
 import { roomTheme } from "./roomThemes";
 import { QueueDialog } from "./components/QueueDialog";
 import { IdentityProvider } from "./components/Identity";
@@ -167,11 +168,12 @@ export function App({
       ]),
     [chat.members, chat.messages, chat.direct.threads, chat.session],
   );
-  const {
-    state: roomsState,
-    retry,
-    refresh: refreshRooms,
-  } = useRooms(!chat.roomSlug, createLobbySocket);
+  const { state: roomsState, retry } = useRooms(
+    !chat.roomSlug ||
+      new URLSearchParams(location.search).get("view") === "rooms" ||
+      new URLSearchParams(location.search).get("menu") === "rooms",
+    createLobbySocket,
+  );
   const { state: legalState, retry: retryLegal } = useLegal();
   // The version of the terms the guest has to have accepted; null while the chat-server has not said.
   const termsVersion =
@@ -1346,28 +1348,49 @@ export function App({
                   unreadCount={unreadCount}
                   sidebarToggleTarget={sidebarToggleTarget}
                   roomsToggleTarget={roomsToggleTarget}
-                  onRefreshRooms={refreshRooms}
-                  roomsPanel={
-                    <RoomNavigation
-                      rooms={knownRooms.map((room) =>
-                        room.slug === chat.roomSlug
-                          ? {
-                              ...room,
-                              memberCount: chat.members.filter(
-                                (member) => member.role !== "moderator",
-                              ).length,
-                            }
-                          : room,
-                      )}
-                      slug={chat.roomSlug}
-                      disabled={chat.status !== "connected"}
-                      onSelect={(room) => {
-                        reloadUi.closeMenu("rooms");
-                        void handleSelect(room);
-                      }}
-                      onLeave={() => void chat.leaveRoom()}
-                    />
-                  }
+                  roomsOverview={(close) => (
+                    <RoomsOverview
+                      hero={
+                        <RoomsHero
+                          icons={heroIcons}
+                          title={t("lobby.heroTagline")}
+                          description={t("lobby.intro")}
+                        />
+                      }
+                      openLinksInNewTab
+                      onNavigate={(page) => navigate(`/${page}`)}
+                    >
+                      <RoomDirectory
+                        state={
+                          roomsState.status === "ready"
+                            ? {
+                                status: "ready",
+                                rooms: knownRooms.map((room) =>
+                                  room.slug === chat.roomSlug
+                                    ? {
+                                        ...room,
+                                        memberCount: chat.members.filter(
+                                          (member) =>
+                                            member.role !== "moderator",
+                                        ).length,
+                                      }
+                                    : room,
+                                ),
+                              }
+                            : roomsState
+                        }
+                        currentRoom={chat.roomSlug ?? undefined}
+                        disabled={chat.status !== "connected"}
+                        onRetry={retry}
+                        onSelect={(room) => {
+                          close();
+                          if (room.slug !== chat.roomSlug)
+                            void handleSelect(room);
+                        }}
+                      />
+                    </RoomsOverview>
+                  )}
+                  onLeave={() => void chat.leaveRoom()}
                   maxMembers={currentRoom?.maxMembers}
                   session={chat.session}
                   ownGuestIds={chat.ownGuestIds}

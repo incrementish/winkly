@@ -672,7 +672,8 @@
     "empty": "Der er ingen rum endnu.",
     "capacity": "Op til {count} personer",
     "inRoom": "{count, plural, =0 {Ingen her nu} one {# person her nu} other {# personer her nu}}",
-    "join": "Deltag i {name}"
+    "join": "Deltag i {name}",
+    "open": "Åbn {name}"
   },
   "nickname": {
     "title": "Deltag i chatten",
@@ -700,6 +701,7 @@
   },
   "room": {
     "leave": "Forlad rum",
+    "actions": "Rumhandlinger",
     "groupOpen": "Åben snak",
     "groupTopics": "Emner",
     "groupAdmin": "Test",

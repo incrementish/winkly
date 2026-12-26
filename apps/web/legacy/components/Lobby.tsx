@@ -44,7 +44,7 @@ const categoryIcons = {
   other: MessageCircle,
 };
 
-const heroIcons = [
+export const heroIcons = [
   { id: "casual", theme: "casual", icon: UsersRound },
   { id: "dating", theme: "dating", icon: Heart },
   { id: "naughty", theme: "naughty", icon: Flame },
@@ -198,7 +198,7 @@ interface LobbyProps {
 }
 
 export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
 
   return (
     <section
@@ -226,71 +226,78 @@ export function Lobby({ state, notice, onRetry, onSelect }: LobbyProps) {
           </ContentHeading>
         </div>
 
-        {state.status === "loading" && <Loading>{t("lobby.loading")}</Loading>}
-
-        {state.status === "error" && (
-          <LoadError
-            message={t("lobby.loadError")}
-            retryLabel={t("lobby.retry")}
-            onRetry={onRetry}
-          />
-        )}
-
-        {state.status === "ready" && state.rooms.length === 0 && (
-          <p>{t("lobby.empty")}</p>
-        )}
-
-        {state.status === "ready" && state.rooms.length > 0 && (
-          <div className="grid auto-rows-fr grid-cols-room-groups gap-4">
-            {groupRoomsByCategory(state.rooms, i18n.language).map(
-              ({ category, rooms }) => {
-                const Icon = categoryIcons[category];
-                return (
-                  <RoomSection
-                    key={category}
-                    title={t(`lobby.categories.${category}.title`)}
-                    description={t(`lobby.categories.${category}.description`)}
-                    theme={
-                      category === "admin" || category === "other"
-                        ? "casual"
-                        : category
-                    }
-                    headingLevel="h3"
-                    icon={<Icon aria-hidden="true" size={20} />}
-                  >
-                    <div className="p-1.5">
-                      {rooms.map((room) => (
-                        <RoomListItem
-                          key={room.id}
-                          name={room.name}
-                          fullName={t("lobby.join", { name: room.name })}
-                          description={room.description ?? ""}
-                          people={room.memberCount}
-                          countLabel={[
-                            typeof room.memberCount === "number"
-                              ? t("lobby.inRoom", { count: room.memberCount })
-                              : t("liveRoomsCountUnavailable", {
-                                  ns: "prototype",
-                                }),
-                            ...(typeof room.maxMembers === "number"
-                              ? [
-                                  t("lobby.capacity", {
-                                    count: room.maxMembers,
-                                  }),
-                                ]
-                              : []),
-                          ].join(". ")}
-                          onOpen={() => onSelect(room)}
-                        />
-                      ))}
-                    </div>
-                  </RoomSection>
-                );
-              },
-            )}
-          </div>
-        )}
+        <div className="grid auto-rows-fr grid-cols-room-groups gap-4">
+          <RoomDirectory state={state} onRetry={onRetry} onSelect={onSelect} />
+        </div>
       </div>
     </section>
+  );
+}
+
+export function RoomDirectory({
+  state,
+  onRetry,
+  onSelect,
+  currentRoom,
+  disabled = false,
+}: Pick<LobbyProps, "state" | "onRetry" | "onSelect"> & {
+  currentRoom?: string;
+  disabled?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+  if (state.status === "loading")
+    return <Loading>{t("lobby.loading")}</Loading>;
+  if (state.status === "error")
+    return (
+      <LoadError
+        message={t("lobby.loadError")}
+        retryLabel={t("lobby.retry")}
+        onRetry={onRetry}
+      />
+    );
+  if (!state.rooms.length) return <p>{t("lobby.empty")}</p>;
+
+  return groupRoomsByCategory(state.rooms, i18n.language).map(
+    ({ category, rooms }) => {
+      const Icon = categoryIcons[category];
+      return (
+        <RoomSection
+          key={category}
+          title={t(`lobby.categories.${category}.title`)}
+          description={t(`lobby.categories.${category}.description`)}
+          theme={
+            category === "admin" || category === "other" ? "casual" : category
+          }
+          headingLevel={currentRoom ? "h2" : "h3"}
+          icon={<Icon aria-hidden="true" size={20} />}
+        >
+          <div className="p-1.5">
+            {rooms.map((room) => (
+              <RoomListItem
+                key={room.id}
+                name={room.name}
+                fullName={t(
+                  room.slug === currentRoom ? "lobby.open" : "lobby.join",
+                  { name: room.name },
+                )}
+                description={room.description ?? ""}
+                people={room.memberCount}
+                joined={room.slug === currentRoom}
+                disabled={disabled && room.slug !== currentRoom}
+                countLabel={[
+                  typeof room.memberCount === "number"
+                    ? t("lobby.inRoom", { count: room.memberCount })
+                    : t("liveRoomsCountUnavailable", { ns: "prototype" }),
+                  ...(typeof room.maxMembers === "number"
+                    ? [t("lobby.capacity", { count: room.maxMembers })]
+                    : []),
+                ].join(". ")}
+                onOpen={() => onSelect(room)}
+              />
+            ))}
+          </div>
+        </RoomSection>
+      );
+    },
   );
 }

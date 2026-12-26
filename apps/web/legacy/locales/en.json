@@ -672,7 +672,8 @@
     "empty": "No rooms are available yet.",
     "capacity": "Up to {count} people",
     "inRoom": "{count, plural, =0 {Nobody here now} one {# person here now} other {# people here now}}",
-    "join": "Join {name}"
+    "join": "Join {name}",
+    "open": "Open {name}"
   },
   "nickname": {
     "title": "Join the chat",
@@ -700,6 +701,7 @@
   },
   "room": {
     "leave": "Leave room",
+    "actions": "Room actions",
     "groupOpen": "Open chat",
     "groupTopics": "Topics",
     "groupAdmin": "Testing",

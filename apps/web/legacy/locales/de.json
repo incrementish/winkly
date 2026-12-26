@@ -681,7 +681,8 @@
     "empty": "Es gibt noch keine Räume.",
     "capacity": "Bis zu {count} Personen",
     "inRoom": "{count, plural, =0 {Niemand hier} one {# Person hier} other {# Personen hier}}",
-    "join": "{name} beitreten"
+    "join": "{name} beitreten",
+    "open": "{name} öffnen"
   },
   "nickname": {
     "title": "Dem Chat beitreten",
@@ -709,6 +710,7 @@
   },
   "room": {
     "leave": "Raum verlassen",
+    "actions": "Raumaktionen",
     "groupOpen": "Offener Chat",
     "groupTopics": "Themen",
     "groupAdmin": "Test",
