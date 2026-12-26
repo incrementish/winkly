@@ -111,7 +111,7 @@ function readModerator(raw: string | null): SavedSession | null {
   }
 }
 
-function loadModerator(): SavedSession | null {
+export function loadModerator(): SavedSession | null {
   let stored: string | null = null;
   let cookie: string | null = null;
 

@@ -1,6 +1,6 @@
 # Chatter — Web Client
 
-The default client is the new React/Vite interface in `prototype/`. It currently uses simulated rooms and messages and is **not production-ready**; password login reaches the real backend, while provider callbacks and account creation are incomplete. The previous working client is in `legacy/`.
+The default client is the new React/Vite interface in `prototype/`. It currently uses simulated rooms and messages and is **not production-ready**. Password and provider sign-in, provider registration and password account creation use the existing backend; preview chat and profile changes remain simulated. The previous working client is in `legacy/`.
 
 The detailed behavior described below applies to the **legacy client** unless stated otherwise. Historical `src/` paths in that description now refer to `legacy/`.
 

@@ -33,6 +33,7 @@ void i18n
           youtube: legacyEn.youtube,
           picker: legacyEn.picker,
           members: legacyEn.members,
+          errors: legacyEn.errors,
         },
       },
       da: {
@@ -43,6 +44,7 @@ void i18n
           youtube: legacyDa.youtube,
           picker: legacyDa.picker,
           members: legacyDa.members,
+          errors: legacyDa.errors,
         },
       },
     },

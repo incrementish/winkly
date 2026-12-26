@@ -26,7 +26,25 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { onMessageKey } from "../../legacy/messageKeys";
-import { accountOf, saveAccount } from "../../legacy/account";
+import { usePictureUri } from "../../legacy/chat/pictureImage";
+import {
+  accountOf,
+  clearAccount,
+  loadAccount,
+  saveAccount,
+} from "../../legacy/account";
+import {
+  AccountError,
+  fetchAccount,
+  fetchStaffSession,
+} from "../../legacy/api";
+import {
+  clearSession,
+  loadModerator,
+  onSignedOutElsewhere,
+  saveModerator,
+  saveSession,
+} from "../../legacy/session";
 import { ageFromBirthDate } from "../../legacy/profile";
 import { getCountryCode, getCountryFlag } from "./countries";
 import type { Partner } from "../../legacy/chat/direct";
@@ -40,6 +58,7 @@ import { useRowNavigation } from "../../legacy/rowNavigation";
 import type { LegalPageName } from "../../legacy/legal";
 import { AboutPage } from "../../legacy/components/AboutPage";
 import { CONTACT_EMAIL } from "../../legacy/config";
+import { claimAccount } from "./claimAccount";
 import { en as legalEn } from "../../../admin/src/seed/legal/en";
 import { da as legalDa } from "../../../admin/src/seed/legal/da";
 import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
@@ -1703,6 +1722,20 @@ function readSession(): PrototypeSession {
     guestName: null,
     accountDisplayName: "Alex",
   };
+  const account = loadAccount();
+  if (account)
+    return {
+      signedIn: true,
+      guestName: null,
+      accountDisplayName: account.nickname,
+    };
+  const moderator = loadModerator();
+  if (moderator)
+    return {
+      signedIn: true,
+      guestName: null,
+      accountDisplayName: moderator.nickname,
+    };
   try {
     const stored = sessionStorage.getItem(sessionKey);
     if (stored === null) return loggedOut;
@@ -1721,11 +1754,13 @@ function readSession(): PrototypeSession {
       typeof value.accountDisplayName === "string" &&
       value.accountDisplayName.trim() !== ""
     ) {
-      return {
-        signedIn: value.signedIn,
-        guestName: value.guestName,
-        accountDisplayName: value.accountDisplayName,
-      };
+      return value.signedIn && value.guestName
+        ? {
+            signedIn: true,
+            guestName: value.guestName,
+            accountDisplayName: value.accountDisplayName,
+          }
+        : loggedOut;
     }
     console.error("Invalid saved chat session; restoring logged-out view.");
   } catch (error) {
@@ -1764,6 +1799,12 @@ export function PrototypeApp({
   const [accountDisplayName, setAccountDisplayName] = useState(
     initialSession.accountDisplayName,
   );
+  const [accountPicture, setAccountPicture] = useState(() =>
+    persistSession && initialSignedIn === undefined
+      ? loadAccount()?.picture
+      : undefined,
+  );
+  const accountAvatar = usePictureUri(accountPicture);
   useEffect(() => {
     if (!persistSession) return;
     try {
@@ -1779,6 +1820,68 @@ export function PrototypeApp({
       );
     }
   }, [signedIn, guestName, accountDisplayName, persistSession]);
+  useEffect(() => {
+    if (!persistSession || initialSignedIn !== undefined) return;
+    const account = loadAccount();
+    const moderator = account ? null : loadModerator();
+    if (!account && !moderator) return;
+    let cancelled = false;
+    if (account) {
+      void fetchAccount(account.token)
+        .then((session) => {
+          if (cancelled || loadAccount()?.token !== account.token) return;
+          const renewed = accountOf(session);
+          saveAccount(renewed);
+          setAccountDisplayName(renewed.nickname);
+          setAccountPicture(renewed.picture);
+        })
+        .catch((cause: unknown) => {
+          if (
+            !cancelled &&
+            loadAccount()?.token === account.token &&
+            cause instanceof AccountError &&
+            cause.code === "invalid_token"
+          ) {
+            clearAccount();
+            clearSession();
+            setSignedIn(false);
+            setAccountPicture(undefined);
+            navigation.replace("/");
+            setLegalPage(null);
+            setShowRooms(true);
+          } else if (!cancelled) {
+            console.error("Unable to restore the account.", cause);
+          }
+        });
+    } else if (moderator?.token) {
+      const token = moderator.token;
+      void fetchStaffSession(token)
+        .then((staff) => {
+          if (cancelled || loadModerator()?.token !== token) return;
+          saveModerator({ nickname: staff.name, token });
+          setAccountDisplayName(staff.name);
+        })
+        .catch((cause: unknown) => {
+          if (
+            !cancelled &&
+            loadModerator()?.token === token &&
+            cause instanceof AccountError &&
+            cause.code === "invalid_token"
+          ) {
+            clearSession();
+            setSignedIn(false);
+            navigation.replace("/");
+            setLegalPage(null);
+            setShowRooms(true);
+          } else if (!cancelled) {
+            console.error("Unable to restore the staff session.", cause);
+          }
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [persistSession, initialSignedIn, navigation]);
   const [requestedRoute] = useState(() =>
     readPrototypeRoute(navigation.getPath()),
   );
@@ -2585,6 +2688,27 @@ export function PrototypeApp({
     setMembersOpen(false);
   }
 
+  function signOut() {
+    if (persistSession) {
+      clearAccount();
+      clearSession();
+    }
+    setSignedIn(false);
+    setGuestName(null);
+    setAccountPicture(undefined);
+    setPendingRoom(null);
+    setSidebarCollapsed(false);
+    setProfileId(null);
+    openRooms();
+  }
+
+  useEffect(() => {
+    if (!persistSession || !signedIn || guestName) return;
+    return onSignedOutElsewhere(signOut);
+    // The listener must follow the current identity and navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [persistSession, signedIn, guestName, navigation]);
+
   function openLegalPage(page: LegalPageName | "about") {
     navigation.push(`/${page}`);
     setLegalPage(page);
@@ -3122,19 +3246,18 @@ export function PrototypeApp({
         <AccountControls
           signedIn={signedIn}
           displayName={guestName ?? accountDisplayName}
-          avatarSrc={!guestName && localAvatar ? localAvatar : undefined}
+          avatarSrc={
+            guestName
+              ? undefined
+              : initialSignedIn === undefined
+                ? accountAvatar
+                : localAvatar
+          }
           isGuest={!!guestName}
           onProfile={() =>
             guestName ? setSignInOpen("options") : setProfileId("n7q2f6d4")
           }
-          onSignOut={() => {
-            setSignedIn(false);
-            setGuestName(null);
-            setPendingRoom(null);
-            setSidebarCollapsed(false);
-            setProfileId(null);
-            openRooms();
-          }}
+          onSignOut={signOut}
           onSignIn={() => setSignInOpen("login")}
           onSignUp={() => setSignInOpen("signup")}
           onSettings={() => setSettingsOpen(true)}
@@ -4165,6 +4288,14 @@ export function PrototypeApp({
         <SignInDialog
           initialView={signInOpen}
           claimName={guestName}
+          returnPath={
+            pendingRoom
+              ? `/rooms/${encodeURIComponent(pendingRoom.id)}`
+              : undefined
+          }
+          onClaim={(input, nickname, humanToken) =>
+            claimAccount(nickname, humanToken, input)
+          }
           room={
             pendingRoom
               ? { name: localizedRoomFullName(pendingRoom, i18n.language) }
@@ -4176,8 +4307,6 @@ export function PrototypeApp({
           }}
           onSignIn={(name) => {
             setSignedIn(true);
-            if (guestName && !name) setAccountDisplayName(guestName);
-            else if (!name) setAccountDisplayName("Alex");
             setGuestName(name ?? null);
             setSidebarCollapsed(false);
             setSignInOpen(false);
@@ -4185,8 +4314,23 @@ export function PrototypeApp({
             setPendingRoom(null);
           }}
           onAccount={(session) => {
-            saveAccount(accountOf(session));
-            setAccountDisplayName(session.profile.nickname);
+            if ("profile" in session) {
+              if (persistSession) {
+                clearSession();
+                saveAccount(accountOf(session));
+              }
+              setAccountDisplayName(session.profile.nickname);
+              setAccountPicture(session.profile.picture);
+            } else {
+              if (persistSession) {
+                clearAccount();
+                clearSession();
+                saveModerator({ nickname: session.name, token: session.token });
+                saveSession({ nickname: session.name, token: session.token });
+              }
+              setAccountDisplayName(session.name);
+              setAccountPicture(undefined);
+            }
             setGuestName(null);
           }}
           onLegal={(page) => {

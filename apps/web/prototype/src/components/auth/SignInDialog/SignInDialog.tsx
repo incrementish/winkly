@@ -12,15 +12,20 @@ import type { LegalPageName } from "../../../../../legacy/legal";
 import {
   authStartUrl,
   fetchAuthConfiguration,
+  signInModerator,
   signInPassword,
   SignInError,
   type AccountSession,
+  type ModeratorSession,
   type PasswordClaim,
 } from "../../../../../legacy/api";
 import { providerIcon } from "../../../../../legacy/components/ProviderIcons";
 import { providerName } from "../../../../../legacy/components/AccountOptions";
 import { HumanCheck } from "../../../../../legacy/components/HumanCheck";
 import { normalizeNickname } from "../../../../../legacy/nickname";
+import { useLegal } from "../../../../../legacy/legal/useLegal";
+import { saveTermsAccepted } from "../../../../../legacy/preferences";
+import { saveSession } from "../../../../../legacy/session";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
 function AuthProviderButton({
@@ -125,23 +130,34 @@ export function SignInDialog({
   onLegal,
   room,
   claimName,
+  returnPath,
   initialView = "options",
 }: {
   onClose: () => void;
   onSignIn: (guestName?: string) => void;
-  onAccount?: (session: AccountSession) => void | Promise<void>;
+  onAccount?: (
+    session: AccountSession | ModeratorSession,
+  ) => void | Promise<void>;
   onPasswordSignIn?: (
     username: string,
     password: string,
     humanToken?: string,
+  ) => Promise<AccountSession | ModeratorSession>;
+  onClaim?: (
+    input: PasswordClaim,
+    nickname: string,
+    guestHumanToken?: string,
   ) => Promise<AccountSession>;
-  onClaim?: (input: PasswordClaim) => Promise<AccountSession>;
   onLegal: (page: LegalPageName) => void;
   room?: { name: string } | null;
   claimName?: string | null;
+  returnPath?: string;
   initialView?: "options" | "login" | "signup";
 }) {
-  const { t } = useTranslation("prototype");
+  const { t, i18n } = useTranslation("prototype");
+  const legal = useLegal();
+  const termsVersion =
+    legal.state.status === "ready" ? legal.state.legal.version : null;
   const passwordId = useId();
   const [providers, setProviders] = useState<string[]>();
   const [providersUnavailable, setProvidersUnavailable] = useState(false);
@@ -152,6 +168,7 @@ export function SignInDialog({
   const [error, setError] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [humanToken, setHumanToken] = useState<string | null>(null);
+  const [guestHumanToken, setGuestHumanToken] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const providerChoices = [
     ...new Set(["google", "facebook", "discord", ...(providers ?? [])]),
@@ -177,11 +194,17 @@ export function SignInDialog({
     setConfirmation("");
     setError("");
     setHumanToken(null);
+    setGuestHumanToken(null);
   }
 
   async function submitCredentials(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || humanToken === null) return;
+    if (
+      busy ||
+      humanToken === null ||
+      (view === "signup" && guestHumanToken === null)
+    )
+      return;
 
     const form = new FormData(event.currentTarget);
     const username = String(form.get("username") ?? "").trim();
@@ -198,7 +221,9 @@ export function SignInDialog({
         const signIn =
           onPasswordSignIn ??
           ((name: string, pass: string, token?: string) =>
-            signInPassword(name, pass, token));
+            name.includes("@")
+              ? signInModerator(name, pass, token)
+              : signInPassword(name, pass, token));
         const session = await signIn(
           username,
           password,
@@ -216,16 +241,26 @@ export function SignInDialog({
         setError("account_claim_unavailable");
         return;
       }
+      const nickname = normalizeNickname(claimName ?? displayName);
+      if (!nickname) {
+        setError("invalidNickname");
+        return;
+      }
       setBusy(true);
       setError("");
       try {
         if (onClaim) {
-          const session = await onClaim({
-            username,
-            password,
-            confirmation,
-            ...(humanToken ? { humanToken } : {}),
-          });
+          const session = await onClaim(
+            {
+              username,
+              password,
+              confirmation,
+              ...(humanToken ? { humanToken } : {}),
+            },
+            nickname,
+            guestHumanToken || undefined,
+          );
+          saveTermsAccepted(termsVersion);
           await onAccount?.(session);
         }
         onSignIn();
@@ -286,7 +321,9 @@ export function SignInDialog({
             const Icon = providerIcon(provider);
             const name = providerName(provider);
             const enabled = providers?.includes(provider) ?? false;
-            const returnPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+            const destination =
+              returnPath ??
+              `${window.location.pathname}${window.location.search}${window.location.hash}`;
             return (
               <AuthProviderButton
                 key={provider}
@@ -303,7 +340,8 @@ export function SignInDialog({
                   name,
                 })}
                 onClick={() => {
-                  window.location.assign(authStartUrl(provider, returnPath));
+                  if (claimName) saveSession({ nickname: claimName });
+                  window.location.assign(authStartUrl(provider, destination));
                 }}
               >
                 {name}
@@ -330,6 +368,7 @@ export function SignInDialog({
                 setError("invalidNickname");
                 return;
               }
+              saveTermsAccepted(termsVersion);
               onSignIn(name);
             }}
           >
@@ -398,6 +437,21 @@ export function SignInDialog({
             {t(view === "signup" ? "useCredentials" : "or")}
           </AuthDivider>
           <form className="auth-form grid gap-4" onSubmit={submitCredentials}>
+            {view === "signup" && !claimName && (
+              <AuthField>
+                {t("displayName")}
+                <input
+                  autoComplete="nickname"
+                  maxLength={24}
+                  required
+                  value={displayName}
+                  onChange={(event) => {
+                    setDisplayName(event.target.value);
+                    setError("");
+                  }}
+                />
+              </AuthField>
+            )}
             <AuthField>
               {t(view === "signup" ? "username" : "usernameOrEmail")}
               <input name="username" autoComplete="username" required />
@@ -468,6 +522,13 @@ export function SignInDialog({
                 </label>
               </>
             )}
+            {view === "signup" && (
+              <HumanCheck
+                action="guest_join"
+                onToken={setGuestHumanToken}
+                busy={busy}
+              />
+            )}
             <HumanCheck
               action={view === "signup" ? "account_claim" : "password_login"}
               onToken={setHumanToken}
@@ -475,10 +536,21 @@ export function SignInDialog({
             />
             {error && (
               <p className="text-label text-dialog-error" role="alert">
-                {t(error)}
+                {i18n.exists(error, { ns: "prototype" })
+                  ? t(error)
+                  : t(`errors.${error}`, {
+                      ns: "media",
+                      defaultValue: t("connection"),
+                    })}
               </p>
             )}
-            <AuthSubmit disabled={humanToken === null || busy}>
+            <AuthSubmit
+              disabled={
+                humanToken === null ||
+                (view === "signup" && guestHumanToken === null) ||
+                busy
+              }
+            >
               {view === "signup" ? (
                 <UserRoundPlus size={18} aria-hidden="true" />
               ) : (

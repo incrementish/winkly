@@ -2,7 +2,7 @@
 
 Winkly is a monorepo with a web client, chat server and admin app. The default web client is transitioning from the legacy real-time chat to a new interface.
 
-**The new default frontend is not production-ready.** Rooms, messages, profiles and most interactions are simulated; they do not reach other people. Password sign-in contacts the configured backend, but OAuth callback handling and account claiming are not yet integrated. Do not treat its sample legal text or simulated chat as the live service.
+**The new default frontend is not production-ready.** Rooms, messages, profiles and most interactions are simulated; they do not reach other people. Sign-in and account creation use the configured backend. Do not treat its sample legal text or simulated chat as the live service.
 
 | App                                            | What it is                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -35,8 +35,8 @@ conversation events do; favorites and blocked or reported people remain availabl
 Run `npm run storybook` and open http://localhost:6006 to explore the prototype screens and extracted components.
 Stories use local mock state and do not connect to the backend. New reusable prototype components keep their stories
 beside the component; the remaining prototype is being extracted incrementally.
-The profile menu offers a mock profile editor and settings. Display names persist in the current browser tab; other
-profile text lasts until reload. Language changes persist in the browser. Other settings are visual previews.
+The profile menu offers a mock profile editor and settings. Profile edits are not saved to the account and last only
+until reload. Language changes persist in the browser. Other settings are visual previews.
 Profile photos and up to five gallery images are saved immediately as WebP files in the Git-ignored
 `apps/web/prototype/local-images` folder. Gallery images retain their aspect ratio within 500×500 pixels; profile
 photos use the existing square crop. This development-server storage is shared by local browser sessions, has no
@@ -49,15 +49,15 @@ Its full-width dark hero includes floating room icons on desktop, with reduced-m
 Room section headings and descriptions target WCAG AAA text contrast (7:1); category icons target AA non-text contrast (3:1).
 Use the header's Chats toggle to show or hide the sidebar on desktop and mobile.
 The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
-Choose Log out in the profile menu to preview the logged-out layout without the Chats sidebar or account controls.
-Password sign-in makes a real request to the configured chat server. Provider buttons reflect its configuration, but
-provider callbacks are not integrated in the new frontend, and account claiming is unavailable. Session storage remembers
-preview guest and member status and display names across reloads in the same tab; passwords are never stored.
+Choose Log out in the profile menu to sign out and return to the logged-out layout.
+Password and configured provider sign-in use the existing backend, including provider registration and staff sign-in.
+Account tokens are restored and refreshed using the legacy account storage; passwords are never stored.
+Password account creation uses a temporary verified guest connection. The preview guest and simulated chat history
+are not real chat sessions and are not transferred to the account.
 Logged-out room clicks open a Join room dialog instead of entering the room. Enter a display name to join as a guest,
 or use the sign-in form. Entering a room remains simulated.
 The header's Sign in dialog also offers guest entry with just a display name, without selecting a room first.
 Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the registration form directly.
-The guest account-claim UI is a placeholder and cannot yet create an account.
 Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
 Favorite and muted indicators appear below the chat name in the conversation header and sidebar; the notification indicator appears only when notifications are off.
 The notification panel groups mock activity by chat, excluding muted and removed chats. Groups with multiple items expand to show activity labels, icons, one-line message previews, read status and timestamps for messages, contact requests, mentions, replies and reactions. Opening a chat or room marks its notifications as read while keeping up to three per private chat and ten per room; dismissing removes an individual notification. Room notifications also expire with their target messages. Blocking and reporting do not create notifications. Notification state is in-memory.
