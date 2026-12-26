@@ -889,11 +889,35 @@ export function ChatRoom({
     reported: reportedIds.has(guestId),
   });
 
-  function peoplePanel(close?: () => void, mode: "all" | "members" = "all") {
+  function peoplePanel(
+    close?: () => void,
+    mode: "chats" | "members" = "chats",
+  ) {
     return (
       <RoomPanel
         mode={mode}
         onClose={mode === "members" ? close : undefined}
+        currentRoom={{
+          name: `${roomCategoryName} · ${roomName}`,
+          theme: roomTheme,
+          selected: !privateOpen,
+          onOpen: () => {
+            close?.();
+            if (privateOpen)
+              transitionChat(false, () => {
+                direct.close();
+                memberFeatures?.closeConversation();
+              });
+          },
+        }}
+        onBrowseRooms={
+          roomsPanel && roomsToggleTarget
+            ? () => {
+                close?.();
+                roomsButton.current?.click();
+              }
+            : undefined
+        }
         roomSlug={roomSlug}
         members={members}
         maxMembers={maxMembers}
@@ -1482,7 +1506,7 @@ export function ChatRoom({
           <aside
             ref={desktopPanel}
             id={`room-sidebar-${roomSlug}`}
-            aria-label={t("room.panel")}
+            aria-label={t("room.chats")}
             aria-hidden={!sidebarOpen}
             inert={!sidebarOpen}
             className="panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 aria-hidden:pointer-events-none md:sticky md:top-(--header-height) md:col-start-1 md:row-start-1 md:-mt-4 md:block md:w-(--room-sidebar-width) md:self-start md:aria-hidden:-ml-(--room-sidebar-width)"
@@ -1542,7 +1566,7 @@ export function ChatRoom({
                   />
                   <PopoverPanel
                     as="aside"
-                    aria-label={t("room.panel")}
+                    aria-label={t("room.chats")}
                     aria-hidden={!open}
                     inert={!open}
                     focus={keyboardPanel}

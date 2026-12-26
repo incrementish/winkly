@@ -2,6 +2,7 @@ import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
 import {
   Bell,
   BellOff,
+  Compass,
   Flag,
   SlidersHorizontal,
   UserRound,
@@ -33,8 +34,10 @@ import { SearchField } from "../../prototype/src/components/ui/SearchField/Searc
 import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
 import { FloatingPanel } from "../../prototype/src/components/ui/FloatingPanel/FloatingPanel";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
+import { SidebarListItem } from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
+import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
 
-type Selection = "all" | "room" | "chats" | "favorites" | "blocked";
+type Selection = "all" | "unread" | "room" | "chats" | "favorites" | "blocked";
 type Section =
   | "people"
   | "requests"
@@ -65,6 +68,8 @@ const sectionLabels = {
 export function RoomPanel({
   mode = "all",
   onClose,
+  currentRoom,
+  onBrowseRooms,
   roomSlug,
   members,
   maxMembers,
@@ -84,8 +89,15 @@ export function RoomPanel({
   onReportsChanged,
   onOpenReport,
 }: {
-  mode?: "all" | "members";
+  mode?: "all" | "members" | "chats";
   onClose?: () => void;
+  currentRoom?: {
+    name: string;
+    theme: string;
+    selected: boolean;
+    onOpen: () => void;
+  };
+  onBrowseRooms?: () => void;
   roomSlug?: string;
   members: Member[];
   maxMembers?: number | null;
@@ -174,6 +186,20 @@ export function RoomPanel({
     if (mode === "members") return row.inRoom;
     if (selection === "blocked") return isBlocked(row);
     if (isBlocked(row)) return false;
+    if (mode === "chats") {
+      switch (selection) {
+        case "room":
+          return false;
+        case "unread":
+          return (row.chat?.unread ?? 0) + (row.thread?.unread ?? 0) > 0;
+        case "chats":
+          return !!row.chat || !!row.thread || row.favorite;
+        case "favorites":
+          return row.favorite;
+        default:
+          return !!row.chat || !!row.thread || row.favorite;
+      }
+    }
     switch (selection) {
       case "room":
         return row.inRoom;
@@ -188,26 +214,35 @@ export function RoomPanel({
   const filter = usePeopleFilter(
     matching.map((row) => row.person),
     roomSlug
-      ? `${mode === "members" ? "room-members" : "people"}:${roomSlug}`
+      ? `${mode === "members" ? "room-members" : mode === "chats" ? "chats" : "people"}:${roomSlug}`
       : undefined,
   );
   const shown = new Set(filter.shown.map((person) => person.guestId));
   const visible = matching.filter((row) => shown.has(row.person.guestId));
+  const showCurrentRoom =
+    mode === "chats" &&
+    currentRoom &&
+    (selection === "all" || selection === "room") &&
+    currentRoom.name.toLowerCase().includes(filter.query.trim().toLowerCase());
   const sectionFor = (row: SidebarPerson): Section =>
     isBlocked(row)
       ? "blocked"
-      : row.chat?.profile.contact === "incoming"
-        ? "requests"
-        : row.chat?.profile.pendingIntroduction != null
-          ? "waiting"
-          : row.chat?.profile.contact === "accepted"
-            ? "accepted"
-            : row.chat || row.thread
-              ? "otherChats"
-              : row.favorite
-                ? "favorites"
-                : "people";
+      : mode === "chats" && row.favorite
+        ? "favorites"
+        : row.chat?.profile.contact === "incoming"
+          ? "requests"
+          : row.chat?.profile.pendingIntroduction != null
+            ? "waiting"
+            : row.chat?.profile.contact === "accepted"
+              ? "accepted"
+              : row.chat || row.thread
+                ? "otherChats"
+                : row.favorite
+                  ? "favorites"
+                  : "people";
   visible.sort((a, b) => {
+    if (mode === "chats" && a.favorite !== b.favorite)
+      return a.favorite ? -1 : 1;
     const section = sectionOrder[sectionFor(a)] - sectionOrder[sectionFor(b)];
     if (section || selection !== "chats") return section;
     const activity = (row: typeof a) =>
@@ -254,17 +289,19 @@ export function RoomPanel({
       <SearchField
         value={filter.query}
         onChange={filter.setQuery}
-        label={t("dm.search")}
+        label={t(mode === "chats" ? "room.searchChats" : "dm.search")}
         clearLabel={t("roomSearch.clear")}
         type="search"
         inset={false}
       />
-      <h3 className="px-2 text-sm font-semibold text-neutral-300">
-        {typeof maxMembers === "number"
-          ? t("room.membersOfMax", { count, max: maxMembers })
-          : t("room.members", { count })}
-      </h3>
-      {mode !== "members" && (
+      {mode !== "chats" && (
+        <h3 className="px-2 text-sm font-semibold text-neutral-300">
+          {typeof maxMembers === "number"
+            ? t("room.membersOfMax", { count, max: maxMembers })
+            : t("room.members", { count })}
+        </h3>
+      )}
+      {mode === "all" && (
         <FilterTabs
           label={t("peopleFilter.categories")}
           value={selection}
@@ -276,7 +313,25 @@ export function RoomPanel({
           toolbar={false}
         />
       )}
-      <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
+      {mode === "chats" && (
+        <FilterTabs
+          label={t("room.filterChats")}
+          value={selection}
+          onChange={setSelection}
+          options={[
+            { value: "all", label: t("peopleFilter.all") },
+            { value: "unread", label: t("room.unreadFilter") },
+            { value: "room", label: t("room.rooms") },
+            { value: "chats", label: t("room.peopleButton") },
+            { value: "favorites", label: t("peopleFilter.favorites") },
+            { value: "blocked", label: t("peopleFilter.blocked") },
+          ]}
+          inset={false}
+        />
+      )}
+      {mode !== "chats" && (
+        <PeopleFilterChips filter={filter} label={t("dm.filter")} compact />
+      )}
     </>
   );
 
@@ -285,8 +340,24 @@ export function RoomPanel({
       <div className="people-panel-title">
         <SidebarHeading>
           <h3 className="text-sidebar-title tracking-sidebar-title">
-            {t(mode === "members" ? "room.peopleButton" : "room.panel")}
+            {t(
+              mode === "members"
+                ? "room.peopleButton"
+                : mode === "chats"
+                  ? "room.chats"
+                  : "room.panel",
+            )}
           </h3>
+          {mode === "chats" && onBrowseRooms && (
+            <button
+              type="button"
+              onClick={onBrowseRooms}
+              className="inline-flex items-center gap-inline-compact rounded-lg border-0 bg-surface-tab px-inline-loose py-2 text-label! font-semibold! text-text-tab hover:bg-surface-hover"
+            >
+              <Compass size={16} aria-hidden="true" />
+              {t("room.rooms")}
+            </button>
+          )}
           {mode === "members" && (
             <div className="flex items-center gap-2">
               <Popover className="flex justify-end">
@@ -349,12 +420,15 @@ export function RoomPanel({
             ),
         )}
         {!visible.length &&
+          !showCurrentRoom &&
           !lists.chats.loading &&
           !lists.favorites.loading &&
           !lists.blocked.loading &&
           !lists.reports.loading &&
           !lists.staffReports.loading && (
-            <p className="text-sm text-neutral-500">{t("dm.noMatches")}</p>
+            <p className="text-sm text-neutral-500">
+              {t(mode === "chats" ? "room.noChats" : "dm.noMatches")}
+            </p>
           )}
         <IdentityProvider value={names}>
           <ul aria-label={t("peopleFilter.list")} className="space-y-1 text-sm">
@@ -570,6 +644,27 @@ export function RoomPanel({
             })}
           </ul>
         </IdentityProvider>
+        {showCurrentRoom && (
+          <section className="mt-4">
+            <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
+              {t("room.rooms")}
+            </h4>
+            <SidebarListItem
+              id={roomSlug ?? ""}
+              name={currentRoom.name}
+              avatar={
+                <Avatar
+                  kind="room"
+                  color="lavender"
+                  theme={currentRoom.theme}
+                />
+              }
+              summary={t("room.members", { count })}
+              selected={currentRoom.selected}
+              onOpen={currentRoom.onOpen}
+            />
+          </section>
+        )}
       </div>
       {report && (
         <ReportDialog
