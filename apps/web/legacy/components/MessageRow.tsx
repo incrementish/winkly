@@ -17,6 +17,7 @@ import { MentionedText } from "./Mentions";
 import { PrivateMessageTimestamp, Timestamp } from "./Timestamp";
 import { hasModeratorStyle, messagePresentation } from "./messagePresentation";
 import { MessageEffectsContext } from "./messageEffects";
+import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
 import {
   IdentityName,
   IdentityProfile,
@@ -148,7 +149,7 @@ function MessageGroupView({
     /* Rendered as text, never as HTML. */
     <p
       className={clsx(
-        "whitespace-pre-wrap wrap-anywhere rounded-2xl px-3 py-2",
+        MESSAGE_BUBBLE_TEXT_CLASS,
         bubbleStyle,
         direct && "py-1",
         direct && banned && "font-semibold italic text-red-400",

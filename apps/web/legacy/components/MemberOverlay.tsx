@@ -52,6 +52,7 @@ import {
   type MemberView as View,
 } from "./memberFeaturesContext";
 import { messagePresentation } from "./messagePresentation";
+import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
 const EMPTY_MESSAGES: MemberMessage[] = [];
 
 // What a reaction of the member's own is told apart by.
@@ -484,9 +485,7 @@ export function MemberOverlayContent({
     const parts = messageParts(message.text);
     if (!parts.some((part) => part.gif || part.youtube))
       return (
-        <p
-          className={`whitespace-pre-wrap wrap-anywhere rounded-2xl px-3 py-2 ${bubble}`}
-        >
+        <p className={`${MESSAGE_BUBBLE_TEXT_CLASS} ${bubble}`}>
           {message.text}
         </p>
       );

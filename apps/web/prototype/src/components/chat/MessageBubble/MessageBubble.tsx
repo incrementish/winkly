@@ -1,5 +1,11 @@
 import type { ReactNode } from "react";
 
+export const MESSAGE_BUBBLE_TEXT_CLASS =
+  "rounded-message px-3 py-2 text-sm leading-5 whitespace-pre-wrap wrap-anywhere";
+export const MESSAGE_BUBBLE_RECEIVED_CLASS =
+  "bg-surface-hover text-text-message";
+export const MESSAGE_BUBBLE_OWN_CLASS = "bg-message-own text-text-message";
+
 type MessageBubbleProps = {
   children: ReactNode;
   own?: boolean;
@@ -23,7 +29,7 @@ export function MessageBubble({
     return (
       <button
         type="button"
-        className={`bubble room-message block scroll-mt-conversation-header rounded-message border-0 bg-surface-hover px-3 py-2 text-left text-sm leading-5 whitespace-pre-wrap text-text-message wrap-anywhere hover:brightness-115 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${own ? "bg-message-own" : ""}`}
+        className={`bubble room-message block scroll-mt-conversation-header border-0 text-left hover:brightness-115 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${MESSAGE_BUBBLE_TEXT_CLASS} ${own ? MESSAGE_BUBBLE_OWN_CLASS : MESSAGE_BUBBLE_RECEIVED_CLASS}`}
         data-nav-id={navigationId}
         tabIndex={tabIndex}
         aria-label={label}
@@ -37,7 +43,7 @@ export function MessageBubble({
 
   return (
     <div
-      className={`bubble scroll-mt-conversation-header rounded-message bg-surface-hover px-3 py-2 text-sm leading-5 whitespace-pre-wrap text-text-message wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${own ? "bg-message-own" : ""}`}
+      className={`bubble scroll-mt-conversation-header focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-focus-ring focus-visible:outline-offset-2 ${MESSAGE_BUBBLE_TEXT_CLASS} ${own ? MESSAGE_BUBBLE_OWN_CLASS : MESSAGE_BUBBLE_RECEIVED_CLASS}`}
       data-nav-id={navigationId}
       tabIndex={tabIndex}
       aria-describedby={describedBy}

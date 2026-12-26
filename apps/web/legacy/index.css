@@ -20,6 +20,7 @@
 @source "../prototype/src/components/people/Avatar/Avatar.tsx";
 @source "../prototype/src/components/ui/IconButton/IconButton.tsx";
 @source "../prototype/src/components/chat/MessageComposer/ComposerFrame.tsx";
+@source "../prototype/src/components/chat/MessageBubble/MessageBubble.tsx";
 @source "../prototype/src/components/layout/SidebarListItem/SidebarListItem.tsx";
 
 /* The greys of the interface, after Teams' dark theme: neutral, with none of the blue of Tailwind's slate. 950 is the page,
