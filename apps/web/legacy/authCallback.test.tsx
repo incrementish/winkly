@@ -30,13 +30,49 @@ type Route = () => { status?: number; body: unknown };
 
 // The chat-server's answers; a route that is not given is a 404.
 function stubServer(routes: Record<string, Route> = {}) {
+  let verified:
+    | { kind: "member"; token: string; body: Record<string, unknown> }
+    | { kind: "moderator"; token: string; name: string }
+    | undefined;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const key = `${init?.method ?? "GET"} ${new URL(url).pathname}`;
     const route = routes[key];
 
+    if (key === "POST /api/session/start" && !route) {
+      const authorization = new Headers(init?.headers).get("Authorization");
+      if (!verified || authorization !== `Bearer ${verified.token}`)
+        return Response.json({ error: "invalid_token" }, { status: 401 });
+      return Response.json(
+        verified.kind === "member"
+          ? { kind: "member", ...verified.body }
+          : {
+              kind: "moderator",
+              token: verified.token,
+              name: verified.name,
+              expiresAt: Date.now() + 15 * 60_000,
+            },
+      );
+    }
     if (!route) return Response.json({}, { status: 404 });
 
     const { status = 200, body } = route();
+    if (status === 200 && body && typeof body === "object") {
+      const data = body as Record<string, unknown>;
+      if (
+        (key === "GET /me" || key === "POST /auth/register") &&
+        typeof data.token === "string"
+      )
+        verified = { kind: "member", token: data.token, body: data };
+      if (key === "GET /me/staff" && typeof data.name === "string") {
+        const authorization = new Headers(init?.headers).get("Authorization");
+        if (authorization?.startsWith("Bearer "))
+          verified = {
+            kind: "moderator",
+            token: authorization.slice("Bearer ".length),
+            name: data.name,
+          };
+      }
+    }
     return Response.json(body, { status });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -287,6 +323,23 @@ describe("the page the providers send the browser back to", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Your session has expired",
       );
+      expect(navigate).not.toHaveBeenCalled();
+      expect(loadAccount()).toBeNull();
+    });
+
+    it("does not sign in when persistent session creation fails", async () => {
+      const navigate = vi.fn();
+      stubServer({
+        "GET /me": registered,
+        "POST /api/session/start": () => ({
+          status: 503,
+          body: { error: "unavailable" },
+        }),
+      });
+
+      render(<AuthCallback hash="#token=t" navigate={navigate} />);
+
+      expect(await screen.findByRole("alert")).toBeVisible();
       expect(navigate).not.toHaveBeenCalled();
       expect(loadAccount()).toBeNull();
     });

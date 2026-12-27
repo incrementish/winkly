@@ -300,7 +300,12 @@ async function accountRequest(
   let response: Response;
 
   try {
-    response = await fetch(`${baseUrl}${path}`, init);
+    response = await fetch(
+      baseUrl
+        ? `${baseUrl}${path}`
+        : new URL(path, window.location.origin).href,
+      init,
+    );
   } catch {
     throw new AccountError("connection");
   }

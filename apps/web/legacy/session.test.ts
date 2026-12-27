@@ -6,10 +6,12 @@ import {
   loadSession,
   rememberConnection,
   rememberProfile,
+  renewSavedSessionToken,
   saveDirect,
   saveModerator,
   saveSession,
 } from "./session";
+import { readTabDraft, writeTabDraft } from "./tabDraft";
 
 const SESSION = "chatter.session";
 const DIRECT = "chatter.direct";
@@ -81,6 +83,19 @@ describe("the saved session", () => {
     put({ nickname: "Ada", token: "signed" });
 
     expect(loadSession()).toEqual({ nickname: "Ada", token: "signed" });
+  });
+
+  it("renews the tab token without discarding drafts or reviving a guest", () => {
+    saveSession({ nickname: "Ada", token: "old" });
+    writeTabDraft("general", "unfinished message");
+
+    renewSavedSessionToken("new");
+
+    expect(loadSession()?.token).toBe("new");
+    expect(readTabDraft("general")).toBe("unfinished message");
+    saveSession({ nickname: "Guest" });
+    renewSavedSessionToken("new");
+    expect(loadSession()).toEqual({ nickname: "Guest" });
   });
 
   it.each([

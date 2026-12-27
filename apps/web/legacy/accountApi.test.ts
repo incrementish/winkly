@@ -58,13 +58,13 @@ describe("persistent session API", () => {
       kind: "member",
       session: SESSION,
     });
-    expect(callOf(request)).toMatchObject([
+    expect(new URL(String(callOf(request)[0])).pathname).toBe(
       "/api/session/start",
-      {
-        method: "POST",
-        headers: { Authorization: "Bearer existing-token" },
-      },
-    ]);
+    );
+    expect(callOf(request)[1]).toMatchObject({
+      method: "POST",
+      headers: { Authorization: "Bearer existing-token" },
+    });
 
     request = respondWith({
       kind: "moderator",
@@ -78,11 +78,15 @@ describe("persistent session API", () => {
       name: "Staff",
       expiresAt: 12345,
     });
-    expect(callOf(request)[0]).toBe("/api/session/renew");
+    expect(new URL(String(callOf(request)[0])).pathname).toBe(
+      "/api/session/renew",
+    );
 
     request = respondWith({ ok: true });
     await endPersistentSession();
-    expect(callOf(request)[0]).toBe("/api/session/end");
+    expect(new URL(String(callOf(request)[0])).pathname).toBe(
+      "/api/session/end",
+    );
   });
 
   it("surfaces revocation failures instead of reporting sign-out success", async () => {

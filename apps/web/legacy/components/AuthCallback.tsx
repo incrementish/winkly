@@ -17,6 +17,7 @@ import { normalizeNickname, normalizeUsername, tidyName } from "../nickname";
 import { slugFromPath } from "../place";
 import { saveTermsAccepted } from "../preferences";
 import { readBirthDate } from "../profile";
+import { beginPersistentSession } from "../persistentSession";
 import {
   clearSession,
   loadSession,
@@ -90,14 +91,16 @@ type View =
   | { status: "form"; error?: string };
 
 // Takes the sign-in to its end: the account is kept in this browser and the browser goes on to where it was.
-function finish(
+async function finish(
   session: AccountSession,
   returnPath: string,
   navigate: (path: string) => void,
-) {
-  const { token, profile } = session;
+): Promise<void> {
+  const result = await beginPersistentSession(session.token);
+  if (result.kind !== "member") throw new AccountError("connection");
+  const { token, profile } = result.session;
 
-  saveAccount(accountOf(session));
+  saveAccount(accountOf(result.session));
   // The guest this tab was is the account now; a room's address brings it back in as the account.
   clearSession();
   if (slugFromPath(returnPath)) {
@@ -151,11 +154,13 @@ export function AuthCallback({
 
     if (outcome.kind === "staff") {
       fetchStaffSession(outcome.token)
-        .then((staff) => {
+        .then(async () => {
+          const result = await beginPersistentSession(outcome.token);
+          if (result.kind !== "moderator") throw new AccountError("connection");
           clearAccount();
           clearSession();
-          saveModerator({ nickname: staff.name, token: outcome.token });
-          saveSession({ nickname: staff.name, token: outcome.token });
+          saveModerator({ nickname: result.name, token: result.token });
+          saveSession({ nickname: result.name, token: result.token });
           navigate(returnPath);
         })
         .catch((error: unknown) =>
@@ -280,7 +285,7 @@ function RegisterForm({
       });
 
       saveTermsAccepted(termsVersion);
-      finish(session, returnPath, navigate);
+      await finish(session, returnPath, navigate);
     } catch (cause) {
       const code = codeOf(cause);
       const field =

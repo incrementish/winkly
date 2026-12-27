@@ -47,8 +47,11 @@ function stubBackend(
     remove?: () => Answer;
     update?: (changes: Record<string, unknown>) => Answer;
     login?: (credentials: Record<string, unknown>) => Answer;
+    renew?: () => Answer;
   } = {},
 ) {
+  let account: unknown = accountSession();
+  let sessionActive = false;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = new URL(url).pathname;
     const method = init?.method ?? "GET";
@@ -91,11 +94,33 @@ function stubBackend(
         });
     }
     if (path === "/auth/password/login") {
-      return answer(
-        options.login?.(JSON.parse(String(init?.body))) ?? {
-          body: accountSession(),
-        },
-      );
+      const result = options.login?.(JSON.parse(String(init?.body))) ?? {
+        body: accountSession(),
+      };
+      if ((result.status ?? 200) === 200) account = result.body;
+      return answer(result);
+    }
+    if (path === "/api/session/start" && method === "POST") {
+      const result = options.me?.() ?? { body: account };
+      if ((result.status ?? 200) !== 200) return answer(result);
+      if (typeof result.body !== "object" || result.body === null)
+        throw new Error("Invalid account fixture");
+      account = result.body;
+      sessionActive = true;
+      return answer({ body: { kind: "member", ...result.body } });
+    }
+    if (path === "/api/session/renew" && method === "POST") {
+      if (!sessionActive)
+        return answer({ status: 401, body: { error: "invalid_token" } });
+      const result = options.renew?.() ?? { body: account };
+      if ((result.status ?? 200) !== 200) return answer(result);
+      if (typeof result.body !== "object" || result.body === null)
+        throw new Error("Invalid account fixture");
+      return answer({ body: { kind: "member", ...result.body } });
+    }
+    if (path === "/api/session/end" && method === "POST") {
+      sessionActive = false;
+      return answer({ body: { ok: true } });
     }
     if (path === "/me" && method === "GET") {
       return answer(options.me?.() ?? { body: accountSession() });
@@ -1069,15 +1094,68 @@ describe("an account that does not work any more", () => {
         ++asked === 1
           ? { body: accountSession() }
           : { status: 401, body: { error: "invalid_token" } },
+      renew: () => ({ status: 401, body: { error: "invalid_token" } }),
     });
     const server = makeFakeServer();
     server.failNextConnections("invalid_token");
     const { user } = setup(server);
     await user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /Join General/ }),
     );
 
     expect(await screen.findByLabelText(/Nickname/)).toBeInTheDocument();
     expect(loadAccount()).toBeNull();
+  });
+
+  it("renews an expired access token and retries joining without signing out", async () => {
+    let asked = 0;
+    const backend = stubBackend({
+      me: () =>
+        ++asked === 1
+          ? { body: accountSession() }
+          : { status: 401, body: { error: "invalid_token" } },
+      renew: () => ({ body: accountSession("renewed-member") }),
+    });
+    const server = makeFakeServer();
+    server.failNextConnections("invalid_token");
+    const { user } = setup(server);
+    await waitFor(() =>
+      expect(callsTo(backend, "/api/session/start")).toHaveLength(1),
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: /Join General/ }),
+    );
+
+    await waitFor(() => expect(loadAccount()?.token).toBe("renewed-member"));
+    await waitFor(() => expect(loadSession()?.token).toBe("renewed-member"));
+    expect(screen.queryByLabelText(/Nickname/)).toBeNull();
+  });
+
+  it("keeps the account when renewal fails after an expired token", async () => {
+    let asked = 0;
+    const backend = stubBackend({
+      me: () =>
+        ++asked === 1
+          ? { body: accountSession() }
+          : { status: 401, body: { error: "invalid_token" } },
+      renew: () => ({ status: 503, body: { error: "unavailable" } }),
+    });
+    const server = makeFakeServer();
+    server.failNextConnections("invalid_token");
+    const { user } = setup(server);
+    await waitFor(() =>
+      expect(callsTo(backend, "/api/session/start")).toHaveLength(1),
+    );
+
+    await user.click(
+      await screen.findByRole("button", { name: /Join General/ }),
+    );
+
+    await waitFor(() =>
+      expect(callsTo(backend, "/api/session/renew")).toHaveLength(1),
+    );
+    expect(loadAccount()?.token).toBe("member-abc");
+    expect(screen.queryByLabelText(/Nickname/)).toBeNull();
   });
 });

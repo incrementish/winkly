@@ -1047,6 +1047,9 @@ export function useChat(
     ownGuestIds,
     guestIds: () => ownGuestIdsRef.current,
     resume: () => resumeRef.current,
+    setAuthToken: (token: string) => {
+      tokenRef.current = token;
+    },
     roomSlug,
     queue,
     members,

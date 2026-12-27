@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import {
   Link,
@@ -42,6 +43,7 @@ import {
   type Room,
   type AccountSession,
   type PasswordClaim,
+  type PersistentSession,
 } from "./api";
 import {
   accountOf,
@@ -58,6 +60,13 @@ import {
   type MemberSimulation,
 } from "./memberSimulation";
 import { useChat } from "./chat/useChat";
+import {
+  beginPersistentSession,
+  endPersistentLogin,
+  forgetPersistentSession,
+  hasPersistentSession,
+  renewPersistentLogin,
+} from "./persistentSession";
 import { AboutPage } from "./components/AboutPage";
 import { createTabCoordinator, type TabCoordinator } from "./activeTab";
 import { CreateAccountForm } from "./components/AccountSection";
@@ -106,6 +115,7 @@ import {
   onSignedOutElsewhere,
   rememberConnection,
   rememberProfile,
+  renewSavedSessionToken,
   saveDirect,
   saveModerator,
   saveSession,
@@ -244,6 +254,26 @@ export function App({
   const setCreateAccountOpen = dialogSetter("create-account");
   // Who is signed in with a provider, kept in this browser; null for a guest.
   const [account, setAccount] = useState<Account | null>(loadAccount);
+  const [authReady, setAuthReady] = useState(false);
+  const [authRevision, setAuthRevision] = useState(0);
+  const applyPersistentSession = useRef<(session: PersistentSession) => void>(
+    () => {},
+  );
+  applyPersistentSession.current = (session) => {
+    const token =
+      session.kind === "member" ? session.session.token : session.token;
+    if (session.kind === "member") {
+      const renewed = accountOf(session.session);
+      saveAccount(renewed);
+      setAccount(renewed);
+    } else {
+      saveModerator({ nickname: session.name, token });
+      setAccount(null);
+    }
+    renewSavedSessionToken(token);
+    setDeferredSession((saved) => (saved?.token ? { ...saved, token } : saved));
+    chat.setAuthToken(token);
+  };
   const deferredModerator =
     deferredSession?.token && deferredSession.token === loadModerator()?.token
       ? deferredSession
@@ -495,41 +525,69 @@ export function App({
 
   // Somebody signed in has no name to ask for: the account says who they are.
   async function joinAsMember(room: Room, member: Account) {
-    if (!(await chat.connect(member.nickname, { token: member.token }))) {
-      if (await forgetAccountIfExpired(member.token)) setPendingRoom(room);
-      return;
+    let token = member.token;
+    if (!(await chat.connect(member.nickname, { token }))) {
+      const recovery = await recoverExpiredToken(token);
+      if (recovery.forgotten) setPendingRoom(room);
+      if (!recovery.token) return;
+      token = recovery.token;
+      if (!(await chat.connect(member.nickname, { token }))) return;
     }
 
     saveSession({
       nickname: member.nickname,
-      token: member.token,
+      token,
       guestIds: chat.guestIds(),
       ...resumeDetails(),
     });
     await chat.joinRoom(room.slug);
   }
 
-  // A token the server does not accept is no use any more: the account is forgotten, and the person is a guest again.
-  async function forgetAccountIfExpired(token: string): Promise<boolean> {
+  async function recoverExpiredToken(
+    token: string,
+  ): Promise<{ token?: string; forgotten: boolean }> {
     try {
       await fetchAccount(token);
     } catch (cause) {
       if (cause instanceof AccountError && cause.code === "invalid_token") {
+        if (hasPersistentSession()) {
+          try {
+            const session = await renewPersistentLogin();
+            applyPersistentSession.current(session);
+            return {
+              token:
+                session.kind === "member"
+                  ? session.session.token
+                  : session.token,
+              forgotten: false,
+            };
+          } catch (error) {
+            if (
+              error instanceof AccountError &&
+              error.code === "invalid_token"
+            ) {
+              clearLocalSession();
+              return { forgotten: true };
+            }
+            console.error("Unable to renew the persistent session.", error);
+            toast.error(t("errors.connection"), { id: "persistent-session" });
+            return { forgotten: false };
+          }
+        }
         clearAccount();
         setAccount(null);
-        return true;
+        return { forgotten: true };
       }
     }
 
-    return false;
+    return { forgotten: false };
   }
 
   // Brings back the connection of the guest (or account) this tab already was, from what was saved when they joined.
   // What was saved no longer works when it fails, so it is not tried again.
   async function reconnect(saved: SavedSession): Promise<boolean> {
     const direct = loadDirect();
-    const connected = await chat.connect(saved.nickname, {
-      token: saved.token,
+    const options = {
       avatar: saved.avatar,
       picture: saved.picture,
       age: saved.age,
@@ -540,20 +598,37 @@ export function App({
       blockedIds: direct.blockedIds,
       blockedPeople: direct.blockedPeople,
       openGuestId: direct.openGuestId,
-    });
+    };
+    let token = saved.token;
+    let connected = await chat.connect(saved.nickname, { ...options, token });
+
+    if (!connected && token) {
+      const recovery = await recoverExpiredToken(token);
+      if (recovery.token) {
+        token = recovery.token;
+        connected = await chat.connect(saved.nickname, { ...options, token });
+      }
+    }
 
     if (!connected) {
-      clearSession();
-      setDeferredSession(null);
-      if (saved.token) await forgetAccountIfExpired(saved.token);
+      if (!token || !hasPersistentSession()) {
+        clearSession();
+        setDeferredSession(null);
+      }
       return false;
     }
 
-    saveSession({ ...saved, guestIds: chat.guestIds(), ...resumeDetails() });
+    saveSession({
+      ...saved,
+      token,
+      guestIds: chat.guestIds(),
+      ...resumeDetails(),
+    });
     return true;
   }
 
-  function signOut() {
+  function clearLocalSession() {
+    forgetPersistentSession();
     dropHeldScroll();
     clearAccount();
     setAccount(null);
@@ -567,6 +642,17 @@ export function App({
     chat.disconnect();
   }
 
+  async function signOut() {
+    try {
+      await endPersistentLogin();
+      clearLocalSession();
+      setAuthRevision((revision) => revision + 1);
+    } catch (error) {
+      console.error("Unable to sign out.", error);
+      toast.error(t("errors.connection"));
+    }
+  }
+
   async function deleteMyAccount() {
     if (!account) return;
 
@@ -578,7 +664,7 @@ export function App({
         : new AccountError("connection");
     }
 
-    signOut();
+    await signOut();
     // The server cut the connection off when the account went; that is not an error to show.
     chat.clearError();
   }
@@ -688,9 +774,12 @@ export function App({
     session: AccountSession,
     targetRoomSlug?: string,
   ) {
-    const member = accountOf(session);
+    const persistent = await beginPersistentSession(session.token);
+    if (persistent.kind !== "member") throw new AccountError("connection");
+    const member = accountOf(persistent.session);
     saveAccount(member);
     setAccount(member);
+    setAuthRevision((revision) => revision + 1);
     const slug = targetRoomSlug ?? chat.roomSlug;
     const direct = loadDirect();
     if (
@@ -740,17 +829,20 @@ export function App({
       }
       const slug = signInRoom.current?.slug ?? chat.roomSlug;
       const moderator = await signInModerator(email, password, humanToken);
+      const persistent = await beginPersistentSession(moderator.token);
+      if (persistent.kind !== "moderator") throw new AccountError("connection");
 
-      if (!(await chat.connect(moderator.name, { token: moderator.token })))
+      if (!(await chat.connect(persistent.name, { token: persistent.token })))
         return;
 
       saveSession({
-        nickname: moderator.name,
-        token: moderator.token,
+        nickname: persistent.name,
+        token: persistent.token,
         guestIds: chat.guestIds(),
         ...resumeDetails(),
       });
-      saveModerator({ nickname: moderator.name, token: moderator.token });
+      saveModerator({ nickname: persistent.name, token: persistent.token });
+      setAuthRevision((revision) => revision + 1);
       if (slug) await chat.joinRoom(slug);
       signInRoom.current = null;
       setModeratorOpen(false);
@@ -787,7 +879,7 @@ export function App({
     location,
     navigate,
     signedIn: false,
-    signOut,
+    clearLocalSession,
   });
   latest.current = {
     chat,
@@ -798,14 +890,14 @@ export function App({
     signedIn:
       Boolean(account || deferredModerator) ||
       chat.session?.role === "moderator",
-    signOut,
+    clearLocalSession,
   };
 
   // Signing out in one tab signs this one out too, but a guest has nothing shared to lose.
   useEffect(
     () =>
       onSignedOutElsewhere(() => {
-        if (latest.current.signedIn) latest.current.signOut();
+        if (latest.current.signedIn) latest.current.clearLocalSession();
       }),
     [],
   );
@@ -906,38 +998,75 @@ export function App({
     }
   }, [chat.session]);
 
-  // The account is checked when the page opens: the token comes back renewed, and an account that is gone (or a token
-  // that ran out) is forgotten. Not reaching the server leaves everything as it was.
+  const invalidatePersistentLogin = useEffectEvent(() => {
+    clearLocalSession();
+    toast.error(t("errors.invalid_token"), { id: "persistent-session" });
+  });
+
   useEffect(() => {
-    const current = loadAccount();
-    if (!current) return;
-
     let cancelled = false;
-
-    fetchAccount(current.token)
-      .then((session) => {
-        if (cancelled) return;
-
-        const renewed = accountOf(session);
-
-        saveAccount(renewed);
-        setAccount(renewed);
-      })
-      .catch((cause: unknown) => {
-        if (
-          !cancelled &&
-          cause instanceof AccountError &&
-          cause.code === "invalid_token"
-        ) {
-          clearAccount();
-          setAccount(null);
+    let running = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let expiresAt = 0;
+    const refresh = async () => {
+      if (running) return;
+      running = true;
+      if (timer) clearTimeout(timer);
+      try {
+        const marked = hasPersistentSession();
+        const current = marked ? null : (loadAccount() ?? loadModerator());
+        if (!marked && !current?.token) {
+          if (!cancelled) setAuthReady(true);
+          return;
         }
-      });
-
+        const session = marked
+          ? await renewPersistentLogin()
+          : await beginPersistentSession(current!.token!);
+        if (cancelled || !hasPersistentSession()) return;
+        applyPersistentSession.current(session);
+        expiresAt =
+          session.kind === "member"
+            ? session.session.expiresAt
+            : session.expiresAt;
+        setAuthReady(true);
+        toast.dismiss("persistent-session");
+        timer = setTimeout(
+          () => void refresh(),
+          Math.max(1000, Math.floor((expiresAt - Date.now()) / 2)),
+        );
+      } catch (cause) {
+        if (cancelled) return;
+        if (cause instanceof AccountError && cause.code === "invalid_token") {
+          if (hasPersistentSession() || loadAccount() || loadModerator())
+            invalidatePersistentLogin();
+          setAuthReady(true);
+        } else {
+          console.error("Unable to renew the persistent session.", cause);
+          toast.error(t("errors.connection"), { id: "persistent-session" });
+          timer = setTimeout(() => void refresh(), 10_000);
+        }
+      } finally {
+        running = false;
+      }
+    };
+    const onVisible = () => {
+      if (
+        document.visibilityState === "visible" &&
+        expiresAt &&
+        Date.now() >= expiresAt - 30_000
+      )
+        void refresh();
+    };
+    void refresh();
+    window.addEventListener("focus", onVisible);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       cancelled = true;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [authRevision, t]);
 
   // What a signed-in person changes about themselves is kept in the account on the server; the copy in this browser
   // follows, so the header and the next visit show the same.
@@ -1007,7 +1136,7 @@ export function App({
   const restored = useRef(false);
   // No dependency list on purpose: it runs after every render until the rooms have arrived, then once for good.
   useEffect(() => {
-    if (restored.current) return;
+    if (restored.current || !authReady) return;
 
     const slug = slugFromPath(location.pathname);
 

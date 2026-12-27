@@ -206,6 +206,16 @@ export function saveSession(session: SavedSession): void {
   }
 }
 
+export function renewSavedSessionToken(token: string): void {
+  const saved = loadTabSession();
+  if (!saved?.token) return;
+  try {
+    sessionStorage.setItem(KEY, JSON.stringify({ ...saved, token }));
+  } catch {
+    throw new Error("Unable to save the renewed session");
+  }
+}
+
 // A new connection has a new id and a new secret, which must be remembered too. Does nothing when no session is
 // saved, so it cannot bring one back after it was forgotten.
 export function rememberConnection(update: {
