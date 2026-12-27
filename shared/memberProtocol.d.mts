@@ -6,6 +6,7 @@ import type {
 } from "./reportDetails.mjs";
 export const MEMBER_INTRODUCTION_LIMIT: number;
 export const MEMBER_MESSAGE_LIMIT: number;
+export const SIDEBAR_UNREAD_EXACT_LIMIT: number;
 export const MEMBER_DAY_MS: number;
 export const MEMBER_DECLINED_RETRY_MS: number;
 export const MEMBER_INTRODUCTION_QUOTA: number;
@@ -54,7 +55,7 @@ export type MemberCommand =
       messages?: ReportMessageReference[];
     } & Target)
   | { action: "inbox"; page: number }
-  | { action: "private-chats"; page: number }
+  | { action: "private-chats"; page: number; cappedUnread?: boolean }
   | { action: "blocked"; page: number }
   | { action: "person-reports"; page: number }
   | ({ action: "withdraw-person-report"; roomSlugs?: string[] } & Target)
@@ -193,6 +194,7 @@ export type MemberReply =
       chats: {
         profile: MemberProfile;
         activityAt: string;
+        // With cappedUnread, the limit plus one means at least that many.
         unread?: number;
         lastMessage?: Pick<
           MemberMessage,

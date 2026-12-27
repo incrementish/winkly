@@ -10,6 +10,8 @@ import {
 
 export const MEMBER_INTRODUCTION_LIMIT = 500;
 export const MEMBER_MESSAGE_LIMIT = 2000;
+// Sidebar counts use one extra value to mean "more than five".
+export const SIDEBAR_UNREAD_EXACT_LIMIT = 5;
 export const MEMBER_DAY_MS = 24 * 60 * 60 * 1000;
 export const MEMBER_DECLINED_RETRY_MS = 7 * MEMBER_DAY_MS;
 export const MEMBER_INTRODUCTION_QUOTA = 20;
@@ -100,7 +102,11 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
       .optional(),
   }),
   z.object({ action: z.literal("inbox"), page }),
-  z.object({ action: z.literal("private-chats"), page }),
+  z.object({
+    action: z.literal("private-chats"),
+    page,
+    cappedUnread: z.boolean().optional(),
+  }),
   z.object({ action: z.literal("blocked"), page }),
   z.object({ action: z.literal("person-reports"), page }),
   z.object({ action: z.literal("favorites"), page }),
@@ -317,6 +323,7 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
       z.object({
         profile: memberProfileSchema,
         activityAt: z.string().datetime(),
+        // With cappedUnread, the limit plus one is a saturated count.
         unread: z.number().int().nonnegative().optional(),
         lastMessage: z
           .object({

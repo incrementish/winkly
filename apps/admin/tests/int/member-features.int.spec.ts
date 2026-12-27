@@ -96,6 +96,38 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect((await call(b, { action: 'accept', target: a })).status).toBe(200)
   }
 
+  it('bounds sidebar unread counts without losing messages or changing inbox totals', async () => {
+    const a = member(0),
+      b = member(1)
+    await accept(a, b)
+    const keys: string[] = []
+    for (let index = 0; index < 7; index += 1) {
+      vi.setSystemTime(now + index * 6_000)
+      const key = randomUUID()
+      keys.push(key)
+      expect(
+        (await call(a, { action: 'send', target: b, text: `Message ${index}`, key })).status,
+      ).toBe(200)
+      if (index >= 4) {
+        const reply = await call(b, { action: 'private-chats', page: 1, cappedUnread: true })
+        expect(reply.body.chats[0].unread).toBe(Math.min(index + 1, 6))
+      }
+    }
+
+    expect((await call(b, { action: 'unread' })).body.count).toBe(7)
+    expect((await call(b, { action: 'private-chats', page: 1 })).body.chats[0].unread).toBe(7)
+    expect((await call(b, { action: 'inbox', page: 1 })).body.conversations[0].unread).toBe(7)
+    expect((await call(b, { action: 'read', target: a, keys })).status).toBe(200)
+    expect(
+      (await call(b, { action: 'private-chats', page: 1, cappedUnread: true })).body.chats[0]
+        .unread,
+    ).toBe(0)
+    const conversation = await call(b, { action: 'conversation', target: a, page: 1 })
+    expect(
+      conversation.body.messages.filter((message: { key: string }) => keys.includes(message.key)),
+    ).toHaveLength(7)
+  })
+
   it('hides private chats per account until a new message, without deleting history', async () => {
     const a = member(0),
       b = member(1)

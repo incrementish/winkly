@@ -4,6 +4,7 @@ import {
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
+  SIDEBAR_UNREAD_EXACT_LIMIT,
   memberCommandSchema,
   memberReplySchema,
   appendMemberEvent,
@@ -415,6 +416,14 @@ export function createMemberSimulation(self: Member, bio: string) {
         return {
           kind: "private-chats",
           chats: page.values.map((peer) => {
+            const unread =
+              peer.contact?.state === "pending"
+                ? Number(
+                    peer.contact.incoming && !peer.contact.introductionRead,
+                  )
+                : peer.messages.filter(
+                    (value) => !value.own && !value.read && live(value, now),
+                  ).length;
             const lastMessage = [
               ...(peer.contact?.introduction
                 ? [peer.contact.introduction]
@@ -438,14 +447,9 @@ export function createMemberSimulation(self: Member, bio: string) {
             return {
               profile: profile(peer),
               activityAt: peer.activityAt ?? peer.contact!.introduction!.sentAt,
-              unread:
-                peer.contact?.state === "pending"
-                  ? Number(
-                      peer.contact.incoming && !peer.contact.introductionRead,
-                    )
-                  : peer.messages.filter(
-                      (value) => !value.own && !value.read && live(value, now),
-                    ).length,
+              unread: command.cappedUnread
+                ? Math.min(SIDEBAR_UNREAD_EXACT_LIMIT + 1, unread)
+                : unread,
               ...(lastMessage
                 ? {
                     lastMessage: {

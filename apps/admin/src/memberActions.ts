@@ -6,6 +6,7 @@ import {
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
+  SIDEBAR_UNREAD_EXACT_LIMIT,
   memberCommandSchema,
   memberReplySchema,
   appendMemberEvent,
@@ -166,21 +167,34 @@ async function perform(
       }
     }
     const contact = actor === target ? undefined : await findContact()
+    const unreadMessageWhere = (value: MemberContact): Where => ({
+      and: [
+        { contact: { equals: value.id } },
+        { recipient: { equals: actor } },
+        { readAt: { exists: false } },
+        liveMessage(now),
+      ],
+    })
     const unreadMessages = async (value: MemberContact) =>
       (
         await payload.count({
           collection: 'member-messages',
-          where: {
-            and: [
-              { contact: { equals: value.id } },
-              { recipient: { equals: actor } },
-              { readAt: { exists: false } },
-              liveMessage(now),
-            ],
-          },
+          where: unreadMessageWhere(value),
           req,
         })
       ).totalDocs
+    const sidebarUnreadMessages = async (value: MemberContact) =>
+      (
+        await payload.find({
+          collection: 'member-messages',
+          where: unreadMessageWhere(value),
+          depth: 0,
+          limit: SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+          pagination: false,
+          select: { key: true },
+          req,
+        })
+      ).docs.length
     const ownMessageReports = async (keys?: string[]) => {
       const reports = await payload.find({
         collection: 'member-message-reports',
@@ -655,7 +669,9 @@ async function perform(
               const unread =
                 value.state === 'pending'
                   ? Number(idOf(value.initiator) !== actor && !value.introductionReadAt)
-                  : await unreadMessages(value)
+                  : command.cappedUnread
+                    ? await sidebarUnreadMessages(value)
+                    : await unreadMessages(value)
               const latest =
                 value.state === 'accepted'
                   ? (

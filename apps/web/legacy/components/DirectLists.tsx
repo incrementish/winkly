@@ -2,6 +2,7 @@ import { MessageSquare, Ban, Flag, Star, ShieldCheck } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../shared/memberProtocol.mjs";
 import type { DirectThread, Partner } from "../chat/direct";
 import { PLAIN_AVATAR } from "../chat/avatar";
 import type { Member } from "../chat/useChat";
@@ -197,6 +198,10 @@ export function PersonListRow({
   const { t } = useTranslation();
   const { t: prototypeT } = useTranslation("prototype");
   const names = useIdentityNames();
+  const unreadOverflow = unread > SIDEBAR_UNREAD_EXACT_LIMIT;
+  const unreadDescription = unreadOverflow
+    ? t("dm.unreadOverflow", { limit: SIDEBAR_UNREAD_EXACT_LIMIT })
+    : t("dm.unread", { count: unread });
   const { openProfile, dialog } = useIdentityProfile(person);
   const [expiryTick, setExpiryTick] = useState(0);
   const preview = chatPreviews
@@ -273,8 +278,11 @@ export function PersonListRow({
               <SafetyTags blocked={blocked} reported={reported} />
               {blockedBy && !blocked && <BlockedByTag compact />}
               {unread > 0 && (
-                <span className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950">
-                  {unread}
+                <span
+                  aria-hidden="true"
+                  className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
+                >
+                  {unreadOverflow ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+` : unread}
                 </span>
               )}
             </>
@@ -287,9 +295,7 @@ export function PersonListRow({
               name: names.label(person),
             },
           )}
-          description={
-            unread > 0 ? t("dm.unread", { count: unread }) : undefined
-          }
+          description={unread > 0 ? unreadDescription : undefined}
           disabled={!self && messageDisabled}
           buttonTestId={self ? undefined : "person-message"}
           onOpen={self || !onMessage ? openProfile : onMessage}
@@ -306,7 +312,7 @@ export function PersonListRow({
       presence === undefined
         ? null
         : prototypeT(presence ? "activeNow" : "offline"),
-      unread > 0 ? t("dm.unread", { count: unread }) : null,
+      unread > 0 ? unreadDescription : null,
     ]
       .filter(Boolean)
       .join(". ");
@@ -352,6 +358,15 @@ export function PersonListRow({
             <>
               <SafetyTags blocked={blocked} reported={reported} />
               {blockedBy && !blocked && <BlockedByTag compact />}
+              {unread > 0 && (
+                <span aria-hidden="true" className="whitespace-nowrap">
+                  {unreadOverflow
+                    ? t("dm.unreadShortOverflow", {
+                        limit: SIDEBAR_UNREAD_EXACT_LIMIT,
+                      })
+                    : t("dm.unreadShort", { count: unread })}
+                </span>
+              )}
             </>
           }
           moderator={person.role === "moderator"}
@@ -398,12 +413,9 @@ export function PersonListRow({
                 aria-hidden="true"
                 className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
               >
-                {unread}
+                {unreadOverflow ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+` : unread}
               </span>
-              <span className="sr-only">
-                {" "}
-                {t("dm.unread", { count: unread })}
-              </span>
+              <span className="sr-only"> {unreadDescription}</span>
             </>
           )}
           {!self && <AgeBadge age={person.age} />}

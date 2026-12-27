@@ -14,6 +14,81 @@ const blockedFilter = () =>
   );
 
 describe("unified people sidebar", () => {
+  it.each([
+    [1, "1 unread", "1 unread message"],
+    [5, "5 unread", "5 unread messages"],
+    [6, "5+ unread", "More than 5 unread messages"],
+    [12, "5+ unread", "More than 5 unread messages"],
+  ])("shows %i unread messages as %s", (unread, label, description) => {
+    render(
+      <PersonListRow
+        person={{
+          guestId: "ada",
+          nickname: "Ada",
+          role: "guest",
+          avatar: "other",
+        }}
+        chatRow
+        unread={unread}
+        onMessage={() => {}}
+      />,
+    );
+
+    const row = screen.getByRole("button", { name: "Message Ada" });
+    expect(within(row).getByText(label)).toBeVisible();
+    expect(row).toHaveAccessibleDescription(description);
+  });
+
+  it("updates the sidebar as simulated unread messages cross the limit and are read", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([{ guestId: "fake-ada", nickname: "Ada" }]);
+    const target = simulation.people[0].id;
+    await simulation.request({ action: "introduction", target, text: "Hello" });
+    simulation.trigger("accept", target, "");
+    for (let index = 0; index < 5; index += 1)
+      simulation.trigger("receive-message", target, `Reply ${index}`);
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <RoomPanel
+          mode="chats"
+          members={[]}
+          selfGuestId="admin"
+          threads={[]}
+          onOpen={() => {}}
+          onSetMuted={() => {}}
+          blockedIds={[]}
+          blockedByIds={[]}
+          onSetBlocked={() => {}}
+          onOpenFavorite={() => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    expect(await screen.findByText("5 unread")).toBeVisible();
+    act(() => simulation.trigger("receive-message", target, "Reply 5"));
+    expect(await screen.findByText("5+ unread")).toBeVisible();
+
+    const conversation = await simulation.request({
+      action: "conversation",
+      target,
+      page: 1,
+    });
+    if (conversation.kind !== "conversation")
+      throw new Error("Expected conversation");
+    await act(() =>
+      simulation.request({
+        action: "read",
+        target,
+        keys: conversation.messages
+          .filter((message) => !message.own)
+          .map((message) => message.key),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText("5+ unread")).toBeNull());
+  });
+
   it("opens and removes remembered rooms from the sidebar", async () => {
     const open = vi.fn();
     const remove = vi.fn();

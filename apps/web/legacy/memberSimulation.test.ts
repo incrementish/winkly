@@ -26,6 +26,49 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("caps sidebar unread counts without losing simulated messages", async () => {
+    const request = simulation.request;
+    await request({ action: "introduction", target, text: "Hello" });
+    simulation.trigger("accept", target, "");
+    for (let index = 0; index < 7; index += 1) {
+      simulation.trigger("receive-message", target, `Reply ${index}`);
+      if (index >= 4)
+        expect(
+          await request({
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+          }),
+        ).toMatchObject({
+          chats: [{ unread: Math.min(index + 1, 6) }],
+        });
+    }
+
+    expect(await request({ action: "unread" })).toMatchObject({ count: 7 });
+    expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
+      chats: [{ unread: 7 }],
+    });
+    const conversation = await request({
+      action: "conversation",
+      target,
+      page: 1,
+    });
+    if (conversation.kind !== "conversation")
+      throw new Error("Expected conversation");
+    const received = conversation.messages.filter((message) => !message.own);
+    expect(received).toHaveLength(7);
+    await request({
+      action: "read",
+      target,
+      keys: received.map((message) => message.key),
+    });
+    expect(
+      await request({ action: "private-chats", page: 1, cappedUnread: true }),
+    ).toMatchObject({
+      chats: [{ unread: 0 }],
+    });
+  });
+
   it("lists the latest live message and falls back when it expires", async () => {
     vi.useFakeTimers();
     try {

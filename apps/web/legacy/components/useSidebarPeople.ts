@@ -90,7 +90,9 @@ export function usePagedList<K extends Kind>(
         let clockOffset = 0;
         while (more) {
           const result = await request(
-            { action: kind, page },
+            kind === "private-chats"
+              ? { action: kind, page, cappedUnread: true }
+              : { action: kind, page },
             controller.signal,
           );
           clockOffset = result.now - Date.now();
