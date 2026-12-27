@@ -23,6 +23,7 @@ import {
   enter,
   people,
   threads,
+  returnToRoom,
   threadAction,
   receive,
   pane,
@@ -31,7 +32,10 @@ import {
 
 beforeEach(() => {
   stubRooms();
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
+afterEach(() => vi.restoreAllMocks());
 
 it("slides between the room and a guest conversation without losing the room draft", async () => {
   const { user } = await enter();
@@ -43,15 +47,22 @@ it("slides between the room and a guest conversation without losing the room dra
   });
   expect(privateBox.closest(".chat-slide-forward")).not.toBeNull();
   await user.type(privateBox, "Keep this private draft");
-  await user.click(people().getByRole("button", { name: "Actions for Bob" }));
-  await user.click(screen.getByRole("menuitem", { name: "View profile" }));
+  const header = screen
+    .getByRole("heading", { name: "Bob", level: 2 })
+    .closest("header")!;
+  await user.click(
+    within(header).getAllByRole("button", { name: "Actions for Bob" })[0]!,
+  );
+  await user.click(
+    await screen.findByRole("menuitem", { name: "View profile" }),
+  );
   const profile = await screen.findByRole("dialog", { name: "Profile: Bob" });
   expect(privateBox).toBeInTheDocument();
   await user.click(within(profile).getByRole("button", { name: "Close" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   expect(privateBox).toBeVisible();
   expect(privateBox).toHaveTextContent("Keep this private draft");
-  await user.click(screen.getByRole("button", { name: "Back to the room" }));
+  await returnToRoom(user);
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
     "Keep this room draft",
   );
@@ -82,19 +93,14 @@ it("shows the partner in the header and each private message's time above it", a
   await user.click(people().getByRole("button", { name: "Message Bob" }));
   const first = await log("Bob").findByText("First from Bob");
   const second = log("Bob").getByText("Second from Bob");
-  const header = screen.getByRole("button", { name: "Profile: Bob" });
-  expect(header).toHaveClass(
-    "text-3xl",
-    "sm:text-4xl",
-    "leading-tight",
-    "gap-5",
-    "px-5",
-    "ms-2",
-    "sm:ms-4",
-  );
-  expect(header.querySelector("[data-avatar]")).toHaveClass("h-14", "w-14");
+  const header = screen
+    .getByRole("heading", { name: "Bob" })
+    .closest("header")!;
+  expect(
+    within(header).getAllByRole("button", { name: "Actions for Bob" })[0],
+  ).toBeVisible();
   const row = first.closest("li")!;
-  expect(row.querySelector("[data-message-avatar]")).toBeNull();
+  expect(row.querySelector("[data-message-avatar]")).toBeInTheDocument();
   expect(within(row).queryByText("Bob")).toBeNull();
   for (const [message, sentAt] of [
     [first, firstTime],
@@ -102,45 +108,34 @@ it("shows the partner in the header and each private message's time above it", a
   ] as const) {
     const bubble = message.closest("[data-message-id]")!;
     expect(bubble).toHaveAttribute("tabindex", "0");
-    const time = bubble.parentElement!.querySelector("time")!;
+    const time = bubble.closest("[data-message]")!.querySelector("time")!;
     expect(time).toHaveAttribute("datetime", sentAt);
-    expect(time).toHaveClass("top-0", "px-3");
-    expect(time).toBeVisible();
-    expect(
-      bubble.closest("[data-message]")?.querySelector("[data-bar]"),
-    ).toHaveClass("bottom-[calc(100%-1rem)]");
+    expect(time.closest("[data-bar]")).toHaveClass("bottom-full");
   }
 });
 
 it("starts at the bottom when entering guest chats and returning to the room", async () => {
-  const { user } = await enter();
-  const page = document.documentElement;
-  const height = vi.spyOn(page, "scrollHeight", "get").mockReturnValue(3000);
-  const scroll = vi
-    .spyOn(window, "scrollTo")
-    .mockImplementation((options?: ScrollToOptions | number, y?: number) => {
-      const top =
-        typeof options === "number"
-          ? (y ?? 0)
-          : (options?.top ?? page.scrollTop);
-      page.scrollTop = Math.max(
-        0,
-        Math.min(top, page.scrollHeight - page.clientHeight),
-      );
-    });
+  const height = vi
+    .spyOn(HTMLElement.prototype, "scrollHeight", "get")
+    .mockReturnValue(3000);
   try {
-    page.scrollTop = 100;
-    fireEvent.scroll(window);
+    const { user } = await enter();
+    const viewport = (name: string) =>
+      screen
+        .getByRole("log", { name })
+        .closest<HTMLElement>("[data-overlayscrollbars-viewport]")!;
+    const roomViewport = viewport("General");
+    roomViewport.scrollTop = 100;
+    fireEvent.scroll(roomViewport);
     await user.click(people().getByRole("button", { name: "Message Bob" }));
-    expect(page.scrollTop).toBe(3000);
-    page.scrollTop = 200;
-    fireEvent.scroll(window);
-    await user.click(screen.getByRole("button", { name: "Back to the room" }));
-    expect(page.scrollTop).toBe(3000);
+    const privateViewport = viewport("Private chat with Bob");
+    expect(privateViewport.scrollTop).toBe(3000);
+    privateViewport.scrollTop = 200;
+    fireEvent.scroll(privateViewport);
+    await returnToRoom(user);
+    expect(viewport("General").scrollTop).toBe(3000);
   } finally {
-    scroll.mockRestore();
     height.mockRestore();
-    page.scrollTop = 0;
   }
 });
 
@@ -455,9 +450,7 @@ describe("direct messages", () => {
       expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
       expect(screen.queryByRole("log", { name: "General" })).toBeNull();
 
-      await user.click(
-        screen.getByRole("button", { name: "Back to the room" }),
-      );
+      await returnToRoom(user);
 
       expect(pane("Bob")).not.toBeInTheDocument();
       expect(
@@ -467,8 +460,7 @@ describe("direct messages", () => {
 
     it("puts the cursor in the room's message box when going back, except after a tap", async () => {
       const { user } = await enter();
-      const back = () =>
-        user.click(screen.getByRole("button", { name: "Back to the room" }));
+      const back = () => returnToRoom(user);
 
       await user.click(people().getByRole("button", { name: "Message Bob" }));
       await back();
@@ -533,7 +525,7 @@ describe("direct messages", () => {
         "text-green-300",
       );
       expect(log("Ada Mod").queryByText("Moderator")).toBeNull();
-      expect(screen.getByText("Moderator")).toBeInTheDocument();
+      expect(screen.getByText(/Moderator ·/)).toBeInTheDocument();
     });
 
     it("sends what was written to that person and clears the box", async () => {
@@ -678,9 +670,7 @@ describe("direct messages", () => {
       );
       await user.click(screen.getByRole("button", { name: "Send" }));
       await screen.findByRole("alert");
-      await user.click(
-        screen.getByRole("button", { name: "Back to the room" }),
-      );
+      await returnToRoom(user);
 
       await user.click(people().getByRole("button", { name: "Message Carol" }));
 
@@ -702,19 +692,21 @@ describe("direct messages", () => {
 
       present(server, [carol, ada]);
 
-      expect(screen.getByRole("status")).toHaveTextContent(
+      expect(screen.getByRole("alert")).toHaveTextContent(
         "Bob is offline right now.",
       );
       expect(
-        screen.getByRole("textbox", { name: "Message to Bob" }),
-      ).toBeLocked();
-      expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+        screen.queryByRole("textbox", { name: "Message to Bob" }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Send" }),
+      ).not.toBeInTheDocument();
       // What was said stays readable.
       expect(log("Bob").getByText("hi Alice")).toBeInTheDocument();
 
       present(server, [bob, carol, ada]);
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(
         screen.getByRole("textbox", { name: "Message to Bob" }),
       ).not.toBeLocked();

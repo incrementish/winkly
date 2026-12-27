@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubRooms, setup, joinRoom } from "./test/app";
 import {
@@ -13,14 +13,16 @@ import {
   threads,
   threadAction,
   receive,
-  log,
 } from "./test/direct";
 import { makeFakeServer } from "./test/fakeSocket";
 import type { Server } from "./test/direct";
 
 beforeEach(() => {
   stubRooms();
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
+afterEach(() => vi.restoreAllMocks());
 
 const personEvent = {
   guestId: bob.guestId,
@@ -45,12 +47,12 @@ describe("blocking in private messages", () => {
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
     const blocked = within(screen.getByRole("list", { name: "People" }));
-    expect(blocked.getByText("Blocked")).toBeInTheDocument();
+    expect(blocked.getByRole("img", { name: "Blocked" })).toBeVisible();
 
     await user.click(blocked.getByRole("button", { name: "Message Bob" }));
     expect(
-      screen.getByRole("textbox", { name: "Message to Bob" }),
-    ).toBeLocked();
+      screen.queryByRole("textbox", { name: "Message to Bob" }),
+    ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Unblock Bob" }));
 
     await waitFor(() =>
@@ -144,10 +146,12 @@ describe("being blocked in private messages", () => {
     );
     expect(people().getByRole("button", { name: "Message Bob" })).toBeEnabled();
     await user.click(threads().getByRole("button", { name: "Message Bob" }));
-    expect(log("Bob").getByText(/Bob has blocked you/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "You have been blocked by Bob.",
+    );
     expect(
-      screen.getByRole("textbox", { name: "Message to Bob" }),
-    ).toBeLocked();
+      screen.queryByRole("textbox", { name: "Message to Bob" }),
+    ).not.toBeInTheDocument();
 
     blockedBy(server, "dm:unblocked");
 
@@ -171,13 +175,15 @@ describe("being blocked in private messages", () => {
     );
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Bob has blocked you, so your message could not be sent.",
-    );
+    expect(
+      await screen.findByText(
+        "Bob has blocked you, so your message could not be sent.",
+      ),
+    ).toBeVisible();
     await waitFor(() =>
       expect(
-        screen.getByRole("textbox", { name: "Message to Bob" }),
-      ).toBeLocked(),
+        screen.queryByRole("textbox", { name: "Message to Bob" }),
+      ).not.toBeInTheDocument(),
     );
   });
 });

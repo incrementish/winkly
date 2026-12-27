@@ -1,36 +1,40 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App, openMessageMenu } from "./test/app";
+import { App, joinRoom, openMessageMenu, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
-import { dm, receive } from "./test/direct";
+import { bob, dm, people, present, receive } from "./test/direct";
 
-const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 const ME = { guestId: "guest-me", nickname: "Alice" };
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 
 beforeEach(() => {
+  stubRooms();
+  const fallback = globalThis.fetch;
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url, init) => {
-      if (String(url).endsWith("/members")) {
-        const command = JSON.parse(init.body);
-        return Response.json(
-          command.action === "person-reports"
-            ? {
-                kind: "person-reports",
-                reports: [],
-                nextPage: false,
-                now: Date.now(),
-              }
-            : { kind: "ok", now: Date.now() },
-        );
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      if (
+        request.method === "POST" &&
+        new URL(request.url).pathname === "/members"
+      ) {
+        const command = (await request.json()) as { action?: string };
+        if (
+          command.action === "report-person" ||
+          command.action === "withdraw-person-report"
+        )
+          return Response.json({ kind: "ok", now: Date.now() });
       }
-      return { ok: true, json: async () => ROOMS };
+      return fallback(input, init);
     }),
   );
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 const message = (
   id: string,
@@ -52,11 +56,9 @@ async function enter(history: unknown[]) {
   server.acks["room:join"] = () => ({ ok: true, history });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await joinRoom(user);
   await screen.findByRole("log", { name: "General" });
+  present(server, [bob]);
 
   return { user, server };
 }
@@ -68,11 +70,10 @@ async function openReport(
   user: ReturnType<typeof userEvent.setup>,
   text: string,
 ) {
-  await user.click(
-    (await openMessageMenu(user, text)).getByRole("menuitem", {
-      name: "Report",
-    }),
-  );
+  const message = screen
+    .getByText(text)
+    .closest<HTMLElement>("[data-message]")!;
+  await user.click(within(message).getByRole("button", { name: "Report" }));
   return screen.findByRole("dialog", { name: "Report about Bob" });
 }
 
@@ -80,15 +81,10 @@ const HIDDEN = "Message hidden after being reported";
 
 describe("reporting a message", () => {
   it("is offered on other people's messages, not on the guest's own", async () => {
-    const { user } = await enter([
-      message("m1", BOB, "from bob"),
-      message("m2", ME, "from me"),
-    ]);
+    await enter([message("m1", BOB, "from bob"), message("m2", ME, "from me")]);
 
     expect(
-      (await openMessageMenu(user, "from bob")).getByRole("menuitem", {
-        name: "Report",
-      }),
+      row("from bob").getByRole("button", { name: "Report" }),
     ).toBeInTheDocument();
     expect(
       within(
@@ -98,32 +94,26 @@ describe("reporting a message", () => {
   });
 
   it("is not offered on a moderator's message", async () => {
-    const { user } = await enter([
-      message("m1", BOB, "from the mod", { role: "moderator" }),
-    ]);
+    await enter([message("m1", BOB, "from the mod", { role: "moderator" })]);
     expect(
-      (await openMessageMenu(user, "from the mod")).queryByRole("menuitem", {
-        name: "Report",
-      }),
+      row("from the mod").queryByRole("button", { name: "Report" }),
     ).toBeNull();
   });
 
-  it("opens the report dialog from the menu and restores keyboard focus", async () => {
+  it("opens the report dialog from the message and restores keyboard focus", async () => {
     const { user } = await enter([message("m1", BOB, "from bob")]);
     const stop = screen
       .getByText("from bob")
       .closest<HTMLElement>("[data-nav-id]")!;
-    const options = row("from bob").getByRole("button", {
-      name: "Actions for Bob",
+    const reportButton = row("from bob").getByRole("button", {
+      name: "Report",
     });
     stop.focus();
     await user.keyboard(
       "{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}{ArrowRight}",
     );
-    expect(options).toHaveFocus();
+    expect(reportButton).toHaveFocus();
     await user.keyboard("{Enter}");
-    await screen.findByRole("menu");
-    await user.keyboard("{End}{Enter}");
     const report = await screen.findByRole("dialog", {
       name: "Report about Bob",
     });
@@ -133,7 +123,7 @@ describe("reporting a message", () => {
     );
     expect(screen.queryByRole("menu")).toBeNull();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(options).toHaveFocus());
+    await waitFor(() => expect(reportButton).toHaveFocus());
   });
 
   it("opens the report dialog with the context-menu key", async () => {
@@ -229,11 +219,6 @@ describe("reporting a message", () => {
         name: "Reported",
       }),
     ).toBeVisible();
-    expect(
-      row("fine words")
-        .getByRole("button", { name: "Reported" })
-        .closest("[data-message]"),
-    ).toBeNull();
     expect(row("fine words").getByText("Blocked").parentElement).toHaveClass(
       "text-red-300",
     );
@@ -483,12 +468,14 @@ describe("reporting a message", () => {
     });
     expect(screen.getByRole("log")).toHaveTextContent("First unwanted message");
     const sidebar = screen.getByRole("list", { name: "People" });
-    expect(within(sidebar).queryByTitle("You reported this person")).toBeNull();
+    expect(within(sidebar).queryByTitle("Reported and blocked")).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
     expect(
-      within(sidebar).getByTitle("You reported this person"),
+      within(screen.getByRole("list", { name: "People" })).getByTitle(
+        "Reported and blocked",
+      ),
     ).toBeVisible();
   });
 
@@ -541,11 +528,10 @@ describe("reporting a message", () => {
 
   it("can report the whole person from their sidebar menu without submitting a message", async () => {
     const { user, server } = await enter([message("m1", BOB, "From Bob")]);
-    const sidebar = screen.getByRole("list", { name: "People" });
+    await user.click(people().getByRole("button", { name: "Actions for Bob" }));
     await user.click(
-      within(sidebar).getByRole("button", { name: "Actions for Bob" }),
+      await screen.findByRole("menuitem", { name: "Report person" }),
     );
-    await user.click(await screen.findByRole("menuitem", { name: "Report" }));
     const dialog = await screen.findByRole("dialog", {
       name: "Report about Bob",
     });
@@ -613,9 +599,12 @@ describe("reporting a message", () => {
       name: "Private chat with Bob",
     });
     expect(privateLog).toBeVisible();
-    expect(within(privateLog).getByText("Blocked")).toBeVisible();
+    const header = screen
+      .getByRole("heading", { name: "Bob", level: 2 })
+      .closest("header")!;
+    expect(within(header).getByRole("img", { name: "Blocked" })).toBeVisible();
     expect(
-      within(privateLog).getByRole("button", { name: "Reported" }),
+      within(header).getByRole("img", { name: "Reported and blocked" }),
     ).toBeVisible();
     const footer = document.getElementById("unblock-direct")!;
     expect(footer).toHaveAccessibleName("View report");

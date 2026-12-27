@@ -9,15 +9,22 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App, stubRooms } from "./test/app";
+import { App, joinRoom, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
 const ME = { guestId: "guest-me", nickname: "Alice" };
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const CAROL = { guestId: "guest-carol", nickname: "Carol" };
 
-beforeEach(() => stubRooms());
-afterEach(() => vi.useRealTimers());
+beforeEach(() => {
+  stubRooms();
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 const message = (
   id: string,
@@ -39,10 +46,7 @@ async function enter(history: unknown[] = []) {
   server.acks["room:join"] = () => ({ ok: true, history });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await joinRoom(user);
   await screen.findByRole("log", { name: "General" });
 
   return { user, server };
@@ -343,9 +347,7 @@ describe("when reacting fails", () => {
 
 describe("on a touch screen", () => {
   const barOf = (text: string) =>
-    row(text)
-      .getByRole("button", { name: "React with 👍" })
-      .closest("[data-bar]")!;
+    stopOf(text).closest("[data-message]")!.querySelector("[data-bar]")!;
   const touch = { pointerType: "touch", clientX: 50, clientY: 50 };
 
   it("shows the quick reactions when a message is held, without choosing the person", async () => {
