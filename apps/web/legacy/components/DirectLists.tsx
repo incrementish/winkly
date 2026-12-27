@@ -163,7 +163,7 @@ export function PersonListRow({
   actions,
   onMessage,
   messageDisabled = false,
-  chatPreview,
+  chatPreviews,
   presence,
   clockOffset = 0,
   chatRow = false,
@@ -181,12 +181,12 @@ export function PersonListRow({
   actions?: ReactNode | ((openProfile: () => void) => ReactNode);
   onMessage?: () => void;
   messageDisabled?: boolean;
-  chatPreview?: {
+  chatPreviews?: {
     text: string;
     own: boolean;
     sentAt: string;
     expiresAt?: string | null;
-  };
+  }[];
   presence?: boolean;
   clockOffset?: number;
   chatRow?: boolean;
@@ -199,23 +199,28 @@ export function PersonListRow({
   const names = useIdentityNames();
   const { openProfile, dialog } = useIdentityProfile(person);
   const [expiryTick, setExpiryTick] = useState(0);
+  const preview = chatPreviews
+    ?.filter(
+      (item) =>
+        !item.expiresAt ||
+        Date.parse(item.expiresAt) > Date.now() + clockOffset,
+    )
+    .reduce<NonNullable<typeof chatPreviews>[number] | undefined>(
+      (latest, item) =>
+        !latest || item.sentAt >= latest.sentAt ? item : latest,
+      undefined,
+    );
   useEffect(() => {
-    if (!chatPreview?.expiresAt) return;
+    if (!preview?.expiresAt) return;
     const remaining =
-      Date.parse(chatPreview.expiresAt) - (Date.now() + clockOffset);
+      Date.parse(preview.expiresAt) - (Date.now() + clockOffset);
     if (remaining <= 0) return;
     const timer = setTimeout(
       () => setExpiryTick((value) => value + 1),
       Math.min(remaining, 2_147_483_647),
     );
     return () => clearTimeout(timer);
-  }, [chatPreview?.expiresAt, clockOffset, expiryTick]);
-  const preview =
-    chatPreview &&
-    (!chatPreview.expiresAt ||
-      Date.parse(chatPreview.expiresAt) > Date.now() + clockOffset)
-      ? chatPreview
-      : undefined;
+  }, [preview?.expiresAt, clockOffset, expiryTick]);
   if (memberRow) {
     return (
       <div data-testid="person-row">
@@ -439,7 +444,7 @@ export function PersonListRow({
                 </>
               )}
             </span>
-            {chatPreview || presence !== undefined ? (
+            {chatPreviews?.length || presence !== undefined ? (
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
                   {content}

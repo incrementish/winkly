@@ -54,8 +54,14 @@ export function usePersonReportActions(
   const itemFor = (person: MemberProfile, message?: ReportCandidate) =>
     ready && (
       <ActionMenuItem onClick={() => openReport(person, message)}>
-        <Flag aria-hidden="true" className="size-4" />
-        {t(reportsFor(person.id).length ? "report.view" : "person.report")}
+        <Flag
+          aria-hidden="true"
+          size={18}
+          fill={reportsFor(person.id).length ? "currentColor" : "none"}
+        />
+        {reportsFor(person.id).length
+          ? t("report.view")
+          : t("person.reportPerson")}
       </ActionMenuItem>
     );
   return {

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MEMBER_DAY_MS,
+  MEMBER_DECLINED_RETRY_MS,
   MEMBER_INTRODUCTION_QUOTA,
 } from "../../../shared/memberProtocol.mjs";
 import { createMemberSimulation } from "./memberSimulation";
@@ -289,13 +290,46 @@ describe("isolated member simulation", () => {
       profile: { contact: "incoming" },
       messages: [{ own: false, text: "A received request." }],
     });
+
     await simulation.request({ action: "decline", target });
     expect(
       await simulation.request({ action: "conversation", target, page: 1 }),
     ).toMatchObject({
       profile: { contact: "unavailable" },
-      messages: [],
+      request: { declinedAt: expect.any(String) },
+      messages: [{ own: false, text: "A received request." }],
     });
+  });
+
+  it("permits another request exactly seven days after a decline", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      await simulation.request({
+        action: "introduction",
+        target,
+        text: "Hello",
+      });
+      simulation.trigger("decline", target, "");
+      vi.setSystemTime(start + MEMBER_DECLINED_RETRY_MS - 1);
+      await expect(
+        simulation.request({ action: "introduction", target, text: "Retry" }),
+      ).rejects.toThrow("member_contact_unavailable");
+      vi.setSystemTime(start + MEMBER_DECLINED_RETRY_MS);
+      await simulation.request({
+        action: "introduction",
+        target,
+        text: "Retry",
+      });
+      expect(
+        await simulation.request({ action: "conversation", target, page: 1 }),
+      ).toMatchObject({
+        profile: { contact: "unavailable", pendingIntroduction: "Retry" },
+        messages: [{ text: "Retry", own: true }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("keeps a report reason private to the simulated block and expires its details without lifting the block", async () => {

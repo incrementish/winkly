@@ -97,6 +97,23 @@ describe("unified people sidebar", () => {
     expect(await screen.findByText("You: Hello Ada")).toBeVisible();
     expect(screen.getByText("You wrote now")).toBeVisible();
     expect(screen.getByText(/1 here/)).toBeVisible();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(Date.now() + 1_000);
+      act(() => simulation.trigger("accept", simulation.people[0].id, ""));
+      expect(await screen.findByText("Ada accepted the request")).toBeVisible();
+      act(() =>
+        simulation.trigger(
+          "receive-message",
+          simulation.people[0].id,
+          "Hello back",
+        ),
+      );
+      expect(await screen.findByText("Hello back")).toBeVisible();
+      expect(screen.queryByText("Ada accepted the request")).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("hides a private preview at its server-adjusted expiry deadline", () => {
@@ -113,17 +130,25 @@ describe("unified people sidebar", () => {
           }}
           onMessage={() => {}}
           clockOffset={5_000}
-          chatPreview={{
-            text: "Temporary",
-            own: false,
-            sentAt: new Date(now).toISOString(),
-            expiresAt: new Date(now + 6_000).toISOString(),
-          }}
+          chatPreviews={[
+            {
+              text: "Earlier",
+              own: false,
+              sentAt: new Date(now - 1_000).toISOString(),
+            },
+            {
+              text: "Temporary",
+              own: false,
+              sentAt: new Date(now).toISOString(),
+              expiresAt: new Date(now + 6_000).toISOString(),
+            },
+          ]}
         />,
       );
       expect(screen.getByText("Temporary")).toBeVisible();
       act(() => vi.advanceTimersByTime(1_000));
       expect(screen.queryByText("Temporary")).toBeNull();
+      expect(screen.getByText("Earlier")).toBeVisible();
     } finally {
       vi.useRealTimers();
     }

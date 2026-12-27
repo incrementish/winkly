@@ -1,4 +1,4 @@
-import { Ban, Star, UserCheck } from "lucide-react";
+import { Ban, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ActionMenuItem } from "./ActionMenu";
 
@@ -17,7 +17,11 @@ export function FavoritePersonAction({
   if (unavailable) return null;
   return (
     <ActionMenuItem disabled={disabled} onClick={onClick}>
-      <Star aria-hidden="true" className="size-4" />
+      <Star
+        aria-hidden="true"
+        size={18}
+        fill={favorite ? "currentColor" : "none"}
+      />
       {t(favorite ? "members.removeFavorite" : "members.addFavorite")}
     </ActionMenuItem>
   );
@@ -35,11 +39,12 @@ export function BlockPersonAction({
   const { t } = useTranslation();
   return (
     <ActionMenuItem disabled={disabled} onClick={onClick}>
-      {blocked ? (
-        <UserCheck aria-hidden="true" className="size-4" />
-      ) : (
-        <Ban aria-hidden="true" className="size-4" />
-      )}
+      <Ban
+        aria-hidden="true"
+        size={18}
+        fill={blocked ? "currentColor" : "none"}
+        fillOpacity={0.25}
+      />
       {t(blocked ? "members.unblock" : "members.block")}
     </ActionMenuItem>
   );

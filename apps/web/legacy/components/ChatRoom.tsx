@@ -88,6 +88,8 @@ import { ConversationHeader } from "../../prototype/src/components/chat/Conversa
 import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
 import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
+import { RoomActionMenu } from "../../prototype/src/components/chat/ChatActionMenu/ChatActionMenu";
+import { MoreHorizontal } from "lucide-react";
 import type { SitePage } from "../../prototype/src/components/layout/SiteFooter/SiteFooter";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
@@ -1114,8 +1116,14 @@ function ChatRoomContent({
                     title={roomCategoryName}
                     roomTitle={roomName}
                     roomTheme={roomTheme}
-                    favorite={false}
-                    muted={false}
+                    favorite={Boolean(
+                      roomHistory?.find((room) => room.slug === roomSlug)
+                        ?.favorite,
+                    )}
+                    muted={Boolean(
+                      roomHistory?.find((room) => room.slug === roomSlug)
+                        ?.muted,
+                    )}
                     blocked={false}
                     reported={false}
                     searching={false}
@@ -1140,13 +1148,51 @@ function ChatRoomContent({
                       />
                     }
                     actions={
-                      onLeave && (
-                        <ActionMenu label={t("room.actions")}>
-                          <ActionMenuItem onClick={onLeave}>
-                            <LogOut aria-hidden="true" className="size-4" />
-                            {t("room.leave")}
-                          </ActionMenuItem>
-                        </ActionMenu>
+                      roomHistory?.find((room) => room.slug === roomSlug)
+                        ?.onFavorite ? (
+                        <RoomActionMenu
+                          name={`${roomCategoryName} · ${roomName}`}
+                          content={
+                            <MoreHorizontal size={21} aria-hidden="true" />
+                          }
+                          iconButton
+                          alignEnd
+                          favorite={Boolean(
+                            roomHistory.find((room) => room.slug === roomSlug)
+                              ?.favorite,
+                          )}
+                          notificationsOff={Boolean(
+                            roomHistory.find((room) => room.slug === roomSlug)
+                              ?.muted,
+                          )}
+                          onFavorite={() =>
+                            roomHistory
+                              .find((room) => room.slug === roomSlug)
+                              ?.onFavorite?.()
+                          }
+                          onToggleNotifications={() =>
+                            roomHistory
+                              .find((room) => room.slug === roomSlug)
+                              ?.onToggleNotifications?.()
+                          }
+                          extraActions={
+                            onLeave && (
+                              <ActionMenuItem onClick={onLeave}>
+                                <LogOut aria-hidden="true" size={18} />
+                                {t("room.leave")}
+                              </ActionMenuItem>
+                            )
+                          }
+                        />
+                      ) : (
+                        onLeave && (
+                          <ActionMenu label={t("room.actions")}>
+                            <ActionMenuItem onClick={onLeave}>
+                              <LogOut aria-hidden="true" className="size-4" />
+                              {t("room.leave")}
+                            </ActionMenuItem>
+                          </ActionMenu>
+                        )
                       )
                     }
                     membersToggle={
@@ -1202,6 +1248,10 @@ function ChatRoomContent({
                           draftKey={`composer:private:${direct.active.guestId}`}
                           partner={direct.active}
                           onClose={closeConversation}
+                          onRemove={(guestId) => {
+                            direct.hideChat(guestId);
+                            closeConversation();
+                          }}
                           onSetMuted={direct.setMuted}
                           onHeaderSetBlocked={(blocked) =>
                             void setBlocked(direct.active!.guestId, blocked)

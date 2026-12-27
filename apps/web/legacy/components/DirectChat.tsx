@@ -19,6 +19,7 @@ import { useIdentityNames, useIdentityProfile } from "./Identity";
 import { AvatarIcon } from "./Avatar";
 import { BackToChatsContext } from "./ChatHeader";
 import { ThreadActions } from "./ThreadActions";
+import { useMemberFeatures } from "./MemberFeatures";
 import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
 import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
 import { MessageSearch } from "../../prototype/src/components/chat/MessageSearch/MessageSearch";
@@ -47,6 +48,7 @@ interface DirectChatProps {
   onReport: () => void;
   onClose: () => void;
   onSetMuted: (guestId: string, muted: boolean) => void;
+  onRemove?: (guestId: string) => void;
   onHeaderSetBlocked: (blocked: boolean) => void;
   favorite: boolean;
   muted: boolean;
@@ -73,6 +75,7 @@ export function DirectChat({
   onReport,
   onClose,
   onSetMuted,
+  onRemove,
   onHeaderSetBlocked,
   favorite,
   muted,
@@ -84,6 +87,7 @@ export function DirectChat({
   newMessageCount = 0,
 }: DirectChatProps) {
   const { t } = useTranslation();
+  const features = useMemberFeatures();
   const names = useIdentityNames();
   const backToChats = useContext(BackToChatsContext);
   const partnerName = names.label(partner);
@@ -103,6 +107,33 @@ export function DirectChat({
     : partner.entries;
   const composer = useComposer(draftKey);
   const [failure, setFailure] = useState<ActionResult & { ok: false }>();
+  const target =
+    features?.simulation?.targetFor(partner.guestId) ?? partner.guestId;
+  const memberAction = Boolean(features?.canOpenProfile(partner.guestId));
+  const notificationsOff =
+    muted || Boolean(features?.mutedPeople.includes(target));
+  const changeMuted = (guestId: string, next: boolean) => {
+    onSetMuted(guestId, next);
+    if (memberAction) features?.setMuted(target, next);
+  };
+  const changeFavorite =
+    memberAction && partner.role === "member" && features
+      ? () => {
+          setFailure(undefined);
+          void features
+            .request({ action: favorite ? "unfavorite" : "favorite", target })
+            .then((result) => {
+              if (result.kind !== "ok") throw new Error("unavailable");
+              features.refreshFavorites();
+            })
+            .catch((error: unknown) =>
+              setFailure({
+                ok: false,
+                error: error instanceof Error ? error.message : "unavailable",
+              }),
+            );
+        }
+      : undefined;
   useRetryCountdown(failure, setFailure);
   const label = t("dm.title", { name: partnerName });
 
@@ -133,10 +164,17 @@ export function DirectChat({
     failure?.error === "rate_limited" && failure.retryAfterSeconds;
   const avatarActions = (large = false) => (
     <ThreadActions
-      thread={{ ...partner, muted }}
+      thread={{ ...partner, muted: notificationsOff }}
       name={partnerName}
       blocked={blocked}
-      onSetMuted={onSetMuted}
+      onSetMuted={changeMuted}
+      favorite={favorite}
+      onFavorite={changeFavorite}
+      onRemove={
+        !favorite && !blocked && !onViewReport && partner.entries.length
+          ? onRemove
+          : undefined
+      }
       onSetBlocked={(_, value) => onHeaderSetBlocked(value)}
       onViewProfile={openProfile}
       onViewReport={onViewReport}
@@ -170,7 +208,7 @@ export function DirectChat({
             .filter(Boolean)
             .join(" · ")}
           favorite={favorite}
-          muted={muted}
+          muted={notificationsOff}
           blocked={blocked}
           reported={Boolean(onViewReport)}
           searching={searchOpen}
@@ -199,10 +237,17 @@ export function DirectChat({
           }
           actions={
             <ThreadActions
-              thread={{ ...partner, muted }}
+              thread={{ ...partner, muted: notificationsOff }}
               name={partnerName}
               blocked={blocked}
-              onSetMuted={onSetMuted}
+              onSetMuted={changeMuted}
+              favorite={favorite}
+              onFavorite={changeFavorite}
+              onRemove={
+                !favorite && !blocked && !onViewReport && partner.entries.length
+                  ? onRemove
+                  : undefined
+              }
               onSetBlocked={(_, value) => onHeaderSetBlocked(value)}
               onViewProfile={openProfile}
               onViewReport={onViewReport}

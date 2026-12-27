@@ -2,6 +2,7 @@ import { APIError, type Endpoint, type PayloadRequest, type Where } from 'payloa
 import { z } from 'zod'
 import {
   MEMBER_DAY_MS,
+  MEMBER_DECLINED_RETRY_MS,
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
@@ -9,6 +10,7 @@ import {
   memberReplySchema,
   appendMemberEvent,
   memberEventsFor,
+  latestMemberEvent,
   type MemberCommand,
   type MemberProfile,
   type MemberReply,
@@ -98,6 +100,13 @@ async function perform(
           req,
         })
       ).docs[0]
+    const retryAt = (value: MemberContact) =>
+      Date.parse(value.declinedAt ?? value.updatedAt) + MEMBER_DECLINED_RETRY_MS
+    const canRetry = (value: MemberContact) =>
+      value.state === 'declined' &&
+      idOf(value.initiator) === actor &&
+      !blocked(value) &&
+      retryAt(value) <= now
     const profile = async (id: number): Promise<MemberProfile> => {
       const member =
         id === actor
@@ -145,7 +154,7 @@ async function perform(
         contact:
           contact && blocked(contact)
             ? 'unavailable'
-            : !contact || blockOnly(contact)
+            : !contact || blockOnly(contact) || canRetry(contact)
               ? 'none'
               : contact.state === 'accepted'
                 ? 'accepted'
@@ -326,7 +335,10 @@ async function perform(
         }
         break
       case 'introduction': {
-        if (actor === target || (contact && (blocked(contact) || !blockOnly(contact))))
+        if (
+          actor === target ||
+          (contact && (blocked(contact) || (!blockOnly(contact) && !canRetry(contact))))
+        )
           throw unavailable()
         await profile(target)
         const count = await payload.count({
@@ -350,6 +362,8 @@ async function perform(
           messageActivityAt: expires(now),
           hiddenFrom: [],
           acceptedAt: null,
+          declinedAt: null,
+          introductionReactions: [],
           introductionExpiresAt: deadline(
             messageRetentionSchema.parse(user.messageRetention ?? 'never'),
             now,
@@ -387,10 +401,34 @@ async function perform(
           req,
           data:
             command.action === 'decline'
-              ? { state: 'declined', introduction: null, introductionExpiresAt: null }
+              ? {
+                  state: 'declined',
+                  declinedAt: expires(now),
+                  conversationEvents: appendMemberEvent(
+                    value.conversationEvents,
+                    String(actor),
+                    'declined',
+                    now,
+                  ),
+                }
               : {
                   state: 'accepted',
                   acceptedAt: expires(now),
+                  ...(command.action === 'reopen' &&
+                  value.declinedAt &&
+                  !memberEventsFor(value.conversationEvents, String(actor), now).some(
+                    (event) => event.event === 'declined' && event.sentAt === value.declinedAt,
+                  )
+                    ? {
+                        conversationEvents: appendMemberEvent(
+                          value.conversationEvents,
+                          String(actor),
+                          'declined',
+                          Date.parse(value.declinedAt),
+                        ),
+                      }
+                    : {}),
+                  declinedAt: null,
                 },
         })
         break
@@ -641,11 +679,22 @@ async function perform(
                       expiresAt: latest.expiresAt ?? null,
                     }
                   : intro
+                    ? { ...intro, introduction: true }
+                    : undefined
+              const lastEvent = latestMemberEvent(
+                value.conversationEvents,
+                String(actor),
+                now,
+                value.state === 'accepted' && value.acceptedAt
+                  ? { own: idOf(value.initiator) !== actor, sentAt: value.acceptedAt }
+                  : undefined,
+              )
               return {
                 profile: await profile(other(value, actor)),
                 activityAt: value.messageActivityAt ?? value.introducedAt ?? value.updatedAt,
                 unread,
                 ...(lastMessage ? { lastMessage } : {}),
+                ...(lastEvent ? { lastEvent } : {}),
               }
             }),
           ),
@@ -723,13 +772,21 @@ async function perform(
           reports: await ownMessageReports(),
           ...(command.page === 1 &&
           contact?.introducedAt &&
-          (contact.state === 'pending' || contact.state === 'accepted')
+          (contact.state === 'pending' ||
+            contact.state === 'accepted' ||
+            contact.state === 'declined')
             ? {
                 request: {
                   own: idOf(contact.initiator) === actor,
                   sentAt: contact.introducedAt,
                   messageKey: introductionIsLive(contact, now) ? `intro-${contact.id}` : null,
                   acceptedAt: contact.acceptedAt ?? null,
+                  ...(contact.state === 'declined' && idOf(contact.initiator) !== actor
+                    ? { declinedAt: contact.declinedAt ?? contact.updatedAt }
+                    : {}),
+                  ...(contact.state === 'declined' && idOf(contact.initiator) === actor
+                    ? { retryAt: expires(retryAt(contact)) }
+                    : {}),
                 },
               }
             : {}),
@@ -741,7 +798,7 @@ async function perform(
             profile: await profile(target),
             messages:
               command.page === 1 &&
-              contact?.state === 'pending' &&
+              (contact?.state === 'pending' || contact?.state === 'declined') &&
               !blockOnly(contact) &&
               introductionIsLive(contact, now)
                 ? [introduction(contact)]

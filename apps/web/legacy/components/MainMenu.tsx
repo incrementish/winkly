@@ -1,13 +1,8 @@
-import {
-  MenuButton,
-  MenuItem,
-  MenuItems,
-  MenuSection,
-} from "@headlessui/react";
+import { MenuButton } from "@headlessui/react";
 import {
   Activity,
   Ban,
-  DoorOpen,
+  LogOut,
   LogIn,
   Shield,
   User,
@@ -20,12 +15,14 @@ import { PLAIN_AVATAR, type Avatar } from "../chat/avatar";
 import { ADMIN_URL, HEALTH_URL } from "../config";
 import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
-import { HEADER_MENU, MENU_ITEM } from "./dropdown";
 import { ReloadMenu } from "./ReloadMenu";
 import { useMemberFeatures } from "./MemberFeatures";
 import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
-
-const item = `${MENU_ITEM} gap-3 px-2 py-2`;
+import { MenuPanel } from "../../prototype/src/components/ui/MenuPanel/MenuPanel";
+import {
+  MenuAction,
+  MenuLink,
+} from "../../prototype/src/components/ui/MenuAction/MenuAction";
 
 // Who is signed in, for the menu that opens from their avatar.
 export interface MenuProfile {
@@ -46,7 +43,6 @@ export interface MenuProfile {
 export function MainMenu({
   profile,
   pending = false,
-  edgeAligned = false,
   onSettings,
 }: {
   profile?: MenuProfile;
@@ -99,147 +95,72 @@ export function MainMenu({
             )}
           </MenuButton>
         </HeaderControl>
-        <div className="absolute right-0 w-0">
-          <MenuItems
-            modal={false}
-            className={`${HEADER_MENU} ${edgeAligned ? "right-2 max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))]" : "-translate-x-full max-w-[calc(100%-2*var(--page-gutter)-var(--fixed-scrollbar-inset,0px))]"}`}
+        <MenuPanel anchor="bottom end" modal={false}>
+          <MenuAction
+            icon={<User size={18} aria-hidden="true" />}
+            onClick={profile.onProfile}
           >
-            {profile && (
-              <>
-                <div className="flex items-center gap-3 px-2 py-2">
-                  <AvatarIcon
-                    avatar={profile.avatar ?? PLAIN_AVATAR}
-                    picture={profile.picture}
-                    moderator={profile.moderator}
-                    large
-                    titled={false}
-                  />
-                  <div className="min-w-0">
-                    <p
-                      className={`font-bold wrap-break-word ${profile.moderator ? "text-green-400" : ""}`}
-                    >
-                      {profile.nickname}
-                    </p>
-                    {profile.detail && (
-                      <p className="truncate text-sm text-neutral-400">
-                        {profile.detail}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <MenuSection className="space-y-1 border-t border-neutral-800 pt-1">
-                  <MenuItem>
-                    <button
-                      type="button"
-                      onClick={profile.onProfile}
-                      className={item}
-                    >
-                      <User aria-hidden="true" className="h-5 w-5 shrink-0" />
-                      {t("profile.title")}
-                    </button>
-                  </MenuItem>
-                  <MenuItem>
-                    <button type="button" onClick={onSettings} className={item}>
-                      <Settings
-                        aria-hidden="true"
-                        className="h-5 w-5 shrink-0"
-                      />
-                      {t("settings.title")}
-                    </button>
-                  </MenuItem>
-                  {members && (
-                    <MenuItem>
-                      <button
-                        type="button"
-                        onClick={members.openBlocked}
-                        className={item}
-                      >
-                        <Ban aria-hidden="true" className="h-5 w-5 shrink-0" />
-                        {t("members.blockedPeople")}
-                      </button>
-                    </MenuItem>
-                  )}
-                  {profile.guest && profile.onCreateAccount && (
-                    <MenuItem>
-                      <button
-                        type="button"
-                        onClick={profile.onCreateAccount}
-                        className={item}
-                      >
-                        <UserPlus
-                          aria-hidden="true"
-                          className="h-5 w-5 shrink-0"
-                        />
-                        {t("account.claimTitle")}
-                      </button>
-                    </MenuItem>
-                  )}
-                  {profile.guest && profile.onSignIn && (
-                    <MenuItem>
-                      <button
-                        type="button"
-                        onClick={profile.onSignIn}
-                        className={item}
-                      >
-                        <LogIn
-                          aria-hidden="true"
-                          className="h-5 w-5 shrink-0"
-                        />
-                        {t("account.signInExisting")}
-                      </button>
-                    </MenuItem>
-                  )}
-                </MenuSection>
-              </>
-            )}
-
-            {profile.moderator && (
-              <MenuSection className="space-y-1 border-t border-neutral-800 pt-1">
-                <MenuItem>
-                  <a
-                    href={HEALTH_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={item}
-                  >
-                    <Activity aria-hidden="true" className="h-5 w-5 shrink-0" />
-                    {t("staffLinks.health")}
-                  </a>
-                </MenuItem>
-                <MenuItem>
-                  <a
-                    href={ADMIN_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={item}
-                  >
-                    <Shield aria-hidden="true" className="h-5 w-5 shrink-0" />
-                    {t("staffLinks.admin")}
-                  </a>
-                </MenuItem>
-              </MenuSection>
-            )}
-
-            {profile && (
-              <MenuSection className="border-t border-neutral-800 pt-1">
-                <MenuItem>
-                  <button
-                    type="button"
-                    onClick={profile.onSignOut}
-                    className={item}
-                  >
-                    <DoorOpen aria-hidden="true" className="h-5 w-5 shrink-0" />
-                    {t(
-                      profile.guest
-                        ? "account.endGuestSession"
-                        : "account.signOut",
-                    )}
-                  </button>
-                </MenuItem>
-              </MenuSection>
-            )}
-          </MenuItems>
-        </div>
+            {t("profile.title")}
+          </MenuAction>
+          <MenuAction
+            icon={<Settings size={18} aria-hidden="true" />}
+            onClick={onSettings}
+          >
+            {t("settings.title")}
+          </MenuAction>
+          {members && (
+            <MenuAction
+              icon={<Ban size={18} aria-hidden="true" />}
+              onClick={members.openBlocked}
+            >
+              {t("members.blockedPeople")}
+            </MenuAction>
+          )}
+          {profile.guest && profile.onCreateAccount && (
+            <MenuAction
+              icon={<UserPlus size={18} aria-hidden="true" />}
+              onClick={profile.onCreateAccount}
+            >
+              {t("account.claimTitle")}
+            </MenuAction>
+          )}
+          {profile.guest && profile.onSignIn && (
+            <MenuAction
+              icon={<LogIn size={18} aria-hidden="true" />}
+              onClick={profile.onSignIn}
+            >
+              {t("account.signInExisting")}
+            </MenuAction>
+          )}
+          {profile.moderator && (
+            <>
+              <MenuLink
+                href={HEALTH_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                icon={<Activity size={18} aria-hidden="true" />}
+                onClick={(_, close) => close()}
+              >
+                {t("staffLinks.health")}
+              </MenuLink>
+              <MenuLink
+                href={ADMIN_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                icon={<Shield size={18} aria-hidden="true" />}
+                onClick={(_, close) => close()}
+              >
+                {t("staffLinks.admin")}
+              </MenuLink>
+            </>
+          )}
+          <MenuAction
+            icon={<LogOut size={18} aria-hidden="true" />}
+            onClick={profile.onSignOut}
+          >
+            {t(profile.guest ? "account.endGuestSession" : "account.signOut")}
+          </MenuAction>
+        </MenuPanel>
       </ReloadMenu>
     </div>
   );

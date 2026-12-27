@@ -438,6 +438,7 @@ export interface MemberContact {
   introducedAt?: string | null;
   introductionReadAt?: string | null;
   acceptedAt?: string | null;
+  declinedAt?: string | null;
   introductionExpiresAt?: string | null;
   introductionReactions?:
     | {
@@ -847,6 +848,7 @@ export interface MemberContactsSelect<T extends boolean = true> {
   introducedAt?: T;
   introductionReadAt?: T;
   acceptedAt?: T;
+  declinedAt?: T;
   introductionExpiresAt?: T;
   introductionReactions?: T;
   hiddenFrom?: T;

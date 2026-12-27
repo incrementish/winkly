@@ -1,8 +1,9 @@
 import {
   Bell,
-  BellOff,
   Compass,
   Flag,
+  ListMinus,
+  MoreHorizontal,
   Transgender,
   UserRound,
   X,
@@ -33,8 +34,14 @@ import { SidebarHeading } from "../../prototype/src/components/layout/SidebarHea
 import { SearchField } from "../../prototype/src/components/ui/SearchField/SearchField";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
 import { SidebarListItem } from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
+import { SidebarListEmpty } from "../../prototype/src/components/layout/SidebarList/SidebarList";
 import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
 import { RelativeTimestamp } from "./Timestamp";
+import { RoomActionMenu } from "../../prototype/src/components/chat/ChatActionMenu/ChatActionMenu";
+import {
+  FavoriteTag,
+  MutedTag,
+} from "../../prototype/src/components/people/PersonTags/PersonTags";
 import {
   MemberFilters,
   allMemberCategories,
@@ -75,10 +82,18 @@ export type SidebarRoom = {
   theme: string;
   memberCount?: number;
   selected: boolean;
+  favorite?: boolean;
+  muted?: boolean;
   visitedAt: string;
   lastWroteAt?: string;
   onOpen: () => void | Promise<void>;
   onRemove: () => void;
+  onFavorite?: () => void;
+  onToggleNotifications?: () => void;
+};
+type DisplayRoom = Omit<SidebarRoom, "visitedAt" | "onRemove"> & {
+  visitedAt?: string;
+  onRemove?: () => void;
 };
 
 export function RoomPanel({
@@ -213,16 +228,26 @@ export function RoomPanel({
     row.blocked ||
     blockedIds.includes(row.person.guestId) ||
     reportsFor(row.person).length > 0;
+  const isMuted = (row: SidebarPerson) =>
+    Boolean(row.thread?.muted) ||
+    Boolean(
+      features?.mutedPeople.includes(row.profile?.id ?? row.person.guestId),
+    );
   const matching = rows.filter((row) => {
     if (mode === "members") return row.inRoom;
     if (selection === "blocked") return isBlocked(row);
     if (isBlocked(row)) return false;
     if (mode === "chats") {
+      if (row.profile?.canReopen && !row.chat && selection !== "favorites")
+        return false;
       switch (selection) {
         case "room":
           return false;
         case "unread":
-          return (row.chat?.unread ?? 0) + (row.thread?.unread ?? 0) > 0;
+          return (
+            !isMuted(row) &&
+            (row.chat?.unread ?? 0) + (row.thread?.unread ?? 0) > 0
+          );
         case "chats":
           return !!row.chat || !!row.thread || row.favorite;
         case "favorites":
@@ -271,25 +296,25 @@ export function RoomPanel({
           row.person.age <= memberAgeRange[1] + 2))
     );
   });
+  const availableRooms: DisplayRoom[] =
+    roomHistory ??
+    (currentRoom
+      ? [
+          {
+            ...currentRoom,
+            slug: roomSlug ?? "",
+            memberCount: members.filter((member) => member.role !== "moderator")
+              .length,
+          },
+        ]
+      : []);
   const roomRows =
-    mode === "chats" && (selection === "all" || selection === "room")
-      ? (
-          roomHistory ??
-          (currentRoom
-            ? [
-                {
-                  ...currentRoom,
-                  slug: roomSlug ?? "",
-                  memberCount: members.filter(
-                    (member) => member.role !== "moderator",
-                  ).length,
-                  visitedAt: undefined,
-                  onRemove: undefined,
-                },
-              ]
-            : [])
-        ).filter((room) =>
-          room.name.toLowerCase().includes(filter.query.trim().toLowerCase()),
+    mode === "chats" &&
+    (selection === "all" || selection === "room" || selection === "favorites")
+      ? availableRooms.filter(
+          (room) =>
+            (selection !== "favorites" || room.favorite) &&
+            room.name.toLowerCase().includes(filter.query.trim().toLowerCase()),
         )
       : [];
   const sectionFor = (row: SidebarPerson): Section =>
@@ -510,9 +535,9 @@ export function RoomPanel({
           !lists.blocked.loading &&
           !lists.reports.loading &&
           !lists.staffReports.loading && (
-            <p className="text-sm text-neutral-500">
+            <SidebarListEmpty>
               {t(mode === "chats" ? "room.noChats" : "dm.noMatches")}
-            </p>
+            </SidebarListEmpty>
           )}
         <IdentityProvider value={names}>
           <ul
@@ -535,6 +560,7 @@ export function RoomPanel({
               const blockedBy =
                 thread?.blockedBy || blockedByIds.includes(person.guestId);
               const target = profile?.id ?? person.guestId;
+              const muted = isMuted(row);
               const memberAction =
                 !!features &&
                 (Boolean(profile) || features.canOpenProfile(person.guestId));
@@ -551,26 +577,52 @@ export function RoomPanel({
               const canReport =
                 person.role !== "moderator" &&
                 (memberAction || !!onReportPerson);
-              const directMessage = thread?.entries
-                .slice()
-                .reverse()
-                .find((entry) => !isStatus(entry));
-              const directPreview =
-                directMessage && !isStatus(directMessage)
+              const directEntry = thread?.entries.at(-1);
+              const directPreview = directEntry
+                ? isStatus(directEntry)
                   ? {
-                      text: directMessage.banned
-                        ? t("room.bannedMessage")
-                        : directMessage.text,
-                      own: directMessage.fromGuestId === selfGuestId,
-                      sentAt: directMessage.sentAt,
+                      text: t(`dm.${directEntry.event}`, {
+                        name: directEntry.self ? t("members.you") : name,
+                      }),
+                      own: false,
+                      sentAt: directEntry.sentAt,
                     }
-                  : undefined;
-              const chatPreview =
-                directPreview &&
-                (!chat?.lastMessage ||
-                  directPreview.sentAt >= chat.lastMessage.sentAt)
-                  ? directPreview
-                  : chat?.lastMessage;
+                  : {
+                      text: directEntry.banned
+                        ? t("room.bannedMessage")
+                        : directEntry.text,
+                      own: directEntry.fromGuestId === selfGuestId,
+                      sentAt: directEntry.sentAt,
+                    }
+                : undefined;
+              const event = chat?.lastEvent;
+              const eventPreview = event
+                ? {
+                    text: t(
+                      event.event === "accepted"
+                        ? event.own
+                          ? "members.youAcceptedContact"
+                          : "members.personAcceptedContact"
+                        : event.event === "declined"
+                          ? "members.youDeclinedContact"
+                          : event.own
+                            ? `members.chatEvents.${event.event}`
+                            : event.event === "blocked"
+                              ? "members.blockedBy"
+                              : "members.unblockedBy",
+                      { name },
+                    ),
+                    own: false,
+                    sentAt: event.sentAt,
+                    expiresAt: event.expiresAt,
+                  }
+                : undefined;
+              const chatPreviews = [
+                chat?.lastMessage?.introduction ? chat.lastMessage : undefined,
+                eventPreview,
+                chat?.lastMessage?.introduction ? undefined : chat?.lastMessage,
+                directPreview,
+              ].filter((preview) => preview !== undefined);
               return (
                 <li
                   key={person.guestId}
@@ -596,14 +648,16 @@ export function RoomPanel({
                       (person.guestId === selectedPerson ||
                         profile?.id === selectedPerson)
                     }
-                    muted={thread?.muted}
+                    muted={muted}
                     self={own}
                     blocked={blocked}
                     favorite={row.favorite}
                     reported={personReports.length > 0}
                     blockedBy={blockedBy}
-                    unread={(thread?.unread ?? 0) + (chat?.unread ?? 0)}
-                    chatPreview={mode === "chats" ? chatPreview : undefined}
+                    unread={
+                      muted ? 0 : (thread?.unread ?? 0) + (chat?.unread ?? 0)
+                    }
+                    chatPreviews={mode === "chats" ? chatPreviews : undefined}
                     clockOffset={lists.chats.clockOffset}
                     presence={
                       mode === "chats"
@@ -658,30 +712,49 @@ export function RoomPanel({
                                   }
                                 />
                               )}
-                              {thread && (
-                                <ActionMenuItem
-                                  onClick={() =>
-                                    onSetMuted(person.guestId, !thread.muted)
-                                  }
-                                >
-                                  {thread.muted ? (
+                              {(thread || memberAction) &&
+                                !blocked &&
+                                !blockedBy && (
+                                  <ActionMenuItem
+                                    onClick={() => {
+                                      if (memberAction)
+                                        features?.setMuted(target, !muted);
+                                      if (thread && !memberAction)
+                                        onSetMuted(person.guestId, !muted);
+                                    }}
+                                  >
                                     <Bell
                                       aria-hidden="true"
-                                      className="size-4"
+                                      size={18}
+                                      fill={muted ? "none" : "currentColor"}
                                     />
-                                  ) : (
-                                    <BellOff
-                                      aria-hidden="true"
-                                      className="size-4"
-                                    />
-                                  )}
-                                  {t(
-                                    thread.muted
-                                      ? "dm.unmuteAction"
-                                      : "dm.muteAction",
-                                  )}
-                                </ActionMenuItem>
-                              )}
+                                    {t(
+                                      muted
+                                        ? "dm.unmuteAction"
+                                        : "dm.muteAction",
+                                    )}
+                                  </ActionMenuItem>
+                                )}
+                              {!row.favorite &&
+                                !blocked &&
+                                (chat || (thread && onRemoveChat)) && (
+                                  <ActionMenuItem
+                                    onClick={() =>
+                                      run(async () => {
+                                        if (chat)
+                                          await act(
+                                            "hide-chat",
+                                            chat.profile.id,
+                                          );
+                                        if (thread)
+                                          onRemoveChat?.(person.guestId);
+                                      })
+                                    }
+                                  >
+                                    <ListMinus aria-hidden="true" size={18} />
+                                    {t("dm.removeFromList")}
+                                  </ActionMenuItem>
+                                )}
                               {person.role !== "moderator" &&
                                 personReports.length === 0 && (
                                   <BlockPersonAction
@@ -730,7 +803,7 @@ export function RoomPanel({
                                       aria-hidden="true"
                                       className="size-4"
                                     />
-                                    {t("person.report")}
+                                    {t("person.reportPerson")}
                                   </ActionMenuItem>
                                 )}
                               {personReports.length > 0 && (
@@ -740,23 +813,12 @@ export function RoomPanel({
                                     else setReportDetails(person);
                                   }}
                                 >
-                                  <Flag aria-hidden="true" className="size-4" />
+                                  <Flag
+                                    aria-hidden="true"
+                                    size={18}
+                                    fill="currentColor"
+                                  />
                                   {t("report.view")}
-                                </ActionMenuItem>
-                              )}
-                              {(chat || (thread && onRemoveChat)) && (
-                                <ActionMenuItem
-                                  onClick={() =>
-                                    run(async () => {
-                                      if (chat)
-                                        await act("hide-chat", chat.profile.id);
-                                      if (thread)
-                                        onRemoveChat?.(person.guestId);
-                                    })
-                                  }
-                                >
-                                  <X aria-hidden="true" className="size-4" />
-                                  {t("dm.removeFromList")}
                                 </ActionMenuItem>
                               )}
                             </ActionMenu>
@@ -807,18 +869,37 @@ export function RoomPanel({
                   </>
                 }
                 selected={room.selected}
+                leadingBadges={
+                  <>
+                    {room.favorite && <FavoriteTag />}
+                    {room.muted && <MutedTag />}
+                  </>
+                }
                 onOpen={room.onOpen}
                 actions={
-                  room.onRemove && (
-                    <ActionMenu
-                      label={t("person.actions", { name: room.name })}
+                  room.onFavorite ? (
+                    <RoomActionMenu
+                      name={room.name}
+                      content={<MoreHorizontal size={20} aria-hidden="true" />}
                       listButton
-                    >
-                      <ActionMenuItem onClick={room.onRemove}>
-                        <X aria-hidden="true" className="size-4" />
-                        {t("dm.removeFromList")}
-                      </ActionMenuItem>
-                    </ActionMenu>
+                      favorite={Boolean(room.favorite)}
+                      notificationsOff={Boolean(room.muted)}
+                      onFavorite={room.onFavorite}
+                      onToggleNotifications={room.onToggleNotifications}
+                      onRemove={room.favorite ? undefined : room.onRemove}
+                    />
+                  ) : (
+                    room.onRemove && (
+                      <ActionMenu
+                        label={t("person.actions", { name: room.name })}
+                        listButton
+                      >
+                        <ActionMenuItem onClick={room.onRemove}>
+                          <ListMinus aria-hidden="true" size={18} />
+                          {t("dm.removeFromList")}
+                        </ActionMenuItem>
+                      </ActionMenu>
+                    )
                   )
                 }
               />

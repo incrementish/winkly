@@ -80,6 +80,7 @@ import {
   refreshGuestContactTtl,
   type ContactDirectory,
 } from "./guestContacts.js";
+import { MEMBER_DECLINED_RETRY_MS } from "../../../shared/memberProtocol.mjs";
 
 const ALICE = "11111111-1111-1111-1111-111111111111";
 const BOB = "22222222-2222-2222-2222-222222222222";
@@ -108,6 +109,146 @@ beforeEach(() => {
 });
 
 describe("private conversations with guests", () => {
+  it("keeps every decline after acceptance without disclosing declines to the sender", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      await run(ALICE, { action: "introduction", target: BOB, text: "Hello" });
+      await run(BOB, { action: "decline", target: ALICE });
+      vi.setSystemTime(start + MEMBER_DECLINED_RETRY_MS);
+      await run(ALICE, {
+        action: "introduction",
+        target: BOB,
+        text: "Hello again",
+      });
+      await run(BOB, { action: "decline", target: ALICE });
+      vi.setSystemTime(start + MEMBER_DECLINED_RETRY_MS + 1000);
+      await run(BOB, { action: "reopen", target: ALICE });
+      vi.setSystemTime(
+        start + MEMBER_DECLINED_RETRY_MS + 2 * 24 * 60 * 60 * 1000,
+      );
+      expect(
+        await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+      ).toMatchObject({
+        request: {
+          acceptedAt: new Date(
+            start + MEMBER_DECLINED_RETRY_MS + 1000,
+          ).toISOString(),
+        },
+        events: [
+          {
+            event: "declined",
+            own: true,
+            sentAt: new Date(start).toISOString(),
+          },
+          {
+            event: "declined",
+            own: true,
+            sentAt: new Date(start + MEMBER_DECLINED_RETRY_MS).toISOString(),
+          },
+        ],
+      });
+      expect(
+        await run(ALICE, { action: "conversation", target: BOB, page: 1 }),
+      ).toMatchObject({ events: [] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("retains a declined request until expiry and permits retry after seven days", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      await run(ALICE, {
+        action: "introduction",
+        target: BOB,
+        text: "Hello",
+        retention: "hour",
+      });
+      await run(BOB, { action: "decline", target: ALICE });
+      expect(
+        await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+      ).toMatchObject({
+        request: { declinedAt: new Date(start).toISOString() },
+        messages: [{ text: "Hello", own: false }],
+      });
+      expect(
+        await run(BOB, { action: "private-chats", page: 1 }),
+      ).toMatchObject({ chats: [] });
+      vi.setSystemTime(start + 60 * 60 * 1000);
+      expect(
+        await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+      ).toMatchObject({ messages: [] });
+      vi.setSystemTime(start + MEMBER_DECLINED_RETRY_MS - 1);
+      await expect(
+        run(ALICE, { action: "introduction", target: BOB, text: "Retry" }),
+      ).rejects.toThrow();
+      vi.setSystemTime(start + MEMBER_DECLINED_RETRY_MS);
+      await run(ALICE, { action: "introduction", target: BOB, text: "Retry" });
+      expect(
+        await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
+      ).toMatchObject({ messages: [{ text: "Retry", own: false }] });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("includes the latest request, acceptance and live message in chat previews", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      await run(ALICE, {
+        action: "introduction",
+        target: BOB,
+        text: "Hello",
+      });
+      expect(
+        await run(ALICE, { action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastMessage: { text: "Hello", own: true } }],
+      });
+      expect(
+        await run(BOB, { action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastMessage: { text: "Hello", own: false } }],
+      });
+      vi.setSystemTime(start + 1_000);
+      await run(BOB, { action: "accept", target: ALICE });
+      expect(
+        await run(ALICE, { action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastEvent: { event: "accepted", own: false } }],
+      });
+      expect(
+        await run(BOB, { action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastEvent: { event: "accepted", own: true } }],
+      });
+      vi.setSystemTime(start + 2_000);
+      await run(BOB, {
+        action: "send",
+        target: ALICE,
+        text: "Reply",
+        key: crypto.randomUUID(),
+        retention: "hour",
+      });
+      expect(
+        await run(ALICE, { action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastMessage: { text: "Reply", own: false } }],
+      });
+      vi.setSystemTime(start + 2_000 + 60 * 60 * 1000);
+      expect(
+        await run(ALICE, { action: "private-chats", page: 1 }),
+      ).toMatchObject({
+        chats: [{ lastMessage: { text: "Hello", own: true } }],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ["hour", 60 * 60 * 1000],
     ["day", 24 * 60 * 60 * 1000],
@@ -491,6 +632,16 @@ describe("private conversations with guests", () => {
       blockedBy: false,
       events: [{ event: "blocked" }, { event: "unblocked", own: false }],
     });
+    expect(
+      await run(ALICE, { action: "private-chats", page: 1 }),
+    ).toMatchObject({
+      chats: [{ lastEvent: { event: "report-withdrawn", own: true } }],
+    });
+    const otherChats = await run(BOB, { action: "private-chats", page: 1 });
+    expect(otherChats).toMatchObject({
+      chats: [{ lastEvent: { event: "unblocked", own: false } }],
+    });
+    expect(JSON.stringify(otherChats)).not.toMatch(/report-withdrawn|reported/);
     await run(ALICE, {
       action: "send",
       target: BOB,

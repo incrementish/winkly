@@ -26,6 +26,8 @@ interface MemberFeatures {
   revision: number;
   chatsRevision: number;
   unread: number;
+  mutedPeople: string[];
+  setMuted: (target: string, muted: boolean) => void;
   error: string | null;
   canOpenProfile: (target: string) => boolean;
   simulation: MemberSimulation | null;

@@ -7,6 +7,7 @@ import type {
 export const MEMBER_INTRODUCTION_LIMIT: number;
 export const MEMBER_MESSAGE_LIMIT: number;
 export const MEMBER_DAY_MS: number;
+export const MEMBER_DECLINED_RETRY_MS: number;
 export const MEMBER_INTRODUCTION_QUOTA: number;
 export const MEMBER_INTRODUCTION_WINDOW_MS: number;
 export const MEMBER_REACTION_KINDS: number;
@@ -96,7 +97,7 @@ export interface MemberMessage {
 }
 export interface MemberConversationEvent {
   key: string;
-  event: "blocked" | "unblocked" | "reported" | "report-withdrawn";
+  event: "blocked" | "unblocked" | "reported" | "report-withdrawn" | "declined";
   own: boolean;
   sentAt: string;
 }
@@ -125,6 +126,18 @@ export function memberEventsFor(
   actor: string,
   now: number,
 ): MemberConversationEvent[];
+export interface MemberLastEvent {
+  event: MemberConversationEvent["event"] | "accepted";
+  own: boolean;
+  sentAt: string;
+  expiresAt: string | null;
+}
+export function latestMemberEvent(
+  events: unknown,
+  actor: string,
+  now: number,
+  acceptance?: { own: boolean; sentAt: string },
+): MemberLastEvent | undefined;
 export type MemberReply =
   | { kind: "message-reports"; reports: MemberMessageReport[]; now: number }
   | {
@@ -184,7 +197,8 @@ export type MemberReply =
         lastMessage?: Pick<
           MemberMessage,
           "text" | "own" | "sentAt" | "expiresAt"
-        >;
+        > & { introduction?: boolean };
+        lastEvent?: MemberLastEvent;
       }[];
       nextPage: boolean;
       now: number;
@@ -198,6 +212,8 @@ export type MemberReply =
         sentAt: string;
         messageKey: string | null;
         acceptedAt: string | null;
+        declinedAt?: string;
+        retryAt?: string;
       };
       events?: MemberConversationEvent[];
       reports?: MemberMessageReport[];

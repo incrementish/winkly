@@ -11,6 +11,7 @@ import {
 export const MEMBER_INTRODUCTION_LIMIT = 500;
 export const MEMBER_MESSAGE_LIMIT = 2000;
 export const MEMBER_DAY_MS = 24 * 60 * 60 * 1000;
+export const MEMBER_DECLINED_RETRY_MS = 7 * MEMBER_DAY_MS;
 export const MEMBER_INTRODUCTION_QUOTA = 20;
 export const MEMBER_INTRODUCTION_WINDOW_MS = 60 * 60 * 1000;
 // As many different emoji as one message can carry, as in the rooms.
@@ -145,7 +146,13 @@ const message = z.object({
 });
 const conversationEvent = z.object({
   key: z.string().uuid(),
-  event: z.enum(["blocked", "unblocked", "reported", "report-withdrawn"]),
+  event: z.enum([
+    "blocked",
+    "unblocked",
+    "reported",
+    "report-withdrawn",
+    "declined",
+  ]),
   own: z.boolean(),
   sentAt: z.string().datetime(),
 });
@@ -156,7 +163,11 @@ export function appendMemberEvent(events, actor, event, now) {
   return [
     ...storedConversationEvents
       .parse(events ?? [])
-      .filter((value) => Date.parse(value.sentAt) > now - MEMBER_DAY_MS),
+      .filter(
+        (value) =>
+          value.event === "declined" ||
+          Date.parse(value.sentAt) > now - MEMBER_DAY_MS,
+      ),
     {
       key: crypto.randomUUID(),
       actor,
@@ -168,12 +179,17 @@ export function appendMemberEvent(events, actor, event, now) {
 export function memberEventsFor(events, actor, now) {
   const retained = storedConversationEvents
     .parse(events ?? [])
-    .filter((value) => Date.parse(value.sentAt) > now - MEMBER_DAY_MS);
+    .filter(
+      (value) =>
+        value.event === "declined" ||
+        Date.parse(value.sentAt) > now - MEMBER_DAY_MS,
+    );
   const nextByActor = new Map();
   const superseded = new Set();
   // A report upgrades the preceding block; retain the raw events but show one notification.
   for (let index = retained.length - 1; index >= 0; index--) {
     const value = retained[index];
+    if (value.event === "declined") continue;
     if (
       value.event === "blocked" &&
       nextByActor.get(value.actor) === "reported"
@@ -182,7 +198,11 @@ export function memberEventsFor(events, actor, now) {
     nextByActor.set(value.actor, value.event);
   }
   return retained
-    .filter((_value, index) => !superseded.has(index))
+    .filter(
+      (value, index) =>
+        !superseded.has(index) &&
+        (value.event !== "declined" || value.actor === actor),
+    )
     .map(({ actor: sender, event, ...value }) => ({
       ...value,
       own: sender === actor,
@@ -195,6 +215,27 @@ export function memberEventsFor(events, actor, now) {
               ? "unblocked"
               : event,
     }));
+}
+export function latestMemberEvent(events, actor, now, acceptance) {
+  const candidates = acceptance
+    ? [{ event: "accepted", ...acceptance, expiresAt: null }]
+    : [];
+  candidates.push(
+    ...memberEventsFor(events, actor, now).map(({ event, own, sentAt }) => ({
+      event,
+      own,
+      sentAt,
+      expiresAt:
+        event === "declined"
+          ? null
+          : new Date(Date.parse(sentAt) + MEMBER_DAY_MS).toISOString(),
+    })),
+  );
+  return candidates.reduce(
+    (latest, candidate) =>
+      !latest || candidate.sentAt >= latest.sentAt ? candidate : latest,
+    undefined,
+  );
 }
 const reportedMessage = z.object({
   key: z.string(),
@@ -283,6 +324,22 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
             own: z.boolean(),
             sentAt: z.string().datetime(),
             expiresAt: z.string().datetime().nullable(),
+            introduction: z.boolean().optional(),
+          })
+          .optional(),
+        lastEvent: z
+          .object({
+            event: z.enum([
+              "accepted",
+              "declined",
+              "blocked",
+              "unblocked",
+              "reported",
+              "report-withdrawn",
+            ]),
+            own: z.boolean(),
+            sentAt: z.string().datetime(),
+            expiresAt: z.string().datetime().nullable(),
           })
           .optional(),
       }),
@@ -300,6 +357,8 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
         sentAt: z.string().datetime(),
         messageKey: z.string().nullable(),
         acceptedAt: z.string().datetime().nullable(),
+        declinedAt: z.string().datetime().optional(),
+        retryAt: z.string().datetime().optional(),
       })
       .optional(),
     events: z.array(conversationEvent).default([]),

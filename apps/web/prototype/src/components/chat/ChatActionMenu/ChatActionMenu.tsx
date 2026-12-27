@@ -84,8 +84,9 @@ export function RoomActionMenu({
   notificationsOff,
   onToggleNotifications,
   onRemove,
+  extraActions,
   ...trigger
-}: MenuTrigger & ChatActions) {
+}: MenuTrigger & ChatActions & { extraActions?: ReactNode }) {
   return (
     <ActionMenu {...trigger}>
       <FavoriteAction favorite={favorite} onFavorite={onFavorite} />
@@ -94,6 +95,7 @@ export function RoomActionMenu({
         onToggleNotifications={onToggleNotifications}
       />
       <RemoveAction onRemove={onRemove} />
+      {extraActions}
     </ActionMenu>
   );
 }

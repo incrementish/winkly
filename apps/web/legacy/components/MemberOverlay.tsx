@@ -1,4 +1,11 @@
-import { MapPin, MoreHorizontal, Pencil, UserRound } from "lucide-react";
+import {
+  Bell,
+  ListMinus,
+  MapPin,
+  MoreHorizontal,
+  Pencil,
+  UserRound,
+} from "lucide-react";
 import {
   useCallback,
   useContext,
@@ -12,7 +19,6 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   type MemberCommand,
-  type MemberConversationEvent,
   type MemberMessage,
   type MemberProfile,
   type MemberReply,
@@ -62,10 +68,6 @@ import { ConversationHeader } from "../../prototype/src/components/chat/Conversa
 import { MessageSearch } from "../../prototype/src/components/chat/MessageSearch/MessageSearch";
 import { MessageSearchResults } from "../../prototype/src/components/chat/MessageList/MessageList";
 import { MessageRow as PrototypeMessageRow } from "../../prototype/src/components/chat/MessageRow/MessageRow";
-import {
-  ConversationEvent,
-  type ConversationEventData,
-} from "../../prototype/src/components/chat/ConversationEvent/ConversationEvent";
 import { PresenceDot } from "../../prototype/src/components/people/Avatar/Avatar";
 import { ActionMenu as PrototypeActionMenu } from "../../prototype/src/components/ui/ActionMenu/ActionMenu";
 import {
@@ -92,16 +94,6 @@ function commandFor(view: View, page = 1): MemberCommand {
   if (view.kind === "conversation")
     return { action: "conversation", target: view.target, page };
   return { action: "profile", target: view.target };
-}
-
-function conversationEventKind(
-  event: MemberConversationEvent,
-): ConversationEventData["kind"] {
-  if (!event.own)
-    return event.event === "blocked" ? "blocked-by" : "unblocked-by";
-  if (event.event === "reported") return "person-reported";
-  if (event.event === "report-withdrawn") return "person-report-withdrawn";
-  return event.event;
 }
 
 export function MemberOverlay({
@@ -404,6 +396,10 @@ export function MemberOverlayContent({
   }, [request, searchTarget, searching, searchRevision, revision]);
   useEffect(() => {
     const now = Date.now() + offset.current;
+    const retryAt =
+      reply?.kind === "conversation" && reply.request?.retryAt
+        ? Date.parse(reply.request.retryAt)
+        : Infinity;
     const deadline = [
       ...messages,
       ...searchPages.map(({ message }) => message),
@@ -412,6 +408,7 @@ export function MemberOverlayContent({
       .map((message) =>
         message.expiresAt ? Date.parse(message.expiresAt) : Infinity,
       )
+      .concat(retryAt)
       .filter((value) => value > clock)
       .sort((a, b) => a - b)[0];
     if (deadline === undefined || !Number.isFinite(deadline)) return;
@@ -420,7 +417,7 @@ export function MemberOverlayContent({
       Math.max(0, deadline - now),
     );
     return () => clearTimeout(timeout);
-  }, [messages, requests, searchPages, clock]);
+  }, [messages, requests, searchPages, clock, reply]);
   const liveRequests = requests.filter(
     ({ message }) =>
       !message.expiresAt || Date.parse(message.expiresAt) > clock,
@@ -608,6 +605,7 @@ export function MemberOverlayContent({
     const present = features?.simulation?.here.some(
       (person) => person.id === profile.id,
     );
+    const muted = features?.mutedPeople.includes(profile.id) ?? false;
     const items = (
       <>
         {(message || trigger) && (
@@ -629,6 +627,34 @@ export function MemberOverlayContent({
             }
           />
         )}
+        {features && !profile.blocked && !personReports.reported && (
+          <ActionMenuItem onClick={() => features.setMuted(profile.id, !muted)}>
+            <Bell
+              size={18}
+              aria-hidden="true"
+              fill={muted ? "none" : "currentColor"}
+            />
+            {t(muted ? "dm.unmuteAction" : "dm.muteAction")}
+          </ActionMenuItem>
+        )}
+        {!profile.favorite &&
+          !profile.blocked &&
+          !personReports.reported &&
+          (view.kind === "conversation" ||
+            (view.kind === "profile" && view.returnTo)) && (
+            <ActionMenuItem
+              onClick={() =>
+                void act({ action: "hide-chat", target: profile.id }).then(
+                  (success) => {
+                    if (success) setView(null);
+                  },
+                )
+              }
+            >
+              <ListMinus size={18} aria-hidden="true" />
+              {t("dm.removeFromList")}
+            </ActionMenuItem>
+          )}
         {personReports.ready && !personReports.reported && (
           <BlockPersonAction
             blocked={profile.blocked}
@@ -852,24 +878,27 @@ export function MemberOverlayContent({
   const conversationLost =
     view.kind === "conversation" && reply?.kind !== "conversation";
   const pendingRequest =
-    inline &&
     !restricted &&
     reply?.kind === "conversation" &&
     (reply.profile.contact === "incoming" ||
       reply.profile.pendingIntroduction !== null);
   const requestDetails =
-    inline && reply?.kind === "conversation" ? reply.request : undefined;
+    reply?.kind === "conversation" ? reply.request : undefined;
   const needsRequest =
     inline &&
     !restricted &&
     reply?.kind === "conversation" &&
-    reply.profile.contact === "none";
+    reply.profile.contact === "none" &&
+    !requestDetails;
+  const retryReady =
+    !!requestDetails?.retryAt && Date.parse(requestDetails.retryAt) <= clock;
+  const declinedRequest =
+    !restricted &&
+    !!requestDetails?.declinedAt &&
+    reply?.kind === "conversation" &&
+    reply.profile.canReopen;
   const showRequestIntro =
-    needsRequest ||
-    pendingRequest ||
-    (reply?.kind === "conversation" &&
-      reply.profile.contact === "accepted" &&
-      requestDetails !== undefined);
+    needsRequest || pendingRequest || requestDetails !== undefined;
   const requestMessage =
     pendingRequest || requestDetails
       ? messages.find(
@@ -882,6 +911,45 @@ export function MemberOverlayContent({
         )
       : undefined;
   const requestSentAt = requestDetails?.sentAt ?? requestMessage?.sentAt;
+  const requestControls = (profile: MemberProfile) => (
+    <>
+      {declinedRequest ? (
+        <Button
+          disabled={busy}
+          onClick={() => void act({ action: "reopen", target: profile.id })}
+        >
+          {t("members.accept")}
+        </Button>
+      ) : (
+        (["accept", "decline"] as const).map((action) => (
+          <Button
+            key={action}
+            disabled={busy}
+            onClick={() => void act({ action, target: profile.id })}
+          >
+            {t(`members.${action}`)}
+          </Button>
+        ))
+      )}
+      <Button
+        disabled={busy || !personReports.ready}
+        onClick={() => void act({ action: "block", target: profile.id })}
+      >
+        {t("members.block")}
+      </Button>
+      {requestMessage ? (
+        reportButton(profile, requestMessage)
+      ) : (
+        <Button
+          variant="inline"
+          disabled={busy || !personReports.ready}
+          onClick={() => personReports.openReport(profile)}
+        >
+          {t("person.report")}
+        </Button>
+      )}
+    </>
+  );
   const lostContact = conversationLost && contact && (
     <span
       className={`flex min-w-0 items-center gap-5 ${inline ? CHAT_PERSON_NAME_CLASS : "text-3xl font-semibold leading-tight sm:text-4xl"}`}
@@ -1234,7 +1302,9 @@ export function MemberOverlayContent({
                     : undefined
                 }
                 favorite={reply.profile.favorite}
-                muted={false}
+                muted={
+                  features?.mutedPeople.includes(reply.profile.id) ?? false
+                }
                 blocked={reply.profile.blocked}
                 reported={personReports.reported}
                 searching={searchOpen}
@@ -1346,7 +1416,17 @@ export function MemberOverlayContent({
               {!searching && showRequestIntro && (
                 <li>
                   <ConversationIntro
-                    avatar={profileActions(reply.profile, undefined, "intro")}
+                    avatar={
+                      inline ? (
+                        profileActions(reply.profile, undefined, "intro")
+                      ) : (
+                        <AvatarIcon
+                          avatar={parseAvatar(reply.profile.avatar)}
+                          picture={reply.profile.picture ?? undefined}
+                          large
+                        />
+                      )
+                    }
                     name={reply.profile.nickname}
                     detail
                     description={
@@ -1369,60 +1449,29 @@ export function MemberOverlayContent({
                       </>
                     }
                     requestMessage={
-                      requestMessage &&
-                      (pendingRequest
-                        ? requestMessage.text
-                        : messageEntry(
-                            reply.profile,
-                            requestMessage,
-                            <span
-                              {...navStop(requestMessage.key, true)}
-                              aria-describedby={`${timePrefix}-${requestMessage.key}`}
-                              className={`block ${NAV_STOP_CLASS}`}
-                            >
-                              {requestMessage.text}
-                            </span>,
-                          ))
+                      requestMessage
+                        ? pendingRequest || declinedRequest
+                          ? requestMessage.text
+                          : messageEntry(
+                              reply.profile,
+                              requestMessage,
+                              <span
+                                {...navStop(requestMessage.key, true)}
+                                aria-describedby={`${timePrefix}-${requestMessage.key}`}
+                                className={`block ${NAV_STOP_CLASS}`}
+                              >
+                                {requestMessage.text}
+                              </span>,
+                            )
+                        : (reply.profile.pendingIntroduction ?? undefined)
                     }
                   >
-                    {reply.profile.contact === "incoming" && (
-                      <>
-                        {(["accept", "decline"] as const).map((action) => (
-                          <Button
-                            key={action}
-                            disabled={busy}
-                            onClick={() =>
-                              void act({
-                                action,
-                                target: reply.profile.id,
-                              })
-                            }
-                          >
-                            {t(`members.${action}`)}
-                          </Button>
-                        ))}
-                        {requestMessage &&
-                          reportButton(reply.profile, requestMessage)}
-                      </>
-                    )}
+                    {inline &&
+                      (reply.profile.contact === "incoming" ||
+                        declinedRequest) &&
+                      requestControls(reply.profile)}
                   </ConversationIntro>
                 </li>
-              )}
-              {!searching &&
-                requestDetails &&
-                reply.profile.contact === "accepted" && (
-                  <StatusRow
-                    text={t(
-                      requestDetails.own
-                        ? "members.personAcceptedContact"
-                        : "members.youAcceptedContact",
-                      { name: reply.profile.nickname },
-                    )}
-                    sentAt={requestDetails.acceptedAt ?? undefined}
-                  />
-                )}
-              {!searching && reply.profile.contact === "accepted" && (
-                <StatusRow text={t("members.expiryExplanation")} />
               )}
               {[
                 ...(searching
@@ -1448,28 +1497,70 @@ export function MemberOverlayContent({
                     sentAt: message.sentAt,
                     message,
                   })),
+                ...(!searching &&
+                declinedRequest &&
+                requestDetails?.declinedAt &&
+                !(reply.events ?? []).some(
+                  (event) =>
+                    event.event === "declined" &&
+                    event.sentAt === requestDetails.declinedAt,
+                )
+                  ? [
+                      {
+                        sentAt: requestDetails.declinedAt,
+                        message: undefined,
+                        node: (
+                          <StatusRow
+                            key="declined"
+                            text={t("members.youDeclinedContact")}
+                            sentAt={requestDetails.declinedAt}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
+                ...(!searching &&
+                requestDetails &&
+                (requestDetails.acceptedAt !== null ||
+                  reply.profile.contact === "accepted")
+                  ? [
+                      {
+                        sentAt:
+                          requestDetails.acceptedAt ?? requestDetails.sentAt,
+                        message: undefined,
+                        node: (
+                          <StatusRow
+                            key="accepted"
+                            text={t(
+                              requestDetails.own
+                                ? "members.personAcceptedContact"
+                                : "members.youAcceptedContact",
+                              { name: reply.profile.nickname },
+                            )}
+                            sentAt={requestDetails.acceptedAt ?? undefined}
+                          />
+                        ),
+                      },
+                    ]
+                  : []),
                 ...(searching ? [] : (reply.events ?? [])).map((event) => ({
                   sentAt: event.sentAt,
                   message: undefined,
                   node: (
-                    <li key={event.key} className="flex justify-center">
-                      <ConversationEvent
-                        event={{
-                          kind: conversationEventKind(event),
-                          sentAt: event.sentAt,
-                        }}
-                        name={reply.profile.nickname}
-                        timestamp={<Timestamp sentAt={event.sentAt} />}
-                        label={t(
-                          event.own
+                    <StatusRow
+                      key={event.key}
+                      text={t(
+                        event.event === "declined"
+                          ? "members.youDeclinedContact"
+                          : event.own
                             ? `members.chatEvents.${event.event}`
                             : event.event === "blocked"
                               ? "members.blockedBy"
                               : "members.unblockedBy",
-                          { name: reply.profile.nickname },
-                        )}
-                      />
-                    </li>
+                        { name: reply.profile.nickname },
+                      )}
+                      sentAt={event.sentAt}
+                    />
                   ),
                 })),
               ]
@@ -1486,28 +1577,16 @@ export function MemberOverlayContent({
                 )}
             </ul>
           </ScrollArea>
-          {reply.profile.contact === "incoming" && !restricted && !inline && (
-            <div className="flex gap-2">
-              {(["accept", "decline"] as const).map((action) => (
-                <Button
-                  key={action}
-                  disabled={busy}
-                  onClick={() =>
-                    void act({
-                      action,
-                      target: reply.profile.id,
-                    })
-                  }
-                >
-                  {t(`members.${action}`)}
-                </Button>
-              ))}
-            </div>
-          )}
-          {pendingRequest ? null : restricted ? (
+          {(reply.profile.contact === "incoming" || declinedRequest) &&
+            !restricted &&
+            !inline && (
+              <div className="flex gap-2">{requestControls(reply.profile)}</div>
+            )}
+          {(inline && pendingRequest) || declinedRequest ? null : restricted ? (
             restrictionNotice(reply.profile)
           ) : reply.profile.contact === "none" ||
             reply.profile.contact === "accepted" ||
+            retryReady ||
             reply.profile.pendingIntroduction !== null ? (
             <ConversationComposer
               key={
@@ -1540,9 +1619,13 @@ export function MemberOverlayContent({
                 }
               >
                 <Notice role="status" tone="neutral">
-                  {t("members.contactUnavailable", {
-                    name: reply.profile.nickname,
-                  })}
+                  {requestDetails?.retryAt
+                    ? t("members.requestRetryAt", {
+                        time: new Date(requestDetails.retryAt).toLocaleString(),
+                      })
+                    : t("members.contactUnavailable", {
+                        name: reply.profile.nickname,
+                      })}
                 </Notice>
               </div>
             )

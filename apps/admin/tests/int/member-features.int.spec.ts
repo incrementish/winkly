@@ -6,6 +6,7 @@ import { memberActionsEndpoint } from '@/memberActions'
 import { reportNotesEndpoint } from '@/reportNotes'
 import {
   MEMBER_DAY_MS,
+  MEMBER_DECLINED_RETRY_MS,
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
   memberReplySchema,
@@ -100,21 +101,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       b = member(1)
     await call(a, { action: 'introduction', target: b, text: 'Hello' })
     expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toMatchObject([
-      { profile: { id: String(b), pendingIntroduction: 'Hello' } },
+      {
+        profile: { id: String(b), pendingIntroduction: 'Hello' },
+        lastMessage: { text: 'Hello', own: true },
+      },
     ])
     expect((await call(b, { action: 'private-chats', page: 1 })).body.chats).toMatchObject([
-      { profile: { id: String(a), contact: 'incoming' } },
+      {
+        profile: { id: String(a), contact: 'incoming' },
+        lastMessage: { text: 'Hello', own: false },
+      },
     ])
     expect((await call(a, { action: 'hide-chat', target: b })).status).toBe(200)
     await call(b, { action: 'accept', target: a })
     expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toEqual([])
-    expect((await call(b, { action: 'private-chats', page: 1 })).body.chats).toHaveLength(1)
+    expect((await call(b, { action: 'private-chats', page: 1 })).body.chats).toMatchObject([
+      { lastEvent: { event: 'accepted', own: true } },
+    ])
     expect(
       (await call(a, { action: 'conversation', target: b, page: 1 })).body.messages,
     ).toMatchObject([{ text: 'Hello' }])
     expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toEqual([])
     await call(b, { action: 'send', target: a, text: 'Reply', key: randomUUID() })
-    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toHaveLength(1)
+    expect((await call(a, { action: 'private-chats', page: 1 })).body.chats).toMatchObject([
+      { lastMessage: { text: 'Reply', own: false } },
+    ])
     expect(
       (await call(a, { action: 'conversation', target: b, page: 1 })).body.messages,
     ).toMatchObject([{ text: 'Hello' }, { text: 'Reply' }])
@@ -351,7 +362,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     await call(b, { action: 'decline', target: a })
     expect((await call(a, { action: 'conversation', target: b, page: 1 })).body).toMatchObject({
       profile: { contact: 'unavailable' },
-      messages: [],
+      messages: [{ own: true, text: 'Hello!' }],
     })
     await call(a, { action: 'block', target: b })
     expect((await call(a, { action: 'conversation', target: b, page: 1 })).body).toMatchObject({
@@ -640,6 +651,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect((await call(a, { action: 'profile', target: b })).body.profile).toMatchObject({
       pendingIntroduction: null,
     })
+
     expect((await call(a, { action: 'introduction', target: b, text: 'Retry.' })).status).toBe(409)
     expect((await call(a, { action: 'reopen', target: b })).status).toBe(409)
     await call(b, { action: 'block', target: a })
@@ -654,6 +666,30 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     expect(
       (await call(a, { action: 'send', target: b, key: randomUUID(), text: 'Unblocked.' })).status,
     ).toBe(200)
+  })
+
+  it('retains a declined request until expiry and permits retry after seven days', async () => {
+    const a = member(0),
+      b = member(1)
+    await payload.update({ collection: 'users', id: a, data: { messageRetention: 'hour' } })
+    await call(a, { action: 'introduction', target: b, text: 'Hello' })
+    await call(b, { action: 'decline', target: a })
+    expect((await call(b, { action: 'conversation', target: a, page: 1 })).body).toMatchObject({
+      request: { declinedAt: new Date(now).toISOString() },
+      messages: [{ text: 'Hello', own: false }],
+    })
+    expect((await call(b, { action: 'private-chats', page: 1 })).body).toMatchObject({ chats: [] })
+    vi.setSystemTime(now + 60 * 60 * 1000)
+    expect((await call(b, { action: 'conversation', target: a, page: 1 })).body).toMatchObject({
+      messages: [],
+    })
+    vi.setSystemTime(now + MEMBER_DECLINED_RETRY_MS - 1)
+    expect((await call(a, { action: 'introduction', target: b, text: 'Retry' })).status).toBe(409)
+    vi.setSystemTime(now + MEMBER_DECLINED_RETRY_MS)
+    expect((await call(a, { action: 'introduction', target: b, text: 'Retry' })).status).toBe(200)
+    expect((await call(b, { action: 'conversation', target: a, page: 1 })).body).toMatchObject({
+      messages: [{ text: 'Retry', own: false }],
+    })
   })
 
   it('enforces exact text limits, idempotent delivery and an account-wide flood limit', async () => {

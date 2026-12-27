@@ -149,7 +149,11 @@ export function App({
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
-  const chat = useChat(createSocket, { reconnectDelaysMs });
+  const mutedRooms = useRef<string[]>([]);
+  const chat = useChat(createSocket, {
+    reconnectDelaysMs,
+    isRoomMuted: (slug) => mutedRooms.current.includes(slug),
+  });
   const identities = useMemo(
     () =>
       createIdentityDirectory([
@@ -354,6 +358,7 @@ export function App({
     .sort()
     .at(-1);
   const roomHistory = useRoomHistory(chat.roomSlug, lastRoomMessage);
+  mutedRooms.current = roomHistory.muted;
   // The rooms only an admin can enter are listed for them alone, in the lobby and the room switcher.
   const adminRooms = (chat.session?.adminRooms ?? []).map((room) => ({
     ...room,
@@ -1284,6 +1289,10 @@ export function App({
                 .length
             : room.memberCount,
         selected: room.slug === chat.roomSlug,
+        favorite: roomHistory.favorites.includes(room.slug),
+        muted: roomHistory.muted.includes(room.slug),
+        onFavorite: () => roomHistory.toggleFavorite(room.slug),
+        onToggleNotifications: () => roomHistory.toggleMuted(room.slug),
         onOpen: () => handleSelect(room),
         onRemove: () => roomHistory.remove(room.slug),
       },
@@ -1788,6 +1797,12 @@ export function App({
       inRoom={chatLayout}
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}
+      onMutePerson={(target, muted) =>
+        chat.direct.setMuted(
+          memberSimulation?.personFor(target)?.guestId ?? target,
+          muted,
+        )
+      }
       ownId={chat.session?.guestId}
       typing={chat.typing}
     >

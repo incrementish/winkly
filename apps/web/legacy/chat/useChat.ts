@@ -89,7 +89,10 @@ const REACTION_BATCH_MS = 400;
 
 export function useChat(
   createSocket: CreateSocket = defaultCreateSocket,
-  options: { reconnectDelaysMs?: number[] } = {},
+  options: {
+    reconnectDelaysMs?: number[];
+    isRoomMuted?: (slug: string) => boolean;
+  } = {},
 ) {
   const socketRef = useRef<ChatSocket | null>(null);
   const roomRef = useRef<string | null>(null);
@@ -112,6 +115,8 @@ export function useChat(
   const delaysRef = useRef(
     options.reconnectDelaysMs ?? DEFAULT_RECONNECT_DELAYS_MS,
   );
+  const isRoomMutedRef = useRef(options.isRoomMuted);
+  isRoomMutedRef.current = options.isRoomMuted;
 
   const [status, setStatus] = useState<ChatStatus>("idle");
   const [session, setSession] = useState<Session | null>(null);
@@ -250,6 +255,7 @@ export function useChat(
           known.delete(known.values().next().value!);
         if (
           notify &&
+          !(roomRef.current && isRoomMutedRef.current?.(roomRef.current)) &&
           event.event === "joined" &&
           !ownGuestIdsRef.current.includes(event.guestId)
         )

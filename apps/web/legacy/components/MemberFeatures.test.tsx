@@ -128,6 +128,100 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it.each(["sent", "received"] as const)(
+    "shows the %s request and acceptance with timestamps in the inbox conversation",
+    async (direction) => {
+      const simulation = createMemberSimulation(
+        { guestId: "admin", nickname: "Admin" },
+        "Demo",
+      );
+      simulation.setPeople([{ guestId: "fake-ada", nickname: "Ada" }]);
+      const target = simulation.people[0].id;
+      if (direction === "sent") {
+        await simulation.request({
+          action: "introduction",
+          target,
+          text: "The request message",
+        });
+      } else {
+        simulation.trigger(
+          "receive-introduction",
+          target,
+          "The request message",
+        );
+      }
+      const before = await simulation.request({
+        action: "conversation",
+        target,
+        page: 1,
+      });
+      if (before.kind !== "conversation" || !before.request)
+        throw new Error("Missing request");
+
+      function OpenConversation() {
+        const features = useMemberFeatures();
+        return (
+          <button onClick={() => features?.openConversation(target)}>
+            Open conversation
+          </button>
+        );
+      }
+      render(
+        <MemberFeaturesProvider token={null} simulation={simulation}>
+          <OpenConversation />
+        </MemberFeaturesProvider>,
+      );
+      const user = userEvent.setup();
+      await user.click(
+        screen.getByRole("button", { name: "Open conversation" }),
+      );
+      const intro = (
+        await screen.findByText("The request message", {
+          selector: "blockquote",
+        })
+      ).closest(".conversation-intro");
+      expect(intro).not.toBeNull();
+      expect(intro!.querySelector("time")).toHaveAttribute(
+        "datetime",
+        before.request.sentAt,
+      );
+
+      if (direction === "sent") {
+        act(() => simulation.trigger("accept", target, ""));
+      } else {
+        await user.click(screen.getByRole("button", { name: "Accept" }));
+      }
+      const after = await simulation.request({
+        action: "conversation",
+        target,
+        page: 1,
+      });
+      if (after.kind !== "conversation" || !after.request?.acceptedAt)
+        throw new Error("Missing acceptance time");
+      const status = (
+        await screen.findByText(
+          direction === "sent"
+            ? "Ada accepted the request"
+            : "You accepted the request",
+        )
+      ).closest("li");
+      expect(status?.querySelector("time")).toHaveAttribute(
+        "datetime",
+        after.request.acceptedAt,
+      );
+      expect(
+        screen.getByRole("log").querySelector("blockquote"),
+      ).toHaveTextContent("The request message");
+      await act(async () => {
+        await simulation.request({ action: "block", target });
+      });
+      const log = screen.getByRole("log");
+      const blocked = await within(log).findByText("You have blocked Ada.");
+      expect(status).toBeVisible();
+      expect(blocked.closest("li")).toHaveAttribute("data-kind", "status");
+    },
+  );
+
   it("timestamps received requests and lists only unread conversations with their counts", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
@@ -531,7 +625,7 @@ describe("member overlays", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  it("explains in a notice that a request blocked while pending stays declined, even after the unblock", async () => {
+  it("shows the retry deadline when a pending request was blocked and unblocked", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
       "Demo",
@@ -566,9 +660,7 @@ describe("member overlays", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Open conversation" }));
     expect(
-      await screen.findByText(
-        "You cannot message Declining person unless they allow it.",
-      ),
+      await screen.findByText(/You can send another request after/),
     ).toBeVisible();
     expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
   });
@@ -2010,6 +2102,9 @@ describe("member overlays", () => {
       expect(sentIntroduction).toHaveValue("x".repeat(500));
       expect(sentIntroduction).toBeDisabled();
     });
+    expect(
+      screen.getByText("x".repeat(500), { selector: "blockquote" }),
+    ).toBeVisible();
     expect(
       screen.getByText("Request sent. Awaiting a response from Ada."),
     ).toBeVisible();

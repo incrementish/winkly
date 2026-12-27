@@ -1,18 +1,17 @@
 import {
   Ban,
   Bell,
-  BellOff,
   Flag,
+  ListMinus,
   MoreHorizontal,
-  UserCheck,
   UserRound,
-  X,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { DirectThread } from "../chat/direct";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
+import { FavoritePersonAction } from "./PersonActions";
 import { ActionMenu as PrototypeActionMenu } from "../../prototype/src/components/ui/ActionMenu/ActionMenu";
 
 export function ThreadActions({
@@ -26,6 +25,8 @@ export function ThreadActions({
   onViewReport,
   onReport,
   onViewProfile,
+  favorite,
+  onFavorite,
   trigger,
   avatar,
 }: {
@@ -39,12 +40,13 @@ export function ThreadActions({
   onViewReport?: () => void;
   onReport?: () => void;
   onViewProfile?: () => void;
+  favorite?: boolean;
+  onFavorite?: () => void;
   trigger?: "avatar" | "header";
   avatar?: ReactNode;
 }) {
   const { t } = useTranslation();
   const label = t("person.actions", { name });
-  const BlockIcon = blocked ? UserCheck : Ban;
 
   const items = (
     <>
@@ -54,23 +56,38 @@ export function ThreadActions({
           {t("person.viewProfile")}
         </ActionMenuItem>
       )}
-      <ActionMenuItem
-        aria-label={t(thread.muted ? "dm.unmuteFrom" : "dm.muteFrom", {
-          name,
-        })}
-        onClick={() => onSetMuted(thread.guestId, !thread.muted)}
-        className="wrap-anywhere"
-      >
-        {thread.muted ? (
-          <Bell aria-hidden="true" className="h-4 w-4 shrink-0" />
-        ) : (
-          <BellOff aria-hidden="true" className="h-4 w-4 shrink-0" />
-        )}
-        {t(thread.muted ? "dm.unmuteAction" : "dm.muteAction")}
-      </ActionMenuItem>
+      {onFavorite && (
+        <FavoritePersonAction
+          favorite={Boolean(favorite)}
+          unavailable={blocked || Boolean(onViewReport)}
+          onClick={onFavorite}
+        />
+      )}
+      {!blocked && !onViewReport && (
+        <ActionMenuItem
+          aria-label={t(thread.muted ? "dm.unmuteFrom" : "dm.muteFrom", {
+            name,
+          })}
+          onClick={() => onSetMuted(thread.guestId, !thread.muted)}
+          className="wrap-anywhere"
+        >
+          <Bell
+            aria-hidden="true"
+            size={18}
+            fill={thread.muted ? "none" : "currentColor"}
+          />
+          {t(thread.muted ? "dm.unmuteAction" : "dm.muteAction")}
+        </ActionMenuItem>
+      )}
+      {onRemove && (
+        <ActionMenuItem onClick={() => onRemove(thread.guestId)}>
+          <ListMinus aria-hidden="true" size={18} />
+          {t("dm.removeFromList")}
+        </ActionMenuItem>
+      )}
       {onViewReport && (
         <ActionMenuItem onClick={onViewReport}>
-          <Flag aria-hidden="true" className="size-4" />
+          <Flag aria-hidden="true" size={18} fill="currentColor" />
           {t("report.view")}
         </ActionMenuItem>
       )}
@@ -82,20 +99,19 @@ export function ThreadActions({
           onClick={() => onSetBlocked(thread.guestId, !blocked)}
           className="wrap-anywhere"
         >
-          <BlockIcon aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <Ban
+            aria-hidden="true"
+            size={18}
+            fill={blocked ? "currentColor" : "none"}
+            fillOpacity={0.25}
+          />
           {t(blocked ? "dm.unblockAction" : "dm.blockAction")}
         </ActionMenuItem>
       )}
       {thread.role !== "moderator" && !onViewReport && onReport && (
         <ActionMenuItem onClick={onReport}>
           <Flag aria-hidden="true" className="size-4" />
-          {t("person.report")}
-        </ActionMenuItem>
-      )}
-      {onRemove && (
-        <ActionMenuItem onClick={() => onRemove(thread.guestId)}>
-          <X aria-hidden="true" className="size-4 shrink-0" />
-          {t("dm.removeFromList")}
+          {t("person.reportPerson")}
         </ActionMenuItem>
       )}
     </>

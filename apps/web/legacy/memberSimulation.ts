@@ -1,5 +1,6 @@
 import {
   MEMBER_DAY_MS,
+  MEMBER_DECLINED_RETRY_MS,
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_REACTION_KINDS,
@@ -7,6 +8,7 @@ import {
   memberReplySchema,
   appendMemberEvent,
   memberEventsFor,
+  latestMemberEvent,
   type MemberCommand,
   type MemberMessage,
   type MemberProfile,
@@ -50,6 +52,8 @@ type Contact = {
   introductionRead?: boolean;
   introducedAt?: string;
   acceptedAt?: string;
+  declinedAt?: string;
+  canceledAt?: string;
 };
 type Peer = {
   person: Member;
@@ -119,6 +123,13 @@ export function createMemberSimulation(self: Member, bio: string) {
     !peer.blocked && !peer.blockedBy && !reported(peer);
   const liveRequest = (peer: Peer, now: number) =>
     Boolean(peer.contact?.introduction && live(peer.contact.introduction, now));
+  const canRetry = (peer: Peer, incoming: boolean, now: number) =>
+    peer.contact?.state === "declined" &&
+    peer.contact.incoming === incoming &&
+    (peer.contact.declinedAt ?? peer.contact.canceledAt) !== undefined &&
+    Date.parse(peer.contact.declinedAt ?? peer.contact.canceledAt!) +
+      MEMBER_DECLINED_RETRY_MS <=
+      now;
   const profile = (peer?: Peer): MemberProfile => ({
     id: peer?.id ?? "self",
     nickname: peer?.person.nickname ?? owner.nickname,
@@ -149,7 +160,7 @@ export function createMemberSimulation(self: Member, bio: string) {
     contact:
       peer && !visible(peer)
         ? "unavailable"
-        : !peer?.contact
+        : !peer?.contact || canRetry(peer, false, Date.now())
           ? "none"
           : peer.contact.state === "accepted"
             ? "accepted"
@@ -179,8 +190,33 @@ export function createMemberSimulation(self: Member, bio: string) {
       throw unavailable();
     contact.introducedAt ??= contact.introduction?.sentAt;
     contact.state = action === "decline" ? "declined" : "accepted";
-    if (action !== "decline") contact.acceptedAt = new Date().toISOString();
-    if (action === "decline") contact.introduction = null;
+    const actor = incoming ? "self" : peer.id;
+    if (action === "decline") {
+      contact.declinedAt = new Date().toISOString();
+      peer.events = appendMemberEvent(
+        peer.events,
+        actor,
+        "declined",
+        Date.now(),
+      );
+    } else {
+      contact.acceptedAt = new Date().toISOString();
+      if (
+        action === "reopen" &&
+        contact.declinedAt &&
+        !memberEventsFor(peer.events, actor, Date.now()).some(
+          (event) =>
+            event.event === "declined" && event.sentAt === contact.declinedAt,
+        )
+      )
+        peer.events = appendMemberEvent(
+          peer.events,
+          actor,
+          "declined",
+          Date.parse(contact.declinedAt),
+        );
+      delete contact.declinedAt;
+    }
   };
   const block = (
     peer: Peer,
@@ -206,6 +242,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       peer.contact.introducedAt ??= peer.contact.introduction?.sentAt;
       peer.contact.state = "declined";
       peer.contact.introduction = null;
+      peer.contact.canceledAt = new Date(now).toISOString();
     }
   };
   const message = (
@@ -387,6 +424,17 @@ export function createMemberSimulation(self: Member, bio: string) {
               .filter((value) => live(value, now))
               .reverse()
               .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
+            const lastEvent = latestMemberEvent(
+              peer.events,
+              "self",
+              now,
+              peer.contact?.state === "accepted" && peer.contact.acceptedAt
+                ? {
+                    own: peer.contact.incoming,
+                    sentAt: peer.contact.acceptedAt,
+                  }
+                : undefined,
+            );
             return {
               profile: profile(peer),
               activityAt: peer.activityAt ?? peer.contact!.introduction!.sentAt,
@@ -398,7 +446,16 @@ export function createMemberSimulation(self: Member, bio: string) {
                   : peer.messages.filter(
                       (value) => !value.own && !value.read && live(value, now),
                     ).length,
-              ...(lastMessage ? { lastMessage } : {}),
+              ...(lastMessage
+                ? {
+                    lastMessage: {
+                      ...lastMessage,
+                      introduction:
+                        lastMessage.key === peer.contact?.introduction?.key,
+                    },
+                  }
+                : {}),
+              ...(lastEvent ? { lastEvent } : {}),
             };
           }),
           nextPage: page.nextPage,
@@ -506,13 +563,31 @@ export function createMemberSimulation(self: Member, bio: string) {
           ...(command.page === 1 &&
           contact &&
           introducedAt &&
-          (contact.state === "pending" || contact.state === "accepted")
+          (contact.state === "pending" ||
+            contact.state === "accepted" ||
+            contact.state === "declined")
             ? {
                 request: {
                   own: !contact.incoming,
                   sentAt: introducedAt,
                   messageKey: intro && live(intro, now) ? intro.key : null,
                   acceptedAt: contact.acceptedAt ?? null,
+                  ...(contact.state === "declined" &&
+                  contact.incoming &&
+                  contact.declinedAt
+                    ? { declinedAt: contact.declinedAt }
+                    : {}),
+                  ...(contact.state === "declined" &&
+                  !contact.incoming &&
+                  (contact.declinedAt ?? contact.canceledAt)
+                    ? {
+                        retryAt: new Date(
+                          Date.parse(
+                            contact.declinedAt ?? contact.canceledAt!,
+                          ) + MEMBER_DECLINED_RETRY_MS,
+                        ).toISOString(),
+                      }
+                    : {}),
                 },
               }
             : {}),
@@ -538,7 +613,8 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "introduction": {
         const peer = peerFor(command.target);
-        if (!visible(peer) || peer.contact) throw unavailable();
+        if (!visible(peer) || (peer.contact && !canRetry(peer, false, now)))
+          throw unavailable();
         introductionTimes = introductionTimes.filter(
           (time) => time > now - MEMBER_INTRODUCTION_WINDOW_MS,
         );
@@ -900,34 +976,47 @@ export function createMemberSimulation(self: Member, bio: string) {
         peer.contact = {
           state: "pending",
           incoming,
-          introduction: message(
-            introductionText,
-            !incoming,
-            "never",
-            `intro-${crypto.randomUUID()}`,
-          ),
+          introduction: {
+            ...message(
+              introductionText,
+              !incoming,
+              "never",
+              `intro-${crypto.randomUUID()}`,
+            ),
+            sentAt: now,
+          },
         };
         peer.activityAt = now;
       };
-      const seedAccepted = (peer: Peer, unread = false) => {
+      const seedAccepted = (peer: Peer, unread = false, replies = true) => {
         peer.contact = {
           state: "accepted",
           incoming: false,
-          introduction: message(
-            introductionText,
-            true,
-            "never",
-            `intro-${crypto.randomUUID()}`,
-          ),
+          acceptedAt: new Date(Date.parse(now) - 2000).toISOString(),
+          introduction: {
+            ...message(
+              introductionText,
+              true,
+              "never",
+              `intro-${crypto.randomUUID()}`,
+            ),
+            sentAt: new Date(Date.parse(now) - 3000).toISOString(),
+          },
         };
-        peer.messages = [
-          { ...message(replyText, true, "never"), read: true },
-          { ...message(replyText, false, "never"), read: !unread },
-          ...(unread
-            ? [{ ...message(replyText, false, "never"), read: false }]
-            : []),
-        ];
-        peer.activityAt = now;
+        peer.messages = replies
+          ? [
+              { ...message(replyText, true, "never"), read: true },
+              { ...message(replyText, false, "never"), read: !unread },
+              ...(unread
+                ? [{ ...message(replyText, false, "never"), read: false }]
+                : []),
+            ]
+          : [];
+        peer.messages.forEach((value, index) => {
+          value.sentAt = new Date(Date.parse(now) - 1000 + index).toISOString();
+        });
+        peer.activityAt =
+          peer.messages.at(-1)?.sentAt ?? peer.contact.introduction!.sentAt;
       };
       // The final five people cover unblocking and partially unlocked mutual blocks.
       const blockHistories: ["self" | "other", boolean][][] = [
@@ -965,8 +1054,10 @@ export function createMemberSimulation(self: Member, bio: string) {
           [introduction, ...peer.messages].forEach((value, step) => {
             if (value) value.sentAt = new Date(historyTime(step)).toISOString();
           });
-          if (peer.contact?.state === "pending" && introduction)
-            peer.messages.push({ ...introduction, read: true });
+          if (peer.contact?.state === "accepted")
+            peer.contact.acceptedAt = new Date(
+              historyTime(0) + 1,
+            ).toISOString();
           const continueChat = () => {
             peer.messages.push(
               {
@@ -1042,17 +1133,71 @@ export function createMemberSimulation(self: Member, bio: string) {
           block(peer, true, true);
         }
         if (preset === "all") {
-          if (index >= 9 && index <= 12) peer.favorite = true;
+          if (index === 9 || index === 10) {
+            seedAccepted(peer, false, index === 9);
+            peer.favorite = true;
+          }
+          if (index === 11 || index === 12) peer.favorite = true;
           if (index >= 11 && index <= 14) {
-            seedAccepted(peer);
-            if (index === 14) block(peer, false, true);
-            block(peer, true, true);
+            if (index === 11) {
+              seedPending(peer, true);
+              const introduction = peer.contact!.introduction!;
+              perform(
+                {
+                  action: "report-person",
+                  target: peer.id,
+                  key: crypto.randomUUID(),
+                  reason: "spam",
+                  messages: [
+                    { kind: "private", key: introduction.key, page: 1 },
+                  ],
+                },
+                Date.parse(now) + 1,
+              );
+            } else if (index === 13) {
+              perform(
+                {
+                  action: "report-person",
+                  target: peer.id,
+                  key: crypto.randomUUID(),
+                  reason: "spam",
+                  messages: [],
+                },
+                Date.parse(now) - 400,
+              );
+            } else {
+              seedAccepted(peer);
+              if (index === 12) {
+                const received = peer.messages.find((value) => !value.own);
+                if (!received) throw new Error("Missing scenario message");
+                perform(
+                  {
+                    action: "report",
+                    target: peer.id,
+                    key: received.key,
+                    reason: "harassment",
+                  },
+                  Date.parse(now) - 400,
+                );
+              }
+            }
+            if (index === 14) {
+              block(peer, false, true, "blocked", Date.parse(now) - 500);
+              block(peer, true, true, "blocked", Date.parse(now) - 400);
+            }
           }
           const history = blockHistories[index - 15];
           if (history) {
             seedAccepted(peer);
-            for (const [actor, on] of history)
-              block(peer, actor === "self", on);
+            history.forEach(([actor, on], step) =>
+              block(
+                peer,
+                actor === "self",
+                on,
+                on ? "blocked" : "unblocked",
+                Date.parse(now) - 700 + step * 100,
+              ),
+            );
           }
         }
       });
@@ -1074,8 +1219,8 @@ export function createMemberSimulation(self: Member, bio: string) {
             throw new Error("invalid_request");
           if (scenario === "receive-introduction") {
             if (!visible(peer)) throw unavailable();
-            // Somebody already chatting with the admin cannot introduce themselves again; an unanswered or declined request is replaced.
-            if (peer.contact?.state === "accepted") throw unavailable();
+            if (peer.contact && !canRetry(peer, true, Date.now()))
+              throw unavailable();
             peer.messages = [];
             peer.contact = {
               state: "pending",

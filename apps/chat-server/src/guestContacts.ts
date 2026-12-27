@@ -3,9 +3,11 @@ import crypto from "node:crypto";
 import {
   MEMBER_INTRODUCTION_QUOTA,
   MEMBER_INTRODUCTION_WINDOW_MS,
+  MEMBER_DECLINED_RETRY_MS,
   MEMBER_REACTION_KINDS,
   appendMemberEvent,
   memberEventsFor,
+  latestMemberEvent,
   type MemberCommand,
   type MemberProfile,
   type MemberReply,
@@ -76,6 +78,7 @@ interface Contact {
   introduction: string | null;
   introducedAt: number | null;
   acceptedAt?: number;
+  declinedAt?: number;
   introductionExpiresAt: number | null;
   introductionRetentionVersion?: 1;
   // The emoji the recipient gave the introduction.
@@ -319,6 +322,13 @@ async function perform(
     target === actor
       ? undefined
       : await load(actor, target, command.action === "message-reports");
+  const retryAt = (value: Contact) =>
+    (value.declinedAt ?? value.updatedAt) + MEMBER_DECLINED_RETRY_MS;
+  const canRetry = (value: Contact) =>
+    value.state === "declined" &&
+    value.initiator === actor &&
+    !blocked(value) &&
+    retryAt(value) <= now;
   const ownMessageReports = () =>
     (contact?.reports ?? []).flatMap((report) => {
       if (report.reporter !== actor) return [];
@@ -380,7 +390,7 @@ async function perform(
       contact:
         value && blocked(value)
           ? "unavailable"
-          : !value || blockOnly(value)
+          : !value || blockOnly(value) || canRetry(value)
             ? "none"
             : value.state === "accepted"
               ? "accepted"
@@ -473,7 +483,8 @@ async function perform(
     case "introduction": {
       if (
         actor === target ||
-        (contact && (blocked(contact) || !blockOnly(contact)))
+        (contact &&
+          (blocked(contact) || (!blockOnly(contact) && !canRetry(contact))))
       )
         throw unavailable();
       await profile(target);
@@ -493,6 +504,8 @@ async function perform(
       value.introduction = command.text;
       value.introducedAt = now;
       delete value.acceptedAt;
+      delete value.declinedAt;
+      value.introductionReactions = [];
       value.messageActivityAt = now;
       value.hiddenFrom = [];
       value.introductionExpiresAt = messageExpiresAt(
@@ -523,11 +536,27 @@ async function perform(
         throw unavailable();
       if (command.action === "decline") {
         value.state = "declined";
-        value.introduction = null;
-        value.introductionExpiresAt = null;
+        value.declinedAt = now;
+        value.events = appendMemberEvent(value.events, actor, "declined", now);
       } else {
         value.state = "accepted";
         value.acceptedAt = now;
+        if (
+          command.action === "reopen" &&
+          value.declinedAt !== undefined &&
+          !memberEventsFor(value.events, actor, now).some(
+            (event) =>
+              event.event === "declined" &&
+              event.sentAt === iso(value.declinedAt!),
+          )
+        )
+          value.events = appendMemberEvent(
+            value.events,
+            actor,
+            "declined",
+            value.declinedAt,
+          );
+        delete value.declinedAt;
       }
       await save(value, now);
       return ok;
@@ -663,9 +692,46 @@ async function perform(
         [];
       for (const value of visible.slice(start, start + PAGE)) {
         try {
+          const intro = liveIntroduction(value, now)
+            ? introductionOf(value, actor)
+            : undefined;
+          const latest = liveMessages(value, now).reduce<
+            StoredMessage | undefined
+          >(
+            (previous, message) =>
+              !previous || message.sentAt >= previous.sentAt
+                ? message
+                : previous,
+            undefined,
+          );
+          const lastMessage =
+            latest && (!intro || latest.sentAt >= Date.parse(intro.sentAt))
+              ? {
+                  text: latest.text,
+                  own: latest.sender === actor,
+                  sentAt: iso(latest.sentAt),
+                  expiresAt:
+                    latest.expiresAt === null ? null : iso(latest.expiresAt),
+                }
+              : intro
+                ? { ...intro, introduction: true }
+                : undefined;
+          const lastEvent = latestMemberEvent(
+            value.events,
+            actor,
+            now,
+            value.state === "accepted" && value.acceptedAt !== undefined
+              ? {
+                  own: value.initiator !== actor,
+                  sentAt: iso(value.acceptedAt),
+                }
+              : undefined,
+          );
           chats.push({
             profile: await profile(otherOf(value, actor), value),
             activityAt: iso(messageActivity(value)),
+            ...(lastMessage ? { lastMessage } : {}),
+            ...(lastEvent ? { lastEvent } : {}),
           });
         } catch (error) {
           if (!(error instanceof ContactError)) throw error;
@@ -725,7 +791,9 @@ async function perform(
         reports: ownMessageReports(),
         ...(command.page === 1 &&
         contact?.introducedAt != null &&
-        (contact.state === "pending" || contact.state === "accepted")
+        (contact.state === "pending" ||
+          contact.state === "accepted" ||
+          contact.state === "declined")
           ? {
               request: {
                 own: contact.initiator === actor,
@@ -735,6 +803,12 @@ async function perform(
                   : null,
                 acceptedAt:
                   contact.acceptedAt == null ? null : iso(contact.acceptedAt),
+                ...(contact.state === "declined" && contact.initiator !== actor
+                  ? { declinedAt: iso(contact.declinedAt ?? contact.updatedAt) }
+                  : {}),
+                ...(contact.state === "declined" && contact.initiator === actor
+                  ? { retryAt: iso(retryAt(contact)) }
+                  : {}),
               },
             }
           : {}),
@@ -746,7 +820,7 @@ async function perform(
           profile: await profile(target),
           messages:
             command.page === 1 &&
-            contact?.state === "pending" &&
+            (contact?.state === "pending" || contact?.state === "declined") &&
             !blockOnly(contact) &&
             liveIntroduction(contact, now)
               ? [introductionOf(contact, actor)]

@@ -53,6 +53,7 @@ export function useDirectChat({
   const [blockedIds, setBlockedIds] = useState<string[]>([]);
   const [blockedPeople, setBlockedPeople] = useState<Partner[]>([]);
   const blockedRef = useRef<string[]>([]);
+  const mutedIdsRef = useRef(new Set<string>());
   const restoredPartnerRef = useRef<string | null>(null);
   const selfGuestIdRef = useRef<string | null>(null);
   const receivedIdsRef = useRef(new Set<string>());
@@ -140,6 +141,7 @@ export function useDirectChat({
 
   const resetDirect = useCallback(() => {
     receivedIdsRef.current.clear();
+    mutedIdsRef.current.clear();
     setPartnerPresence({});
     setThreads([]);
     blockedRef.current = [];
@@ -278,6 +280,7 @@ export function useDirectChat({
       if (
         !mine &&
         !duplicate &&
+        !mutedIdsRef.current.has(message.fromGuestId) &&
         !threadsRef.current.some(
           (thread) => thread.guestId === message.fromGuestId && thread.muted,
         ) &&
@@ -316,13 +319,21 @@ export function useDirectChat({
         [other.guestId]: true,
       }));
       setThreads((previous) => {
+        const muted = mutedIdsRef.current.has(other.guestId);
         const next = addDirectMessage(
           previous,
           other,
           message,
-          !mine && !viewing,
+          !mine && !viewing && !muted,
         );
-        return mine ? markRead(next, other.guestId) : next;
+        const updated = muted
+          ? next.map((thread) =>
+              thread.guestId === other.guestId
+                ? { ...thread, muted: true }
+                : thread,
+            )
+          : next;
+        return mine ? markRead(updated, other.guestId) : updated;
       });
     },
     [membersRef],
@@ -396,6 +407,8 @@ export function useDirectChat({
   }, []);
 
   const setMuted = useCallback((guestId: string, muted: boolean) => {
+    if (muted) mutedIdsRef.current.add(guestId);
+    else mutedIdsRef.current.delete(guestId);
     setThreads((previous) =>
       previous.map((thread) =>
         thread.guestId === guestId

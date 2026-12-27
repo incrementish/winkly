@@ -46,6 +46,7 @@ export function MemberFeaturesProvider({
   onConversationMissing,
   onOpenOwnProfile,
   onOpenOverlay,
+  onMutePerson,
   ownId,
   inRoom = false,
   guest = false,
@@ -63,6 +64,7 @@ export function MemberFeaturesProvider({
   onConversationMissing?: () => void;
   onOpenOwnProfile?: () => void;
   onOpenOverlay?: () => void;
+  onMutePerson?: (target: string, muted: boolean) => void;
   ownId?: string;
   inRoom?: boolean;
   // The token stands in for a guest, whose conversations last only as long as the session.
@@ -124,7 +126,11 @@ export function MemberFeaturesProvider({
         ].includes(command.action)
       )
         setChatsRevision((value) => value + 1);
-      if (["block", "report-person", "report"].includes(command.action))
+      if (
+        ["block", "report-person", "report", "decline", "reopen"].includes(
+          command.action,
+        )
+      )
         setFavoritesRevision((value) => value + 1);
       return result;
     },
@@ -140,6 +146,13 @@ export function MemberFeaturesProvider({
   // On by default: fake people must go through the same approval flow as real ones.
   const [simulationActive, setSimulationActive] = useState(true);
   const [unread, setUnread] = useState(0);
+  const [mutedPeople, setMutedPeople] = useState<string[]>([]);
+  const syncMutedPeople = useEffectEvent(() => {
+    for (const target of mutedPeople) onMutePerson?.(target, true);
+  });
+  useEffect(() => {
+    syncMutedPeople();
+  }, [inRoom, mutedPeople]);
   const [error, setError] = useState<string | null>(null);
   const drafts = useRef(new Map<string, Draft>());
   const [previousIdentity, setPreviousIdentity] = useState(identity);
@@ -172,6 +185,7 @@ export function MemberFeaturesProvider({
     setView(null);
     setSimulationActive(true);
     setUnread(0);
+    setMutedPeople([]);
     setError(null);
     setFavoritesRevision((value) => value + 1);
     drafts.current.clear();
@@ -332,7 +346,30 @@ export function MemberFeaturesProvider({
       try {
         const result = await request({ action: "unread" }, controller.signal);
         if (result.kind !== "unread") throw new Error("unavailable");
-        setUnread(result.count);
+        let mutedUnread = 0;
+        if (mutedPeople.length) {
+          let page = 1;
+          let more = true;
+          while (more) {
+            const inbox = await request(
+              { action: "inbox", page },
+              controller.signal,
+            );
+            if (inbox.kind !== "inbox") throw new Error("unavailable");
+            mutedUnread += inbox.requests.filter(({ profile }) =>
+              mutedPeople.includes(profile.id),
+            ).length;
+            mutedUnread += inbox.conversations.reduce(
+              (total, profile) =>
+                total + (mutedPeople.includes(profile.id) ? profile.unread : 0),
+              0,
+            );
+            more = inbox.nextPage;
+            page += 1;
+          }
+        }
+        if (controller.signal.aborted) return;
+        setUnread(Math.max(0, result.count - mutedUnread));
         setError(null);
       } catch (failure) {
         if (!controller.signal.aborted)
@@ -351,7 +388,7 @@ export function MemberFeaturesProvider({
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [request, revision, chatsRevision, enabled]);
+  }, [request, revision, chatsRevision, enabled, mutedPeople]);
   return (
     <Context
       value={
@@ -389,6 +426,17 @@ export function MemberFeaturesProvider({
               revision,
               chatsRevision,
               unread,
+              mutedPeople,
+              setMuted: (target, muted) => {
+                onMutePerson?.(target, muted);
+                setMutedPeople((previous) =>
+                  muted
+                    ? previous.includes(target)
+                      ? previous
+                      : [...previous, target]
+                    : previous.filter((id) => id !== target),
+                );
+              },
               error,
               simulation,
               simulationActive,

@@ -190,8 +190,14 @@ export function MessagePersonActions({
                 )
               }
             >
-              <Flag aria-hidden="true" className="size-4" />
-              {t(messageReported || reported ? "report.view" : "person.report")}
+              <Flag
+                aria-hidden="true"
+                size={18}
+                fill={messageReported || reported ? "currentColor" : "none"}
+              />
+              {messageReported || reported
+                ? t("report.view")
+                : t("person.reportPerson")}
             </ActionMenuItem>
           )}
       </ActionMenu>

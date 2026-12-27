@@ -27,7 +27,7 @@ describe("test controls", () => {
   });
 
   it.each([
-    ["All scenarios", 20, 2, 2, 6, 20],
+    ["All scenarios", 20, 2, 2, 8, 20],
     ["Incoming requests", 2, 2, 0, 0, 0],
     ["Outgoing requests", 2, 0, 2, 0, 0],
     ["Accepted chats", 3, 0, 0, 3, 0],
@@ -103,6 +103,33 @@ describe("test controls", () => {
         seeded.filter((chat) => chat.profile.contact === "accepted"),
       ).toHaveLength(accepted);
       if (accepted) {
+        for (const chat of seeded.filter(
+          (entry) => entry.profile.contact === "accepted",
+        )) {
+          const conversation = await simulation.request({
+            action: "conversation",
+            target: chat.profile.id,
+            page: 1,
+          });
+          if (conversation.kind !== "conversation" || !conversation.request)
+            throw new Error("Expected an accepted request");
+          const { request, messages } = conversation;
+          expect(request.acceptedAt).not.toBeNull();
+          expect(messages[0].key).toBe(request.messageKey);
+          expect(Date.parse(request.sentAt)).toBeLessThan(
+            Date.parse(request.acceptedAt!),
+          );
+          if (messages[1])
+            expect(Date.parse(request.acceptedAt!)).toBeLessThan(
+              Date.parse(messages[1].sentAt),
+            );
+          expect(chat.lastMessage?.sentAt).toBe(messages.at(-1)?.sentAt);
+          if (!conversation.events?.length)
+            expect(chat.lastEvent).toMatchObject({
+              event: "accepted",
+              sentAt: request.acceptedAt,
+            });
+        }
         expect(
           seeded.filter(
             (chat) =>
@@ -289,10 +316,10 @@ describe("test controls", () => {
     ] of [
       [0, false, false, [true, true, false, true, false], 0, "accepted"],
       [1, true, false, [], 0, "none"],
-      [2, true, false, [false], 0, "unavailable"],
-      [3, false, true, [true], 0, "unavailable"],
+      [2, true, false, [], 0, "unavailable"],
+      [3, false, true, [], 0, "unavailable"],
       [4, true, false, [], 0, "none"],
-      [5, true, false, [false], 1, "unavailable"],
+      [5, true, false, [], 1, "unavailable"],
       [6, false, false, [true, true, false, true, false], 0, "accepted"],
       [7, true, false, [true, true, false, true, false], 2, "accepted"],
     ] as const) {

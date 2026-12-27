@@ -9,13 +9,21 @@ export type RoomVisit = {
   visitedAt: string;
   lastWroteAt?: string;
 };
-type History = { rooms: RoomVisit[]; removed: string[] };
+type History = {
+  rooms: RoomVisit[];
+  removed: string[];
+  favorites: string[];
+  muted: string[];
+};
 
 function load(): { history: History; error: string | null } {
   try {
     const stored = localStorage.getItem(KEY);
     if (stored === null)
-      return { history: { rooms: [], removed: [] }, error: null };
+      return {
+        history: { rooms: [], removed: [], favorites: [], muted: [] },
+        error: null,
+      };
     const value: unknown = JSON.parse(stored);
     const rooms: unknown = Array.isArray(value)
       ? value
@@ -27,9 +35,15 @@ function load(): { history: History; error: string | null } {
       : isRecord(value)
         ? value.removed
         : null;
+    const favorites: unknown = isRecord(value) ? (value.favorites ?? []) : [];
+    const muted: unknown = isRecord(value) ? (value.muted ?? []) : [];
     if (
       !Array.isArray(rooms) ||
       !Array.isArray(removed) ||
+      !Array.isArray(favorites) ||
+      !favorites.every((slug): slug is string => typeof slug === "string") ||
+      !Array.isArray(muted) ||
+      !muted.every((slug): slug is string => typeof slug === "string") ||
       !removed.every((slug): slug is string => typeof slug === "string") ||
       !rooms.every(
         (room: unknown): room is RoomVisit =>
@@ -43,10 +57,10 @@ function load(): { history: History; error: string | null } {
       )
     )
       throw new Error("Invalid room history");
-    return { history: { rooms, removed }, error: null };
+    return { history: { rooms, removed, favorites, muted }, error: null };
   } catch {
     return {
-      history: { rooms: [], removed: [] },
+      history: { rooms: [], removed: [], favorites: [], muted: [] },
       error: "room_history_unavailable",
     };
   }
@@ -80,6 +94,7 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
       (room) => room.slug === roomSlug,
     );
     update({
+      ...current.current,
       rooms: [
         { ...previous, slug: roomSlug, visitedAt: new Date().toISOString() },
         ...current.current.rooms.filter((room) => room.slug !== roomSlug),
@@ -103,6 +118,7 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
   const remove = useCallback(
     (slug: string) =>
       update({
+        ...current.current,
         rooms: current.current.rooms.filter((room) => room.slug !== slug),
         removed: [...new Set([...current.current.removed, slug])],
       }),
@@ -111,6 +127,18 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
   const prepareVisit = useCallback((slug: string) => {
     requested.current = slug;
   }, []);
+  const togglePreference = useCallback(
+    (key: "favorites" | "muted", slug: string) => {
+      const values = current.current[key];
+      update({
+        ...current.current,
+        [key]: values.includes(slug)
+          ? values.filter((value) => value !== slug)
+          : [...values, slug],
+      });
+    },
+    [update],
+  );
   useEffect(() => {
     const changed = (event: StorageEvent) => {
       if (event.key !== KEY) return;
@@ -125,5 +153,14 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
     window.addEventListener("storage", changed);
     return () => window.removeEventListener("storage", changed);
   }, []);
-  return { rooms: history.rooms, error, remove, prepareVisit };
+  return {
+    rooms: history.rooms,
+    favorites: history.favorites,
+    muted: history.muted,
+    error,
+    remove,
+    prepareVisit,
+    toggleFavorite: (slug: string) => togglePreference("favorites", slug),
+    toggleMuted: (slug: string) => togglePreference("muted", slug),
+  };
 }

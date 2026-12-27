@@ -1,10 +1,11 @@
-import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import { Menu, MenuButton } from "@headlessui/react";
 import { Ellipsis } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 
-import { MENU_ITEM, MENU_SURFACE } from "./dropdown";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 import { SidebarAction } from "../../prototype/src/components/layout/SidebarListItem/SidebarAction";
+import { MenuPanel } from "../../prototype/src/components/ui/MenuPanel/MenuPanel";
+import { MenuAction } from "../../prototype/src/components/ui/MenuAction/MenuAction";
 
 export function ActionMenu({
   label,
@@ -43,15 +44,14 @@ export function ActionMenu({
   return (
     <Menu>
       {listButton ? <SidebarAction>{trigger}</SidebarAction> : trigger}
-      <MenuItems
+      <MenuPanel
         modal={false}
-        anchor={{ to: "bottom end", gap: 3, padding: 8 }}
+        anchor="bottom end"
         style={width === undefined ? undefined : { width }}
-        className={`z-50 w-48 max-w-[calc(100vw-1rem)] ${MENU_SURFACE}`}
       >
         <ReturnFocus to={button} />
         {children}
-      </MenuItems>
+      </MenuPanel>
     </Menu>
   );
 }
@@ -60,15 +60,17 @@ export function ActionMenuItem({
   disabled,
   className,
   type = "button",
+  children,
   ...props
 }: ComponentProps<"button">) {
   return (
-    <MenuItem disabled={disabled}>
-      <button
-        {...props}
-        type={type}
-        className={`${MENU_ITEM} gap-2 px-3 py-2${className ? ` ${className}` : ""}`}
-      />
-    </MenuItem>
+    <MenuAction
+      {...props}
+      type={type}
+      disabled={disabled}
+      className={className}
+    >
+      {children}
+    </MenuAction>
   );
 }
