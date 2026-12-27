@@ -69,6 +69,22 @@ describe("unified people sidebar", () => {
     expect(await screen.findByText("5 unread")).toBeVisible();
     act(() => simulation.trigger("receive-message", target, "Reply 5"));
     expect(await screen.findByText("5+ unread")).toBeVisible();
+    expect(await screen.findByText("Reply 5")).toBeVisible();
+    const request = vi.spyOn(simulation, "request");
+    act(() => simulation.trigger("receive-message", target, "Reply 6"));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "private-chats",
+          pauseSaturatedPreviews: true,
+        }),
+        expect.any(AbortSignal),
+      ),
+    );
+    await waitFor(() => {
+      expect(screen.getByText("Reply 5")).toBeVisible();
+      expect(screen.queryByText("Reply 6")).toBeNull();
+    });
 
     const conversation = await simulation.request({
       action: "conversation",
@@ -87,6 +103,7 @@ describe("unified people sidebar", () => {
       }),
     );
     await waitFor(() => expect(screen.queryByText("5+ unread")).toBeNull());
+    expect(await screen.findByText("Reply 6")).toBeVisible();
   });
 
   it("opens and removes remembered rooms from the sidebar", async () => {

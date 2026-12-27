@@ -106,6 +106,8 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
     action: z.literal("private-chats"),
     page,
     cappedUnread: z.boolean().optional(),
+    // At saturation, use the sixth live unread message as the preview.
+    pauseSaturatedPreviews: z.boolean().optional(),
   }),
   z.object({ action: z.literal("blocked"), page }),
   z.object({ action: z.literal("person-reports"), page }),

@@ -38,15 +38,21 @@ describe("isolated member simulation", () => {
             action: "private-chats",
             page: 1,
             cappedUnread: true,
+            pauseSaturatedPreviews: true,
           }),
         ).toMatchObject({
-          chats: [{ unread: Math.min(index + 1, 6) }],
+          chats: [
+            {
+              unread: Math.min(index + 1, 6),
+              lastMessage: { text: `Reply ${Math.min(index, 5)}` },
+            },
+          ],
         });
     }
 
     expect(await request({ action: "unread" })).toMatchObject({ count: 7 });
     expect(await request({ action: "private-chats", page: 1 })).toMatchObject({
-      chats: [{ unread: 7 }],
+      chats: [{ unread: 7, lastMessage: { text: "Reply 6" } }],
     });
     const conversation = await request({
       action: "conversation",
@@ -63,9 +69,14 @@ describe("isolated member simulation", () => {
       keys: received.map((message) => message.key),
     });
     expect(
-      await request({ action: "private-chats", page: 1, cappedUnread: true }),
+      await request({
+        action: "private-chats",
+        page: 1,
+        cappedUnread: true,
+        pauseSaturatedPreviews: true,
+      }),
     ).toMatchObject({
-      chats: [{ unread: 0 }],
+      chats: [{ unread: 0, lastMessage: { text: "Reply 6" } }],
     });
   });
 

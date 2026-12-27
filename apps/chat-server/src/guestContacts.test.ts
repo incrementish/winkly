@@ -165,7 +165,7 @@ describe("private conversations with guests", () => {
             target: recipient,
             key,
             text: `Message ${index}`,
-            retention: index === 0 ? "hour" : "never",
+            retention: index === 5 ? "hour" : "never",
           });
           if (index >= 4)
             expect(
@@ -173,8 +173,16 @@ describe("private conversations with guests", () => {
                 action: "private-chats",
                 page: 1,
                 cappedUnread: true,
+                pauseSaturatedPreviews: true,
               }),
-            ).toMatchObject({ chats: [{ unread: Math.min(index + 1, 6) }] });
+            ).toMatchObject({
+              chats: [
+                {
+                  unread: Math.min(index + 1, 6),
+                  lastMessage: { text: `Message ${Math.min(index, 5)}` },
+                },
+              ],
+            });
         }
 
         expect(await run(recipient, { action: "unread" })).toMatchObject({
@@ -183,7 +191,7 @@ describe("private conversations with guests", () => {
         expect(
           await run(recipient, { action: "private-chats", page: 1 }),
         ).toMatchObject({
-          chats: [{ unread: 7 }],
+          chats: [{ unread: 7, lastMessage: { text: "Message 6" } }],
         });
         expect(
           await run(recipient, { action: "inbox", page: 1 }),
@@ -197,10 +205,18 @@ describe("private conversations with guests", () => {
             cappedUnread: true,
           }),
         ).toMatchObject({ chats: [{ unread: 0 }] });
-        vi.setSystemTime(start + 60 * 60 * 1000);
+        vi.setSystemTime(start + 60 * 60 * 1000 + 30_000);
         expect(await run(recipient, { action: "unread" })).toMatchObject({
           count: 6,
         });
+        expect(
+          await run(recipient, {
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+            pauseSaturatedPreviews: true,
+          }),
+        ).toMatchObject({ chats: [{ lastMessage: { text: "Message 6" } }] });
         await run(recipient, {
           action: "read",
           target: sender,
@@ -211,8 +227,11 @@ describe("private conversations with guests", () => {
             action: "private-chats",
             page: 1,
             cappedUnread: true,
+            pauseSaturatedPreviews: true,
           }),
-        ).toMatchObject({ chats: [{ unread: 5 }] });
+        ).toMatchObject({
+          chats: [{ unread: 5, lastMessage: { text: "Message 6" } }],
+        });
         await run(recipient, { action: "read", target: sender, keys });
         expect(
           await run(recipient, {

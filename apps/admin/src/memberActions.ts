@@ -191,10 +191,11 @@ async function perform(
           depth: 0,
           limit: SIDEBAR_UNREAD_EXACT_LIMIT + 1,
           pagination: false,
+          sort: ['sentAt', 'id'],
           select: { key: true },
           req,
         })
-      ).docs.length
+      ).docs
     const ownMessageReports = async (keys?: string[]) => {
       const reports = await payload.find({
         collection: 'member-message-reports',
@@ -666,14 +667,35 @@ async function perform(
           kind: 'private-chats',
           chats: await Promise.all(
             visible.map(async (value) => {
+              const sidebarUnread =
+                value.state === 'accepted' && command.cappedUnread
+                  ? await sidebarUnreadMessages(value)
+                  : undefined
               const unread =
                 value.state === 'pending'
                   ? Number(idOf(value.initiator) !== actor && !value.introductionReadAt)
-                  : command.cappedUnread
-                    ? await sidebarUnreadMessages(value)
+                  : sidebarUnread
+                    ? sidebarUnread.length
                     : await unreadMessages(value)
+              const pausedMessage =
+                command.pauseSaturatedPreviews &&
+                sidebarUnread?.length === SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                  ? sidebarUnread[SIDEBAR_UNREAD_EXACT_LIMIT]
+                  : undefined
+              const pausedPreview = pausedMessage
+                ? await payload.findByID({
+                    collection: 'member-messages',
+                    id: pausedMessage.id,
+                    depth: 0,
+                    select: { text: true, sentAt: true, expiresAt: true },
+                    disableErrors: true,
+                    req,
+                  })
+                : undefined
+              if (pausedMessage && !pausedPreview)
+                throw new Error('Paused sidebar message is unavailable')
               const latest =
-                value.state === 'accepted'
+                value.state === 'accepted' && !pausedPreview
                   ? (
                       await payload.find({
                         collection: 'member-messages',
@@ -686,8 +708,14 @@ async function perform(
                     ).docs[0]
                   : undefined
               const intro = introductionIsLive(value, now) ? introduction(value) : undefined
-              const lastMessage =
-                latest && (!intro || latest.sentAt >= intro.sentAt)
+              const lastMessage = pausedPreview
+                ? {
+                    text: pausedPreview.text,
+                    own: false,
+                    sentAt: pausedPreview.sentAt,
+                    expiresAt: pausedPreview.expiresAt ?? null,
+                  }
+                : latest && (!intro || latest.sentAt >= intro.sentAt)
                   ? {
                       text: latest.text,
                       own: idOf(latest.sender) === actor,
@@ -707,7 +735,11 @@ async function perform(
               )
               return {
                 profile: await profile(other(value, actor)),
-                activityAt: value.messageActivityAt ?? value.introducedAt ?? value.updatedAt,
+                activityAt:
+                  pausedPreview?.sentAt ??
+                  value.messageActivityAt ??
+                  value.introducedAt ??
+                  value.updatedAt,
                 unread,
                 ...(lastMessage ? { lastMessage } : {}),
                 ...(lastEvent ? { lastEvent } : {}),

@@ -271,18 +271,18 @@ const unreadMessages = (
   now: number,
   limit = Infinity,
 ) => {
-  let count = 0;
+  const messages: StoredMessage[] = [];
   for (const message of contact.messages) {
     if (
       message.sender !== actor &&
       message.readAt === undefined &&
       (message.expiresAt === null || message.expiresAt > now)
     ) {
-      count += 1;
-      if (count >= limit) break;
+      messages.push(message);
+      if (messages.length >= limit) break;
     }
   }
-  return count;
+  return messages;
 };
 const messageActivity = (contact: Contact) =>
   contact.messageActivityAt ??
@@ -491,7 +491,7 @@ async function perform(
         )
           count++;
         if (value.state === "accepted")
-          count += unreadMessages(value, actor, now);
+          count += unreadMessages(value, actor, now).length;
       }
       return { kind: "unread", count, now };
     }
@@ -680,7 +680,7 @@ async function perform(
           else
             conversations.push({
               ...person,
-              unread: unreadMessages(value, actor, now),
+              unread: unreadMessages(value, actor, now).length,
             });
         } catch (error) {
           if (!(error instanceof ContactError)) throw error;
@@ -709,20 +709,44 @@ async function perform(
         [];
       for (const value of visible.slice(start, start + PAGE)) {
         try {
+          const unread =
+            value.state === "pending"
+              ? Number(
+                  value.initiator !== actor &&
+                    value.introductionReadAt === undefined,
+                )
+              : unreadMessages(
+                  value,
+                  actor,
+                  now,
+                  command.cappedUnread
+                    ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                    : undefined,
+                );
+          const pausedPreview =
+            command.cappedUnread &&
+            command.pauseSaturatedPreviews &&
+            Array.isArray(unread) &&
+            unread.length === SIDEBAR_UNREAD_EXACT_LIMIT + 1
+              ? unread[SIDEBAR_UNREAD_EXACT_LIMIT]
+              : undefined;
           const intro = liveIntroduction(value, now)
             ? introductionOf(value, actor)
             : undefined;
-          const latest = liveMessages(value, now).reduce<
-            StoredMessage | undefined
-          >(
-            (previous, message) =>
-              !previous || message.sentAt >= previous.sentAt
-                ? message
-                : previous,
-            undefined,
-          );
+          const latest =
+            pausedPreview ??
+            liveMessages(value, now).reduce<StoredMessage | undefined>(
+              (previous, message) =>
+                !previous || message.sentAt >= previous.sentAt
+                  ? message
+                  : previous,
+              undefined,
+            );
           const lastMessage =
-            latest && (!intro || latest.sentAt >= Date.parse(intro.sentAt))
+            latest &&
+            (pausedPreview ||
+              !intro ||
+              latest.sentAt >= Date.parse(intro.sentAt))
               ? {
                   text: latest.text,
                   own: latest.sender === actor,
@@ -746,21 +770,8 @@ async function perform(
           );
           chats.push({
             profile: await profile(otherOf(value, actor), value),
-            activityAt: iso(messageActivity(value)),
-            unread:
-              value.state === "pending"
-                ? Number(
-                    value.initiator !== actor &&
-                      value.introductionReadAt === undefined,
-                  )
-                : unreadMessages(
-                    value,
-                    actor,
-                    now,
-                    command.cappedUnread
-                      ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
-                      : undefined,
-                  ),
+            activityAt: iso(pausedPreview?.sentAt ?? messageActivity(value)),
+            unread: Array.isArray(unread) ? unread.length : unread,
             ...(lastMessage ? { lastMessage } : {}),
             ...(lastEvent ? { lastEvent } : {}),
           });

@@ -416,23 +416,32 @@ export function createMemberSimulation(self: Member, bio: string) {
         return {
           kind: "private-chats",
           chats: page.values.map((peer) => {
+            const unreadMessages = peer.messages.filter(
+              (value) => !value.own && !value.read && live(value, now),
+            );
             const unread =
               peer.contact?.state === "pending"
                 ? Number(
                     peer.contact.incoming && !peer.contact.introductionRead,
                   )
-                : peer.messages.filter(
-                    (value) => !value.own && !value.read && live(value, now),
-                  ).length;
-            const lastMessage = [
-              ...(peer.contact?.introduction
-                ? [peer.contact.introduction]
-                : []),
-              ...peer.messages,
-            ]
-              .filter((value) => live(value, now))
-              .reverse()
-              .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
+                : unreadMessages.length;
+            const pausedPreview =
+              command.cappedUnread &&
+              command.pauseSaturatedPreviews &&
+              unread > SIDEBAR_UNREAD_EXACT_LIMIT
+                ? unreadMessages[SIDEBAR_UNREAD_EXACT_LIMIT]
+                : undefined;
+            const lastMessage =
+              pausedPreview ??
+              [
+                ...(peer.contact?.introduction
+                  ? [peer.contact.introduction]
+                  : []),
+                ...peer.messages,
+              ]
+                .filter((value) => live(value, now))
+                .reverse()
+                .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
             const lastEvent = latestMemberEvent(
               peer.events,
               "self",
@@ -446,7 +455,10 @@ export function createMemberSimulation(self: Member, bio: string) {
             );
             return {
               profile: profile(peer),
-              activityAt: peer.activityAt ?? peer.contact!.introduction!.sentAt,
+              activityAt:
+                pausedPreview?.sentAt ??
+                peer.activityAt ??
+                peer.contact!.introduction!.sentAt,
               unread: command.cappedUnread
                 ? Math.min(SIDEBAR_UNREAD_EXACT_LIMIT + 1, unread)
                 : unread,

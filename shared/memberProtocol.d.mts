@@ -55,7 +55,13 @@ export type MemberCommand =
       messages?: ReportMessageReference[];
     } & Target)
   | { action: "inbox"; page: number }
-  | { action: "private-chats"; page: number; cappedUnread?: boolean }
+  | {
+      action: "private-chats";
+      page: number;
+      cappedUnread?: boolean;
+      // With cappedUnread, stop following later message previews after six unread.
+      pauseSaturatedPreviews?: boolean;
+    }
   | { action: "blocked"; page: number }
   | { action: "person-reports"; page: number }
   | ({ action: "withdraw-person-report"; roomSlugs?: string[] } & Target)

@@ -91,7 +91,12 @@ export function usePagedList<K extends Kind>(
         while (more) {
           const result = await request(
             kind === "private-chats"
-              ? { action: kind, page, cappedUnread: true }
+              ? {
+                  action: kind,
+                  page,
+                  cappedUnread: true,
+                  pauseSaturatedPreviews: true,
+                }
               : { action: kind, page },
             controller.signal,
           );
