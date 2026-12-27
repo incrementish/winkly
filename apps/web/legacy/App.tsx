@@ -2,6 +2,7 @@ import {
   lazy,
   startTransition,
   Suspense,
+  useCallback,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -54,7 +55,7 @@ import {
 } from "./account";
 import { PLAIN_AVATAR, type Avatar } from "./chat/avatar";
 import type { CreateLobbySocket, CreateSocket } from "./chat/socket";
-import type { ActionResult } from "./chat/types";
+import type { ActionResult, ChatMessage } from "./chat/types";
 import {
   createMemberSimulation,
   type MemberSimulation,
@@ -414,6 +415,18 @@ export function App({
     roomReads.cursors,
     chat.requestRoomActivity,
     chat.roomCheckpoint,
+  );
+  const { resumeRoom } = roomUnread;
+  const { markObserved } = roomReads;
+  const markRoomObserved = useCallback(
+    (
+      checkpoint: { roomSlug: string; cursor: string | null },
+      messages: readonly ChatMessage[],
+    ) => {
+      resumeRoom(checkpoint.roomSlug);
+      markObserved(checkpoint, messages);
+    },
+    [markObserved, resumeRoom],
   );
   // What the admin's tools work on: the test room they are in, and otherwise the first.
   const testRoom =
@@ -1769,7 +1782,7 @@ export function App({
                   members={chat.members}
                   messages={chat.messages}
                   roomCheckpoint={chat.roomCheckpoint}
-                  onRoomObserved={roomReads.markObserved}
+                  onRoomObserved={markRoomObserved}
                   events={chat.roomEvents}
                   showMovements={showMovements}
                   error={chat.error}
