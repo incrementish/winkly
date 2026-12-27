@@ -1772,6 +1772,10 @@ function ChatRoomContent({
                     onKeyDownCapture={(event) => {
                       if (event.key === "Enter" || event.key === " ")
                         setKeyboardPanel(true);
+                      if (event.key === "Escape" && mobilePanelOpen) {
+                        event.preventDefault();
+                        setMobilePanelOpen(false);
+                      }
                     }}
                     className="relative shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400"
                   />

@@ -1,5 +1,5 @@
 import { act, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { focusMessageBox } from "./focusMessageBox";
 import { stubRooms, setup, at, message } from "./test/app";
@@ -7,7 +7,6 @@ import {
   ME,
   bob,
   carol,
-  ada,
   dm,
   fromMe,
   enter,
@@ -18,7 +17,10 @@ import {
 
 beforeEach(() => {
   stubRooms();
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
+afterEach(() => vi.restoreAllMocks());
 
 describe("direct messages", () => {
   function mobileSidebar() {
@@ -40,19 +42,25 @@ describe("direct messages", () => {
     });
     await user.click(toggle);
     const panel = screen.getByRole("complementary", {
-      name: "People and private chats",
+      name: "Chats",
     });
     expect(
-      within(panel).getByRole("searchbox", { name: "Search people" }),
+      within(panel).getByRole("searchbox", { name: "Search chats" }),
     ).not.toHaveFocus();
     await user.keyboard("{Escape}");
     expect(
       screen.queryByRole("complementary", {
-        name: "People and private chats",
+        name: "Chats",
       }),
     ).not.toBeInTheDocument();
     expect(toggle).toHaveFocus();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.click(toggle);
+    await user.click(screen.getByRole("searchbox", { name: "Search chats" }));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary", { name: "Chats" })).toBeNull();
+    expect(toggle).toHaveFocus();
   });
 
   it("keeps the mobile sidebar open for inside clicks and toggles it from the header", async () => {
@@ -63,17 +71,17 @@ describe("direct messages", () => {
     });
     await user.click(toggle);
     const panel = screen.getByRole("complementary", {
-      name: "People and private chats",
+      name: "Chats",
     });
     await user.click(
-      within(panel).getByRole("searchbox", { name: "Search people" }),
+      within(panel).getByRole("searchbox", { name: "Search chats" }),
     );
     expect(toggle).toHaveAttribute("aria-expanded", "true");
     await user.click(toggle);
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(
       screen.queryByRole("complementary", {
-        name: "People and private chats",
+        name: "Chats",
       }),
     ).not.toBeInTheDocument();
     await user.click(toggle);
@@ -108,118 +116,73 @@ describe("direct messages", () => {
       expect(roomLog().getByText("hello Carol")).toBeInTheDocument();
     });
 
-    it("narrows the people in the panel by name, avatar and moderators", async () => {
+    it("narrows room members by name, avatar and moderators", async () => {
       const { user } = await enter();
+      await user.click(
+        screen.getByRole("button", { name: "Show room members" }),
+      );
       const panel = within(
         screen.getByRole("complementary", {
-          name: "People and private chats",
+          name: "People in this room",
         }),
       );
       const names = () =>
         panel
-          .getAllByRole("button")
-          .map((button) => button.textContent)
-          .filter((name) => ["Bob", "Carol", "Ada Mod"].includes(name ?? ""));
+          .queryAllByRole("button", { name: /^Message (Bob|Carol|Ada Mod)$/ })
+          .map((button) => button.getAttribute("aria-label")!.slice(8));
 
-      expect(names()).toEqual(["Bob", "Carol", "Ada Mod"]);
-
-      expect(panel.getByRole("button", { name: "Male" })).toHaveTextContent(
-        "1",
-      );
-      expect(panel.getByRole("button", { name: "Female" })).toHaveTextContent(
-        "1",
-      );
-      expect(
-        panel.getByRole("button", { name: "Not specified" }),
-      ).toHaveTextContent("1");
-      expect(
-        panel.getByRole("button", { name: "Moderator" }),
-      ).toHaveAccessibleDescription("1");
-      const transgender = panel.getByRole("button", { name: "Transgender" });
-      expect(transgender).toBeDisabled();
-      expect(transgender).toHaveTextContent("");
-      await user.click(transgender);
-      expect(transgender).toHaveAttribute("aria-pressed", "false");
-      expect(names()).toEqual(["Bob", "Carol", "Ada Mod"]);
-
-      await user.click(panel.getByRole("button", { name: "Not specified" }));
+      expect(names()).toEqual(["Ada Mod", "Bob", "Carol"]);
+      await user.click(panel.getByRole("button", { name: "Filters" }));
+      await user.click(screen.getByRole("checkbox", { name: "All" }));
       expect(names()).toEqual([]);
-      await user.click(panel.getByRole("button", { name: "Moderator" }));
-      expect(names()).toEqual(["Ada Mod"]);
-      await user.click(panel.getByRole("button", { name: "Not specified" }));
-      await user.click(panel.getByRole("button", { name: "Moderator" }));
-
-      await user.click(panel.getByRole("button", { name: "Female" }));
+      await user.click(screen.getByRole("checkbox", { name: "Female" }));
       expect(names()).toEqual(["Carol"]);
-      await user.click(panel.getByRole("button", { name: "Moderator" }));
-      expect(names()).toEqual(["Carol", "Ada Mod"]);
-      await user.click(panel.getByRole("button", { name: "Moderator" }));
-      expect(panel.getByRole("button", { name: "Male" })).toHaveTextContent(
-        "1",
+      await user.click(screen.getByRole("checkbox", { name: "Moderators" }));
+      expect(names()).toEqual(["Ada Mod", "Carol"]);
+      await user.click(screen.getByRole("checkbox", { name: "Female" }));
+      await user.click(screen.getByRole("checkbox", { name: "Male" }));
+      expect(names()).toEqual(["Ada Mod", "Bob"]);
+      await user.click(screen.getByRole("checkbox", { name: "Moderators" }));
+      await user.type(
+        screen.getByRole("searchbox", { name: "Search people" }),
+        "bo",
       );
-
-      await user.click(panel.getByRole("button", { name: "Female" }));
-      await user.click(panel.getByRole("button", { name: "Moderator" }));
-      expect(names()).toEqual(["Ada Mod"]);
-
-      await user.click(panel.getByRole("button", { name: "Moderator" }));
-      await user.type(panel.getByRole("searchbox"), "bo");
       expect(names()).toEqual(["Bob"]);
-      expect(panel.getByRole("button", { name: "Female" })).toHaveTextContent(
-        "1",
+      await user.clear(
+        screen.getByRole("searchbox", { name: "Search people" }),
       );
-
-      await user.clear(panel.getByRole("searchbox"));
-      await user.type(panel.getByRole("searchbox"), "zzz");
+      await user.type(
+        screen.getByRole("searchbox", { name: "Search people" }),
+        "zzz",
+      );
       expect(panel.getAllByText("Nobody matches.")).not.toHaveLength(0);
     });
 
-    it("updates counts and clears unavailable gender and moderator filters as people leave", async () => {
+    it("keeps the selected category as room members leave and return", async () => {
       const { user, server } = await enter([carol]);
+      await user.click(
+        screen.getByRole("button", { name: "Show room members" }),
+      );
       const panel = within(
         screen.getByRole("complementary", {
-          name: "People and private chats",
+          name: "People in this room",
         }),
       );
-      const male = panel.getByRole("button", { name: "Male" });
-      const female = panel.getByRole("button", { name: "Female" });
-      expect(panel.queryByRole("button", { name: "Moderator" })).toBeNull();
-      expect(male).toBeDisabled();
-      expect(male).toHaveTextContent("");
-      expect(female).toBeEnabled();
-      expect(female).toHaveAccessibleDescription("1");
-
-      present(server, [
-        bob,
-        carol,
-        { ...carol, guestId: "guest-carol-2", nickname: "Carol 2" },
-      ]);
-      expect(male).toBeEnabled();
-      expect(male).toHaveTextContent("1");
-      expect(female).toHaveTextContent("2");
+      await user.click(panel.getByRole("button", { name: "Filters" }));
+      await user.click(screen.getByRole("checkbox", { name: "All" }));
+      const female = screen.getByRole("checkbox", { name: "Female" });
       await user.click(female);
-      expect(female).toHaveAttribute("aria-pressed", "true");
-
-      present(server, [ada]);
-      expect(female).toBeDisabled();
-      expect(female).toHaveTextContent("");
-      expect(female).not.toHaveAttribute("aria-describedby");
-      expect(female).toHaveAttribute("aria-pressed", "false");
       expect(
-        panel.getByRole("button", { name: "Message Ada Mod" }),
-      ).toBeInTheDocument();
-      await user.click(panel.getByRole("button", { name: "Moderator" }));
-
+        panel.getByRole("button", { name: "Message Carol" }),
+      ).toBeVisible();
       present(server, [bob]);
-      expect(panel.queryByRole("button", { name: "Moderator" })).toBeNull();
+      expect(female).toBeChecked();
+      expect(panel.queryByRole("button", { name: "Message Bob" })).toBeNull();
+      expect(panel.queryByRole("button", { name: "Message Carol" })).toBeNull();
+      present(server, [carol]);
       expect(
-        panel.getByRole("button", { name: "Message Bob" }),
-      ).toBeInTheDocument();
-      present(server, [ada]);
-      expect(panel.getByRole("button", { name: "Moderator" })).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      );
+        panel.getByRole("button", { name: "Message Carol" }),
+      ).toBeVisible();
     });
 
     it("does not carry pending editor focus into a new page", async () => {
