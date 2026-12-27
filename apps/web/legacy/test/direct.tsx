@@ -85,7 +85,12 @@ export const people = () => {
   return within(screen.getByRole("list", { name: "People" }));
 };
 export const threads = () => {
-  fireEvent.click(screen.getByRole("button", { name: "Chats" }));
+  fireEvent.click(
+    within(screen.getByRole("toolbar", { name: "Filter chats" })).getByRole(
+      "button",
+      { name: "People" },
+    ),
+  );
   return within(screen.getByRole("list", { name: "People" }));
 };
 export async function threadAction(

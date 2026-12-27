@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubRooms, setup, joinRoom, leaveRoom } from "./test/app";
 import {
@@ -254,30 +254,44 @@ describe("direct messages", () => {
     });
 
     it("keeps the frozen live DM checkpoint across a reload", async () => {
-      const first = await enter();
-      const messages = Array.from({ length: 7 }, (_, index) =>
-        dm({ text: `Message ${index}` }),
-      );
-      for (const message of messages) receive(first.server, message);
-      const second = await reload(first);
-      receive(second.server, dm({ text: "After reload" }));
-      await waitFor(() => {
-        const saved = JSON.parse(sessionStorage.getItem(DIRECT)!);
-        const thread = saved.threads.find(
-          (entry: { guestId: string }) => entry.guestId === bob.guestId,
+      const height = vi
+        .spyOn(HTMLElement.prototype, "clientHeight", "get")
+        .mockReturnValue(800);
+      const width = vi
+        .spyOn(HTMLElement.prototype, "clientWidth", "get")
+        .mockReturnValue(800);
+      try {
+        const first = await enter();
+        const messages = Array.from({ length: 7 }, (_, index) =>
+          dm({ text: `Message ${index}` }),
         );
-        expect(thread.unread).toBe(6);
-        expect(thread.pausedPreview.id).toBe(messages[5].id);
-        expect(thread.entries).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({ text: "After reload" }),
-          ]),
+        for (const message of messages) receive(first.server, message);
+        const second = await reload(first);
+        receive(second.server, dm({ text: "After reload" }));
+        await waitFor(() => {
+          const saved = JSON.parse(sessionStorage.getItem(DIRECT)!);
+          const thread = saved.threads.find(
+            (entry: { guestId: string }) => entry.guestId === bob.guestId,
+          );
+          expect(thread.unread).toBe(6);
+          expect(thread.pausedPreview.id).toBe(messages[5].id);
+          expect(thread.entries).toEqual(
+            expect.arrayContaining([
+              expect.objectContaining({ text: "After reload" }),
+            ]),
+          );
+        });
+        await second.user.click(
+          screen.getByRole("button", { name: "Message Bob" }),
         );
-      });
-      await second.user.click(
-        screen.getByRole("button", { name: "Message Bob" }),
-      );
-      await waitFor(() => expect(document.title).toBe("General \u2013 Winkly"));
+        expect(await log("Bob").findByText("After reload")).toBeVisible();
+        await waitFor(() =>
+          expect(document.title).toBe("General \u2013 Winkly"),
+        );
+      } finally {
+        height.mockRestore();
+        width.mockRestore();
+      }
     });
 
     it("keeps who was blocked, and tells the new connection", async () => {
