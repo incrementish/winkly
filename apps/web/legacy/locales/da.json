@@ -975,6 +975,7 @@
     "too_many_connections": "For mange forbindelser fra dit netværk. Luk andre chatfaner, eller prøv igen om lidt.",
     "unavailable": "Chatten er midlertidigt utilgængelig. Prøv igen om lidt.",
     "room_history_unavailable": "Rumhistorikken kunne ikke gemmes eller indlæses i denne browser.",
+    "room_activity_unavailable": "Antallet af ulæste rumbeskeder kunne ikke indlæses. Prøver igen om lidt.",
     "connection": "Kunne ikke få forbindelse til chatserveren.",
     "connection_lost": "Forbindelsen blev afbrudt og kunne ikke genoprettes.",
     "room_full": "Dette rum er fuldt.",

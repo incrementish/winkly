@@ -7,6 +7,7 @@ import { useTyping } from "./useTyping";
 import { playNotificationSound } from "../notificationSound";
 import { parseDirectMessage } from "./direct";
 import { TYPING_EVENT } from "../../../../shared/chatProtocol.mjs";
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../shared/memberProtocol.mjs";
 import {
   AccountError,
   parseAccountSession,
@@ -84,6 +85,11 @@ export type {
 export { DEFAULT_RECONNECT_DELAYS_MS } from "./reconnect";
 
 type DropHandler = (reason: string) => void;
+
+export type RoomActivityRequest = { slug: string; cursor: string | null };
+export type RoomActivityResult =
+  | { ok: true; rooms: { slug: string; unread: number }[] }
+  | { ok: false; error: string };
 
 const MAX_ROOM_EVENTS = 200;
 // How long reactions that arrive close together wait to be drawn together.
@@ -168,6 +174,71 @@ export function useChat(
       }
 
       return new Promise((resolve) => socket.emit(event, payload, resolve));
+    },
+    [],
+  );
+  const requestRoomActivity = useCallback(
+    (rooms: RoomActivityRequest[]): Promise<RoomActivityResult> => {
+      const socket = socketRef.current;
+      if (!socket || reconnectingRef.current)
+        return Promise.resolve({ ok: false, error: "connection_lost" });
+      return new Promise((resolve) => {
+        let settled = false;
+        const finish = (result: RoomActivityResult) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(result);
+        };
+        const timer = setTimeout(
+          () => finish({ ok: false, error: "connection_lost" }),
+          10_000,
+        );
+        socket.emit("room:activity", { rooms }, (response: unknown) => {
+          if (socketRef.current !== socket) {
+            finish({ ok: false, error: "connection_lost" });
+            return;
+          }
+          if (!isRecord(response) || typeof response.ok !== "boolean") {
+            finish({ ok: false, error: "unavailable" });
+            return;
+          }
+          if (!response.ok) {
+            finish({
+              ok: false,
+              error:
+                typeof response.error === "string"
+                  ? response.error
+                  : "unavailable",
+            });
+            return;
+          }
+          if (
+            !Array.isArray(response.rooms) ||
+            response.rooms.length !== rooms.length
+          ) {
+            finish({ ok: false, error: "unavailable" });
+            return;
+          }
+          const parsed: { slug: string; unread: number }[] = [];
+          for (const [index, room] of response.rooms.entries()) {
+            if (
+              !isRecord(room) ||
+              typeof room.slug !== "string" ||
+              room.slug !== rooms[index]?.slug ||
+              typeof room.unread !== "number" ||
+              !Number.isInteger(room.unread) ||
+              room.unread < 0 ||
+              room.unread > SIDEBAR_UNREAD_EXACT_LIMIT + 1
+            ) {
+              finish({ ok: false, error: "unavailable" });
+              return;
+            }
+            parsed.push({ slug: room.slug, unread: room.unread });
+          }
+          finish({ ok: true, rooms: parsed });
+        });
+      });
     },
     [],
   );
@@ -1080,6 +1151,7 @@ export function useChat(
     members,
     messages,
     roomCheckpoint,
+    requestRoomActivity,
     roomEvents: roomEventsHere,
     error,
     retryAfterSeconds,

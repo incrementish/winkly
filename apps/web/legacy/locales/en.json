@@ -975,6 +975,7 @@
     "too_many_connections": "Too many connections from your network. Close other chat tabs or try again in a minute.",
     "unavailable": "The chat is temporarily unavailable. Please try again shortly.",
     "room_history_unavailable": "Room history could not be saved or loaded in this browser.",
+    "room_activity_unavailable": "Room unread counts could not be loaded. Retrying shortly.",
     "connection": "Could not reach the chat server.",
     "connection_lost": "The connection was lost and could not be restored.",
     "room_full": "This room is full.",

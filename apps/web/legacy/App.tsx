@@ -101,6 +101,7 @@ import { useNotificationPreferences } from "./useNotificationPreferences";
 import { useMessageRetention } from "./useMessageRetention";
 import { useRoomHistory } from "./useRoomHistory";
 import { useRoomReadCursors } from "./useRoomReadCursors";
+import { useRoomUnread } from "./useRoomUnread";
 import {
   NOTIFICATION_KINDS,
   notificationChannel,
@@ -404,6 +405,15 @@ export function App({
     memberCount: chat.adminCounts[room.slug] ?? 0,
   }));
   const knownRooms = [...rooms, ...adminRooms];
+  const roomUnread = useRoomUnread(
+    chat.session?.guestId ?? null,
+    chat.status === "connected",
+    visitedSlugs.filter((slug) =>
+      knownRooms.some((room) => room.slug === slug),
+    ),
+    roomReads.cursors,
+    chat.requestRoomActivity,
+  );
   // What the admin's tools work on: the test room they are in, and otherwise the first.
   const testRoom =
     adminRooms.find((room) => room.slug === chat.roomSlug) ??
@@ -1429,6 +1439,7 @@ export function App({
         selected: room.slug === chat.roomSlug,
         favorite: roomHistory.favorites.includes(room.slug),
         muted: roomHistory.muted.includes(room.slug),
+        unread: roomUnread.unread[room.slug],
         onFavorite: () => roomHistory.toggleFavorite(room.slug),
         onToggleNotifications: () => roomHistory.toggleMuted(room.slug),
         onOpen: () => handleSelect(room),
@@ -1679,7 +1690,9 @@ export function App({
                   )}
                   headerRoomsAction={roomHomeAction}
                   roomHistory={sidebarRooms}
-                  roomHistoryError={roomHistory.error ?? roomReads.error}
+                  roomHistoryError={
+                    roomHistory.error ?? roomReads.error ?? roomUnread.error
+                  }
                   sidebarOpen={sidebarOpen}
                   membersOpen={membersRoom === chat.roomSlug}
                   onMembersOpenChange={(open) =>
@@ -1782,7 +1795,9 @@ export function App({
                 homeAction={roomHomeAction}
                 onHome={() => navigate(LOBBY_PATH)}
                 rooms={sidebarRooms}
-                roomHistoryError={roomHistory.error ?? roomReads.error}
+                roomHistoryError={
+                  roomHistory.error ?? roomReads.error ?? roomUnread.error
+                }
                 direct={chat.direct}
                 selfGuestId={chat.session?.guestId ?? ""}
               >

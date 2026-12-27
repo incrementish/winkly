@@ -1891,6 +1891,12 @@ describe("room search", () => {
 });
 
 describe("message history", () => {
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1200);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
   const shown = () =>
     within(screen.getByRole("log"))
       .queryAllByText(/^(earlier|between|later|elsewhere)/)
@@ -1993,9 +1999,10 @@ describe("message history", () => {
     ]);
 
     await leaveRoom(user);
-    await screen.findByRole("heading", { name: "Public rooms" });
-    await user.click(screen.getByRole("button", { name: "Join Music" }));
-    await screen.findByRole("heading", { name: "Music", level: 2 });
+    await user.click(
+      await screen.findByRole("button", { name: /^Join Music/ }),
+    );
+    await screen.findByRole("log", { name: "Music" });
 
     expect(shown()).toEqual([]);
   });

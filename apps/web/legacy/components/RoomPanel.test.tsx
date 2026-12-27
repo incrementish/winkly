@@ -145,6 +145,97 @@ describe("unified people sidebar", () => {
     expect(remove).toHaveBeenCalledOnce();
   });
 
+  it("shows bounded room unread counts and excludes muted rooms from the unread filter", async () => {
+    const visit = new Date().toISOString();
+    render(
+      <RoomPanel
+        mode="chats"
+        roomHistory={[
+          {
+            slug: "one",
+            name: "One",
+            theme: "casual",
+            selected: false,
+            visitedAt: visit,
+            unread: 5,
+            onOpen: () => {},
+            onRemove: () => {},
+          },
+          {
+            slug: "two",
+            name: "Two",
+            theme: "casual",
+            selected: false,
+            visitedAt: visit,
+            unread: 6,
+            onOpen: () => {},
+            onRemove: () => {},
+          },
+          {
+            slug: "three",
+            name: "Three",
+            theme: "casual",
+            selected: false,
+            visitedAt: visit,
+            unread: 1,
+            onOpen: () => {},
+            onRemove: () => {},
+          },
+          {
+            slug: "muted",
+            name: "Muted",
+            theme: "casual",
+            selected: false,
+            visitedAt: visit,
+            unread: 6,
+            muted: true,
+            onOpen: () => {},
+            onRemove: () => {},
+          },
+          {
+            slug: "read",
+            name: "Read",
+            theme: "casual",
+            selected: false,
+            visitedAt: visit,
+            unread: 0,
+            onOpen: () => {},
+            onRemove: () => {},
+          },
+        ]}
+        members={[]}
+        selfGuestId="admin"
+        threads={[]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+      />,
+    );
+    expect(screen.getByText("1 unread")).toBeVisible();
+    expect(screen.getByText("5 unread")).toBeVisible();
+    expect(screen.getByText("5+ unread")).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /unread messagesTwo/ }),
+    ).toHaveAccessibleDescription("More than 5 unread messages");
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Unread" }));
+    expect(
+      screen.getByRole("button", { name: /unread messagesOne/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /unread messagesTwo/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /unread messageThree/ }),
+    ).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^Muted/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Read/ })).toBeNull();
+  });
+
   it("shows simulated conversation previews and the current room's activity", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },

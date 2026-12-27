@@ -14,6 +14,7 @@ import { useTranslation } from "react-i18next";
 import { isStatus, type Partner } from "../chat/direct";
 import type { ActionResult, DirectApi, Member } from "../chat/useChat";
 import type { MemberCommand } from "../../../../shared/memberProtocol.mjs";
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../shared/memberProtocol.mjs";
 import { createIdentityDirectory } from "../identity";
 import type { MemberRequest } from "../memberApi";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
@@ -84,6 +85,7 @@ export type SidebarRoom = {
   selected: boolean;
   favorite?: boolean;
   muted?: boolean;
+  unread?: number;
   visitedAt: string;
   lastWroteAt?: string;
   onOpen: () => void | Promise<void>;
@@ -310,10 +312,15 @@ export function RoomPanel({
       : []);
   const roomRows =
     mode === "chats" &&
-    (selection === "all" || selection === "room" || selection === "favorites")
+    (selection === "all" ||
+      selection === "room" ||
+      selection === "favorites" ||
+      selection === "unread")
       ? availableRooms.filter(
           (room) =>
             (selection !== "favorites" || room.favorite) &&
+            (selection !== "unread" ||
+              (!room.muted && (room.unread ?? 0) > 0)) &&
             room.name.toLowerCase().includes(filter.query.trim().toLowerCase()),
         )
       : [];
@@ -869,6 +876,30 @@ export function RoomPanel({
                   </>
                 }
                 selected={room.selected}
+                highlighted={!room.muted && (room.unread ?? 0) > 0}
+                description={
+                  !room.muted && room.unread
+                    ? room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
+                      ? t("dm.unreadOverflow", {
+                          limit: SIDEBAR_UNREAD_EXACT_LIMIT,
+                        })
+                      : t("dm.unread", { count: room.unread })
+                    : undefined
+                }
+                badges={
+                  !room.muted && room.unread ? (
+                    <span
+                      aria-hidden="true"
+                      className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
+                    >
+                      {room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
+                        ? t("dm.unreadShortOverflow", {
+                            limit: SIDEBAR_UNREAD_EXACT_LIMIT,
+                          })
+                        : t("dm.unreadShort", { count: room.unread })}
+                    </span>
+                  ) : undefined
+                }
                 leadingBadges={
                   <>
                     {room.favorite && <FavoriteTag />}

@@ -157,7 +157,9 @@ export async function joinRoom(
   nickname = "Alice",
 ) {
   await user.click(
-    await screen.findByRole("button", { name: `Join ${roomName}` }),
+    await screen.findByRole("button", {
+      name: (name) => name.startsWith(`Join ${roomName}`),
+    }),
   );
   await user.click(await screen.findByLabelText("Nickname"));
   await user.paste(nickname);
@@ -166,11 +168,14 @@ export async function joinRoom(
 }
 
 export async function leaveRoom(user: ReturnType<typeof userEvent.setup>) {
-  const toggle = await screen.findByRole("button", {
-    name: /^(Show|Hide) rooms$/,
-  });
-  if (toggle.getAttribute("aria-expanded") !== "true") await user.click(toggle);
-  await user.click(await screen.findByRole("button", { name: "Leave room" }));
+  const header = document.querySelector<HTMLElement>("header[data-room-theme]");
+  if (!header) throw new Error("Room header not found");
+  await user.click(
+    within(header).getByRole("button", {
+      name: /^(Room actions|Actions for )/,
+    }),
+  );
+  await user.click(await screen.findByRole("menuitem", { name: "Leave room" }));
 }
 
 // A fixed clock for messages whose order matters.

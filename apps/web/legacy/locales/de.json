@@ -983,6 +983,7 @@
     "too_many_connections": "Zu viele Verbindungen aus deinem Netzwerk. Schließe andere Chat-Tabs oder versuche es gleich noch einmal.",
     "unavailable": "Der Chat ist vorübergehend nicht verfügbar. Bitte versuche es gleich noch einmal.",
     "room_history_unavailable": "Der Raumverlauf konnte in diesem Browser nicht gespeichert oder geladen werden.",
+    "room_activity_unavailable": "Ungelesene Raumnachrichten konnten nicht geladen werden. Erneuter Versuch in Kürze.",
     "connection": "Der Chat-Server ist nicht erreichbar.",
     "connection_lost": "Die Verbindung wurde unterbrochen und konnte nicht wiederhergestellt werden.",
     "room_full": "Dieser Raum ist voll.",
