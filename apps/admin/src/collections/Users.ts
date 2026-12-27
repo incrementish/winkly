@@ -56,6 +56,11 @@ export const Users: CollectionConfig = {
           req,
         })
         await req.payload.delete({
+          collection: 'profile-galleries',
+          where: { owner: { equals: id } },
+          req,
+        })
+        await req.payload.delete({
           collection: 'member-provider-links',
           where: { member: { equals: id } },
           req,
@@ -99,10 +104,14 @@ export const Users: CollectionConfig = {
     ],
   },
   fields: [
-    { name: 'bio', type: 'textarea', maxLength: 500 },
+    { name: 'bio', type: 'textarea', maxLength: 1000 },
     { name: 'interests', type: 'text', hasMany: true, maxLength: 40 },
     { name: 'languages', type: 'text', hasMany: true, maxLength: 40 },
     { name: 'cityRegion', type: 'text', maxLength: 80 },
+    { name: 'country', type: 'text', maxLength: 100 },
+    { name: 'openTo', type: 'text', hasMany: true, maxLength: 40 },
+    { name: 'interestedIn', type: 'text', hasMany: true, maxLength: 40 },
+    { name: 'sexualInterests', type: 'text', hasMany: true, maxLength: 40 },
     {
       name: 'messageRetention',
       type: 'text',

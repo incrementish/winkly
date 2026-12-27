@@ -8,6 +8,7 @@
 @import "./roomThemes.css";
 
 @source ".";
+@source "../../components";
 @source "../../legacy/components/EmojiPane.tsx";
 @source "../../legacy/components/GifPane.tsx";
 @source "../../legacy/components/YouTubePane.tsx";

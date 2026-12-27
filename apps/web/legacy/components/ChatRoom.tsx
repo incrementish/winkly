@@ -77,15 +77,15 @@ import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import { IdentityActionsProvider, useIdentityNames } from "./Identity";
 import { useMemberFeatures } from "./MemberFeatures";
 import { RoomSearch } from "./RoomSearch";
-import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
-import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
-import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
-import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
-import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
-import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
-import { RoomActionMenu } from "../../prototype/src/components/chat/ChatActionMenu/ChatActionMenu";
+import { Avatar } from "../../components/people/Avatar/Avatar";
+import { ConversationHeader } from "../../components/chat/ConversationHeader/ConversationHeader";
+import { ConversationIntro } from "../../components/chat/ConversationIntro/ConversationIntro";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
+import { HeaderControl } from "../../components/layout/HeaderControl/HeaderControl";
+import { IconButton } from "../../components/ui/IconButton/IconButton";
+import { RoomActionMenu } from "../../components/chat/ChatActionMenu/ChatActionMenu";
 import { MoreHorizontal } from "lucide-react";
-import type { SitePage } from "../../prototype/src/components/layout/SiteFooter/SiteFooter";
+import type { SitePage } from "../../components/layout/SiteFooter/SiteFooter";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
@@ -106,6 +106,7 @@ function runAuthor(item: TimelineItem): string | undefined {
 interface ChatRoomProps {
   roomSlug: string;
   roomName: string;
+  introName?: string;
   roomTheme?: string;
   roomCategoryName: string;
   roomHistory?: SidebarRoom[];
@@ -118,6 +119,8 @@ interface ChatRoomProps {
   unreadCount?: number;
   sidebarToggleTarget?: HTMLElement | null;
   headerRoomsAction?: RefObject<(() => void) | null>;
+  headerRoomAction?: RefObject<(() => void) | null>;
+  onRoomViewActiveChange?: (active: boolean) => void;
   roomsOverview?: (
     close: () => void,
     onNavigate: (page: SitePage) => void,
@@ -188,6 +191,7 @@ function ChatRoomContent({
   scrollRef,
   roomSlug,
   roomName,
+  introName,
   roomTheme = "casual",
   roomCategoryName,
   roomHistory,
@@ -200,6 +204,8 @@ function ChatRoomContent({
   unreadCount = 0,
   sidebarToggleTarget,
   headerRoomsAction,
+  headerRoomAction,
+  onRoomViewActiveChange,
   roomsOverview,
   sitePage,
   onLeave,
@@ -661,6 +667,13 @@ function ChatRoomContent({
     onRoomObserved,
   ]);
   const membersVisible = membersOpen && !privateOpen && !mainViewOpen;
+  const syncRoomViewActive = useEffectEvent((active: boolean) =>
+    onRoomViewActiveChange?.(active),
+  );
+  useEffect(() => {
+    syncRoomViewActive(present && !privateOpen && !mainViewOpen);
+    return () => syncRoomViewActive(false);
+  }, [present, privateOpen, mainViewOpen]);
   const syncMembersVisible = useEffectEvent(onMembersVisibleChange);
   useEffect(() => {
     syncMembersVisible(membersVisible);
@@ -980,6 +993,28 @@ function ChatRoomContent({
     reported: reportedIds.has(guestId),
   });
 
+  function openCurrentRoom() {
+    if (mainViewOpen) setMainView(null);
+    if (privateOpen)
+      transitionChat(false, () => {
+        direct.close();
+        memberFeatures?.closeConversation();
+      });
+  }
+
+  useLayoutEffect(() => {
+    if (!headerRoomAction || !present) return;
+    const open = () => {
+      setMobilePanelOpen(false);
+      onMembersOpenChange(false);
+      openCurrentRoom();
+    };
+    headerRoomAction.current = open;
+    return () => {
+      if (headerRoomAction.current === open) headerRoomAction.current = null;
+    };
+  });
+
   function peoplePanel(
     close?: () => void,
     mode: "chats" | "members" = "chats",
@@ -1006,12 +1041,7 @@ function ChatRoomContent({
             .at(-1),
           onOpen: () => {
             close?.();
-            if (mainViewOpen) setMainView(null);
-            if (privateOpen)
-              transitionChat(false, () => {
-                direct.close();
-                memberFeatures?.closeConversation();
-              });
+            openCurrentRoom();
           },
         }}
         roomHistory={roomHistory?.map((room) =>
@@ -1380,7 +1410,7 @@ function ChatRoomContent({
                             theme={roomTheme}
                           />
                         }
-                        name={`${roomCategoryName} · ${roomName}`}
+                        name={introName ?? `${roomCategoryName} · ${roomName}`}
                         description={t("room.intro")}
                       />
                     </li>

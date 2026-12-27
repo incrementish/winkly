@@ -28,18 +28,29 @@ function stubLogin(token: string, name: string) {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) =>
-      url.endsWith("/moderator/login")
+      url.endsWith("/api/session/start") || url.endsWith("/api/session/renew")
         ? {
             ok: true,
             status: 200,
             json: async () => ({
+              kind: "moderator",
               token,
               name,
-              role: "moderator",
               expiresAt: Date.now() + 3_600_000,
             }),
           }
-        : { ok: true, json: async () => ROOMS },
+        : url.endsWith("/moderator/login")
+          ? {
+              ok: true,
+              status: 200,
+              json: async () => ({
+                token,
+                name,
+                role: "moderator",
+                expiresAt: Date.now() + 3_600_000,
+              }),
+            }
+          : { ok: true, json: async () => ROOMS },
     ),
   );
 }
@@ -75,13 +86,13 @@ async function openTools(
   }
 }
 
-// Into the test lab, from the list of rooms.
+// Into the test lab from the header.
 async function enterTestLab(user: ReturnType<typeof userEvent.setup>) {
   await signIn(user);
   await user.click(
-    await screen.findByRole("button", { name: "Join Test lab" }),
+    await screen.findByRole("link", { name: "Join Testing room" }),
   );
-  await screen.findByRole("heading", { name: "Test lab", level: 2 });
+  await screen.findByRole("log", { name: "Testing room" });
 }
 
 describe("the admin's rooms", () => {
@@ -205,13 +216,15 @@ describe("the admin's rooms", () => {
     expect(screen.getByRole("button", { name: "Add a person" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
     expect(server.latest.emittedEvents("admin:lab:reset")).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
+    await user.click(
+      screen.getByRole("button", { name: "Clear Testing room" }),
+    );
     await waitFor(() =>
       expect(server.latest.emittedEvents("admin:lab:reset")).toHaveLength(1),
     );
     expect(await screen.findAllByRole("alert")).not.toHaveLength(0);
     expect(
-      screen.getByRole("button", { name: "Clear Test lab" }),
+      screen.getByRole("button", { name: "Clear Testing room" }),
     ).toBeVisible();
   });
 
@@ -295,9 +308,9 @@ describe("the admin's rooms", () => {
     ).toHaveLength(1);
     expect(exampleOne).not.toHaveAccessibleDescription();
     await user.click(
-      screen.getByRole("button", { name: /Admin rooms · Test lab.*here/ }),
+      screen.getByRole("button", { name: /Testing room.*here/ }),
     );
-    expect(screen.getByRole("log", { name: "Test lab" })).toBeVisible();
+    expect(screen.getByRole("log", { name: "Testing room" })).toBeVisible();
     expect(
       screen.queryByRole("region", { name: "Example room · One unread" }),
     ).toBeNull();
@@ -405,7 +418,7 @@ describe("the admin's rooms", () => {
     expect(scenario.ids).toHaveLength(20);
     expect(scenario.roomMessages).toHaveLength(20);
     expect(scenario.ownRoomMessages).toHaveLength(2);
-    const log = within(screen.getByRole("log", { name: "Test lab" }));
+    const log = within(screen.getByRole("log", { name: "Testing room" }));
     const roomRow = (index: number) =>
       within(log.getByText(scenario.roomMessages[index]).closest("li")!);
     for (const text of scenario.ownRoomMessages) {
@@ -453,7 +466,9 @@ describe("the admin's rooms", () => {
     await user.click(screen.getByRole("button", { name: "All" }));
     await openTools(user, ["Test controls"]);
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
-    await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
+    await user.click(
+      screen.getByRole("button", { name: "Clear Testing room" }),
+    );
     await waitFor(() => {
       expect(server.latest.emittedEvents("admin:lab:reset")).toEqual([
         { slug: "admin-lab" },
@@ -463,45 +478,108 @@ describe("the admin's rooms", () => {
     });
   });
 
-  it("are in the list of rooms for an admin, and not for a moderator", async () => {
+  it("does not show the Test lab link to a moderator", async () => {
     stubLogin("signed-token", "Ada Mod");
     const { user } = setup();
 
     await signIn(user);
     await screen.findByRole("button", { name: "Account menu: Ada Mod" });
 
-    expect(screen.getByRole("button", { name: "Join General" })).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Join Test lab" })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Join General/ })).toBeVisible();
+    expect(
+      screen.queryByRole("link", { name: "Join Testing room" }),
+    ).toBeNull();
   });
 
-  it("are in the list of rooms for an admin, which goes into one", async () => {
+  it("opens the Test lab from the admin header", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer();
     const { user } = setup(server);
 
     await signIn(user);
 
+    const link = await screen.findByRole("link", { name: "Join Testing room" });
+    const header = screen.getByRole("banner");
+    const tools = await within(header).findByRole("button", {
+      name: "Admin tools",
+    });
+    const account = within(header).getByRole("button", {
+      name: "Account menu: Ada Admin",
+    });
+    expect(link).toHaveAttribute("href", "/rooms/admin/testing-room");
+    expect(link).not.toHaveAttribute("aria-current");
     expect(
-      await screen.findByRole("button", { name: "Join Test lab" }),
-    ).toBeVisible();
+      link.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      tools.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Join Testing room" }),
+    ).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Admin rooms" })).toBeNull();
 
-    // First in the list, before the real rooms.
-    const joins = screen
-      .getAllByRole("button", { name: /^Join / })
-      .map((button) => button.getAttribute("aria-label"));
-
-    expect(joins[0]).toBe("Join Test lab");
-
-    await user.click(screen.getByRole("button", { name: "Join Test lab" }));
+    await user.click(link);
 
     await waitFor(() =>
       expect(server.latest.emittedEvents("room:join")).toContainEqual({
         slug: "admin-lab",
+        includeActivity: true,
       }),
     );
     expect(
-      await screen.findByRole("heading", { name: "Test lab", level: 2 }),
-    ).toBeInTheDocument();
+      await screen.findByRole("log", { name: "Testing room" }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(window.location.pathname).toBe("/rooms/admin/testing-room"),
+    );
+    expect(
+      screen.getByRole("button", { name: /Admin rooms · Testing room.*here/ }),
+    ).toBeVisible();
+    expect(
+      screen.getByText("Testing room", { selector: ".room-header-title" }),
+    ).toBeVisible();
+    expect(link).toHaveTextContent("Testing room");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("link", { name: "Open Testing room" }),
+      ).toHaveAttribute("aria-current", "page"),
+    );
+    await user.click(screen.getAllByRole("button", { name: "Rooms" })[0]);
+    expect(
+      await screen.findByRole("heading", { name: "Casual" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Open Testing room" }),
+    ).not.toHaveAttribute("aria-current");
+    await user.click(screen.getByRole("link", { name: "Open Testing room" }));
+    expect(
+      await screen.findByRole("log", { name: "Testing room" }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Open Testing room" }),
+    ).toHaveAttribute("aria-current", "page");
+    expect(server.latest.emittedEvents("room:join")).toHaveLength(1);
+  });
+
+  it("opens the Test lab from another room", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    const { user, server } = setup();
+
+    await signIn(user);
+    await user.click(
+      await screen.findByRole("button", { name: /^Join General/ }),
+    );
+    await screen.findByRole("log", { name: "General" });
+    await user.click(screen.getByRole("link", { name: "Join Testing room" }));
+
+    expect(
+      await screen.findByRole("log", { name: "Testing room" }),
+    ).toBeVisible();
+    expect(server.latest.emittedEvents("room:join")).toEqual([
+      { slug: "general", includeActivity: true },
+      { slug: "admin-lab", includeActivity: true },
+    ]);
   });
 });
 
@@ -531,13 +609,13 @@ describe("a new tab", () => {
       ).toBeVisible();
       expect(screen.queryByRole("button", { name: "Join General" })).toBeNull();
       expect(
-        screen.queryByRole("button", { name: "Join Test lab" }),
+        screen.queryByRole("link", { name: "Join Testing room" }),
       ).toBeNull();
 
       await act(async () => restoreSession!());
 
       expect(
-        await screen.findByRole("button", { name: "Join Test lab" }),
+        await screen.findByRole("link", { name: "Join Testing room" }),
       ).toBeVisible();
       expect(
         screen.getByRole("button", { name: "Join General" }),
@@ -590,25 +668,31 @@ describe("reloading in a room", () => {
     sessionStorage.clear();
   });
 
-  it("brings an admin back into a test room, which the list of rooms does not have until they are connected", async () => {
-    stubLogin("admin-token", "Ada Admin");
-    saveSession({ nickname: "Ada Admin", token: "admin-token" });
-    window.history.replaceState(null, "", "/rooms/admin-lab");
-    const server = makeFakeServer();
+  it.each(["/rooms/admin-lab", "/rooms/admin/testing-room"])(
+    "restores the testing room from %s",
+    async (path) => {
+      stubLogin("admin-token", "Ada Admin");
+      saveSession({ nickname: "Ada Admin", token: "admin-token" });
+      window.history.replaceState(null, "", path);
+      const server = makeFakeServer();
 
-    setup(server);
+      setup(server);
 
-    expect(
-      await screen.findByRole("heading", { name: "Test lab", level: 2 }),
-    ).toBeInTheDocument();
-    expect(server.createSocket.mock.calls[0]?.slice(0, 2)).toEqual([
-      "Ada Admin",
-      "admin-token",
-    ]);
-    expect(server.latest.emittedEvents("room:join")).toEqual([
-      { slug: "admin-lab" },
-    ]);
-  });
+      expect(
+        await screen.findByRole("log", { name: "Testing room" }),
+      ).toBeInTheDocument();
+      expect(server.createSocket.mock.calls[0]?.slice(0, 2)).toEqual([
+        "Ada Admin",
+        "admin-token",
+      ]);
+      expect(server.latest.emittedEvents("room:join")).toEqual([
+        { slug: "admin-lab", includeActivity: true },
+      ]);
+      await waitFor(() =>
+        expect(window.location.pathname).toBe("/rooms/admin/testing-room"),
+      );
+    },
+  );
 
   it("keeps whoever it was connected when the room is not theirs, and goes to the lobby", async () => {
     stubLogin("signed-token", "Ada Mod");
@@ -644,7 +728,9 @@ describe("the admin's tools", () => {
     });
     const { user } = setup(server);
     await enterTestLab(user);
-    const log = within(await screen.findByRole("log", { name: "Test lab" }));
+    const log = within(
+      await screen.findByRole("log", { name: "Testing room" }),
+    );
     const messageRow = () =>
       within(log.getByText("Hello from Ida").closest("li")!);
     const chooseMessageAction = async (name: string) =>
@@ -1039,7 +1125,7 @@ describe("the admin's tools", () => {
         sentAt: new Date().toISOString(),
       }),
     );
-    const log = within(screen.getByRole("log", { name: "Test lab" }));
+    const log = within(screen.getByRole("log", { name: "Testing room" }));
     await user.click(log.getByText("Test Person"));
     expect(
       screen.queryByRole("textbox", { name: "Your first message" }),
@@ -1160,7 +1246,9 @@ describe("the admin's tools", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await openTools(user);
     await user.click(screen.getByRole("button", { name: "Reset simulation" }));
-    await user.click(screen.getByRole("button", { name: "Clear Test lab" }));
+    await user.click(
+      screen.getByRole("button", { name: "Clear Testing room" }),
+    );
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("region", { name: "Admin tools" })).toBeVisible();
   });
@@ -1278,9 +1366,9 @@ describe("the admin's tools", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "Show rooms" }));
     await user.click(
-      await screen.findByRole("button", { name: "Join Test lab" }),
+      await screen.findByRole("link", { name: "Join Testing room" }),
     );
-    await screen.findByRole("heading", { name: "Test lab", level: 2 });
+    await screen.findByRole("log", { name: "Testing room" });
     await user.click(screen.getByRole("button", { name: "Favorites" }));
     const labFavorites = screen.getByRole("list", { name: "People" });
     expect(
@@ -1582,10 +1670,10 @@ describe("the admin's tools", () => {
       position: 21,
     });
     await user.click(
-      await screen.findByRole("button", { name: "Join Test lab" }),
+      await screen.findByRole("link", { name: "Join Testing room" }),
     );
     const dialog = await screen.findByRole("dialog", {
-      name: "Queue for Test lab",
+      name: "Queue for Testing room",
     });
     expect(within(dialog).getByRole("status")).toHaveTextContent("Position 21");
     expect(
@@ -1949,7 +2037,7 @@ describe("the crowd", () => {
 
     await signIn(user);
     await user.click(
-      await screen.findByRole("button", { name: "Join Test lab" }),
+      await screen.findByRole("link", { name: "Join Testing room" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -1969,30 +2057,6 @@ describe("the crowd", () => {
 
     await count(9);
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
-  });
-
-  it("is counted on the Test lab's card in the list of rooms", async () => {
-    stubLogin("admin-token", "Ada Admin");
-    const server = makeFakeServer();
-    const { user } = setup(server);
-
-    await signIn(user);
-    await screen.findByRole("button", { name: "Join Test lab" });
-
-    const card = within(
-      screen.getByRole("heading", { name: "Test lab" }).closest("li")!,
-    );
-
-    expect(card.getByText("Nobody here now")).toBeVisible();
-
-    act(() =>
-      server.latest.serverEmit("admin:count", {
-        roomSlug: "admin-lab",
-        count: 6,
-      }),
-    );
-
-    expect(await card.findByText("6 people here now")).toBeVisible();
   });
 
   it("shows how it stands, and can be paused, carried on and stopped", async () => {

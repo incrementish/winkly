@@ -1,4 +1,3 @@
-import { Tab, TabGroup, TabList, TabPanel, TabPanels } from "@headlessui/react";
 import { Pencil, RotateCw, Save, UserPlus, X } from "lucide-react";
 import {
   useEffect,
@@ -36,11 +35,15 @@ import { useReloadUiContext } from "../reloadUi";
 import { useKept } from "../useKept";
 import { useTabText, writeTabDraft } from "../tabDraft";
 import { ProfilePhotoCrop } from "./ProfilePhotoCrop";
+import { ProfileHeader } from "../../components/people/ProfileDialog/ProfileHeader";
+import { ProfileFacts } from "../../components/people/ProfileDialog/ProfileFacts";
+import { ProfileDetails } from "../../components/people/ProfileDialog/ProfileDetails";
 import { pictureUri } from "../chat/pictureImage";
 import {
   profilePhotoKey,
   profilePhotoSrcSet,
 } from "../../../../shared/profilePhotos.mjs";
+import { LiveOwnProfile } from "./LiveOwnProfile";
 
 // Who somebody is shown as: a guest or an account in a room, or an account in the lobby.
 export type ProfileSubject = Pick<
@@ -60,6 +63,7 @@ export function ProfileDialog({
   staffToken,
   onPasswordChanged,
   creation,
+  accountSettings = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -72,20 +76,42 @@ export function ProfileDialog({
   staffToken?: string;
   onPasswordChanged?: () => void;
   creation?: ReactNode;
+  accountSettings?: boolean;
 }) {
   const { t } = useTranslation();
   const memberFeatures = useMemberFeatures();
   const features =
-    memberFeatures?.simulationFavoritesOnly || memberFeatures?.guestMode
+    (memberFeatures?.simulationFavoritesOnly && profile.role !== "moderator") ||
+    memberFeatures?.guestMode
       ? null
       : memberFeatures;
+
+  if (!creation && !accountSettings && features && profile.role !== "guest")
+    return (
+      <LiveOwnProfile
+        open={open}
+        onClose={onClose}
+        profile={profile}
+        account={account}
+        staffToken={staffToken}
+        onSave={onSave}
+        features={features}
+      />
+    );
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={t(creation ? "account.claimTitle" : "profile.title")}
+      title={t(
+        creation
+          ? "account.claimTitle"
+          : accountSettings
+            ? "profile.accountSettings"
+            : "profile.title",
+      )}
       closable
+      titleHidden={!creation && !accountSettings}
       size={features && !creation ? "wide" : "default"}
     >
       {creation ?? (
@@ -97,6 +123,7 @@ export function ProfileDialog({
           onCreateAccount={onCreateAccount}
           staffToken={staffToken}
           onPasswordChanged={onPasswordChanged}
+          accountSettings={accountSettings}
         />
       )}
     </Modal>
@@ -112,6 +139,7 @@ function ProfileBody({
   onCreateAccount,
   staffToken,
   onPasswordChanged,
+  accountSettings,
 }: {
   profile: ProfileSubject;
   onSave: (changes: ProfileChanges) => Promise<ActionResult>;
@@ -120,6 +148,7 @@ function ProfileBody({
   onCreateAccount?: () => void;
   staffToken?: string;
   onPasswordChanged?: () => void;
+  accountSettings: boolean;
 }) {
   const { t } = useTranslation();
   const memberFeatures = useMemberFeatures();
@@ -128,21 +157,22 @@ function ProfileBody({
       ? null
       : memberFeatures;
   const activateSimulation = useEffectEvent(() => {
-    if (features?.simulation && !features.simulationActive)
+    if (!accountSettings && features?.simulation && !features.simulationActive)
       features.toggleSimulation?.();
   });
   useEffect(() => {
     activateSimulation();
-  }, [features?.simulation]);
+  }, [accountSettings, features?.simulation]);
   const ui = useReloadUiContext();
   const changeView = useModalViewTransition();
   const [localEditing, setLocalEditing] = useState(false);
-  const [selectedTab, setSelectedTab] = useState(0);
-  const [settingsVisited, setSettingsVisited] = useState(
+  const [identityEditing, setIdentityEditing] = useState(false);
+  const [editorVisited, setEditorVisited] = useState(
     ui?.dialog === "profile-edit",
   );
   const [accountAction, setAccountAction] = useState(false);
   const [providerAction, setProviderAction] = useState(false);
+  const [usernameEditing, setUsernameEditing] = useState(false);
   const [staffAttempt, setStaffAttempt] = useState(0);
   const [staffResult, setStaffResult] = useState<{
     token: string;
@@ -188,60 +218,23 @@ function ProfileBody({
         : localEditing,
     ) ?? false;
   const setEditing = (value: boolean) => {
+    if (value) setEditorVisited(true);
     changeView(() => {
       if (ui) ui.setDialog(value ? "profile-edit" : "profile");
       else setLocalEditing(value);
     });
   };
 
-  if (editing && !features) {
-    return (
-      <ProfileForm
-        profile={profile}
-        username={profile.role === "member" ? account?.username : undefined}
-        uploadToken={profile.role === "member" ? account?.token : undefined}
-        onSave={onSave}
-        onDone={() => setEditing(false)}
-      />
-    );
-  }
-
   const settings = (
     <div className="space-y-4">
-      {!accountAction && !providerAction && (
-        <div className="space-y-5">
-          {editing ? (
-            <ProfileForm
-              profile={profile}
-              username={
-                profile.role === "member" ? account?.username : undefined
-              }
-              uploadToken={
-                profile.role === "member" ? account?.token : undefined
-              }
-              onSave={onSave}
-              onDone={() => setEditing(false)}
-            />
-          ) : features ? (
-            <Button icon={Pencil} onClick={() => setEditing(true)}>
-              {t("profile.edit")}
-            </Button>
-          ) : (
-            <ProfileSummary
-              profile={profile}
-              account={account}
-              staffProvider={staff?.session?.provider}
-              privateDetails={!features}
-              onEdit={() => setEditing(true)}
-              onCreateAccount={
-                onCreateAccount ? () => changeView(onCreateAccount) : undefined
-              }
-            />
-          )}
-          {features && <div hidden={editing}>{features.profileEditor}</div>}
-        </div>
+      {usernameEditing && account?.username && (
+        <UsernameForm
+          username={account.username}
+          onSave={onSave}
+          onDone={() => setUsernameEditing(false)}
+        />
       )}
-      {features &&
+      {!usernameEditing &&
         !accountAction &&
         !providerAction &&
         profile.role !== "guest" && (
@@ -262,10 +255,15 @@ function ProfileBody({
                 </Detail>
               )}
             </dl>
+            {profile.role === "member" && account?.username && (
+              <Button icon={Pencil} onClick={() => setUsernameEditing(true)}>
+                {t("profile.editUsername")}
+              </Button>
+            )}
           </div>
         )}
-      {!accountAction &&
-        !editing &&
+      {!usernameEditing &&
+        !accountAction &&
         (profile.role === "moderator" ? staffToken : account?.token) && (
           <AccountProviders
             token={
@@ -275,13 +273,13 @@ function ProfileBody({
             separated={!providerAction}
           />
         )}
-      {!providerAction && profile.role !== "guest" && (
+      {!usernameEditing && !providerAction && profile.role !== "guest" && (
         <AccountSection
           account={account ?? undefined}
           staffToken={profile.role === "moderator" ? staffToken : undefined}
           staffUsername={staff?.session?.email}
           canDelete={profile.role === "member" && Boolean(account)}
-          onEdit={features ? undefined : () => setEditing(true)}
+          onEdit={undefined}
           onDelete={onDelete}
           separated={!accountAction}
           onActionChange={setAccountAction}
@@ -301,49 +299,129 @@ function ProfileBody({
       )}
     </div>
   );
-  if (!features) return settings;
+  if (accountSettings) return settings;
 
   return (
-    <TabGroup
-      selectedIndex={editing ? 1 : selectedTab}
-      onChange={(index) => {
-        if (editing && index === 0) setEditing(false);
-        if (index === 1) setSettingsVisited(true);
-        setSelectedTab(index);
-      }}
-    >
-      <TabList
-        className="mb-5 flex gap-1 border-b border-neutral-700/60"
-        aria-label={t("profile.title")}
-      >
-        {[t("profile.info"), t("settings.title")].map((label) => (
-          <Tab
-            key={label}
-            className="border-b-2 border-transparent px-4 py-3 text-sm text-neutral-400 outline-none hover:text-neutral-100 focus-visible:outline-2 focus-visible:outline-indigo-400 data-selected:border-indigo-400 data-selected:text-neutral-100"
+    <>
+      <div hidden={editing}>
+        <ProfileSummary
+          profile={profile}
+          showFacts={!features}
+          onEdit={() => setEditing(true)}
+          onCreateAccount={
+            onCreateAccount ? () => changeView(onCreateAccount) : undefined
+          }
+        />
+        {features ? (
+          <ProfileDetails>
+            {features.ownProfile(<ProfileFactList profile={profile} />)}
+            <button
+              type="button"
+              className="w-full rounded-lg border-0 bg-surface-notification px-4 py-2 text-white hover:brightness-115"
+              onClick={() => setEditing(true)}
+            >
+              {t("profile.edit")}
+            </button>
+          </ProfileDetails>
+        ) : profile.role !== "guest" ? (
+          <button
+            type="button"
+            className="mt-5 w-full rounded-lg border-0 bg-surface-notification px-4 py-2 text-white hover:brightness-115"
+            onClick={() => setEditing(true)}
           >
-            {label}
-          </Tab>
-        ))}
-      </TabList>
-      <TabPanels>
-        <TabPanel className="space-y-5 outline-none">
+            {t("profile.edit")}
+          </button>
+        ) : null}
+      </div>
+      {features && editorVisited && (
+        <div hidden={!editing || identityEditing} className="space-y-5">
           <ProfileSummary
             profile={profile}
-            account={account}
-            privateDetails={false}
-            onEdit={() => {
-              setSelectedTab(1);
-              setSettingsVisited(true);
-              setEditing(true);
-            }}
+            showFacts={false}
+            onEdit={() => setIdentityEditing(true)}
           />
-          {features.ownProfile}
-        </TabPanel>
-        <TabPanel unmount={false} className="outline-none">
-          {(settingsVisited || editing) && settings}
-        </TabPanel>
-      </TabPanels>
-    </TabGroup>
+          <Button icon={Pencil} onClick={() => setIdentityEditing(true)}>
+            {t("profile.editIdentity")}
+          </Button>
+          {features.profileEditor}
+          <Button onClick={() => setEditing(false)}>{t("profile.done")}</Button>
+        </div>
+      )}
+      {editing && (!features || identityEditing) && (
+        <ProfileForm
+          profile={profile}
+          username={profile.role === "member" ? account?.username : undefined}
+          uploadToken={profile.role === "member" ? account?.token : undefined}
+          onSave={onSave}
+          onDone={() => {
+            if (features) setIdentityEditing(false);
+            else setEditing(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function UsernameForm({
+  username,
+  onSave,
+  onDone,
+}: {
+  username: string;
+  onSave: (changes: ProfileChanges) => Promise<ActionResult>;
+  onDone: () => void;
+}) {
+  const { t } = useTranslation();
+  const [value, setValue] = useState(username);
+  const [error, setError] = useState<string>();
+  const [saving, setSaving] = useState(false);
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        const next = normalizeUsername(value);
+        if (!next) return setError("invalid_username");
+        if (next === username) return onDone();
+        setSaving(true);
+        setError(undefined);
+        void onSave({ username: next })
+          .then((result) => {
+            if (result.ok) onDone();
+            else setError(result.error);
+          })
+          .catch((cause: unknown) => {
+            console.error("Could not save username:", cause);
+            setError("connection");
+          })
+          .finally(() => setSaving(false));
+      }}
+    >
+      <Field
+        id="account-settings-username"
+        label={t("account.register.username")}
+        hint={t("account.register.usernameHint")}
+        value={value}
+        maxLength={24}
+        invalid={error === "invalid_username" || error === "reserved_username"}
+        required
+        autoComplete="username"
+        onChange={(event) => {
+          setValue(event.target.value.replace(/\s/g, ""));
+          setError(undefined);
+        }}
+      />
+      <ErrorAlert code={error ?? null} />
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" icon={Save} loading={saving}>
+          {t("profile.save")}
+        </Button>
+        <Button type="button" icon={X} disabled={saving} onClick={onDone}>
+          {t("nickname.cancel")}
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -358,76 +436,54 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
 
 function ProfileSummary({
   profile,
-  account,
-  staffProvider,
-  privateDetails = true,
+  showFacts = true,
   onEdit,
   onCreateAccount,
 }: {
   profile: ProfileSubject;
-  account: Account | null;
-  staffProvider?: string;
-  privateDetails?: boolean;
+  showFacts?: boolean;
   onEdit: () => void;
   onCreateAccount?: () => void;
 }) {
   const { t } = useTranslation();
   const moderator = profile.role === "moderator";
-  const username = profile.role === "member" ? account?.username : undefined;
-
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-4">
-        <AvatarIcon
-          avatar={profile.avatar ?? PLAIN_AVATAR}
-          picture={profile.picture}
-          moderator={moderator}
-          large
-        />
-        <div className="min-w-0">
-          <p
-            className={`text-2xl font-semibold wrap-break-word ${moderator ? "text-green-400" : ""}`}
-          >
-            {profile.nickname}
+    <div className="@container space-y-4">
+      <ProfileHeader
+        avatar={
+          <AvatarIcon
+            avatar={profile.avatar ?? PLAIN_AVATAR}
+            picture={profile.picture}
+            moderator={moderator}
+            large
+          />
+        }
+      >
+        <p
+          className={`text-2xl font-semibold wrap-break-word ${moderator ? "text-green-400" : ""}`}
+        >
+          {profile.nickname}
+        </p>
+        {profile.role === "guest" && (
+          <p className="text-xs text-neutral-400">{t("account.guest")}</p>
+        )}
+        {profile.role === "member" && (
+          <p className="mt-1 text-xs text-neutral-400">
+            {t("identity.member")}
           </p>
-          {profile.role === "guest" && (
-            <p className="text-xs text-neutral-400">{t("account.guest")}</p>
-          )}
-          {profile.role === "member" && (
-            <p className="mt-1 text-xs text-neutral-400">
-              {t("identity.member")}
-            </p>
-          )}
-          {moderator && (
-            <p className="text-xs font-semibold text-green-400">
-              {t(profile.admin ? "profile.adminRole" : "room.moderatorBadge")}
-            </p>
-          )}
-        </div>
-      </div>
+        )}
+        {moderator && (
+          <p className="text-xs font-semibold text-green-400">
+            {t(profile.admin ? "profile.adminRole" : "room.moderatorBadge")}
+          </p>
+        )}
+      </ProfileHeader>
 
-      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-        {privateDetails && username && (
-          <Detail label={t("account.register.username")}>{username}</Detail>
-        )}
-        <Detail label={t("profile.gender")}>
-          <GenderLabel avatar={profile.avatar ?? PLAIN_AVATAR} />
-        </Detail>
-        <Detail label={t("profile.age")}>
-          {profile.age === undefined
-            ? t("profile.notGiven")
-            : t("profile.years", { count: profile.age })}
-        </Detail>
-        {privateDetails && (moderator || account) && (
-          <Detail label={t("profile.signedInWith")}>
-            <ProviderLabel
-              provider={
-                moderator ? (staffProvider ?? "password") : account!.provider
-              }
-            />
-          </Detail>
-        )}
-      </dl>
+      {showFacts && (
+        <div className="border-0 border-t border-solid border-border-divider pt-5">
+          <ProfileFactList profile={profile} />
+        </div>
+      )}
       {profile.role === "guest" && (
         <div className="flex flex-wrap gap-2">
           <Button icon={Pencil} onClick={onEdit}>
@@ -441,6 +497,26 @@ function ProfileSummary({
         </div>
       )}
     </div>
+  );
+}
+
+function ProfileFactList({ profile }: { profile: ProfileSubject }) {
+  const { t } = useTranslation();
+  return (
+    <ProfileFacts>
+      <div>
+        <dt>{t("profile.age")}</dt>
+        <dd>
+          {profile.age === undefined ? t("profile.notGiven") : profile.age}
+        </dd>
+      </div>
+      <div>
+        <dt>{t("profile.gender")}</dt>
+        <dd>
+          <GenderLabel avatar={profile.avatar ?? PLAIN_AVATAR} />
+        </dd>
+      </div>
+    </ProfileFacts>
   );
 }
 

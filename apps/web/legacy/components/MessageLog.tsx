@@ -21,7 +21,7 @@ import {
   ChatScrollContext,
   useChatScrollRegistration,
 } from "./ChatScrollContext";
-import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
 import {
   MESSAGE_REVEAL_EVENT,
   REACTION_MEASURE_EVENT,

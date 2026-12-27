@@ -206,6 +206,7 @@
   },
   "admin": {
     "open": "Admin-Werkzeuge",
+    "testingRoom": "Testraum",
     "move": "Admin-Werkzeuge verschieben",
     "moveHint": "Ziehe diese Titelleiste, um das Fenster zu verschieben, oder verwende die Pfeiltasten, solange sie fokussiert ist.",
     "members": {
@@ -214,10 +215,10 @@
       "actAsModerator": "Moderatorrechte hier nutzen (keine Genehmigung nötig)",
       "enabled": "Mitgliederprofile simulieren",
       "title": "Simulation: {title}",
-      "disclosure": "Nur eine Profil- und Privatchat-Simulation. Private Daten werden beim Verlassen des Testlabors oder Neuladen zurückgesetzt.",
+      "disclosure": "Nur eine Profil- und Privatchat-Simulation. Private Daten werden beim Verlassen des Testraums oder Neuladen zurückgesetzt.",
       "controls": "Teststeuerung",
       "presets": "Schnelle Szenarien",
-      "scenarioRoomCategory": "Testlabor-Beispiel",
+      "scenarioRoomCategory": "Testraum-Beispiel",
       "scenarioRoomMany": "Beispielraum · Mehrere ungelesen",
       "scenarioRoomOne": "Beispielraum · Eine ungelesen",
       "preset": {
@@ -261,8 +262,8 @@
       "text": "Simulierte Nachricht",
       "trigger": "Aktion auslösen",
       "reset": "Simulation zurücksetzen",
-      "resetHint": "Entfernt simulierte Personen, Gruppen, Tippanzeigen und deine simulierten Chats und löscht den gesamten Raumverlauf des Testlabors dauerhaft, einschließlich Nachrichten echter Nutzer. Echte Nutzer bleiben verbunden.",
-      "confirmReset": "Testlabor leeren",
+      "resetHint": "Entfernt simulierte Personen, Gruppen, Tippanzeigen und deine simulierten Chats und löscht den gesamten Raumverlauf des Testraums dauerhaft, einschließlich Nachrichten echter Nutzer. Echte Nutzer bleiben verbunden.",
+      "confirmReset": "Testraum leeren",
       "cancelReset": "Abbrechen",
       "bio": "Ein fiktives Profil zum Testen von Nachrichten mit Zustimmung.",
       "introductionText": "Ich habe gesehen, dass wir beide gerne wandern. Welche Route magst du am liebsten?",
@@ -383,6 +384,10 @@
   },
   "profile": {
     "info": "Info",
+    "accountSettings": "Kontoeinstellungen",
+    "editUsername": "Benutzernamen bearbeiten",
+    "editIdentity": "Name und Avatar bearbeiten",
+    "done": "Fertig",
     "displayNameCooldown": "Nach einer Änderung deines Anzeigenamens musst du 24 Stunden warten, bevor du ihn erneut ändern kannst.",
     "open": "Kontomenü: {name}",
     "title": "Dein Profil",

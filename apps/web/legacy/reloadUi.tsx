@@ -13,6 +13,7 @@ const DIALOGS = [
   "join",
   "profile",
   "profile-edit",
+  "account-settings",
   "create-account",
   "sound",
   "settings",

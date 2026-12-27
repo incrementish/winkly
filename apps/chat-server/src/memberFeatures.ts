@@ -1,5 +1,6 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
+import sharp from "sharp";
 import {
   memberCommandSchema,
   memberReplySchema,
@@ -40,8 +41,10 @@ export async function requestMemberAction(
   command: MemberCommand,
   actor?: number,
   timeoutMs = 10000,
+  staff = false,
 ) {
-  const response = await fetch(`${env.PAYLOAD_URL}/api/member-actions`, {
+  const endpoint = staff ? "staff-profile-actions" : "member-actions";
+  const response = await fetch(`${env.PAYLOAD_URL}/api/${endpoint}`, {
     method: "POST",
     headers: {
       Authorization: `admins API-Key ${env.PAYLOAD_SERVICE_API_KEY}`,
@@ -116,6 +119,7 @@ function publicReply(reply: MemberReply): MemberReply {
     case "favorites":
       return { ...reply, people: reply.people.map(profile) };
     case "ok":
+    case "gallery":
       return reply;
     case "unread":
       return reply;
@@ -172,6 +176,10 @@ export function createContactDirectory(lookup?: GuestLookup): ContactDirectory {
           interests: profile.interests,
           languages: profile.languages,
           cityRegion: profile.cityRegion,
+          country: profile.country,
+          openTo: profile.openTo,
+          interestedIn: profile.interestedIn,
+          sexualInterests: profile.sexualInterests,
         };
       }
       const live = await lookup?.(id);
@@ -217,7 +225,7 @@ export function createMemberFeaturesRouter(
   const router = express.Router();
   const directory = createContactDirectory(options.guests);
   router.post(
-    "/members",
+    ["/members", "/member-gallery"],
     async (req, res, next) => {
       const header = req.get("authorization") ?? "";
       if (header.startsWith("Guest ")) {
@@ -243,9 +251,10 @@ export function createMemberFeaturesRouter(
       const claims = header.startsWith("Bearer ")
         ? verifyToken(header.slice(7), { secret })
         : undefined;
-      if (!secret || claims?.role !== "member")
+      if (!secret || !claims || !["member", "moderator"].includes(claims.role))
         return void res.status(401).json({ error: "invalid_token" });
-      res.locals.memberId = claims.sub;
+      if (claims.role === "moderator") res.locals.staffId = claims.sub;
+      else res.locals.memberId = claims.sub;
       next();
     },
     rateLimit({
@@ -257,13 +266,37 @@ export function createMemberFeaturesRouter(
       keyGenerator: (_req, res) => {
         const guest: unknown = res.locals.guestId;
         if (typeof guest === "string") return `guest:${guest}`;
+        const staff: unknown = res.locals.staffId;
+        if (typeof staff === "number") return `staff:${staff}`;
         const actor: unknown = res.locals.memberId;
         if (typeof actor !== "number")
           throw new Error("Missing authenticated member identity");
         return `member:${actor}`;
       },
     }),
-    express.json({ limit: "16kb" }),
+    (req, res, next) =>
+      express.json({ limit: req.path === "/member-gallery" ? "4mb" : "16kb" })(
+        req,
+        res,
+        next,
+      ),
+    rateLimit({
+      windowMs: 60000,
+      limit: 10,
+      standardHeaders: "draft-7",
+      legacyHeaders: false,
+      message: { error: "rate_limited" },
+      skip: (req) => req.path !== "/member-gallery",
+      keyGenerator: (_req, res) => {
+        const actor: unknown = res.locals.memberId;
+        const guest: unknown = res.locals.guestId;
+        const staff: unknown = res.locals.staffId;
+        if (typeof staff === "number") return `staff:${staff}`;
+        if (typeof actor === "number") return `member:${actor}`;
+        if (typeof guest === "string") return `guest:${guest}`;
+        throw new Error("Missing authenticated member identity");
+      },
+    }),
     rateLimit({
       windowMs: 60000,
       limit: 5,
@@ -274,6 +307,8 @@ export function createMemberFeaturesRouter(
       keyGenerator: (_req, res) => {
         const guest: unknown = res.locals.guestId;
         if (typeof guest === "string") return `guest:${guest}`;
+        const staff: unknown = res.locals.staffId;
+        if (typeof staff === "number") return `staff:${staff}`;
         const actor: unknown = res.locals.memberId;
         if (typeof actor !== "number")
           throw new Error("Missing authenticated member identity");
@@ -283,10 +318,20 @@ export function createMemberFeaturesRouter(
     async (req, res) => {
       const guest: unknown = res.locals.guestId;
       const actor: unknown = res.locals.memberId;
-      if (typeof guest !== "string" && typeof actor !== "number")
+      const staff: unknown = res.locals.staffId;
+      if (
+        typeof guest !== "string" &&
+        typeof actor !== "number" &&
+        typeof staff !== "number"
+      )
         return void res.status(401).json({ error: "invalid_token" });
       const parsed = memberCommandSchema.safeParse(req.body);
       if (!parsed.success || parsed.data.action === "prune")
+        return void res.status(400).json({ error: "invalid_member_request" });
+      if (
+        (req.path === "/member-gallery") !==
+        (parsed.data.action === "save-gallery")
+      )
         return void res.status(400).json({ error: "invalid_member_request" });
       if (
         res.locals.staffReportOnly &&
@@ -295,10 +340,60 @@ export function createMemberFeaturesRouter(
         parsed.data.action !== "withdraw-person-report"
       )
         return void res.status(403).json({ error: "forbidden" });
+      if (
+        typeof staff === "number" &&
+        !(
+          parsed.data.action === "save-profile" ||
+          parsed.data.action === "save-gallery" ||
+          ((parsed.data.action === "profile" ||
+            parsed.data.action === "gallery") &&
+            parsed.data.target === "self")
+        )
+      )
+        return void res.status(403).json({ error: "forbidden" });
       if (parsed.data.action === "react" && !isReactionEmoji(parsed.data.emoji))
         return void res.status(400).json({ error: "invalid_member_request" });
       try {
         let command = parsed.data;
+        if (command.action === "save-gallery") {
+          if (typeof actor !== "number" && typeof staff !== "number")
+            return void res.status(403).json({ error: "forbidden" });
+          try {
+            const images = await Promise.all(
+              command.images.map(async (image) => {
+                const bytes = Buffer.from(
+                  image.slice("data:image/webp;base64,".length),
+                  "base64",
+                );
+                const processor = sharp(bytes, {
+                  limitInputPixels: 250000,
+                  failOn: "error",
+                });
+                const metadata = await processor.metadata();
+                if (
+                  metadata.format !== "webp" ||
+                  !metadata.width ||
+                  !metadata.height ||
+                  metadata.width > 500 ||
+                  metadata.height > 500 ||
+                  (metadata.pages ?? 1) !== 1
+                )
+                  throw new Error("invalid_image");
+                const result = await processor.webp().toBuffer();
+                const encoded = `data:image/webp;base64,${result.toString("base64")}`;
+                if (encoded.length > 700000) throw new Error("invalid_image");
+                return encoded;
+              }),
+            );
+            command = { ...command, images };
+          } catch {
+            return void res.status(400).json({ error: "invalid_image" });
+          }
+        }
+        if (typeof staff === "number")
+          return void res.json(
+            await requestMemberAction(command, staff, 10000, true),
+          );
         if (command.action === "send" || command.action === "introduction") {
           if (!req.ip) throw new Error("Missing member request address");
           const bans = await Promise.all([
@@ -656,6 +751,19 @@ export function createMemberFeaturesRouter(
             return void res
               .status(409)
               .json({ error: "member_contact_unavailable" });
+        }
+        if (
+          typeof guest === "string" &&
+          command.action === "gallery" &&
+          typeof command.target === "string" &&
+          command.target.startsWith("m-")
+        ) {
+          const target = await memberIdOfTag(command.target);
+          if (!target)
+            return void res.status(404).json({ error: "member_not_found" });
+          return void res.json(
+            await requestMemberAction({ action: "gallery", target }, target),
+          );
         }
         if (typeof guest === "string") {
           // Keeps the guest's own profile, as other people see it, to hand to somebody after they have gone.

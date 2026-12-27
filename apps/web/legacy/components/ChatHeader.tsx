@@ -1,8 +1,8 @@
 import { ArrowLeft } from "lucide-react";
 import { createContext, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ConversationHeaderFrame } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeaderFrame";
-import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
+import { ConversationHeaderFrame } from "../../components/chat/ConversationHeader/ConversationHeaderFrame";
+import { IconButton } from "../../components/ui/IconButton/IconButton";
 
 export const BackToChatsContext = createContext<(() => void) | null>(null);
 

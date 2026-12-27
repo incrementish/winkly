@@ -128,6 +128,7 @@ export async function handleProfileUpdate(
         },
         payload,
         data.memberId,
+        staffId,
       );
       if (!result.ok) return reply({ ok: false, error: result.error });
       const { nickname, avatar, picture, age, birthDate } = result.profile;

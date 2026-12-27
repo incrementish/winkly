@@ -11,6 +11,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { roomVars } from "../roomThemes";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
 
 type Position = { x: number; y: number };
 
@@ -161,7 +162,7 @@ export function AdminToolsPanel({
             id={id}
             role="region"
             aria-label={t("admin.open")}
-            className="glass-surface glass-menu fixed z-[2147483647] flex w-md max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))] flex-col overflow-hidden rounded-lg [color-scheme:dark]"
+            className="fixed z-[2147483647] flex w-md max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))] flex-col overflow-hidden rounded-xl border border-solid border-border-default bg-surface-raised shadow-menu [color-scheme:dark]"
             style={{
               ...roomVars(roomSlug),
               top: position?.y ?? "calc(var(--header-height,3.5rem) + 0.5rem)",
@@ -260,9 +261,9 @@ export function AdminToolsPanel({
               {t("admin.moveHint")}
             </p>
             <AdminPortalGroup target={portalTarget}>
-              <div className="relative z-10 min-h-0 space-y-2 overflow-y-auto overscroll-contain p-2">
+              <ScrollArea className="relative z-10 min-h-0 overscroll-contain [&_.scroll-content]:space-y-2 [&_.scroll-content]:p-2">
                 {children}
-              </div>
+              </ScrollArea>
             </AdminPortalGroup>
           </div>,
           portal,

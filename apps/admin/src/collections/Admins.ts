@@ -58,6 +58,12 @@ export const Admins: CollectionConfig = {
     afterChange: [removePreviousPhoto('admins')],
     beforeDelete: [
       async ({ id, req }) => {
+        const profiles = await req.payload.delete({
+          collection: 'staff-profiles',
+          where: { staff: { equals: id } },
+          req,
+        })
+        if (profiles.errors.length) throw new Error('Could not delete the staff profile.')
         const photos = await req.payload.delete({
           collection: 'profile-photos',
           where: { staffOwner: { equals: id } },

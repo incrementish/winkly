@@ -29,26 +29,26 @@ import { ReportDialog } from "./ReportDialog";
 import { sidebarPeople } from "./sidebarPeople";
 import type { SidebarPerson } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
-import { FilterTabs } from "../../prototype/src/components/chat/ChatFilters/ChatFilters";
-import { SidebarContent } from "../../prototype/src/components/layout/SidebarContent/SidebarContent";
-import { SidebarHeading } from "../../prototype/src/components/layout/SidebarHeading/SidebarHeading";
-import { SearchField } from "../../prototype/src/components/ui/SearchField/SearchField";
-import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
-import { UnreadCountBadge } from "../../prototype/src/components/ui/UnreadCountBadge/UnreadCountBadge";
-import { SidebarListItem } from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
-import { SidebarListEmpty } from "../../prototype/src/components/layout/SidebarList/SidebarList";
-import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
+import { FilterTabs } from "../../components/chat/ChatFilters/ChatFilters";
+import { SidebarContent } from "../../components/layout/SidebarContent/SidebarContent";
+import { SidebarHeading } from "../../components/layout/SidebarHeading/SidebarHeading";
+import { SearchField } from "../../components/ui/SearchField/SearchField";
+import { IconButton } from "../../components/ui/IconButton/IconButton";
+import { UnreadCountBadge } from "../../components/ui/UnreadCountBadge/UnreadCountBadge";
+import { SidebarListItem } from "../../components/layout/SidebarListItem/SidebarListItem";
+import { SidebarListEmpty } from "../../components/layout/SidebarList/SidebarList";
+import { Avatar } from "../../components/people/Avatar/Avatar";
 import { RelativeTimestamp } from "./Timestamp";
-import { RoomActionMenu } from "../../prototype/src/components/chat/ChatActionMenu/ChatActionMenu";
+import { RoomActionMenu } from "../../components/chat/ChatActionMenu/ChatActionMenu";
 import {
   FavoriteTag,
   MutedTag,
-} from "../../prototype/src/components/people/PersonTags/PersonTags";
+} from "../../components/people/PersonTags/PersonTags";
 import {
   MemberFilters,
   allMemberCategories,
   type MemberCategory,
-} from "../../prototype/src/components/people/MemberFilters/MemberFilters";
+} from "../../components/people/MemberFilters/MemberFilters";
 
 type Selection = "all" | "unread" | "room" | "chats" | "favorites" | "blocked";
 type Section =

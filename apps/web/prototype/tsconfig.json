@@ -1,4 +1,4 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["src", ".storybook", "vite.config.ts"]
+  "include": ["src", "../components", ".storybook", "vite.config.ts"]
 }

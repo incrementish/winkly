@@ -206,6 +206,7 @@
   },
   "admin": {
     "open": "Admin-værktøjer",
+    "testingRoom": "Testrum",
     "move": "Flyt admin-værktøjer",
     "moveHint": "Træk i denne overskrift for at flytte panelet, eller brug piletasterne, mens den har fokus.",
     "members": {
@@ -214,10 +215,10 @@
       "actAsModerator": "Brug moderatorrettigheder her (ingen godkendelse nødvendig)",
       "enabled": "Simuler medlemsprofiler",
       "title": "Simulation: {title}",
-      "disclosure": "Kun simulering af profil og private chats. Private data nulstilles, når du forlader testlaboratoriet eller genindlæser siden.",
+      "disclosure": "Kun simulering af profil og private chats. Private data nulstilles, når du forlader testrummet eller genindlæser siden.",
       "controls": "Testkontroller",
       "presets": "Hurtige scenarier",
-      "scenarioRoomCategory": "Eksempel fra testlaboratoriet",
+      "scenarioRoomCategory": "Eksempel fra testrummet",
       "scenarioRoomMany": "Eksempelrum · Flere ulæste",
       "scenarioRoomOne": "Eksempelrum · Én ulæst",
       "preset": {
@@ -261,8 +262,8 @@
       "text": "Simuleret besked",
       "trigger": "Udfør handling",
       "reset": "Nulstil simulation",
-      "resetHint": "Fjerner simulerede personer, grupper, skriveindikatorer og dine simulerede chats og sletter hele testlaboratoriets rumhistorik permanent, også rigtige brugeres beskeder. Rigtige brugere forbliver forbundet.",
-      "confirmReset": "Ryd testlaboratoriet",
+      "resetHint": "Fjerner simulerede personer, grupper, skriveindikatorer og dine simulerede chats og sletter hele testrummets historie permanent, også rigtige brugeres beskeder. Rigtige brugere forbliver forbundet.",
+      "confirmReset": "Ryd testrummet",
       "cancelReset": "Annuller",
       "bio": "En fiktiv profil til at teste beskeder med samtykke.",
       "introductionText": "Jeg så, at vi begge kan lide vandreture. Hvilken rute er din favorit?",
@@ -383,6 +384,10 @@
   },
   "profile": {
     "info": "Info",
+    "accountSettings": "Kontoindstillinger",
+    "editUsername": "Rediger brugernavn",
+    "editIdentity": "Rediger navn og avatar",
+    "done": "Færdig",
     "displayNameCooldown": "Efter en ændring af dit visningsnavn skal du vente 24 timer, før du kan ændre det igen.",
     "open": "Kontomenu: {name}",
     "title": "Din profil",

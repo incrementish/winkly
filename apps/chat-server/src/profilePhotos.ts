@@ -150,6 +150,12 @@ export function createProfilePhotosRouter(
     req: express.Request,
     res: express.Response,
   ) => Promise<UserRecord | undefined>,
+  staffOf?: (
+    req: express.Request,
+    res: express.Response,
+  ) => Promise<
+    NonNullable<Awaited<ReturnType<typeof fetchStaffAccount>>> | undefined
+  >,
 ) {
   const router = express.Router();
   const uploadLimit = rateLimit({
@@ -201,6 +207,65 @@ export function createProfilePhotosRouter(
             .status(error.code === "photo_storage_full" ? 409 : 400)
             .json({ error: error.code });
         log.error("Profile-photo upload failed", error);
+        res.status(503).json({ error: "unavailable" });
+      }
+    },
+  );
+
+  router.post(
+    "/me/staff/photo",
+    uploadLimit,
+    async (req, res, next) => {
+      try {
+        const staff = await staffOf?.(req, res);
+        if (!staff) {
+          if (!res.headersSent)
+            res.status(401).json({ error: "invalid_token" });
+          return;
+        }
+        if (!storage)
+          return void res.status(503).json({ error: "photo_upload_disabled" });
+        res.locals.staffId = staff.id;
+        next();
+      } catch (error) {
+        log.error("Failed to authenticate staff photo upload", error);
+        res.status(503).json({ error: "unavailable" });
+      }
+    },
+    express.raw({
+      type: ["image/jpeg", "image/png", "image/webp"],
+      limit: PROFILE_PHOTO_MAX_UPLOAD_BYTES,
+    }),
+    async (req, res) => {
+      if (!storage)
+        return void res.status(503).json({ error: "photo_upload_disabled" });
+      try {
+        if (!Buffer.isBuffer(req.body))
+          throw new ProfilePhotoError("invalid_image");
+        const photo = await prepareProfilePhoto(req.body);
+        const staffId: number = res.locals.staffId;
+        await withProfileLock(`staff:${staffId}`, () =>
+          withMemberNamesLock(async () => {
+            const staff = await fetchStaffAccount(staffId);
+            if (
+              !staff?.displayName ||
+              !["moderator", "super-admin"].includes(staff.role)
+            ) {
+              res.status(401).json({ error: "invalid_token" });
+              return;
+            }
+            const key = await storePhoto(storage, staff, photo, "staff");
+            res
+              .set("Cache-Control", "no-store")
+              .json({ picture: `photo:${key}` });
+          }),
+        );
+      } catch (error) {
+        if (error instanceof ProfilePhotoError)
+          return void res
+            .status(error.code === "photo_storage_full" ? 409 : 400)
+            .json({ error: error.code });
+        log.error("Staff profile-photo upload failed", error);
         res.status(503).json({ error: "unavailable" });
       }
     },

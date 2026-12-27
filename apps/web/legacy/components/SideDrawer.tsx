@@ -3,6 +3,7 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 
 import { Backdrop, PanelHeader } from "./Modal";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
 
 // A panel that slides in from the right (or the left) over the page.
 export function SideDrawer({
@@ -30,14 +31,16 @@ export function SideDrawer({
         <DialogPanel
           transition
           className={clsx(
-            "glass-surface flex h-full w-72 max-w-[85vw] flex-col gap-4 overflow-y-auto p-4 transition-transform duration-200",
+            "flex h-full w-72 max-w-[85vw] flex-col border-solid border-border-default bg-surface-raised transition-transform duration-200",
             side === "left"
               ? "border-r data-closed:-translate-x-full"
               : "border-l data-closed:translate-x-full",
           )}
         >
-          <PanelHeader title={title} onClose={onClose} compact />
-          {children}
+          <ScrollArea className="min-h-0 flex-1 [&_.scroll-content]:space-y-4 [&_.scroll-content]:p-4">
+            <PanelHeader title={title} onClose={onClose} compact />
+            {children}
+          </ScrollArea>
         </DialogPanel>
       </div>
     </Dialog>

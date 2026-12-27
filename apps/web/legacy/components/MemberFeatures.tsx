@@ -36,6 +36,8 @@ const GUEST_ID =
 
 export function MemberFeaturesProvider({
   token,
+  staffProfile = false,
+  staffToken,
   identity = token,
   simulation = null,
   simulationFavoritesOnly = false,
@@ -51,6 +53,8 @@ export function MemberFeaturesProvider({
   children,
 }: {
   token: string | null;
+  staffProfile?: boolean;
+  staffToken?: string;
   identity?: string | null;
   simulation?: MemberSimulation | null;
   simulationFavoritesOnly?: boolean;
@@ -74,11 +78,12 @@ export function MemberFeaturesProvider({
     simulation?.snapshot ?? zero,
     zero,
   );
-  const enabled = Boolean(token || simulation);
+  const enabled = Boolean(token || simulation || staffProfile);
   const retentionValue = retention?.value;
   const retentionStatus = retention?.status;
   const [chatsRevision, setChatsRevision] = useState(0);
   const [favoritesRevision, setFavoritesRevision] = useState(0);
+  const [ownProfileRevision, setOwnProfileRevision] = useState(0);
   const request = useCallback<MemberRequest>(
     async (command, signal) => {
       if (command.action === "send" || command.action === "introduction") {
@@ -87,7 +92,16 @@ export function MemberFeaturesProvider({
         if (retentionValue) command = { ...command, retention: retentionValue };
       }
       let result;
-      if (simulation) {
+      if (
+        staffProfile &&
+        (command.action === "save-profile" ||
+          command.action === "save-gallery" ||
+          ((command.action === "profile" || command.action === "gallery") &&
+            command.target === "self"))
+      ) {
+        if (!staffToken) throw new Error("invalid_token");
+        result = await memberAction(staffToken, command, signal);
+      } else if (simulation) {
         result = await simulation.request(
           "target" in command
             ? {
@@ -127,7 +141,14 @@ export function MemberFeaturesProvider({
         setFavoritesRevision((value) => value + 1);
       return result;
     },
-    [simulation, token, retentionStatus, retentionValue],
+    [
+      simulation,
+      token,
+      staffProfile,
+      staffToken,
+      retentionStatus,
+      retentionValue,
+    ],
   );
   const [view, setView] = useState<View | null>(null);
   const [conversationLoad, setConversationLoad] = useState<{
@@ -409,9 +430,9 @@ export function MemberFeaturesProvider({
               simulationActive,
               simulationFavoritesOnly,
               guestMode: guest && !simulation,
-              ownProfile: (
+              ownProfile: (facts) => (
                 <MemberOverlayContent
-                  key={resetVersion}
+                  key={`${resetVersion}:${ownProfileRevision}`}
                   request={request}
                   revision={revision}
                   simulated={Boolean(simulation)}
@@ -420,6 +441,7 @@ export function MemberFeaturesProvider({
                   drafts={drafts.current}
                   embedded
                   editableOwner={false}
+                  embeddedFacts={facts}
                 />
               ),
               profileEditor: (
@@ -433,6 +455,9 @@ export function MemberFeaturesProvider({
                   drafts={drafts.current}
                   embedded
                   editorOnly
+                  onProfileSaved={() =>
+                    setOwnProfileRevision((value) => value + 1)
+                  }
                 />
               ),
               favoritesRevision,

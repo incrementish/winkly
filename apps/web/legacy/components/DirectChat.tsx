@@ -20,12 +20,12 @@ import { AvatarIcon } from "./Avatar";
 import { BackToChatsContext } from "./ChatHeader";
 import { ThreadActions } from "./ThreadActions";
 import { useMemberFeatures } from "./MemberFeatures";
-import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
-import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
-import { MessageSearch } from "../../prototype/src/components/chat/MessageSearch/MessageSearch";
-import { MessageSearchResults } from "../../prototype/src/components/chat/MessageList/MessageList";
-import { ConversationNotice } from "../../prototype/src/components/chat/ConversationNotice/ConversationNotice";
-import { PresenceDot } from "../../prototype/src/components/people/Avatar/Avatar";
+import { ConversationHeader } from "../../components/chat/ConversationHeader/ConversationHeader";
+import { ConversationIntro } from "../../components/chat/ConversationIntro/ConversationIntro";
+import { MessageSearch } from "../../components/chat/MessageSearch/MessageSearch";
+import { MessageSearchResults } from "../../components/chat/MessageList/MessageList";
+import { ConversationNotice } from "../../components/chat/ConversationNotice/ConversationNotice";
+import { PresenceDot } from "../../components/people/Avatar/Avatar";
 
 // What somebody wrote one after another is shown together; a message whose author was banned is on its own.
 const entryAuthor = (entry: DirectEntry) =>

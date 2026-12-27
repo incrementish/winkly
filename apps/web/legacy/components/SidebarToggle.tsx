@@ -2,7 +2,7 @@ import { MessageSquareText } from "lucide-react";
 import type { ButtonHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../shared/memberProtocol.mjs";
-import { UnreadCountBadge } from "../../prototype/src/components/ui/UnreadCountBadge/UnreadCountBadge";
+import { UnreadCountBadge } from "../../components/ui/UnreadCountBadge/UnreadCountBadge";
 import { useMemberFeatures } from "./memberFeaturesContext";
 
 export function SidebarToggle({

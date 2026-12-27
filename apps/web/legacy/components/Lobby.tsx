@@ -21,13 +21,13 @@ import { useTranslation } from "react-i18next";
 
 import { fetchRooms, localizeRoom, type Room } from "../api";
 import { createLobbySocket, type CreateLobbySocket } from "../chat/socket";
-import { groupRoomsByCategory } from "../roomThemes";
+import { groupRoomsByCategory, isTestingRoom } from "../roomThemes";
 import { LoadError, Loading } from "./LoadState";
-import { RoomSection } from "../../prototype/src/components/rooms/RoomSection/RoomSection";
-import { RoomListItem } from "../../prototype/src/components/rooms/RoomListItem/RoomListItem";
-import { RoomsHero } from "../../prototype/src/components/rooms/RoomsHero/RoomsHero";
-import { RoomsOverview } from "../../prototype/src/components/rooms/RoomsOverview/RoomsOverview";
-import type { SitePage } from "../../prototype/src/components/layout/SiteFooter/SiteFooter";
+import { RoomSection } from "../../components/rooms/RoomSection/RoomSection";
+import { RoomListItem } from "../../components/rooms/RoomListItem/RoomListItem";
+import { RoomsHero } from "../../components/rooms/RoomsHero/RoomsHero";
+import { RoomsOverview } from "../../components/rooms/RoomsOverview/RoomsOverview";
+import type { SitePage } from "../../components/layout/SiteFooter/SiteFooter";
 
 type RoomsState =
   | { status: "loading" }
@@ -248,9 +248,10 @@ export function RoomDirectory({
         onRetry={onRetry}
       />
     );
-  if (!state.rooms.length) return <p>{t("lobby.empty")}</p>;
+  const rooms = state.rooms.filter((room) => !isTestingRoom(room.slug));
+  if (!rooms.length) return <p>{t("lobby.empty")}</p>;
 
-  return groupRoomsByCategory(state.rooms, i18n.language).map(
+  return groupRoomsByCategory(rooms, i18n.language).map(
     ({ category, rooms }) => {
       const Icon = categoryIcons[category];
       return (

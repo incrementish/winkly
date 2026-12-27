@@ -4,7 +4,10 @@ import { mergeConfig } from "vite";
 import { fileURLToPath } from "node:url";
 
 const config: StorybookConfig = {
-  stories: ["../src/**/*.stories.@(ts|tsx)"],
+  stories: [
+    "../src/**/*.stories.@(ts|tsx)",
+    "../../components/**/*.stories.@(ts|tsx)",
+  ],
   framework: "@storybook/react-vite",
   core: { disableTelemetry: true },
   viteFinal: (current) =>

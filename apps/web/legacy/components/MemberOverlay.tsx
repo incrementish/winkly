@@ -61,20 +61,26 @@ import {
   type MemberView as View,
 } from "./memberFeaturesContext";
 import { messagePresentation } from "./messagePresentation";
-import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
-import { ConversationNotice } from "../../prototype/src/components/chat/ConversationNotice/ConversationNotice";
-import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
-import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
-import { MessageSearch } from "../../prototype/src/components/chat/MessageSearch/MessageSearch";
-import { MessageSearchResults } from "../../prototype/src/components/chat/MessageList/MessageList";
-import { MessageRow as PrototypeMessageRow } from "../../prototype/src/components/chat/MessageRow/MessageRow";
-import { PresenceDot } from "../../prototype/src/components/people/Avatar/Avatar";
-import { ActionMenu as PrototypeActionMenu } from "../../prototype/src/components/ui/ActionMenu/ActionMenu";
+import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../components/chat/MessageBubble/MessageBubble";
+import { ConversationNotice } from "../../components/chat/ConversationNotice/ConversationNotice";
+import { ConversationIntro } from "../../components/chat/ConversationIntro/ConversationIntro";
+import { ConversationHeader } from "../../components/chat/ConversationHeader/ConversationHeader";
+import { MessageSearch } from "../../components/chat/MessageSearch/MessageSearch";
+import { MessageSearchResults } from "../../components/chat/MessageList/MessageList";
+import { MessageRow as PrototypeMessageRow } from "../../components/chat/MessageRow/MessageRow";
+import { PresenceDot } from "../../components/people/Avatar/Avatar";
+import { ActionMenu as PrototypeActionMenu } from "../../components/ui/ActionMenu/ActionMenu";
 import {
   ChatScrollContext,
   useChatScrollRegistration,
 } from "./ChatScrollContext";
-import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
+import { ProfileAbout } from "../../components/people/ProfileDialog/ProfileDetails";
+import { ProfileInterestList } from "../../components/people/ProfileDialog/ProfileInterestList";
+import { ProfileDialog as PrototypeProfileDialog } from "../../components/people/ProfileDialog/ProfileDialog";
+import { memberCategoryIcons } from "../../components/people/MemberFilters/MemberFilters";
+import { getCountryCode, getCountryFlag } from "../../prototype/src/countries";
+import { genderFor } from "./LiveOwnProfile";
 const EMPTY_MESSAGES: MemberMessage[] = [];
 
 // What a reaction of the member's own is told apart by.
@@ -156,6 +162,8 @@ export function MemberOverlayContent({
   inline = false,
   editableOwner = true,
   editorOnly = false,
+  embeddedFacts,
+  onProfileSaved,
   typing,
 }: {
   request: MemberRequest;
@@ -169,6 +177,8 @@ export function MemberOverlayContent({
   inline?: boolean;
   editableOwner?: boolean;
   editorOnly?: boolean;
+  embeddedFacts?: ReactNode;
+  onProfileSaved?: () => void;
   typing?: TypingApi;
 }) {
   const { t } = useTranslation();
@@ -189,6 +199,26 @@ export function MemberOverlayContent({
   const [loadError, setLoadError] = useState<string | null>(
     initialReply instanceof Error ? initialReply.message : null,
   );
+  const [profileGallery, setProfileGallery] = useState<string[]>([]);
+  const galleryTarget = view.kind === "profile" ? view.target : null;
+  useEffect(() => {
+    if (!galleryTarget) return;
+    const controller = new AbortController();
+    setProfileGallery([]);
+    void request(
+      { action: "gallery", target: galleryTarget },
+      controller.signal,
+    )
+      .then((result) => {
+        if (result.kind !== "gallery") throw new Error("unavailable");
+        if (!controller.signal.aborted) setProfileGallery(result.images);
+      })
+      .catch((cause: unknown) => {
+        if (!controller.signal.aborted)
+          setError(cause instanceof Error ? cause.message : "unavailable");
+      });
+    return () => controller.abort();
+  }, [request, galleryTarget]);
   const missingConversation =
     inline && view.kind === "conversation" && loadError === "member_not_found";
   const closeMissingConversation = useEffectEvent(() => setView(null));
@@ -948,7 +978,7 @@ export function MemberOverlayContent({
     </span>
   );
   return (
-    <div className={inline ? "flex min-h-0 flex-1 flex-col" : "space-y-4"}>
+    <div className={inline ? "flex min-h-0 flex-1 flex-col" : "space-y-5"}>
       {!embedded && !inline && view.kind === "conversation" && (
         <Button variant="ghost" onClick={() => setView(null)}>
           {t("dm.back")}
@@ -1039,6 +1069,7 @@ export function MemberOverlayContent({
             onSave={async (command) => {
               if (await act(command)) {
                 setSaved(true);
+                onProfileSaved?.();
               }
             }}
             onChange={() => setSaved(false)}
@@ -1056,7 +1087,7 @@ export function MemberOverlayContent({
       )}
       {reply?.kind === "profile" && !editorOnly && (
         <>
-          {!embedded && (
+          {!embedded && reply.profile.owner && (
             <div className="flex items-center gap-4">
               <AvatarIcon
                 avatar={parseAvatar(reply.profile.avatar)}
@@ -1092,59 +1123,148 @@ export function MemberOverlayContent({
             />
           ) : (
             <>
-              {(reply.profile.bio || reply.profile.owner) && (
-                <section className="space-y-2">
-                  <div className="flex items-center justify-between gap-3">
-                    <SectionHeading>{t("members.bio")}</SectionHeading>
-                    {reply.profile.owner && editableOwner && (
-                      <Button
-                        variant="link"
-                        icon={Pencil}
-                        onClick={() => setEditing(true)}
-                      >
-                        {t("members.edit")}
-                      </Button>
-                    )}
-                  </div>
-                  <p
-                    className={`whitespace-pre-wrap wrap-anywhere text-sm ${reply.profile.bio ? "text-neutral-300" : "text-neutral-400"}`}
-                  >
-                    {reply.profile.bio || t("members.emptyBio")}
-                  </p>
-                </section>
-              )}
-              <div className="grid gap-4 sm:grid-cols-2">
-                {(["interests", "languages"] as const).map(
-                  (field) =>
-                    (reply.profile[field].length > 0 ||
-                      reply.profile.owner) && (
-                      <section key={field} className="space-y-2">
-                        <SectionHeading>{t(`members.${field}`)}</SectionHeading>
-                        <div className="flex flex-wrap gap-2">
-                          {reply.profile[field].length ? (
-                            reply.profile[field].map((item) => (
-                              <span
-                                key={item}
-                                className="max-w-full rounded-full bg-indigo-500/10 px-3 py-1 text-xs text-indigo-200 wrap-anywhere"
-                              >
-                                {item}
-                              </span>
-                            ))
-                          ) : (
-                            <MutedText>{t("members.notAdded")}</MutedText>
+              {!embedded && !reply.profile.owner ? (
+                (() => {
+                  const person = reply.profile;
+                  const gender = genderFor(parseAvatar(person.avatar));
+                  const GenderIcon = memberCategoryIcons[gender];
+                  const countryCode = getCountryCode(person.country ?? "");
+                  const CountryFlag = countryCode
+                    ? getCountryFlag(countryCode)
+                    : undefined;
+                  return (
+                    <PrototypeProfileDialog
+                      embedded
+                      open
+                      onClose={() => setView(null)}
+                      displayName={person.nickname}
+                      avatar={
+                        <AvatarIcon
+                          avatar={parseAvatar(person.avatar)}
+                          picture={person.picture ?? undefined}
+                          large
+                        />
+                      }
+                      status={t("identity.member")}
+                      age={person.age ?? undefined}
+                      gender={gender}
+                      genderIcon={<GenderIcon size={16} aria-hidden="true" />}
+                      countryFlag={
+                        CountryFlag ? (
+                          <CountryFlag aria-hidden="true" />
+                        ) : undefined
+                      }
+                      extraFacts={
+                        person.cityRegion ? (
+                          <div>
+                            <dt>{t("members.cityRegion")}</dt>
+                            <dd>{person.cityRegion}</dd>
+                          </div>
+                        ) : undefined
+                      }
+                      gallery={profileGallery}
+                      headerActions={
+                        <>
+                          <PersonStatusTags
+                            blocked={person.blocked || personReports.reported}
+                            reported={personReports.reported}
+                            onViewReport={personReports.openDetails}
+                          />
+                          {profileActions(person)}
+                        </>
+                      }
+                      profile={{
+                        about: person.bio,
+                        country: person.country ?? "",
+                        languages: person.languages,
+                        openTo: person.openTo ?? [],
+                        interestedIn: person.interestedIn ?? [],
+                        sexualInterests: person.sexualInterests ?? [],
+                        hobbies: person.interests,
+                      }}
+                    />
+                  );
+                })()
+              ) : (
+                <>
+                  {embedded && (reply.profile.bio || reply.profile.owner) ? (
+                    <ProfileAbout title={t("members.bio")}>
+                      {reply.profile.bio || t("members.emptyBio")}
+                    </ProfileAbout>
+                  ) : (
+                    (reply.profile.bio || reply.profile.owner) && (
+                      <section className="space-y-2">
+                        <div className="flex items-center justify-between gap-3">
+                          <SectionHeading>{t("members.bio")}</SectionHeading>
+                          {reply.profile.owner && editableOwner && (
+                            <Button
+                              variant="link"
+                              icon={Pencil}
+                              onClick={() => setEditing(true)}
+                            >
+                              {t("members.edit")}
+                            </Button>
                           )}
                         </div>
+                        <p
+                          className={`whitespace-pre-wrap wrap-anywhere text-sm ${reply.profile.bio ? "text-neutral-300" : "text-neutral-400"}`}
+                        >
+                          {reply.profile.bio || t("members.emptyBio")}
+                        </p>
                       </section>
-                    ),
-                )}
-              </div>
-              {reply.profile.cityRegion && (
-                <MutedText className="flex items-center gap-2">
-                  <MapPin className="size-4 shrink-0" aria-hidden="true" />
-                  <span className="wrap-anywhere">
-                    {reply.profile.cityRegion}
-                  </span>
-                </MutedText>
+                    )
+                  )}
+                  {embeddedFacts}
+                  <div
+                    className={
+                      embedded
+                        ? "grid gap-5 border-0 border-t border-solid border-border-divider pt-5 @[480px]:grid-cols-2"
+                        : "grid gap-4 sm:grid-cols-2"
+                    }
+                  >
+                    {(["interests", "languages"] as const).map(
+                      (field) =>
+                        (reply.profile[field].length > 0 ||
+                          reply.profile.owner) &&
+                        (embedded ? (
+                          <ProfileInterestList
+                            key={field}
+                            title={t(`members.${field}`)}
+                            items={reply.profile[field]}
+                            empty={t("members.notAdded")}
+                          />
+                        ) : (
+                          <section key={field} className="space-y-2">
+                            <SectionHeading>
+                              {t(`members.${field}`)}
+                            </SectionHeading>
+                            <div className="flex flex-wrap gap-2">
+                              {reply.profile[field].length ? (
+                                reply.profile[field].map((item) => (
+                                  <span
+                                    key={item}
+                                    className="max-w-full rounded-full bg-indigo-500/10 px-3 py-1 text-xs text-indigo-200 wrap-anywhere"
+                                  >
+                                    {item}
+                                  </span>
+                                ))
+                              ) : (
+                                <MutedText>{t("members.notAdded")}</MutedText>
+                              )}
+                            </div>
+                          </section>
+                        )),
+                    )}
+                  </div>
+                  {reply.profile.cityRegion && (
+                    <MutedText className="flex items-center gap-2">
+                      <MapPin className="size-4 shrink-0" aria-hidden="true" />
+                      <span className="wrap-anywhere">
+                        {reply.profile.cityRegion}
+                      </span>
+                    </MutedText>
+                  )}
+                </>
               )}
               {!reply.profile.owner && reply.profile.canReopen && (
                 <div className="flex flex-wrap gap-2">

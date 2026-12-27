@@ -1,7 +1,6 @@
 import {
   Dialog,
   DialogBackdrop,
-  DialogPanel,
   DialogTitle,
   TransitionChild,
 } from "@headlessui/react";
@@ -17,7 +16,8 @@ import {
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "./Button";
+import { DialogSurface } from "../../components/layout/DialogFrame/DialogFrame";
+import { DialogScrollArea } from "../../components/layout/DialogScrollArea/DialogScrollArea";
 
 const ModalViewTransition = createContext<(update: () => void) => void>(
   (update) => update(),
@@ -47,7 +47,7 @@ export function Backdrop() {
   return (
     <DialogBackdrop
       transition
-      className="fixed inset-0 bg-black/60 transition-opacity duration-300 data-closed:opacity-0"
+      className="fixed inset-0 bg-dialog-backdrop transition-opacity duration-300 data-closed:opacity-0"
     />
   );
 }
@@ -58,11 +58,13 @@ export function PanelHeader({
   onClose,
   compact = false,
   actions,
+  titleHidden = false,
 }: {
   title: string;
   onClose: () => void;
   compact?: boolean;
   actions?: ReactNode;
+  titleHidden?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -70,22 +72,31 @@ export function PanelHeader({
     <div className="flex items-center justify-between gap-2">
       <DialogTitle
         className={
-          compact
-            ? "min-w-0 wrap-anywhere text-base font-semibold"
-            : "min-w-0 wrap-anywhere text-lg font-semibold"
+          titleHidden
+            ? "sr-only"
+            : compact
+              ? "dialog-title min-w-0 wrap-anywhere text-base font-semibold"
+              : "dialog-title min-w-0 wrap-anywhere text-dialog-title font-semibold"
         }
       >
         {title}
       </DialogTitle>
-      <div className="flex shrink-0 items-center gap-1">
+      <div
+        className={
+          titleHidden
+            ? "absolute top-4 right-4 flex items-center gap-1"
+            : "flex shrink-0 items-center gap-1"
+        }
+      >
         {actions}
-        <Button
-          variant="icon"
+        <button
+          type="button"
+          className="grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-white hover:bg-dialog-control-hover"
           onClick={onClose}
           aria-label={t("room.closePanel")}
         >
           <X aria-hidden="true" className="h-5 w-5" />
-        </Button>
+        </button>
       </div>
     </div>
   );
@@ -102,6 +113,7 @@ export function Modal({
   actions,
   children,
   size = "default",
+  titleHidden = false,
 }: {
   open?: boolean;
   onClose: () => void;
@@ -116,6 +128,7 @@ export function Modal({
         close: () => void,
       ) => ReactNode);
   size?: "default" | "wide";
+  titleHidden?: boolean;
 }) {
   // Headless UI only fades in what goes from closed to open, so one that is mounted open is opened a moment later.
   const [entered, setEntered] = useState(false);
@@ -194,34 +207,35 @@ export function Modal({
         }}
       >
         <Backdrop />
-        {/* Scrolls on its own when the content is taller than the screen, while the page behind stays put. */}
-        <div className="fixed inset-0 overflow-y-auto p-4">
-          <div className="flex min-h-full items-center justify-center">
-            <DialogPanel
-              transition
-              className={`glass-surface w-full ${size === "wide" ? "max-w-xl" : "max-w-sm"} space-y-4 rounded-lg p-5 transition duration-300 data-closed:scale-95 data-closed:opacity-0 motion-reduce:data-closed:scale-100`}
-            >
-              {closable ? (
-                <PanelHeader
-                  title={title}
-                  onClose={() => setClosing(true)}
-                  actions={actions}
-                />
-              ) : (
-                <DialogTitle as="h2" className="text-lg font-semibold">
-                  {title}
-                </DialogTitle>
-              )}
-              <ModalViewTransition.Provider value={changeView}>
-                <div ref={content} className="space-y-4">
-                  {typeof children === "function"
-                    ? children(changeView, () => setClosing(true))
-                    : children}
-                </div>
-              </ModalViewTransition.Provider>
-            </DialogPanel>
-          </div>
-        </div>
+        <DialogScrollArea>
+          <DialogSurface
+            transition
+            className={`w-full ${size === "wide" ? "max-w-xl" : "max-w-sm"} space-y-4 transition duration-300 data-closed:scale-95 data-closed:opacity-0 motion-reduce:data-closed:scale-100`}
+          >
+            {closable ? (
+              <PanelHeader
+                title={title}
+                onClose={() => setClosing(true)}
+                actions={actions}
+                titleHidden={titleHidden}
+              />
+            ) : (
+              <DialogTitle
+                as="h2"
+                className="dialog-title text-dialog-title font-semibold"
+              >
+                {title}
+              </DialogTitle>
+            )}
+            <ModalViewTransition.Provider value={changeView}>
+              <div ref={content} className="space-y-4">
+                {typeof children === "function"
+                  ? children(changeView, () => setClosing(true))
+                  : children}
+              </div>
+            </ModalViewTransition.Provider>
+          </DialogSurface>
+        </DialogScrollArea>
       </TransitionChild>
     </Dialog>
   );

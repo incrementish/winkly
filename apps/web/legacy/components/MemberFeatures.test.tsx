@@ -1602,7 +1602,7 @@ describe("member overlays", () => {
     },
   );
 
-  it("keeps profile info and owner-only settings in one modal", async () => {
+  it("keeps profile drafts while switching between the profile and editor", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(
       "fetch",
@@ -1669,21 +1669,13 @@ describe("member overlays", () => {
     const dialog = await screen.findByRole("dialog", { name: "Your profile" });
     await screen.findByText("Hiking");
     expect(screen.getAllByRole("dialog")).toEqual([dialog]);
-    expect(
-      within(dialog)
-        .getAllByRole("tab")
-        .map((tab) => tab.textContent),
-    ).toEqual(["Info", "Settings"]);
+    expect(within(dialog).queryByRole("tab")).toBeNull();
     expect(within(dialog).queryByRole("button", { name: "Inbox" })).toBeNull();
     expect(screen.queryByText("ada", { exact: true })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "Change password" }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
-    expect(screen.getByText("ada", { exact: true })).toBeVisible();
-    expect(
-      screen.getByRole("button", { name: "Change password" }),
-    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
     fireEvent.change(await screen.findByLabelText("About me"), {
       target: { value: "Hiking and cooking." },
     });
@@ -1701,8 +1693,8 @@ describe("member overlays", () => {
     );
     await user.click(await screen.findByRole("option", { name: "French" }));
     await user.keyboard("{Escape}");
-    fireEvent.click(screen.getByRole("tab", { name: "Info" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
     expect(screen.getByLabelText("About me")).toHaveValue(
       "Hiking and cooking.",
     );
@@ -1720,10 +1712,12 @@ describe("member overlays", () => {
       },
       undefined,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Edit profile" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit name and avatar" }),
+    );
     await screen.findByLabelText("Display name");
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    fireEvent.click(screen.getByRole("tab", { name: "Info" }));
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await screen.findByText("Hiking and cooking.", { selector: "p" });
     expect(screen.getByRole("dialog")).toBe(dialog);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));

@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import type { DirectThread } from "../chat/direct";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
 import { FavoritePersonAction } from "./PersonActions";
-import { ActionMenu as PrototypeActionMenu } from "../../prototype/src/components/ui/ActionMenu/ActionMenu";
+import { ActionMenu as PrototypeActionMenu } from "../../components/ui/ActionMenu/ActionMenu";
 
 export function ThreadActions({
   thread,

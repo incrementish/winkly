@@ -58,12 +58,12 @@ import { prepareNotificationSound } from "../../legacy/notificationSound";
 import { notificationChannel } from "../../../../shared/notificationPreferences.mjs";
 import { getCountryCode, getCountryFlag } from "./countries";
 import type { Partner } from "../../legacy/chat/direct";
-import type { PrototypeMessageInputHandle } from "./components/chat/MessageComposer/PrototypeMessageInput";
-import { MessageComposer } from "./components/chat/MessageComposer/MessageComposer";
+import type { PrototypeMessageInputHandle } from "../../components/chat/MessageComposer/PrototypeMessageInput";
+import { MessageComposer } from "../../components/chat/MessageComposer/MessageComposer";
 import {
   PersonActionMenu,
   RoomActionMenu,
-} from "./components/chat/ChatActionMenu/ChatActionMenu";
+} from "../../components/chat/ChatActionMenu/ChatActionMenu";
 import { useRowNavigation } from "../../legacy/rowNavigation";
 import type { LegalPageName } from "../../legacy/legal";
 import { AboutPage } from "../../legacy/components/AboutPage";
@@ -71,89 +71,89 @@ import { CONTACT_EMAIL } from "../../legacy/config";
 import { claimAccount } from "./claimAccount";
 import { en as legalEn } from "../../../admin/src/seed/legal/en";
 import { da as legalDa } from "../../../admin/src/seed/legal/da";
-import { SignInDialog } from "./components/auth/SignInDialog/SignInDialog";
-import { AccountControls } from "./components/auth/AccountControls/AccountControls";
-import { MessageBubble } from "./components/chat/MessageBubble/MessageBubble";
-import type { ChatFilter as Filter } from "./components/chat/ChatFilters/ChatFilters";
-import { MessageActions } from "./components/chat/MessageActions/MessageActions";
-import { MessageRow } from "./components/chat/MessageRow/MessageRow";
+import { SignInDialog } from "../../components/auth/SignInDialog/SignInDialog";
+import { AccountControls } from "../../components/auth/AccountControls/AccountControls";
+import { MessageBubble } from "../../components/chat/MessageBubble/MessageBubble";
+import type { ChatFilter as Filter } from "../../components/chat/ChatFilters/ChatFilters";
+import { MessageActions } from "../../components/chat/MessageActions/MessageActions";
+import { MessageRow } from "../../components/chat/MessageRow/MessageRow";
 import {
   MessageList,
   MessageSearchResults,
-} from "./components/chat/MessageList/MessageList";
-import { MessageText } from "./components/chat/MessageText/MessageText";
-import { MessageContent } from "./components/chat/MessageText/MessageContent";
+} from "../../components/chat/MessageList/MessageList";
+import { MessageText } from "../../components/chat/MessageText/MessageText";
+import { MessageContent } from "../../components/chat/MessageText/MessageContent";
 import { messageParts } from "../../legacy/chat/gifs";
-import { RoomMembersSidebar } from "./components/people/RoomMembersSidebar/RoomMembersSidebar";
-import { ChatSidebar } from "./components/chat/ChatSidebar/ChatSidebar";
-import { LegalPage } from "./components/layout/LegalPage/LegalPage";
-import { ScrollArea } from "./components/layout/ScrollArea/ScrollArea";
-import { SiteFooter } from "./components/layout/SiteFooter/SiteFooter";
-import { RoomsOverview } from "./components/rooms/RoomsOverview/RoomsOverview";
-import { LiveRoomList } from "./components/rooms/LiveRoomList/LiveRoomList";
+import { RoomMembersSidebar } from "../../components/people/RoomMembersSidebar/RoomMembersSidebar";
+import { ChatSidebar } from "../../components/chat/ChatSidebar/ChatSidebar";
+import { LegalPage } from "../../components/layout/LegalPage/LegalPage";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
+import { SiteFooter } from "../../components/layout/SiteFooter/SiteFooter";
+import { RoomsOverview } from "../../components/rooms/RoomsOverview/RoomsOverview";
+import { LiveRoomList } from "../../components/rooms/LiveRoomList/LiveRoomList";
 import {
   LiveRoomChat,
   LiveRoomSidebar,
-} from "./components/rooms/LiveRoomChat/LiveRoomChat";
+} from "../../components/rooms/LiveRoomChat/LiveRoomChat";
 import { useLiveChat } from "./chat/useLiveChat";
 import {
   clearLiveRooms,
   loadLiveRooms,
   saveLiveRooms,
 } from "./chat/liveRoomSession";
-import { MessageQuote } from "./components/chat/MessageQuote/MessageQuote";
-import { MessageReactions } from "./components/chat/MessageReactions/MessageReactions";
-import { MessageSearch } from "./components/chat/MessageSearch/MessageSearch";
-import { ConversationHeader } from "./components/chat/ConversationHeader/ConversationHeader";
-import { ConversationNotice } from "./components/chat/ConversationNotice/ConversationNotice";
+import { MessageQuote } from "../../components/chat/MessageQuote/MessageQuote";
+import { MessageReactions } from "../../components/chat/MessageReactions/MessageReactions";
+import { MessageSearch } from "../../components/chat/MessageSearch/MessageSearch";
+import { ConversationHeader } from "../../components/chat/ConversationHeader/ConversationHeader";
+import { ConversationNotice } from "../../components/chat/ConversationNotice/ConversationNotice";
 import {
   ConversationEvent,
   type ConversationEventData,
-} from "./components/chat/ConversationEvent/ConversationEvent";
-import { ConversationIntro } from "./components/chat/ConversationIntro/ConversationIntro";
-import { HistoryControls } from "./components/chat/HistoryControls/HistoryControls";
-import { AppLayout, AppShell } from "./components/layout/AppShell/AppShell";
-import { SidebarListItem } from "./components/layout/SidebarListItem/SidebarListItem";
+} from "../../components/chat/ConversationEvent/ConversationEvent";
+import { ConversationIntro } from "../../components/chat/ConversationIntro/ConversationIntro";
+import { HistoryControls } from "../../components/chat/HistoryControls/HistoryControls";
+import { AppLayout, AppShell } from "../../components/layout/AppShell/AppShell";
+import { SidebarListItem } from "../../components/layout/SidebarListItem/SidebarListItem";
 import {
   SidebarList,
   SidebarListEmpty,
-} from "./components/layout/SidebarList/SidebarList";
-import { SiteHeader } from "./components/layout/SiteHeader/SiteHeader";
+} from "../../components/layout/SidebarList/SidebarList";
+import { SiteHeader } from "../../components/layout/SiteHeader/SiteHeader";
 import {
   allMemberCategories,
   memberCategoryIcons,
   MemberFilters,
   type MemberCategory,
-} from "./components/people/MemberFilters/MemberFilters";
-import { RoomListItem } from "./components/rooms/RoomListItem/RoomListItem";
-import { RoomSection } from "./components/rooms/RoomSection/RoomSection";
-import { RoomsHero } from "./components/rooms/RoomsHero/RoomsHero";
-import { NotificationGroup } from "./components/notifications/NotificationGroup/NotificationGroup";
-import { NotificationPopover } from "./components/notifications/NotificationPopover/NotificationPopover";
+} from "../../components/people/MemberFilters/MemberFilters";
+import { RoomListItem } from "../../components/rooms/RoomListItem/RoomListItem";
+import { RoomSection } from "../../components/rooms/RoomSection/RoomSection";
+import { RoomsHero } from "../../components/rooms/RoomsHero/RoomsHero";
+import { NotificationGroup } from "../../components/notifications/NotificationGroup/NotificationGroup";
+import { NotificationPopover } from "../../components/notifications/NotificationPopover/NotificationPopover";
 import {
   ReportConfirmationDialog,
   ReportDetailsDialog,
   type Report,
-} from "./components/moderation/ReportDialog/ReportDialog";
-import { Avatar } from "./components/people/Avatar/Avatar";
-import { MessageAvatar } from "./components/people/Avatar/MessageAvatar";
-import { MemberCategoryLabel } from "./components/people/MemberCategoryLabel/MemberCategoryLabel";
-import { IconButton } from "./components/ui/IconButton/IconButton";
+} from "../../components/moderation/ReportDialog/ReportDialog";
+import { Avatar } from "../../components/people/Avatar/Avatar";
+import { MessageAvatar } from "../../components/people/Avatar/MessageAvatar";
+import { MemberCategoryLabel } from "../../components/people/MemberCategoryLabel/MemberCategoryLabel";
+import { IconButton } from "../../components/ui/IconButton/IconButton";
 import {
   Conversation,
   ConversationLayout,
-} from "./components/layout/Conversation/Conversation";
-import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
+} from "../../components/layout/Conversation/Conversation";
+import { ProfileDialog } from "../../components/people/ProfileDialog/ProfileDialog";
 import {
   OwnProfileEditor,
   type OwnProfile,
-} from "./components/people/OwnProfileDialog/OwnProfileDialog";
-import { SettingsDialog } from "./components/people/SettingsDialog/SettingsDialog";
+} from "../../components/people/OwnProfileDialog/OwnProfileDialog";
+import { SettingsDialog } from "../../components/people/SettingsDialog/SettingsDialog";
 import {
   FavoriteTag,
   MutedTag,
   SafetyTags,
-} from "./components/people/PersonTags/PersonTags";
+} from "../../components/people/PersonTags/PersonTags";
 import {
   browserNavigation,
   type PrototypeNavigation,

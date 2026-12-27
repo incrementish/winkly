@@ -7,37 +7,7 @@
 @import "../prototype/src/tokens.css";
 @import "../prototype/src/roomThemes.css";
 
-@source "../prototype/src/components/rooms/RoomSection/RoomSection.tsx";
-@source "../prototype/src/components/rooms/RoomListItem/RoomListItem.tsx";
-@source "../prototype/src/components/people/PersonTags/PersonTags.tsx";
-@source "../prototype/src/components/layout/SiteHeader/SiteHeader.tsx";
-@source "../prototype/src/components/layout/HeaderControl/HeaderControl.tsx";
-@source "../prototype/src/components/rooms/RoomsHero/RoomsHero.tsx";
-@source "../prototype/src/components/rooms/RoomsOverview/RoomsOverview.tsx";
-@source "../prototype/src/components/layout/Conversation/Conversation.tsx";
-@source "../prototype/src/components/layout/SiteFooter/SiteFooter.tsx";
-@source "../prototype/src/components/layout/LegalPage/LegalPage.tsx";
-@source "../prototype/src/components/chat/ChatFilters/ChatFilters.tsx";
-@source "../prototype/src/components/layout/SidebarHeading/SidebarHeading.tsx";
-@source "../prototype/src/components/ui/SearchField/SearchField.tsx";
-@source "../prototype/src/components/chat/ConversationHeader/ConversationHeader.tsx";
-@source "../prototype/src/components/chat/ConversationHeader/ConversationHeaderFrame.tsx";
-@source "../prototype/src/components/chat/ConversationIntro/ConversationIntro.tsx";
-@source "../prototype/src/components/chat/ConversationEvent/ConversationEvent.tsx";
-@source "../prototype/src/components/chat/MessageSearch/MessageSearch.tsx";
-@source "../prototype/src/components/chat/MessageList/MessageList.tsx";
-@source "../prototype/src/components/chat/MessageRow/MessageRow.tsx";
-@source "../prototype/src/components/people/Avatar/MessageAvatar.tsx";
-@source "../prototype/src/components/ui/ActionMenu/ActionMenu.tsx";
-@source "../prototype/src/components/ui/MenuPanel/MenuPanel.tsx";
-@source "../prototype/src/components/ui/FloatingPanel/FloatingPanel.tsx";
-@source "../prototype/src/components/layout/SidebarListItem/SidebarAction.tsx";
-@source "../prototype/src/components/people/Avatar/Avatar.tsx";
-@source "../prototype/src/components/ui/IconButton/IconButton.tsx";
-@source "../prototype/src/components/chat/MessageComposer/ComposerFrame.tsx";
-@source "../prototype/src/components/chat/MessageBubble/MessageBubble.tsx";
-@source "../prototype/src/components/chat/ConversationNotice/ConversationNotice.tsx";
-@source "../prototype/src/components/layout/SidebarListItem/SidebarListItem.tsx";
+@source "../components";
 
 /* The greys of the interface, after Teams' dark theme: neutral, with none of the blue of Tailwind's slate. 950 is the page,
    900 what sits on it (panels, menus), 800 what sits on those (bubbles, fields), 700 borders and hovers. */
@@ -79,6 +49,13 @@ h1 {
   font-weight: var(--font-weight-semibold);
   letter-spacing: normal;
   line-height: var(--text-xl--line-height);
+}
+
+.profile-panel .dialog-title {
+  font-family: var(--font-sans);
+  font-size: var(--text-dialog-title);
+  font-weight: 600;
+  letter-spacing: normal;
 }
 
 .font-brand {
@@ -552,7 +529,7 @@ html:has([data-room-search] input:focus) {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background: var(--site-background-image);
+  background: var(--color-surface-canvas);
 }
 
 .site-overlay {
@@ -560,20 +537,7 @@ html:has([data-room-search] input:focus) {
 }
 
 .site-header-surface {
-  background-color: var(--color-neutral-950);
-  background-image:
-    linear-gradient(var(--site-overlay-color), var(--site-overlay-color)),
-    var(--site-background-image);
-  background-attachment: fixed, fixed, fixed;
-  background-position:
-    left top,
-    left top,
-    left top;
-  background-repeat: no-repeat, no-repeat, no-repeat;
-  background-size:
-    100% 100vh,
-    100% 100vh,
-    100% 100vh;
+  background: var(--color-surface-raised);
 }
 
 .rooms-overview .rooms-hero h1 {

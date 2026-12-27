@@ -24,8 +24,8 @@ import { MentionedText } from "./Mentions";
 import { Timestamp } from "./Timestamp";
 import { hasModeratorStyle, messagePresentation } from "./messagePresentation";
 import { MessageEffectsContext } from "./messageEffects";
-import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
-import { MessageRow as PrototypeMessageRow } from "../../prototype/src/components/chat/MessageRow/MessageRow";
+import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../components/chat/MessageBubble/MessageBubble";
+import { MessageRow as PrototypeMessageRow } from "../../components/chat/MessageRow/MessageRow";
 import {
   IdentityName,
   IdentityProfile,

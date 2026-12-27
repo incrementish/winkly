@@ -15,18 +15,21 @@ export async function memberAction(
   command: MemberCommand,
   signal?: AbortSignal,
 ) {
-  const response = await fetch(`${CHAT_SERVER_URL}/members`, {
-    method: "POST",
-    headers: {
-      // A guest has no token: what stands in for it is their id and resume secret, as "guest:<id>.<secret>".
-      Authorization: token.startsWith("guest:")
-        ? `Guest ${token.slice(6)}`
-        : `Bearer ${token}`,
-      "Content-Type": "application/json",
+  const response = await fetch(
+    `${CHAT_SERVER_URL}/${command.action === "save-gallery" ? "member-gallery" : "members"}`,
+    {
+      method: "POST",
+      headers: {
+        // A guest has no token: what stands in for it is their id and resume secret, as "guest:<id>.<secret>".
+        Authorization: token.startsWith("guest:")
+          ? `Guest ${token.slice(6)}`
+          : `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(command),
+      signal,
     },
-    body: JSON.stringify(command),
-    signal,
-  });
+  );
   if (!response.ok) {
     const body: unknown = await response.json();
     throw new Error(

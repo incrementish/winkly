@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
-import { SiteHeaderLayout } from "../../prototype/src/components/layout/SiteHeader/SiteHeader";
+import { SiteHeaderLayout } from "../../components/layout/SiteHeader/SiteHeader";
 import { roomVars } from "../roomThemes";
 
 // The bar across the top of every page: across the whole window, with the room's colours under its border when there is

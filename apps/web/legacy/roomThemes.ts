@@ -24,6 +24,7 @@ export type RoomGroup = "admin" | "open" | "topics";
 export interface RoomTheme {
   group: RoomGroup;
   icon: LucideIcon;
+  testing?: boolean;
   // The colours of the room, dark enough for the page's text to be read on them: the header's background, the border
   // round it and round the room's card, the card's background, and the lighter colour of the icon.
   tint: string;
@@ -86,12 +87,14 @@ const THEMES: Record<string, RoomTheme> = {
     accent: "#38bdf8",
   },
   // The rooms only an admin can enter, for testing.
-  "admin-lab": { group: "admin", icon: FlaskConical, ...ADMIN },
+  "admin-lab": { group: "admin", icon: FlaskConical, testing: true, ...ADMIN },
 };
 
 const OTHER: RoomTheme = { group: "topics", icon: Hash, ...PLAIN };
 
 export const roomTheme = (slug: string): RoomTheme => THEMES[slug] ?? OTHER;
+export const isTestingRoom = (slug: string): boolean =>
+  roomTheme(slug).testing === true;
 
 // The theme as the variables that the classes of the components read (`bg-(--room-tint)` and so on).
 export function roomVars(slug: string | undefined): CSSProperties | undefined {

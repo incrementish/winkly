@@ -18,7 +18,7 @@ import { IdleWarning } from "./IdleWarning";
 import { MessageInput } from "./MessageInput";
 import { ScrollToEnd } from "./ScrollToEnd";
 import { SendModeMenu } from "./SendModeMenu";
-import { ComposerFrame } from "../../prototype/src/components/chat/MessageComposer/ComposerFrame";
+import { ComposerFrame } from "../../components/chat/MessageComposer/ComposerFrame";
 
 interface ComposerBarProps {
   composer: ReturnType<typeof useComposer>;

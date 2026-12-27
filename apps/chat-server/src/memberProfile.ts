@@ -33,6 +33,7 @@ export async function validateProfileUpdate(
   current: Profile,
   payload: unknown,
   memberId?: number,
+  staffId?: number,
 ): Promise<
   | { ok: true; profile: Profile }
   | {
@@ -80,8 +81,11 @@ export async function validateProfileUpdate(
     const picture = parsePicture(fields.picture);
     if (!picture) return { ok: false, error: "invalid_profile" };
     const photoKey = profilePhotoKey(picture);
-    if (photoKey && memberId === undefined && picture !== current.picture)
-      return { ok: false, error: "forbidden" };
+    if (photoKey && memberId === undefined && picture !== current.picture) {
+      if (staffId === undefined) return { ok: false, error: "forbidden" };
+      if ((await fetchProfilePhoto(photoKey))?.staffOwner !== staffId)
+        return { ok: false, error: "invalid_profile" };
+    }
     profile.picture = picture;
   }
 

@@ -20,6 +20,7 @@ It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a st
 - **`Users`** — member accounts, including private unique usernames, shared public display names, profile data, optional password hashes and saved preferences. Members are not Payload admin users. Credential and preference fields have narrower service-only access. Birth dates are visible to super-admins, but never public. Super-admins can crop and upload images up to 10 MB or select an avatar in the user editor. Changes take effect on Save; replacing an uploaded photo deletes it from storage.
 - **`ProfilePhotos`** — all uploaded member and staff photos, including pending profile changes, with thumbnails, owner and byte size. Only super-admins can browse/delete them in the panel; the service account creates metadata. Deleting a photo removes its R2 object and clears the owner's selected picture if it matches. Deleting an account removes its photos too. Configure the matching `PROFILE_PHOTOS_R2_*` settings and `PROFILE_PHOTOS_API_URL` in `.env` (local API: `http://localhost:4000`). Missing storage configuration makes deletion fail explicitly. See [profile-photo setup](../../deploy/runbook.md#profile-photos).
 - **`StaffProviderLinks` / `MemberProviderLinks`** — provider identities explicitly linked to staff or member accounts; accounts are never merged solely because email addresses match.
+- **`StaffProfiles`** — service-only extended staff profile fields and gallery. Staff can read and edit only their own profile through the chat server.
 - **Member features** — service-only contact permissions, introduction quota receipts and expiring inbox messages. Regular moderators and super-admins cannot browse ordinary inbox content. Only explicitly submitted `MemberMessageReports` evidence is available to super-admins, for 30 days. Deleting an account removes its contacts, messages and quota receipts; submitted evidence retains only its selected content and account identifiers until its original expiry.
 
 The service-only `/api/member-actions` endpoint uses Postgres transaction-scoped account locks in a stable order. An introduction and its quota receipt commit together; consent is stored independently of expiring text. Account deletion takes the same ID locks and an exclusive transaction gate, preventing bulk-delete deadlocks with contact operations. Chat-server reads filter expiry immediately and maintenance removes expired text every five minutes.
@@ -88,6 +89,12 @@ recategorized in Payload without replacing their records.
 
 An empty database is seeded with the prototype rooms. To add any missing prototype rooms to an existing database, run
 `npm run seed:rooms --workspace apps/admin`. Existing rooms are left unchanged.
+
+To replace the configured seed admin's extended profile with local sample data, run
+`npm run seed:staff-profile --workspace apps/admin`. This requires `SEED_ADMIN_EMAIL`
+and the five local prototype images in `apps/web/prototype/local-images/1.webp` through
+`5.webp`; it updates only that admin's profile and does not change their password.
+Apply the staff-profile migration first.
 
 Schema changes live in `src/migrations`. `next dev` pushes collection changes to your local database on its own; do not point it at production. Production never pushes schema automatically: the configured `prodMigrations` applies committed migrations when Payload starts. For an explicit migration run:
 

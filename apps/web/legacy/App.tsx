@@ -24,10 +24,10 @@ import {
 import {
   BrandMark,
   SiteHeaderBrand,
-} from "../prototype/src/components/layout/SiteHeader/SiteHeader";
-import { HeaderControl } from "../prototype/src/components/layout/HeaderControl/HeaderControl";
-import { RoomsOverview } from "../prototype/src/components/rooms/RoomsOverview/RoomsOverview";
-import { RoomsHero } from "../prototype/src/components/rooms/RoomsHero/RoomsHero";
+} from "../components/layout/SiteHeader/SiteHeader";
+import { HeaderControl } from "../components/layout/HeaderControl/HeaderControl";
+import { RoomsOverview } from "../components/rooms/RoomsOverview/RoomsOverview";
+import { RoomsHero } from "../components/rooms/RoomsHero/RoomsHero";
 import {
   AccountError,
   deleteAccount,
@@ -84,7 +84,7 @@ import { RoomSitePage } from "./components/RoomSitePage";
 import { MemberFeaturesProvider } from "./components/MemberFeatures";
 import { SidebarToggle } from "./components/SidebarToggle";
 import type { SidebarRoom } from "./components/RoomPanel";
-import { roomTheme } from "./roomThemes";
+import { isTestingRoom, roomTheme } from "./roomThemes";
 import { QueueDialog } from "./components/QueueDialog";
 import { IdentityProvider } from "./components/Identity";
 import { createIdentityDirectory } from "./identity";
@@ -215,6 +215,7 @@ export function App({
   const reloadUi = useReloadUi(settled);
   const startedInRoom = useRef(slugFromPath(location.pathname) !== null);
   const roomHomeAction = useRef<(() => void) | null>(null);
+  const roomChatAction = useRef<(() => void) | null>(null);
   // The room last tried, and whether the numbers have shown it full since it turned out to be.
   const attemptedRoom = useRef<string | null>(null);
   const signInRoom = useRef<Room | null>(null);
@@ -237,6 +238,7 @@ export function App({
   const profileOpen =
     reloadUi.dialog === "profile" || reloadUi.dialog === "profile-edit";
   const accountOpen = profileOpen;
+  const accountSettingsOpen = reloadUi.dialog === "account-settings";
   const createAccountOpen = reloadUi.dialog === "create-account";
   const dialogSetter = (dialog: ReloadDialog) => (open: boolean) => {
     if (open) reloadUi.setDialog(dialog);
@@ -249,6 +251,7 @@ export function App({
   const setModeratorOpen = dialogSetter("signin");
   const setProfileOpen = dialogSetter("profile");
   const setAccountOpen = setProfileOpen;
+  const setAccountSettingsOpen = dialogSetter("account-settings");
   const setCreateAccountOpen = dialogSetter("create-account");
   // Who is signed in with a provider, kept in this browser; null for a guest.
   const [account, setAccount] = useState<Account | null>(loadAccount);
@@ -290,6 +293,7 @@ export function App({
     status: sidebarStatus,
   } = useSidebarPreference(soundToken, reloadUi.sidebarClosed);
   const [membersRoom, setMembersRoom] = useState<string | null>(null);
+  const [activeRoomView, setActiveRoomView] = useState<string | null>(null);
   const [visibleMembersRoom, setVisibleMembersRoom] = useState<string | null>(
     null,
   );
@@ -331,8 +335,12 @@ export function App({
     if (!settled) return;
     const hasProfile = Boolean(chat.session || account);
     const unavailable =
-      ((reloadUi.dialog === "profile" || reloadUi.dialog === "profile-edit") &&
+      ((reloadUi.dialog === "profile" ||
+        reloadUi.dialog === "profile-edit" ||
+        reloadUi.dialog === "account-settings") &&
         !hasProfile) ||
+      (reloadUi.dialog === "account-settings" &&
+        chat.session?.role === "guest") ||
       (reloadUi.dialog === "create-account" && chat.session?.role !== "guest");
     if (unavailable) reloadUi.setDialog(null);
     if (
@@ -395,9 +403,10 @@ export function App({
     visitedSlugs,
   );
   mutedRooms.current = roomHistory.muted;
-  // The rooms only an admin can enter are listed for them alone, in the lobby and the room switcher.
+  // The server supplies rooms only an admin can enter.
   const adminRooms = (chat.session?.adminRooms ?? []).map((room) => ({
     ...room,
+    name: isTestingRoom(room.slug) ? t("admin.testingRoom") : room.name,
     memberCount: chat.adminCounts[room.slug] ?? 0,
   }));
   const knownRooms = [...rooms, ...adminRooms];
@@ -428,7 +437,20 @@ export function App({
     adminRooms.find((room) => room.slug === chat.roomSlug) ??
     adminRooms[0] ??
     null;
+  const testLab = chat.session?.admin
+    ? adminRooms.find((room) => isTestingRoom(room.slug))
+    : undefined;
   const currentRoom = knownRooms.find((room) => room.slug === chat.roomSlug);
+  const sidebarRoomName = (room: Room) => {
+    const category =
+      roomTheme(room.slug).group === "admin"
+        ? "admin"
+        : (room.category ?? "casual");
+    const name = isTestingRoom(room.slug)
+      ? t("admin.testingRoom")
+      : localizeRoom(room, i18n.resolvedLanguage).name;
+    return `${t(`lobby.categories.${category}.title`)} · ${name}`;
+  };
   const inRoom = Boolean(chat.roomSlug && chat.session);
   const signedInShell =
     !inRoom && Boolean(account || chat.session || deferredModerator);
@@ -457,7 +479,9 @@ export function App({
   // not yet seen are counted in front.
   usePageTitle(
     inRoom
-      ? (currentRoom?.name ?? chat.roomSlug ?? undefined)
+      ? currentRoom && isTestingRoom(currentRoom.slug)
+        ? sidebarRoomName(currentRoom)
+        : (currentRoom?.name ?? chat.roomSlug ?? undefined)
       : page === "about"
         ? t("about.title")
         : page
@@ -666,6 +690,7 @@ export function App({
     profileAfterTakeover.current = false;
     setProfileOpen(false);
     setAccountOpen(false);
+    setAccountSettingsOpen(false);
     setCreateAccountOpen(false);
     chat.disconnect();
   }
@@ -700,6 +725,7 @@ export function App({
   function closeProfile() {
     setProfileOpen(false);
     setAccountOpen(false);
+    setAccountSettingsOpen(false);
   }
 
   function openAccountCreation() {
@@ -979,7 +1005,10 @@ export function App({
     const { location, navigate } = latest.current;
 
     if (slug) {
-      if (location.pathname !== roomPath(slug)) navigate(roomPath(slug));
+      if (location.pathname !== roomPath(slug))
+        navigate(roomPath(slug), {
+          replace: slugFromPath(location.pathname) === slug,
+        });
     } else if (previousRoom.current && location.pathname !== LOBBY_PATH) {
       navigate(LOBBY_PATH);
     }
@@ -1312,7 +1341,7 @@ export function App({
   const simulationIdentity =
     settled && chat.session?.admin ? chat.session.guestId : null;
   const inTestLab = Boolean(
-    simulationIdentity && chat.roomSlug === "admin-lab",
+    simulationIdentity && chat.roomSlug && isTestingRoom(chat.roomSlug),
   );
   const [simulationState, setSimulationState] = useState<{
     identity: string | null;
@@ -1448,14 +1477,10 @@ export function App({
   const sidebarRooms: SidebarRoom[] = roomHistory.rooms.flatMap((visit) => {
     const room = knownRooms.find((item) => item.slug === visit.slug);
     if (!room) return [];
-    const category =
-      roomTheme(room.slug).group === "admin"
-        ? "admin"
-        : (room.category ?? "casual");
     return [
       {
         ...visit,
-        name: `${t(`lobby.categories.${category}.title`)} · ${localizeRoom(room, i18n.resolvedLanguage).name}`,
+        name: sidebarRoomName(room),
         theme: room.category ?? "casual",
         memberCount:
           room.slug === chat.roomSlug
@@ -1628,6 +1653,44 @@ export function App({
                           </span>
                         </Button>
                       )}
+                    {!chat.queue && testLab && (
+                      <HeaderControl variant="auth">
+                        <a
+                          href={roomPath(testLab.slug)}
+                          aria-current={
+                            activeRoomView === testLab.slug ? "page" : undefined
+                          }
+                          aria-label={t(
+                            chat.roomSlug === testLab.slug
+                              ? "lobby.open"
+                              : "lobby.join",
+                            { name: testLab.name },
+                          )}
+                          className={`no-underline focus-visible:outline-2 focus-visible:outline-indigo-400 ${
+                            activeRoomView === testLab.slug
+                              ? "bg-surface-selected! hover:bg-surface-active!"
+                              : ""
+                          }`}
+                          onClick={(event) => {
+                            if (
+                              event.button !== 0 ||
+                              event.metaKey ||
+                              event.ctrlKey ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            event.preventDefault();
+                            if (chat.roomSlug === testLab.slug)
+                              roomChatAction.current?.();
+                            else void handleSelect(testLab);
+                          }}
+                        >
+                          {testLab.name}
+                        </a>
+                      </HeaderControl>
+                    )}
+                    {!chat.queue && adminTools}
                     <MainMenu
                       onSettings={() => setSettingsOpen(true)}
                       pending={!settled}
@@ -1652,6 +1715,10 @@ export function App({
                                 setModeratorOpen(true);
                               },
                               onProfile: () => setProfileOpen(true),
+                              onAccountSettings:
+                                chat.session.role === "guest"
+                                  ? undefined
+                                  : () => setAccountSettingsOpen(true),
                               onSignOut: signOut,
                             }
                           : account
@@ -1661,6 +1728,8 @@ export function App({
                                 avatar: account.avatar,
                                 picture: account.picture,
                                 onProfile: () => setAccountOpen(true),
+                                onAccountSettings: () =>
+                                  setAccountSettingsOpen(true),
                                 onSignOut: signOut,
                               }
                             : deferredModerator
@@ -1676,7 +1745,6 @@ export function App({
                               : undefined
                       }
                     />
-                    {!chat.queue && adminTools}
                   </div>
                 </div>
               </>
@@ -1711,6 +1779,11 @@ export function App({
                   key={chat.roomSlug}
                   roomSlug={chat.roomSlug}
                   roomName={currentRoom?.name ?? chat.roomSlug}
+                  introName={
+                    isTestingRoom(chat.roomSlug)
+                      ? (currentRoom?.name ?? chat.roomSlug)
+                      : undefined
+                  }
                   roomTheme={currentRoom?.category ?? "casual"}
                   roomCategoryName={t(
                     `lobby.categories.${
@@ -1720,6 +1793,16 @@ export function App({
                     }.title`,
                   )}
                   headerRoomsAction={roomHomeAction}
+                  headerRoomAction={roomChatAction}
+                  onRoomViewActiveChange={(active) =>
+                    setActiveRoomView((current) =>
+                      active
+                        ? chat.roomSlug
+                        : current === chat.roomSlug
+                          ? null
+                          : current,
+                    )
+                  }
                   roomHistory={sidebarRooms}
                   roomHistoryError={
                     roomHistory.error ?? roomReads.error ?? roomUnread.error
@@ -1867,7 +1950,13 @@ export function App({
 
         {settled && profile && (
           <ProfileDialog
-            open={profileOpen || accountOpen || createAccountOpen}
+            open={
+              profileOpen ||
+              accountOpen ||
+              accountSettingsOpen ||
+              createAccountOpen
+            }
+            accountSettings={accountSettingsOpen}
             onClose={() => {
               closeProfile();
               setCreateAccountOpen(false);
@@ -1965,6 +2054,10 @@ export function App({
   return (
     <MemberFeaturesProvider
       token={settled ? (account?.token ?? guestCredential) : null}
+      staffProfile={settled && profile?.role === "moderator"}
+      staffToken={
+        profile?.role === "moderator" ? loadSession()?.token : undefined
+      }
       guest={!account?.token && Boolean(guestCredential)}
       retention={messageRetention}
       identity={

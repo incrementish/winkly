@@ -2,6 +2,9 @@ import { matchPath } from "react-router";
 
 const PREFIX = "/rooms/";
 
+// Administrative rooms keep their server identity separate from their public URL.
+const ROOM_PATHS = new Map([["admin-lab", "/rooms/admin/testing-room"]]);
+
 export const LOBBY_PATH = "/";
 
 export const TERMS_PATH = "/terms";
@@ -32,9 +35,13 @@ export function pageFromPath(pathname: string): SitePage | null {
 }
 
 export const roomPath = (slug: string) =>
-  `${PREFIX}${encodeURIComponent(slug)}`;
+  ROOM_PATHS.get(slug) ?? `${PREFIX}${encodeURIComponent(slug)}`;
 
 // The room an address points at, or null for the lobby and anything else.
 export function slugFromPath(pathname: string): string | null {
+  const specialRoom = Array.from(ROOM_PATHS).find(
+    ([, path]) => path === pathname,
+  );
+  if (specialRoom) return specialRoom[0];
   return matchPath(`${PREFIX}:slug`, pathname)?.params.slug ?? null;
 }

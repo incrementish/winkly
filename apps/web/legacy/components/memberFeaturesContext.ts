@@ -33,7 +33,7 @@ interface MemberFeatures {
   simulationFavoritesOnly: boolean;
   guestMode: boolean;
   toggleSimulation?: () => void;
-  ownProfile: ReactNode;
+  ownProfile: (facts: ReactNode) => ReactNode;
   profileEditor: ReactNode;
   favoritesRevision: number;
   refreshFavorites: () => void;

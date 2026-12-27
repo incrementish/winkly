@@ -42,6 +42,10 @@ export interface PartyInfo {
   interests: string[];
   languages: string[];
   cityRegion: string;
+  country?: string;
+  openTo?: string[];
+  interestedIn?: string[];
+  sexualInterests?: string[];
 }
 
 export interface ContactDirectory {
@@ -407,6 +411,10 @@ async function perform(
       interests: info.interests,
       languages: info.languages,
       cityRegion: info.cityRegion,
+      country: info.country ?? "",
+      openTo: info.openTo ?? [],
+      interestedIn: info.interestedIn ?? [],
+      sexualInterests: info.sexualInterests ?? [],
       owner: id === actor,
       blocked: Boolean(value?.blockedBy.includes(actor)),
       favorite:
@@ -514,7 +522,10 @@ async function perform(
       return { kind: "unread", count, now };
     }
     case "save-profile":
+    case "save-gallery":
       throw new ContactError("forbidden", 403);
+    case "gallery":
+      return { kind: "gallery", revision: null, images: [], now };
     case "prune":
       throw new ContactError("forbidden", 403);
     case "introduction": {

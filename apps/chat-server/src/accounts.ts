@@ -952,7 +952,7 @@ export function createAccountsRouter(options: {
     });
   });
 
-  router.use(createProfilePhotosRouter(memberOf));
+  router.use(createProfilePhotosRouter(memberOf, staffOf));
 
   // Changes who the account is shown as, from the page of the lobby where there is no chat connection to do it with: the
   // display name, the picture, the avatar and the age, each only when it is in the body (an age of null takes it back).

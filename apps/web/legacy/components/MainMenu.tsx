@@ -17,12 +17,12 @@ import { AvatarIcon } from "./Avatar";
 import { Button } from "./Button";
 import { ReloadMenu } from "./ReloadMenu";
 import { useMemberFeatures } from "./MemberFeatures";
-import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
-import { MenuPanel } from "../../prototype/src/components/ui/MenuPanel/MenuPanel";
+import { HeaderControl } from "../../components/layout/HeaderControl/HeaderControl";
+import { MenuPanel } from "../../components/ui/MenuPanel/MenuPanel";
 import {
   MenuAction,
   MenuLink,
-} from "../../prototype/src/components/ui/MenuAction/MenuAction";
+} from "../../components/ui/MenuAction/MenuAction";
 
 // Who is signed in, for the menu that opens from their avatar.
 export interface MenuProfile {
@@ -36,6 +36,7 @@ export interface MenuProfile {
   onSignIn?: () => void;
   onCreateAccount?: () => void;
   onProfile: () => void;
+  onAccountSettings?: () => void;
   onSignOut: () => void;
 }
 
@@ -102,6 +103,14 @@ export function MainMenu({
           >
             {t("profile.title")}
           </MenuAction>
+          {profile.onAccountSettings && (
+            <MenuAction
+              icon={<Settings size={18} aria-hidden="true" />}
+              onClick={profile.onAccountSettings}
+            >
+              {t("profile.accountSettings")}
+            </MenuAction>
+          )}
           <MenuAction
             icon={<Settings size={18} aria-hidden="true" />}
             onClick={onSettings}

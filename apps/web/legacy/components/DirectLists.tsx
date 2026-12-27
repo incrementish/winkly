@@ -18,16 +18,16 @@ import { SectionHeading } from "./Typography";
 import {
   SidebarListItem,
   SidebarRowSurface,
-} from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
-import { PresenceDot } from "../../prototype/src/components/people/Avatar/Avatar";
+} from "../../components/layout/SidebarListItem/SidebarListItem";
+import { PresenceDot } from "../../components/people/Avatar/Avatar";
 import {
   FavoriteTag,
   MutedTag,
   SafetyTags,
-} from "../../prototype/src/components/people/PersonTags/PersonTags";
+} from "../../components/people/PersonTags/PersonTags";
 import { RelativeTimestamp } from "./Timestamp";
-import { MemberCategoryLabel } from "../../prototype/src/components/people/MemberCategoryLabel/MemberCategoryLabel";
-import { UnreadCountBadge } from "../../prototype/src/components/ui/UnreadCountBadge/UnreadCountBadge";
+import { MemberCategoryLabel } from "../../components/people/MemberCategoryLabel/MemberCategoryLabel";
+import { UnreadCountBadge } from "../../components/ui/UnreadCountBadge/UnreadCountBadge";
 
 const nameClass = (role: Partner["role"]) =>
   role === "moderator" ? "font-bold text-green-400" : undefined;

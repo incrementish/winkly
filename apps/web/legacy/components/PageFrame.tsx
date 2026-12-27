@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { BrandMark } from "../../prototype/src/components/layout/SiteHeader/SiteHeader";
+import { BrandMark } from "../../components/layout/SiteHeader/SiteHeader";
 import { LOBBY_PATH } from "../place";
 import { roomTheme } from "../roomThemes";
 import { HeaderFrame } from "./HeaderFrame";

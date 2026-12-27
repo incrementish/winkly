@@ -206,6 +206,7 @@
   },
   "admin": {
     "open": "Admin tools",
+    "testingRoom": "Testing room",
     "move": "Move Admin tools",
     "moveHint": "Drag this header to move the panel, or use the arrow keys while it is focused.",
     "members": {
@@ -214,10 +215,10 @@
       "actAsModerator": "Use moderator powers here (no approval needed)",
       "enabled": "Simulate member profiles",
       "title": "Simulation: {title}",
-      "disclosure": "Profile and private chat simulation only. Its private data resets when you leave the Test lab or reload.",
+      "disclosure": "Profile and private chat simulation only. Its private data resets when you leave the Testing room or reload.",
       "controls": "Test controls",
       "presets": "Quick scenarios",
-      "scenarioRoomCategory": "Test lab example",
+      "scenarioRoomCategory": "Testing room example",
       "scenarioRoomMany": "Example room · Multiple unread",
       "scenarioRoomOne": "Example room · One unread",
       "preset": {
@@ -261,8 +262,8 @@
       "text": "Simulated message",
       "trigger": "Trigger action",
       "reset": "Reset simulation",
-      "resetHint": "Removes simulated people, crowds, typing and your simulated chats, and permanently clears all Test lab room history, including real users' messages. Real users stay connected.",
-      "confirmReset": "Clear Test lab",
+      "resetHint": "Removes simulated people, crowds, typing and your simulated chats, and permanently clears all Testing room history, including real users' messages. Real users stay connected.",
+      "confirmReset": "Clear Testing room",
       "cancelReset": "Cancel",
       "bio": "A simulated profile for testing consent-based messages.",
       "introductionText": "I noticed we share an interest in hiking. What is your favorite trail?",
@@ -383,6 +384,10 @@
   },
   "profile": {
     "info": "Info",
+    "accountSettings": "Account settings",
+    "editUsername": "Edit username",
+    "editIdentity": "Edit name and avatar",
+    "done": "Done",
     "displayNameCooldown": "After a display name change, you must wait 24 hours before changing it again.",
     "open": "Account menu: {name}",
     "title": "Your profile",

@@ -1,7 +1,7 @@
 import {
   MESSAGE_BUBBLE_OWN_CLASS,
   MESSAGE_BUBBLE_RECEIVED_CLASS,
-} from "../../prototype/src/components/chat/MessageBubble/MessageBubble";
+} from "../../components/chat/MessageBubble/MessageBubble";
 
 const bubbles = {
   private: "border border-dashed border-amber-400/60 bg-amber-400/10",

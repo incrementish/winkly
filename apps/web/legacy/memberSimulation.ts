@@ -108,10 +108,21 @@ export function createMemberSimulation(self: Member, bio: string) {
   let hereIds = new Set<string>();
   let version = 0;
   let resetVersion = 0;
+  let gallery: { revision: string | null; images: string[] } = {
+    revision: null,
+    images: [],
+  };
   let introductionTimes: number[] = [];
   let ownFields: Pick<
     MemberProfile,
-    "bio" | "interests" | "languages" | "cityRegion"
+    | "bio"
+    | "interests"
+    | "languages"
+    | "cityRegion"
+    | "country"
+    | "openTo"
+    | "interestedIn"
+    | "sexualInterests"
   > = { bio, interests: [], languages: [], cityRegion: "" };
   const changed = () => {
     version += 1;
@@ -287,6 +298,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       if (!keepFavorites) peer.favorite = false;
     });
     ownFields = { bio, interests: [], languages: [], cityRegion: "" };
+    gallery = { revision: null, images: [] };
     introductionTimes = [];
     reports.clear();
     scenarioRooms = [];
@@ -346,6 +358,18 @@ export function createMemberSimulation(self: Member, bio: string) {
           ),
           now,
         };
+      case "gallery":
+        if (command.target !== "self") {
+          peerFor(command.target);
+          return { kind: "gallery", revision: null, images: [], now };
+        }
+        return { kind: "gallery", ...gallery, now };
+      case "save-gallery":
+        if (gallery.revision !== command.revision)
+          throw new Error("gallery_changed");
+        gallery = { revision: crypto.randomUUID(), images: command.images };
+        changed();
+        return { kind: "gallery", ...gallery, now };
       case "unread":
         return {
           kind: "unread",
@@ -373,6 +397,10 @@ export function createMemberSimulation(self: Member, bio: string) {
           interests: command.interests,
           languages: command.languages,
           cityRegion: command.cityRegion,
+          country: command.country ?? ownFields.country,
+          openTo: command.openTo ?? ownFields.openTo,
+          interestedIn: command.interestedIn ?? ownFields.interestedIn,
+          sexualInterests: command.sexualInterests ?? ownFields.sexualInterests,
         };
         changed();
         return { kind: "profile", profile: profile(), now };

@@ -8,8 +8,8 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { DirectApi } from "../chat/useChat";
-import { Sidebar } from "../../prototype/src/components/layout/Sidebar/Sidebar";
-import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
+import { Sidebar } from "../../components/layout/Sidebar/Sidebar";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
 import { BackToChatsContext } from "./ChatHeader";
 import { ErrorAlert } from "./ErrorAlert";
 import { useMemberFeatures } from "./MemberFeatures";

@@ -392,8 +392,9 @@ export async function endPersistentSession(): Promise<void> {
 export async function uploadProfilePhoto(
   token: string,
   photo: Blob,
+  staff = false,
 ): Promise<string> {
-  const body = await accountRequest("/me/photo", {
+  const body = await accountRequest(staff ? "/me/staff/photo" : "/me/photo", {
     method: "POST",
     headers: { Authorization: `Bearer ${token}`, "Content-Type": photo.type },
     body: photo,

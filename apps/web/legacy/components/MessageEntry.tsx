@@ -19,7 +19,7 @@ import { EmojiPane } from "./EmojiPane";
 import { FocusSearch } from "./FocusSearch";
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
 import { useReactionFollow } from "./useReactionFollow";
-import { MessageActionsFrame } from "../../prototype/src/components/chat/MessageActions/MessageActionsFrame";
+import { MessageActionsFrame } from "../../components/chat/MessageActions/MessageActionsFrame";
 
 export interface ReactionOptions {
   // Every id this guest has had, to tell which reactions are theirs.

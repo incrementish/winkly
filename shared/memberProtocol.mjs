@@ -114,12 +114,29 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("favorites"), page }),
   z.object({ action: z.literal("unread") }),
   z.object({ action: z.literal("prune") }),
+  z.object({ action: z.literal("gallery"), target }),
+  z.object({
+    action: z.literal("save-gallery"),
+    revision: z.string().uuid().nullable(),
+    images: z
+      .array(
+        z
+          .string()
+          .max(700000)
+          .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/),
+      )
+      .max(5),
+  }),
   z.object({
     action: z.literal("save-profile"),
-    bio: z.string().trim().max(500),
-    interests: z.array(text(40)).max(10),
-    languages: z.array(text(40)).max(10),
+    bio: z.string().trim().max(1000),
+    interests: z.array(text(40)).max(100),
+    languages: z.array(text(40)).max(100),
     cityRegion: z.string().trim().max(80),
+    country: z.string().trim().max(100).optional(),
+    openTo: z.array(text(40)).max(100).optional(),
+    interestedIn: z.array(text(40)).max(100).optional(),
+    sexualInterests: z.array(text(40)).max(100).optional(),
   }),
 ]);
 export const memberProfileSchema = z.object({
@@ -132,6 +149,10 @@ export const memberProfileSchema = z.object({
   interests: z.array(z.string()),
   languages: z.array(z.string()),
   cityRegion: z.string(),
+  country: z.string().default(""),
+  openTo: z.array(z.string()).default([]),
+  interestedIn: z.array(z.string()).default([]),
+  sexualInterests: z.array(z.string()).default([]),
   owner: z.boolean(),
   blocked: z.boolean(),
   favorite: z.boolean(),
@@ -254,6 +275,12 @@ const reportedMessage = z.object({
   reportedAt: z.string().datetime(),
 });
 export const memberReplySchema = z.discriminatedUnion("kind", [
+  z.object({
+    kind: z.literal("gallery"),
+    revision: z.string().uuid().nullable(),
+    images: z.array(z.string().max(700000)).max(5),
+    now: z.number(),
+  }),
   z.object({
     kind: z.literal("message-reports"),
     reports: z.array(reportedMessage),

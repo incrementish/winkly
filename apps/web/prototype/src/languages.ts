@@ -7,14 +7,18 @@ export function getLanguageOptions(locale: string) {
   return getProfileListOptions("languages", locale, (key) => key).map(
     (option) => {
       const code = option.search.trim().split(/\s+/)[0];
+      if (!code) throw new Error("Missing language code");
       const names = namesByCode.get(code);
       if (!names) throw new Error(`Missing language names for ${code}`);
-      const label = locale.toLowerCase().startsWith("da") ? names[1] : names[0];
+      const [english, danish] = names;
+      if (!english || !danish)
+        throw new Error(`Missing language names for ${code}`);
+      const label = locale.toLowerCase().startsWith("da") ? danish : english;
       return {
         ...option,
-        english: names[0],
+        english,
         label: label.charAt(0).toLocaleUpperCase(locale) + label.slice(1),
-        search: `${option.search} ${names[0]} ${names[1]}`,
+        search: `${option.search} ${english} ${danish}`,
       };
     },
   );
@@ -25,7 +29,7 @@ export function findLanguageOption(
   value: string,
 ) {
   const key = value.trim().toLocaleLowerCase();
-  const english = namesByCode.get(key)?.[0].toLocaleLowerCase();
+  const english = namesByCode.get(key)?.[0]?.toLocaleLowerCase();
   return options.find(
     (option) =>
       option.value.toLocaleLowerCase() === key ||

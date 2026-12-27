@@ -3,9 +3,9 @@ import { Ellipsis } from "lucide-react";
 import type { ComponentProps, ReactNode, Ref } from "react";
 
 import { ReturnFocus, useSharedRef } from "./ReturnFocus";
-import { SidebarAction } from "../../prototype/src/components/layout/SidebarListItem/SidebarAction";
-import { MenuPanel } from "../../prototype/src/components/ui/MenuPanel/MenuPanel";
-import { MenuAction } from "../../prototype/src/components/ui/MenuAction/MenuAction";
+import { SidebarAction } from "../../components/layout/SidebarListItem/SidebarAction";
+import { MenuPanel } from "../../components/ui/MenuPanel/MenuPanel";
+import { MenuAction } from "../../components/ui/MenuAction/MenuAction";
 
 export function ActionMenu({
   label,

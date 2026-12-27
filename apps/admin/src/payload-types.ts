@@ -76,6 +76,8 @@ export interface Config {
     'staff-provider-links': StaffProviderLink;
     'member-provider-links': MemberProviderLink;
     'profile-photos': ProfilePhoto;
+    'profile-galleries': ProfileGallery;
+    'staff-profiles': StaffProfile;
     'member-introductions': MemberIntroduction;
     'member-contacts': MemberContact;
     'member-messages': MemberMessage;
@@ -97,6 +99,8 @@ export interface Config {
     'staff-provider-links': StaffProviderLinksSelect<false> | StaffProviderLinksSelect<true>;
     'member-provider-links': MemberProviderLinksSelect<false> | MemberProviderLinksSelect<true>;
     'profile-photos': ProfilePhotosSelect<false> | ProfilePhotosSelect<true>;
+    'profile-galleries': ProfileGalleriesSelect<false> | ProfileGalleriesSelect<true>;
+    'staff-profiles': StaffProfilesSelect<false> | StaffProfilesSelect<true>;
     'member-introductions': MemberIntroductionsSelect<false> | MemberIntroductionsSelect<true>;
     'member-contacts': MemberContactsSelect<false> | MemberContactsSelect<true>;
     'member-messages': MemberMessagesSelect<false> | MemberMessagesSelect<true>;
@@ -313,6 +317,10 @@ export interface User {
   interests?: string[] | null;
   languages?: string[] | null;
   cityRegion?: string | null;
+  country?: string | null;
+  openTo?: string[] | null;
+  interestedIn?: string[] | null;
+  sexualInterests?: string[] | null;
   messageRetention?: string | null;
   sidebarOpen?: boolean | null;
   notificationPreferences?:
@@ -409,6 +417,54 @@ export interface ProfilePhoto {
   owner?: (number | null) | User;
   staffOwner?: (number | null) | Admin;
   bytes: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "profile-galleries".
+ */
+export interface ProfileGallery {
+  id: number;
+  owner: number | User;
+  revision: string;
+  images:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-profiles".
+ */
+export interface StaffProfile {
+  id: number;
+  staff: number | Admin;
+  bio?: string | null;
+  interests?: string[] | null;
+  languages?: string[] | null;
+  cityRegion?: string | null;
+  country?: string | null;
+  openTo?: string[] | null;
+  interestedIn?: string[] | null;
+  sexualInterests?: string[] | null;
+  galleryRevision?: string | null;
+  gallery?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -599,6 +655,14 @@ export interface PayloadLockedDocument {
         value: number | ProfilePhoto;
       } | null)
     | ({
+        relationTo: 'profile-galleries';
+        value: number | ProfileGallery;
+      } | null)
+    | ({
+        relationTo: 'staff-profiles';
+        value: number | StaffProfile;
+      } | null)
+    | ({
         relationTo: 'member-introductions';
         value: number | MemberIntroduction;
       } | null)
@@ -771,6 +835,10 @@ export interface UsersSelect<T extends boolean = true> {
   interests?: T;
   languages?: T;
   cityRegion?: T;
+  country?: T;
+  openTo?: T;
+  interestedIn?: T;
+  sexualInterests?: T;
   messageRetention?: T;
   sidebarOpen?: T;
   notificationPreferences?: T;
@@ -830,6 +898,36 @@ export interface ProfilePhotosSelect<T extends boolean = true> {
   owner?: T;
   staffOwner?: T;
   bytes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "profile-galleries_select".
+ */
+export interface ProfileGalleriesSelect<T extends boolean = true> {
+  owner?: T;
+  revision?: T;
+  images?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "staff-profiles_select".
+ */
+export interface StaffProfilesSelect<T extends boolean = true> {
+  staff?: T;
+  bio?: T;
+  interests?: T;
+  languages?: T;
+  cityRegion?: T;
+  country?: T;
+  openTo?: T;
+  interestedIn?: T;
+  sexualInterests?: T;
+  galleryRevision?: T;
+  gallery?: T;
   updatedAt?: T;
   createdAt?: T;
 }

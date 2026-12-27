@@ -144,6 +144,10 @@ async function perform(
         interests: member.interests ?? [],
         languages: member.languages ?? [],
         cityRegion: member.cityRegion ?? '',
+        country: member.country ?? '',
+        openTo: member.openTo ?? [],
+        interestedIn: member.interestedIn ?? [],
+        sexualInterests: member.sexualInterests ?? [],
         owner: id === actor,
         blocked: Boolean(contact?.blockedBy?.some((value) => idOf(value) === actor)),
         favorite,
@@ -355,6 +359,12 @@ async function perform(
             interests: command.interests,
             languages: command.languages,
             cityRegion: command.cityRegion,
+            ...(command.country === undefined ? {} : { country: command.country }),
+            ...(command.openTo === undefined ? {} : { openTo: command.openTo }),
+            ...(command.interestedIn === undefined ? {} : { interestedIn: command.interestedIn }),
+            ...(command.sexualInterests === undefined
+              ? {}
+              : { sexualInterests: command.sexualInterests }),
           },
         })
         // Read the saved values, not the owner snapshot loaded before the update.
@@ -366,10 +376,57 @@ async function perform(
             interests: command.interests,
             languages: command.languages,
             cityRegion: command.cityRegion,
+            country: command.country ?? user.country ?? '',
+            openTo: command.openTo ?? user.openTo ?? [],
+            interestedIn: command.interestedIn ?? user.interestedIn ?? [],
+            sexualInterests: command.sexualInterests ?? user.sexualInterests ?? [],
           },
           now,
         }
         break
+      case 'gallery':
+      case 'save-gallery': {
+        if (command.action === 'gallery' && target !== actor) {
+          const member = await payload.findByID({
+            collection: 'users',
+            id: target,
+            depth: 0,
+            req,
+            disableErrors: true,
+          })
+          if (!member) throw new APIError('member_not_found', 404)
+        }
+        const gallery = (
+          await payload.find({
+            collection: 'profile-galleries',
+            where: { owner: { equals: target } },
+            limit: 1,
+            depth: 0,
+            req,
+          })
+        ).docs[0]
+        if (command.action === 'save-gallery') {
+          if ((gallery?.revision ?? null) !== command.revision)
+            throw new APIError('gallery_changed', 409)
+          const revision = crypto.randomUUID()
+          const data = { owner: actor, revision, images: command.images }
+          if (gallery)
+            await payload.update({ collection: 'profile-galleries', id: gallery.id, data, req })
+          else await payload.create({ collection: 'profile-galleries', data, req })
+          reply = { kind: 'gallery', revision, images: command.images, now }
+        } else {
+          reply = {
+            kind: 'gallery',
+            revision: gallery?.revision ?? null,
+            images: z
+              .array(z.string())
+              .max(5)
+              .parse(gallery?.images ?? []),
+            now,
+          }
+        }
+        break
+      }
       case 'introduction': {
         if (
           actor === target ||

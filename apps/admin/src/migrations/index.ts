@@ -36,6 +36,8 @@ import * as migration_20261226_123233_add_room_categories from './20261226_12323
 import * as migration_20261226_170000_message_retention from './20261226_170000_message_retention'
 import * as migration_20261227_005747_declined_request_retry from './20261227_005747_declined_request_retry'
 import * as migration_20261227_170533_add_paused_sidebar from './20261227_170533_add_paused_sidebar'
+import * as migration_20261228_000000_profile_details from './20261228_000000_profile_details'
+import * as migration_20261228_010000_staff_profiles from './20261228_010000_staff_profiles'
 
 export const migrations = [
   {
@@ -227,5 +229,15 @@ export const migrations = [
     up: migration_20261227_170533_add_paused_sidebar.up,
     down: migration_20261227_170533_add_paused_sidebar.down,
     name: '20261227_170533_add_paused_sidebar',
+  },
+  {
+    up: migration_20261228_000000_profile_details.up,
+    down: migration_20261228_000000_profile_details.down,
+    name: '20261228_000000_profile_details',
+  },
+  {
+    up: migration_20261228_010000_staff_profiles.up,
+    down: migration_20261228_010000_staff_profiles.down,
+    name: '20261228_010000_staff_profiles',
   },
 ]

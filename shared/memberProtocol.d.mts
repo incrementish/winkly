@@ -67,6 +67,8 @@ export type MemberCommand =
   | ({ action: "withdraw-person-report"; roomSlugs?: string[] } & Target)
   | { action: "favorites"; page: number }
   | { action: "prune" }
+  | ({ action: "gallery" } & Target)
+  | { action: "save-gallery"; revision: string | null; images: string[] }
   | { action: "unread" }
   | {
       action: "save-profile";
@@ -74,6 +76,10 @@ export type MemberCommand =
       interests: string[];
       languages: string[];
       cityRegion: string;
+      country?: string;
+      openTo?: string[];
+      interestedIn?: string[];
+      sexualInterests?: string[];
     };
 export interface MemberProfile {
   id: string;
@@ -85,6 +91,10 @@ export interface MemberProfile {
   interests: string[];
   languages: string[];
   cityRegion: string;
+  country?: string;
+  openTo?: string[];
+  interestedIn?: string[];
+  sexualInterests?: string[];
   owner: boolean;
   blocked: boolean;
   favorite: boolean;
@@ -181,6 +191,7 @@ export type MemberReply =
       now: number;
     }
   | { kind: "ok"; now: number }
+  | { kind: "gallery"; revision: string | null; images: string[]; now: number }
   | { kind: "unread"; count: number; now: number }
   | {
       kind: "profile";

@@ -4,8 +4,8 @@ import { Check, ChevronDown, Megaphone, SendHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { composerButton } from "./composerControls";
-import { MenuPanel } from "../../prototype/src/components/ui/MenuPanel/MenuPanel";
-import { MenuAction } from "../../prototype/src/components/ui/MenuAction/MenuAction";
+import { MenuPanel } from "../../components/ui/MenuPanel/MenuPanel";
+import { MenuAction } from "../../components/ui/MenuAction/MenuAction";
 
 // Beside the send button of a moderator: whether what is written goes out as a message or as an announcement.
 export function SendModeMenu({

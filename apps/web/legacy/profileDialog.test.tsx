@@ -21,6 +21,25 @@ import { makeFakeServer } from "./test/fakeSocket";
 const birthDateFor = (age: number) =>
   `${new Date().getUTCFullYear() - age}-01-01`;
 
+it("opens account settings separately from the profile", async () => {
+  const onAccountSettings = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <MainMenu
+      onSettings={() => {}}
+      profile={{
+        nickname: "Alice",
+        onProfile: () => {},
+        onAccountSettings,
+        onSignOut: () => {},
+      }}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: "Account menu: Alice" }));
+  await user.click(screen.getByRole("menuitem", { name: "Account settings" }));
+  expect(onAccountSettings).toHaveBeenCalledOnce();
+});
+
 async function fillBirthDate(
   dialog: ReturnType<typeof within>,
   user: ReturnType<typeof userEvent.setup>,

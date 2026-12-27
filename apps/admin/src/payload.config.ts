@@ -13,6 +13,8 @@ import { Reports } from './collections/Reports'
 import { PersonReports } from './collections/PersonReports'
 import { Users } from './collections/Users'
 import { ProfilePhotos } from './collections/ProfilePhotos'
+import { ProfileGalleries } from './collections/ProfileGalleries'
+import { StaffProfiles } from './collections/StaffProfiles'
 import {
   MemberIntroductions,
   MemberContacts,
@@ -24,6 +26,7 @@ import { Legal } from './globals/Legal'
 import { env } from './env'
 import { migrations } from './migrations'
 import { memberActionsEndpoint } from './memberActions'
+import { staffProfileActionsEndpoint } from './staffProfileActions'
 import { reportNotesEndpoint } from './reportNotes'
 
 const filename = fileURLToPath(import.meta.url)
@@ -46,6 +49,8 @@ export default buildConfig({
     StaffProviderLinks,
     MemberProviderLinks,
     ProfilePhotos,
+    ProfileGalleries,
+    StaffProfiles,
     MemberIntroductions,
     MemberContacts,
     MemberMessages,
@@ -53,7 +58,7 @@ export default buildConfig({
     MemberFavorites,
   ],
   globals: [Legal],
-  endpoints: [memberActionsEndpoint, reportNotesEndpoint],
+  endpoints: [memberActionsEndpoint, staffProfileActionsEndpoint, reportNotesEndpoint],
   // The languages of the web client; only fields marked `localized` differ between them.
   localization: {
     locales: [

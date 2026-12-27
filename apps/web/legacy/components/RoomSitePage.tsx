@@ -5,13 +5,13 @@ import type { LegalState } from "../legal/useLegal";
 import { AboutPage } from "./AboutPage";
 import { legalDocOf } from "./LegalPage";
 import { LoadError, Loading } from "./LoadState";
-import { Conversation } from "../../prototype/src/components/layout/Conversation/Conversation";
-import { LegalPage } from "../../prototype/src/components/layout/LegalPage/LegalPage";
-import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
+import { Conversation } from "../../components/layout/Conversation/Conversation";
+import { LegalPage } from "../../components/layout/LegalPage/LegalPage";
+import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
 import {
   SiteFooter,
   type SitePage,
-} from "../../prototype/src/components/layout/SiteFooter/SiteFooter";
+} from "../../components/layout/SiteFooter/SiteFooter";
 
 export function RoomSitePage({
   page,

@@ -29,7 +29,7 @@ import { useTabText } from "../tabDraft";
 import { useReloadUiContext } from "../reloadUi";
 import { revealMessage } from "../messageNavigation";
 import { useIdentityNames } from "./Identity";
-import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
+import { IconButton } from "../../components/ui/IconButton/IconButton";
 
 type SearchMessage = Pick<
   ChatMessage,
