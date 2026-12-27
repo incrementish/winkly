@@ -81,6 +81,9 @@ export const envSchema = z
     INACTIVITY_TIMEOUT_MS: setting(
       positive(defaultOf(900_000)).default(900_000),
     ),
+    TEST_ACCESS_TOKEN_TTL_MS: setting(
+      positive("to use the normal lifetime").optional(),
+    ),
     SYNC_INTERVAL_MS: setting(positive(defaultOf(30_000)).default(30_000)),
     // For rooms whose slow mode is left empty in Payload. There is no way to switch it off.
     DEFAULT_SLOW_MODE_SECONDS: setting(positive(defaultOf(10)).default(10)),
@@ -162,6 +165,13 @@ export const envSchema = z
     NODE_ENV: setting(z.string().optional()),
   })
   .superRefine((value, ctx) => {
+    if (value.TEST_ACCESS_TOKEN_TTL_MS && value.NODE_ENV === "production") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["TEST_ACCESS_TOKEN_TTL_MS"],
+        message: "must not be set in production",
+      });
+    }
     const photoKeys = [
       "PROFILE_PHOTOS_R2_ENDPOINT",
       "PROFILE_PHOTOS_R2_BUCKET",

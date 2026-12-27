@@ -25,7 +25,7 @@ const ROOMS_RATE_LIMIT_WINDOW_MS = 60_000;
 // Few, because every attempt is a guess at someone's password (and Payload locks an account after five of them).
 const LOGIN_RATE_LIMIT = { max: 10, windowMs: 15 * 60_000 };
 // How long a moderator stays signed in after the password was checked.
-const TOKEN_TTL_MS = 8 * 60 * 60_000;
+const TOKEN_TTL_MS = env.TEST_ACCESS_TOKEN_TTL_MS ?? 8 * 60 * 60_000;
 
 const loginBodySchema = z.object({
   email: z.string().min(1).max(254),

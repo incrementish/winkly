@@ -1,7 +1,9 @@
 import type { UserRecord } from "./payloadClient.js";
 import { signToken } from "./tokens.js";
+import { env } from "./env.js";
 
-export const MEMBER_TOKEN_TTL_MS = 30 * 24 * 60 * 60_000;
+export const MEMBER_TOKEN_TTL_MS =
+  env.TEST_ACCESS_TOKEN_TTL_MS ?? 30 * 24 * 60 * 60_000;
 
 export function profileOf(user: UserRecord) {
   return {

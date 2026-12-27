@@ -10,6 +10,20 @@ const REQUIRED = {
 const parse = (extra: Record<string, string | undefined> = {}) =>
   parseEnv({ ...REQUIRED, ...extra });
 
+describe("test access token lifetime", () => {
+  it("accepts a short development lifetime and rejects production or invalid values", () => {
+    expect(
+      parse({ TEST_ACCESS_TOKEN_TTL_MS: "30000" }).TEST_ACCESS_TOKEN_TTL_MS,
+    ).toBe(30000);
+    expect(() => parse({ TEST_ACCESS_TOKEN_TTL_MS: "0" })).toThrow(
+      /TEST_ACCESS_TOKEN_TTL_MS/,
+    );
+    expect(() =>
+      parse({ NODE_ENV: "production", TEST_ACCESS_TOKEN_TTL_MS: "30000" }),
+    ).toThrow(/TEST_ACCESS_TOKEN_TTL_MS/);
+  });
+});
+
 describe("profile-photo configuration", () => {
   it("requires the complete R2 configuration and member authentication", () => {
     expect(() => parse({ PROFILE_PHOTOS_R2_BUCKET: "photos" })).toThrow(
