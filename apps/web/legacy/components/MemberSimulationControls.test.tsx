@@ -130,21 +130,18 @@ describe("test controls", () => {
               sentAt: request.acceptedAt,
             });
         }
-        expect(
-          seeded.filter(
-            (chat) =>
-              (chat.unread ?? 0) > 0 && chat.profile.contact === "accepted",
-          ),
-        ).toHaveLength(
-          label === "All scenarios" || label === "Accepted chats" ? 1 : 0,
+        const unread = seeded
+          .filter((chat) => chat.profile.contact === "accepted")
+          .map((chat) => chat.unread ?? 0)
+          .filter((count) => count > 0)
+          .sort((a, b) => a - b);
+        expect(unread).toEqual(
+          label === "All scenarios"
+            ? [1, 6]
+            : label === "Accepted chats"
+              ? [2]
+              : [],
         );
-        if (label !== "Blocked & reported people")
-          expect(
-            seeded.find(
-              (chat) =>
-                chat.profile.contact === "accepted" && (chat.unread ?? 0) > 0,
-            )?.unread,
-          ).toBe(2);
       }
       if (label === "All scenarios" || label === "Blocked & reported people") {
         const blocked = await simulation.request({

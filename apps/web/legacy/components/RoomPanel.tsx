@@ -34,6 +34,7 @@ import { SidebarContent } from "../../prototype/src/components/layout/SidebarCon
 import { SidebarHeading } from "../../prototype/src/components/layout/SidebarHeading/SidebarHeading";
 import { SearchField } from "../../prototype/src/components/ui/SearchField/SearchField";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
+import { UnreadCountBadge } from "../../prototype/src/components/ui/UnreadCountBadge/UnreadCountBadge";
 import { SidebarListItem } from "../../prototype/src/components/layout/SidebarListItem/SidebarListItem";
 import { SidebarListEmpty } from "../../prototype/src/components/layout/SidebarList/SidebarList";
 import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
@@ -92,6 +93,7 @@ export type SidebarRoom = {
   onRemove: () => void;
   onFavorite?: () => void;
   onToggleNotifications?: () => void;
+  scenarioMessages?: string[];
 };
 type DisplayRoom = Omit<SidebarRoom, "visitedAt" | "onRemove"> & {
   visitedAt?: string;
@@ -887,21 +889,16 @@ export function RoomPanel({
                 summary={
                   <>
                     {room.memberCount !== undefined && (
-                      <>{prototypeT("here", { count: room.memberCount })} · </>
-                    )}
-                    {room.lastWroteAt && (
                       <>
-                        <RelativeTimestamp
-                          sentAt={room.lastWroteAt}
-                          roomActivity
-                        />{" "}
-                        ·{" "}
+                        {prototypeT("here", { count: room.memberCount })}
+                        {room.lastWroteAt && " · "}
                       </>
                     )}
-                    {room.visitedAt ? (
-                      <RelativeTimestamp sentAt={room.visitedAt} roomVisit />
-                    ) : (
-                      prototypeT("visited")
+                    {room.lastWroteAt && (
+                      <RelativeTimestamp
+                        sentAt={room.lastWroteAt}
+                        roomActivity
+                      />
                     )}
                   </>
                 }
@@ -920,14 +917,11 @@ export function RoomPanel({
                   !room.muted &&
                   room.unread !== undefined &&
                   room.unread > 1 ? (
-                    <span
-                      aria-hidden="true"
-                      className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
-                    >
+                    <UnreadCountBadge>
                       {room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
                         ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
                         : room.unread}
-                    </span>
+                    </UnreadCountBadge>
                   ) : undefined
                 }
                 leadingBadges={

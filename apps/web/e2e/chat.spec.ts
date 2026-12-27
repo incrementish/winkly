@@ -4940,18 +4940,15 @@ test(
     await expect(
       alice.getByRole("textbox", { name: "Your first message", exact: true }),
     ).toBeDisabled();
-    await bob.getByRole("button", { name: "Inbox", exact: true }).click();
-    const inbox = bob.getByRole("dialog", { name: "Inbox", exact: true });
-    await expect(
-      inbox.getByText("May I message you?", { exact: true }),
-    ).toBeVisible();
-    await inbox.getByRole("button", { name: "Accept", exact: true }).click();
-    await expect(
-      inbox.getByRole("button", { name: "Accept", exact: true }),
-    ).toHaveCount(0);
-    await inbox.getByRole("button", { name: "Close", exact: true }).click();
-    await inbox.waitFor({ state: "detached" });
     await openPrivateConversation(bob, "Alice");
+    const request = conversation(bob, "Alice");
+    await expect(
+      request.getByText("May I message you?", { exact: true }),
+    ).toBeVisible();
+    await bob.getByRole("button", { name: "Accept", exact: true }).click();
+    await expect(
+      bob.getByRole("button", { name: "Accept", exact: true }),
+    ).toHaveCount(0);
     await send(alice, "psst, Bob", "Bob");
     await expect(conversation(alice, "Bob")).toContainText("psst, Bob");
     await expect(conversation(bob, "Alice")).toContainText("psst, Bob");

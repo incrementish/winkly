@@ -169,7 +169,7 @@ const inRoom = (page: Page) =>
     page.getByRole("heading", { name: ROOM.name, level: 2 }),
   ).toBeVisible();
 
-test("member profile and consent inbox overlays preserve the connected chat", async ({
+test("member profiles and sidebar requests preserve the connected chat", async ({
   browser,
   request,
 }) => {
@@ -298,18 +298,26 @@ test("member profile and consent inbox overlays preserve the connected chat", as
     .getByRole("button", { name: "Back to the room", exact: true })
     .click();
 
-  await bob.getByRole("button", { name: "Inbox", exact: true }).click();
-  const inbox = bob.getByRole("dialog", { name: "Inbox", exact: true });
+  await privateChatButton(bob, aliceName).click();
+  const requestChat = bob.getByRole("log", {
+    name: `Private chat with ${aliceName}`,
+    exact: true,
+  });
   await expect(
-    inbox.getByText("I enjoy hiking too. What languages are you learning?", {
-      exact: true,
-    }),
+    requestChat.getByText(
+      "I enjoy hiking too. What languages are you learning?",
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
-  await inbox.getByRole("button", { name: "Accept", exact: true }).click();
+  await bob.getByRole("button", { name: "Accept", exact: true }).click();
   await expect(
-    inbox.getByRole("button", { name: "Accept", exact: true }),
+    bob.getByRole("button", { name: "Accept", exact: true }),
   ).toHaveCount(0);
-  await inbox.getByRole("button", { name: "Close", exact: true }).click();
+  await bob
+    .getByRole("button", { name: "Back to the room", exact: true })
+    .click();
 
   await alice.setViewportSize({ width: 375, height: 700 });
   await alice.getByRole("button", { name: /^Show sidebar/ }).click();
@@ -507,7 +515,8 @@ test("accounts share display names with distinct public identities and private r
   }
   const observer = await newPage(browser);
   await observer.setViewportSize({ width: 1280, height: 900 });
-  await joinAsGuest(observer, displayName("Watch"));
+  const observerName = displayName("Watch");
+  await joinAsGuest(observer, observerName);
   await inRoom(observer);
   const people = observer.getByRole("list", { name: "People" });
   const recipients = people.getByRole("button", {
@@ -553,18 +562,11 @@ test("accounts share display names with distinct public identities and private r
   await observer
     .getByRole("button", { name: "Send message request", exact: true })
     .click();
-  await first.getByRole("button", { name: "Inbox", exact: true }).click();
-  const request = first.getByRole("dialog", { name: "Inbox", exact: true });
-  await expect(request.getByText(privateText, { exact: true })).toBeVisible();
-  await second.getByRole("button", { name: "Inbox", exact: true }).click();
-  const otherInbox = second.getByRole("dialog", {
-    name: "Inbox",
-    exact: true,
-  });
+  await privateChatButton(first, observerName).click();
   await expect(
-    otherInbox.getByRole("heading", { name: "Message requests", exact: true }),
-  ).toBeVisible();
-  await expect(otherInbox).not.toContainText(privateText);
+    first.getByRole("log", { name: `Private chat with ${observerName}` }),
+  ).toContainText(privateText);
+  await expect(second.getByText(privateText, { exact: true })).toHaveCount(0);
   await observer
     .getByRole("button", { name: "Back to the room", exact: true })
     .click();

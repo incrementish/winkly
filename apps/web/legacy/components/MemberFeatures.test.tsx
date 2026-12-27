@@ -16,11 +16,7 @@ import type { TypingApi } from "../chat/useTyping";
 import { ProfileDialog } from "./ProfileDialog";
 import { MainMenu } from "./MainMenu";
 import { RoomPanel } from "./RoomPanel";
-import {
-  MemberFeaturesProvider,
-  MemberInboxButton,
-  useMemberFeatures,
-} from "./MemberFeatures";
+import { MemberFeaturesProvider, useMemberFeatures } from "./MemberFeatures";
 import type {
   MemberCommand,
   MemberProfile,
@@ -73,7 +69,13 @@ function Chat() {
       <button onClick={() => features?.openProfile("self")}>
         Open own profile
       </button>
-      <MemberInboxButton />
+      <button
+        onClick={() =>
+          features?.openConversation(features.simulation?.people[0]?.id ?? tag)
+        }
+      >
+        Open conversation
+      </button>
       <MainMenu
         profile={{
           nickname: "Me",
@@ -106,6 +108,13 @@ beforeEach(async () => {
         return {
           kind: "person-reports",
           reports: [],
+          nextPage: false,
+          now: Date.now(),
+        };
+      if (command.action === "private-chats")
+        return {
+          kind: "private-chats",
+          chats: [],
           nextPage: false,
           now: Date.now(),
         };
@@ -222,124 +231,6 @@ describe("member overlays", () => {
     },
   );
 
-  it("timestamps received requests and lists only unread conversations with their counts", async () => {
-    const simulation = createMemberSimulation(
-      { guestId: "admin", nickname: "Admin" },
-      "Demo",
-    );
-    simulation.setPeople([
-      { guestId: "fake-request", nickname: "Request person" },
-      { guestId: "fake-unread", nickname: "Unread person" },
-      { guestId: "fake-read", nickname: "Read person" },
-    ]);
-    const [requestPerson, unreadPerson, readPerson] = simulation.people;
-    for (const person of simulation.people)
-      simulation.trigger("receive-introduction", person.id, "Hello there.");
-    for (const person of [unreadPerson, readPerson])
-      await simulation.request({ action: "accept", target: person.id });
-    simulation.trigger("receive-message", unreadPerson.id, "First unread.");
-    simulation.trigger("receive-message", unreadPerson.id, "Second unread.");
-    simulation.trigger("receive-message", readPerson.id, "Already read.");
-    const readChat = await simulation.request({
-      action: "conversation",
-      target: readPerson.id,
-      page: 1,
-    });
-    if (readChat.kind !== "conversation")
-      throw new Error("Expected conversation");
-    await simulation.request({
-      action: "read",
-      target: readPerson.id,
-      keys: readChat.messages.map(({ key }) => key),
-    });
-    const inboxReply = await simulation.request({ action: "inbox", page: 1 });
-    if (inboxReply.kind !== "inbox") throw new Error("Expected inbox");
-    const received = inboxReply.requests.find(
-      ({ profile }) => profile.id === requestPerson.id,
-    )!;
-    render(
-      <MemberFeaturesProvider token={null} simulation={simulation}>
-        <Chat />
-      </MemberFeaturesProvider>,
-    );
-    const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Inbox" }));
-    const inbox = await screen.findByRole("dialog", {
-      name: "Simulation: Inbox",
-    });
-    const request = (
-      await within(inbox).findByRole("button", { name: "Request person" })
-    ).closest("section")!;
-    const timestamp = request.querySelector("time")!;
-    expect(timestamp).toHaveAttribute("datetime", received.message.sentAt);
-    expect(timestamp).toHaveAttribute(
-      "title",
-      new Date(received.message.sentAt).toLocaleString(),
-    );
-    const unread = within(inbox).getByRole("button", {
-      name: /Unread person.*2 unread/,
-    });
-    expect(within(unread).getByText("2")).toBeVisible();
-    expect(
-      within(inbox).queryByRole("button", { name: "Read person" }),
-    ).toBeNull();
-    const sidebarChats = await simulation.request({
-      action: "private-chats",
-      page: 1,
-    });
-    expect(sidebarChats).toMatchObject({
-      chats: expect.arrayContaining([
-        expect.objectContaining({
-          profile: expect.objectContaining({ id: readPerson.id }),
-        }),
-        expect.objectContaining({
-          profile: expect.objectContaining({ id: unreadPerson.id }),
-        }),
-      ]),
-    });
-    await user.click(unread);
-    await screen.findByRole("textbox", { name: "Message" });
-    await user.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(screen.getByRole("button", { name: "Inbox" }));
-    const reopened = await screen.findByRole("dialog", {
-      name: "Simulation: Inbox",
-    });
-    await within(reopened).findByText("No unread conversations.");
-    expect(
-      within(reopened).queryByRole("button", { name: /Unread person/ }),
-    ).toBeNull();
-  });
-
-  it("restores the inbox after identity loading and tracks later changes", async () => {
-    const onInboxChange = vi.fn();
-    const page = (ready: boolean, token: string | null) => (
-      <StrictMode>
-        <MemberFeaturesProvider
-          token={token}
-          ready={ready}
-          initialInboxOpen
-          onInboxChange={onInboxChange}
-        >
-          <Chat />
-        </MemberFeaturesProvider>
-      </StrictMode>
-    );
-    const { rerender } = render(page(false, null));
-    expect(onInboxChange).not.toHaveBeenCalled();
-    rerender(page(true, "member-token"));
-    const inbox = await screen.findByRole("dialog", { name: "Inbox" });
-    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(true));
-    const user = userEvent.setup();
-    await user.click(within(inbox).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(false));
-    await user.click(await screen.findByRole("button", { name: "Inbox" }));
-    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(true));
-    rerender(page(true, null));
-    await waitFor(() => expect(onInboxChange).toHaveBeenLastCalledWith(false));
-    expect(screen.queryByRole("dialog", { name: "Inbox" })).toBeNull();
-  });
-
   it("reacts to a received private message with the bar the rooms have, and only the recipient does", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
@@ -364,10 +255,7 @@ describe("member overlays", () => {
       </MemberFeaturesProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Inbox" }));
-    await user.click(
-      await screen.findByRole("button", { name: /^Reacting person/ }),
-    );
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
     const received = (
       await screen.findByText("A message to react to.")
     ).closest("li")!;
@@ -687,10 +575,7 @@ describe("member overlays", () => {
       </MemberFeaturesProvider>,
     );
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: "Inbox" }));
-    await user.click(
-      await screen.findByRole("button", { name: /^Kind person/ }),
-    );
+    await user.click(screen.getByRole("button", { name: "Open conversation" }));
     const own = (await screen.findByText("Please react to this.")).closest(
       "li",
     )!;
@@ -941,9 +826,7 @@ describe("member overlays", () => {
     await user.click(
       within(list).getByRole("button", { name: "Actions for Ada" }),
     );
-    await user.click(
-      screen.getByRole("menuitem", { name: "Remove from list" }),
-    );
+    await user.click(screen.getByRole("menuitem", { name: "Remove" }));
     await waitFor(() =>
       expect(
         within(list).queryByRole("button", { name: "Message Ada" }),
@@ -1006,22 +889,17 @@ describe("member overlays", () => {
     expect(await within(list).findByText("Requests from others")).toBeVisible();
     const row = within(list).getByTestId("person-row");
     const message = within(row).getByRole("button", { name: "Message Ada" });
-    expect(message).toHaveClass("motion-safe:animate-pulse");
-    expect(row).not.toHaveClass("motion-safe:animate-pulse");
+    expect(message).toHaveClass("unread");
     expect(within(row).getByText("1 unread message")).toBeInTheDocument();
     await user.click(within(list).getByRole("button", { name: "Message Ada" }));
     const request = (await screen.findByText("Hello from Ada")).closest("li")!;
-    await waitFor(() =>
-      expect(message).not.toHaveClass("motion-safe:animate-pulse"),
-    );
+    await waitFor(() => expect(message).not.toHaveClass("unread"));
     expect(
       within(request).queryByRole("button", { name: "React with 👍" }),
     ).toBeNull();
     const accept = screen.getByRole("button", { name: "Accept" });
-    const footer = accept.closest(".composer-surface");
     expect(accept).toBeVisible();
-    expect(footer).toHaveClass("sticky", "bottom-0", "py-4");
-    expect(footer).toContainElement(
+    expect(request).toContainElement(
       screen.getByRole("button", { name: "Decline" }),
     );
     await user.click(accept);
@@ -1476,7 +1354,6 @@ describe("member overlays", () => {
   it.each(["request", "conversation"] as const)(
     "reports and blocks a received %s, then shows its reason and explanation in blocked people",
     async (kind) => {
-      // A request in the inbox has a link; a message in a conversation has the bar every message has.
       const reportLabel = "Report";
       const simulation = createMemberSimulation(
         { guestId: "admin", nickname: "Admin" },
@@ -1510,11 +1387,9 @@ describe("member overlays", () => {
         </MemberFeaturesProvider>,
       );
       const user = userEvent.setup();
-      await user.click(screen.getByRole("button", { name: "Inbox" }));
-      if (kind === "conversation")
-        await user.click(
-          await screen.findByRole("button", { name: /^Reported person/ }),
-        );
+      await user.click(
+        screen.getByRole("button", { name: "Open conversation" }),
+      );
       const openReport = async () => {
         if (kind === "conversation") {
           const row = screen
@@ -1571,19 +1446,16 @@ describe("member overlays", () => {
         within(report).getByRole("button", { name: "Report and block" }),
       );
       const inbox = await screen.findByRole("dialog", {
-        name: kind === "request" ? "Simulation: Inbox" : "Simulation: Messages",
+        name: "Simulation: Messages",
       });
       if (kind === "request") {
-        await within(inbox).findByText(
-          "Report submitted. Reported person has been blocked and removed from your inbox.",
-        );
-        await within(inbox).findByText("No message requests right now.");
         expect(
-          within(inbox).queryByText("The original received message."),
-        ).toBeNull();
-        expect(
-          within(inbox).queryByRole("button", { name: "Reported person" }),
-        ).toBeNull();
+          (
+            await within(inbox).findAllByText(
+              /reported and blocked Reported person/,
+            )
+          ).length,
+        ).toBeGreaterThan(0);
       } else {
         const log = within(inbox).getByRole("log", {
           name: "Private chat with Reported person",
@@ -1730,7 +1602,7 @@ describe("member overlays", () => {
     },
   );
 
-  it("keeps profile info and owner-only settings in one modal, with inbox access only outside it", async () => {
+  it("keeps profile info and owner-only settings in one modal", async () => {
     const user = userEvent.setup();
     vi.stubGlobal(
       "fetch",
@@ -1856,14 +1728,6 @@ describe("member overlays", () => {
     expect(screen.getByRole("dialog")).toBe(dialog);
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
-    await screen.findByRole("dialog", { name: "Inbox" });
-    await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(1));
-    expect(
-      screen.queryByRole("button", { name: "My member profile" }),
-    ).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Open own profile" }));
     await screen.findByRole("dialog", { name: "Your profile" });
     await screen.findByText("Hiking and cooking.", { selector: "p" });
@@ -1913,9 +1777,8 @@ describe("member overlays", () => {
       fireEvent.change(screen.getByLabelText("Room draft"), {
         target: { value: "Keep the chat draft." },
       });
-      fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
       fireEvent.click(
-        await screen.findByRole("button", { name: /^Demo member/ }),
+        screen.getByRole("button", { name: "Open conversation" }),
       );
       const composer = await screen.findByRole("textbox", { name: "Message" });
       if (inRoom) fillBox(composer, "Clear the simulated draft.");
@@ -1935,9 +1798,8 @@ describe("member overlays", () => {
         simulation.trigger("accept", target, "");
         simulation.trigger("receive-message", target, "A fresh reply.");
       });
-      fireEvent.click(screen.getByRole("button", { name: "Inbox" }));
       fireEvent.click(
-        await screen.findByRole("button", { name: /^Demo member/ }),
+        screen.getByRole("button", { name: "Open conversation" }),
       );
       const freshComposer = await screen.findByRole("textbox", {
         name: "Message",

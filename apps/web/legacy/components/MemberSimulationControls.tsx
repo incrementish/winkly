@@ -122,9 +122,6 @@ export function MemberPresets({
   const { t } = useTranslation();
   return (
     <div className="space-y-2">
-      <p className="text-xs text-neutral-400">
-        {t("admin.members.presetsHint")}
-      </p>
       <div className="flex flex-wrap gap-2">
         {(Object.keys(MEMBER_PRESETS) as MemberPreset[]).map((preset) => (
           <Button

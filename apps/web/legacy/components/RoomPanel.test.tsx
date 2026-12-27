@@ -286,6 +286,7 @@ describe("unified people sidebar", () => {
             selected: false,
             visitedAt: visit,
             unread: 6,
+            memberCount: 0,
             onOpen: () => {},
             onRemove: () => {},
           },
@@ -342,6 +343,9 @@ describe("unified people sidebar", () => {
     expect(
       screen.getByRole("button", { name: /unread messagesTwo/ }),
     ).toHaveAccessibleDescription("More than 5 unread messages");
+    expect(
+      screen.getByRole("button", { name: /unread messagesTwo/ }),
+    ).toHaveTextContent("0 here");
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Unread" }));

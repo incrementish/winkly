@@ -52,7 +52,7 @@ import { Modal } from "./Modal";
 import { Notice } from "./Notice";
 import { ProfileListField } from "./ProfileListField";
 import type { ReportCandidate } from "./PersonReportDialog";
-import { RelativeTimestamp, Timestamp } from "./Timestamp";
+import { RelativeTimestamp } from "./Timestamp";
 import { PersonStatusTags } from "./DirectLists";
 import { YouTubeEmbed } from "./YouTubeEmbed";
 import {
@@ -76,7 +76,6 @@ import {
 } from "./ChatScrollContext";
 import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
 const EMPTY_MESSAGES: MemberMessage[] = [];
-const EMPTY_REQUESTS: Extract<MemberReply, { kind: "inbox" }>["requests"] = [];
 
 // What a reaction of the member's own is told apart by.
 const SELF_REACTOR = "self";
@@ -89,7 +88,6 @@ const PERMANENT_LOAD_ERRORS = [
 ];
 
 function commandFor(view: View, page = 1): MemberCommand {
-  if (view.kind === "inbox") return { action: "inbox", page };
   if (view.kind === "blocked") return { action: "blocked", page };
   if (view.kind === "conversation")
     return { action: "conversation", target: view.target, page };
@@ -115,11 +113,9 @@ export function MemberOverlay({
   const title =
     view.kind === "blocked"
       ? t("members.blockedPeople")
-      : view.kind === "inbox"
-        ? t("members.inbox")
-        : view.kind === "conversation"
-          ? t("members.messages")
-          : t("members.profile");
+      : view.kind === "conversation"
+        ? t("members.messages")
+        : t("members.profile");
   const key = "target" in view ? `${view.kind}:${view.target}` : view.kind;
   return (
     <Modal
@@ -347,7 +343,6 @@ export function MemberOverlayContent({
   }, [refresh, view.kind, revision]);
   const messages =
     reply?.kind === "conversation" ? reply.messages : EMPTY_MESSAGES;
-  const requests = reply?.kind === "inbox" ? reply.requests : EMPTY_REQUESTS;
   useEffect(() => {
     if (!searching || !searchTarget) return;
     const controller = new AbortController();
@@ -400,11 +395,7 @@ export function MemberOverlayContent({
       reply?.kind === "conversation" && reply.request?.retryAt
         ? Date.parse(reply.request.retryAt)
         : Infinity;
-    const deadline = [
-      ...messages,
-      ...searchPages.map(({ message }) => message),
-      ...requests.map((request) => request.message),
-    ]
+    const deadline = [...messages, ...searchPages.map(({ message }) => message)]
       .map((message) =>
         message.expiresAt ? Date.parse(message.expiresAt) : Infinity,
       )
@@ -417,11 +408,7 @@ export function MemberOverlayContent({
       Math.max(0, deadline - now),
     );
     return () => clearTimeout(timeout);
-  }, [messages, requests, searchPages, clock, reply]);
-  const liveRequests = requests.filter(
-    ({ message }) =>
-      !message.expiresAt || Date.parse(message.expiresAt) > clock,
-  );
+  }, [messages, searchPages, clock, reply]);
   const act = async (command: MemberCommand) => {
     if (busy) return false;
     setBusy(true);
@@ -558,10 +545,8 @@ export function MemberOverlayContent({
       : null,
     revision,
     simulated,
-    async (profile, messageReport) => {
+    async () => {
       await refresh();
-      if (profile && messageReport && view.kind === "inbox")
-        setView({ kind: "inbox", reported: profile.nickname });
     },
     {
       enabled: view.kind === "blocked",
@@ -964,11 +949,6 @@ export function MemberOverlayContent({
   );
   return (
     <div className={inline ? "flex min-h-0 flex-1 flex-col" : "space-y-4"}>
-      {view.kind === "inbox" && view.reported && (
-        <p role="status" className="text-sm text-green-400">
-          {t("members.reportedAndBlocked", { name: view.reported })}
-        </p>
-      )}
       {!embedded && !inline && view.kind === "conversation" && (
         <Button variant="ghost" onClick={() => setView(null)}>
           {t("dm.back")}
@@ -1221,71 +1201,6 @@ export function MemberOverlayContent({
                 )}
             </>
           )}
-        </>
-      )}
-      {reply?.kind === "inbox" && (
-        <>
-          <h2 className="font-semibold">{t("members.requests")}</h2>
-          <p className="text-xs text-neutral-400">
-            {t("members.requestsExplanation")}
-          </p>
-          {!liveRequests.length && (
-            <MutedText>{t("members.noRequests")}</MutedText>
-          )}
-          {liveRequests.map(({ profile, message }) => (
-            <section
-              key={profile.id}
-              className="space-y-2 rounded border border-neutral-700 p-3"
-            >
-              <div className="flex items-center justify-between gap-3">
-                {person(profile)}
-                <Timestamp
-                  sentAt={message.sentAt}
-                  className="shrink-0 text-xs text-neutral-500"
-                  title={new Date(message.sentAt).toLocaleString()}
-                />
-              </div>
-              <p className="whitespace-pre-wrap wrap-anywhere text-sm">
-                {message.text}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {(["accept", "decline", "block"] as const).map((action) => (
-                  <Button
-                    key={action}
-                    disabled={busy}
-                    onClick={() => void act({ action, target: profile.id })}
-                  >
-                    {t(`members.${action}`)}
-                  </Button>
-                ))}
-                {reportButton(profile, message)}
-              </div>
-            </section>
-          ))}
-          <h2 className="font-semibold">{t("members.conversations")}</h2>
-          {!reply.conversations.some((profile) => profile.unread > 0) && (
-            <MutedText>{t("members.noConversations")}</MutedText>
-          )}
-          {reply.conversations
-            .filter((profile) => profile.unread > 0)
-            .map((profile) => (
-              <div key={profile.id}>
-                <Button
-                  variant="ghost"
-                  onClick={() =>
-                    setView({ kind: "conversation", target: profile.id })
-                  }
-                >
-                  {profile.nickname}
-                  <span className="rounded-full bg-indigo-500 px-2 text-xs text-white">
-                    <span aria-hidden="true">{profile.unread}</span>
-                    <span className="sr-only">
-                      {t("dm.unread", { count: profile.unread })}
-                    </span>
-                  </span>
-                </Button>
-              </div>
-            ))}
         </>
       )}
       {reply?.kind === "conversation" && (

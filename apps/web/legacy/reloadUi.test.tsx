@@ -45,12 +45,8 @@ function Page() {
       <output aria-label="Sidebar">
         {ui.sidebarClosed ? "closed" : "open"}
       </output>
-      <output aria-label="Inbox">{ui.inboxOpen ? "open" : "closed"}</output>
       <button onClick={() => ui.setSidebarClosed(!ui.sidebarClosed)}>
         Toggle sidebar
-      </button>
-      <button onClick={() => ui.setInboxOpen(!ui.inboxOpen)}>
-        Toggle inbox
       </button>
       <button onClick={() => ui.setAdminTools(!ui.adminTools)}>
         Toggle tools
@@ -76,7 +72,7 @@ function Page() {
 }
 
 describe("reload UI state", () => {
-  it.each(["tools=admin", "tools=admin&sidebar=closed&inbox=open"])(
+  it.each(["tools=admin", "tools=admin&sidebar=closed"])(
     "updates the address only once when opening a chat with %s",
     async (flags) => {
       window.history.replaceState(null, "", `/rooms/general?${flags}`);
@@ -100,23 +96,21 @@ describe("reload UI state", () => {
     },
   );
 
-  it("keeps sidebar and inbox flags independent of menus and navigation", async () => {
+  it("keeps the sidebar flag independent of menus and navigation", async () => {
     render(
       <MemoryRouter initialEntries={["/?keep=yes&sidebar=closed&inbox=open"]}>
         <Page />
       </MemoryRouter>,
     );
     expect(screen.getByLabelText("Sidebar")).toHaveTextContent("closed");
-    expect(screen.getByLabelText("Inbox")).toHaveTextContent("open");
     fireEvent.click(screen.getByText("Switch menus"));
     fireEvent.click(screen.getByText("About"));
     await waitFor(() => {
       expect(screen.getByLabelText("Address")).toHaveTextContent(
-        "/about?sidebar=closed&inbox=open",
+        "/about?sidebar=closed",
       );
     });
     fireEvent.click(screen.getByText("Toggle sidebar"));
-    fireEvent.click(screen.getByText("Toggle inbox"));
     await waitFor(() =>
       expect(screen.getByLabelText("Address")).toHaveTextContent(/^\/about$/),
     );

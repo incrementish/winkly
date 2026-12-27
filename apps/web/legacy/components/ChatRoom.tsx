@@ -12,18 +12,10 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import {
-  Megaphone,
-  LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
-  PanelRightClose,
-  UsersRound,
-} from "lucide-react";
+import { Megaphone, LogOut, PanelRightClose, UsersRound } from "lucide-react";
 import { useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
-import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../shared/memberProtocol.mjs";
 
 import type {
   ActionResult,
@@ -78,6 +70,7 @@ import {
 } from "./PersonReportDialog";
 import type { MessageReport } from "../../../../shared/reportDetails.mjs";
 import { RoomPanel, type SidebarRoom } from "./RoomPanel";
+import { SidebarToggle } from "./SidebarToggle";
 import { sidebarPeople } from "./sidebarPeople";
 import { hasStaffReportTarget, useSidebarPeople } from "./useSidebarPeople";
 import { ActionMenu, ActionMenuItem } from "./ActionMenu";
@@ -87,6 +80,7 @@ import { RoomSearch } from "./RoomSearch";
 import { Avatar } from "../../prototype/src/components/people/Avatar/Avatar";
 import { ConversationHeader } from "../../prototype/src/components/chat/ConversationHeader/ConversationHeader";
 import { ConversationIntro } from "../../prototype/src/components/chat/ConversationIntro/ConversationIntro";
+import { ScrollArea } from "../../prototype/src/components/layout/ScrollArea/ScrollArea";
 import { HeaderControl } from "../../prototype/src/components/layout/HeaderControl/HeaderControl";
 import { IconButton } from "../../prototype/src/components/ui/IconButton/IconButton";
 import { RoomActionMenu } from "../../prototype/src/components/chat/ChatActionMenu/ChatActionMenu";
@@ -519,8 +513,13 @@ function ChatRoomContent({
   const openSitePage =
     view === "terms" || view === "privacy" || view === "about" ? view : null;
   const roomsOpen = view === "rooms" || (!openSitePage && ui?.menu === "rooms");
-  const mainViewOpen = roomsOpen || openSitePage !== null;
+  const [scenarioRoomId, setScenarioRoomId] = useState<string | null>(null);
+  const scenarioRoom = roomHistory?.find(
+    (room) => room.slug === scenarioRoomId && room.scenarioMessages,
+  );
+  const mainViewOpen = roomsOpen || openSitePage !== null || !!scenarioRoom;
   function setMainView(next: SitePage | "rooms" | null) {
+    setScenarioRoomId(null);
     if (
       next === (openSitePage ?? (roomsOpen ? "rooms" : null)) &&
       ui?.menu !== "rooms"
@@ -1016,34 +1015,47 @@ function ChatRoomContent({
           },
         }}
         roomHistory={roomHistory?.map((room) =>
-          room.slug === roomSlug
+          room.scenarioMessages
             ? {
                 ...room,
-                selected: !privateOpen && !mainViewOpen,
+                selected: scenarioRoom?.slug === room.slug && !privateOpen,
                 onOpen: () => {
                   close?.();
-                  if (mainViewOpen) setMainView(null);
-                  if (privateOpen)
-                    transitionChat(false, () => {
-                      direct.close();
-                      memberFeatures?.closeConversation();
-                    });
+                  setMainView(null);
+                  direct.close();
+                  memberFeatures?.closeConversation();
+                  room.onOpen();
+                  setScenarioRoomId(room.slug);
                 },
               }
-            : {
-                ...room,
-                selected: false,
-                onOpen: async () => {
-                  if (switchingRoom.current) return;
-                  switchingRoom.current = true;
-                  try {
-                    await room.onOpen();
-                  } finally {
-                    switchingRoom.current = false;
+            : room.slug === roomSlug
+              ? {
+                  ...room,
+                  selected: !privateOpen && !mainViewOpen,
+                  onOpen: () => {
                     close?.();
-                  }
+                    if (mainViewOpen) setMainView(null);
+                    if (privateOpen)
+                      transitionChat(false, () => {
+                        direct.close();
+                        memberFeatures?.closeConversation();
+                      });
+                  },
+                }
+              : {
+                  ...room,
+                  selected: false,
+                  onOpen: async () => {
+                    if (switchingRoom.current) return;
+                    switchingRoom.current = true;
+                    try {
+                      await room.onOpen();
+                    } finally {
+                      switchingRoom.current = false;
+                      close?.();
+                    }
+                  },
                 },
-              },
         )}
         roomHistoryError={roomHistoryError}
         onBrowseRooms={
@@ -1675,9 +1687,53 @@ function ChatRoomContent({
             <div
               className={`show-chat sticky top-(--header-height) -mt-4 flex h-[calc(100dvh-var(--header-height))] min-w-0 min-[701px]:col-start-2 min-[701px]:row-start-1 ${mobilePanelOpen ? "chat-mobile:hidden" : ""}`}
             >
-              {openSitePage
-                ? sitePage(openSitePage, setMainView)
-                : roomsOverview?.(() => setMainView(null), setMainView)}
+              {scenarioRoom ? (
+                <section
+                  aria-label={scenarioRoom.name}
+                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface-raised min-[701px]:mx-2.5 min-[701px]:mb-2.5 min-[701px]:rounded-event"
+                >
+                  <ConversationHeader
+                    title={t("admin.members.scenarioRoomCategory")}
+                    roomTitle={scenarioRoom.name}
+                    roomTheme={scenarioRoom.theme}
+                    favorite={false}
+                    muted={false}
+                    blocked={false}
+                    reported={false}
+                    searching={false}
+                    backToRoom={false}
+                    onBack={showMobileChats}
+                    avatar={
+                      <Avatar
+                        kind="room"
+                        color="lavender"
+                        theme={scenarioRoom.theme}
+                        small
+                      />
+                    }
+                    search={null}
+                    actions={null}
+                  />
+                  <ScrollArea className="min-h-0 flex-1">
+                    <ol
+                      aria-label={scenarioRoom.name}
+                      className="space-y-3 p-4"
+                    >
+                      {scenarioRoom.scenarioMessages?.map((text, index) => (
+                        <li key={index}>
+                          <p className="inline-block rounded-lg bg-surface-hover px-4 py-2">
+                            {text}
+                          </p>
+                        </li>
+                      ))}
+                    </ol>
+                  </ScrollArea>
+                </section>
+              ) : openSitePage ? (
+                sitePage(openSitePage, setMainView)
+              ) : (
+                roomsOverview?.(() => setMainView(null), setMainView)
+              )}
             </div>
           )}
           <aside
@@ -1703,13 +1759,9 @@ function ChatRoomContent({
             <>
               {createPortal(
                 <HeaderControl>
-                  <button
-                    type="button"
-                    aria-label={`${t(mobilePanelOpen ? "room.hidePanel" : "room.showPanel")}${!mobilePanelOpen && unreadCount > 0 ? `, ${unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT ? t("dm.unreadOverflow", { limit: SIDEBAR_UNREAD_EXACT_LIMIT }) : t("dm.unread", { count: unreadCount })}` : ""}`}
-                    title={t(
-                      mobilePanelOpen ? "room.hidePanel" : "room.showPanel",
-                    )}
-                    aria-expanded={mobilePanelOpen}
+                  <SidebarToggle
+                    open={mobilePanelOpen}
+                    unread={unreadCount}
                     aria-controls={`mobile-room-sidebar-${roomSlug}`}
                     onClick={() =>
                       mobilePanelOpen
@@ -1722,23 +1774,7 @@ function ChatRoomContent({
                         setKeyboardPanel(true);
                     }}
                     className="relative shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400"
-                  >
-                    {mobilePanelOpen ? (
-                      <PanelLeftClose aria-hidden="true" size={21} />
-                    ) : (
-                      <PanelLeftOpen aria-hidden="true" size={21} />
-                    )}
-                    {!mobilePanelOpen && unreadCount > 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
-                      >
-                        {unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT
-                          ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
-                          : unreadCount}
-                      </span>
-                    )}
-                  </button>
+                  />
                 </HeaderControl>,
                 sidebarToggleTarget,
               )}

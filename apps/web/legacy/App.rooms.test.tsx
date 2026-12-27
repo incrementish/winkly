@@ -96,10 +96,21 @@ describe("room read checkpoints", () => {
     );
     await screen.findByRole("log", { name: "Music" });
     generalSequence = 11;
-    expect(
-      await screen.findByText("5+", {}, { timeout: 20_000 }),
-    ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: /General.*Visited/ }));
+    await user.click(
+      await screen.findByRole(
+        "button",
+        {
+          name: "Hide sidebar, More than 5 unread messages",
+        },
+        { timeout: 20_000 },
+      ),
+    );
+    const toggle = screen.getByRole("button", {
+      name: "Show sidebar, More than 5 unread messages",
+    });
+    expect(toggle).toHaveTextContent("5+");
+    await user.click(toggle);
+    await user.click(screen.getByRole("button", { name: /General.*here/ }));
     await screen.findByRole("log", { name: "General" });
     await waitFor(() =>
       expect(localStorage.getItem("chatter.roomRead:guest-me:general")).toBe(
@@ -1560,7 +1571,7 @@ describe("inside a room", () => {
     },
   );
 
-  it("shows unread messages on the sidebar toggle only while collapsed", async () => {
+  it("shows unread messages on the sidebar toggle whether open or closed", async () => {
     const { user, server } = await enterWithPeople();
     await screen.findByRole("log", { name: "General" });
     const toggle = screen.getByRole("button", { name: "Hide sidebar" });
@@ -1580,11 +1591,15 @@ describe("inside a room", () => {
     expect(within(toggle).getByText("2")).toBeInTheDocument();
 
     await user.click(toggle);
-    expect(toggle).toHaveAccessibleName("Hide sidebar");
+    expect(toggle).toHaveAccessibleName("Hide sidebar, 2 unread messages");
+    expect(within(toggle).getByText("2")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Message Bob" }));
+    await waitFor(() => expect(toggle).toHaveAccessibleName("Hide sidebar"));
     expect(toggle.querySelector("span")).toBeNull();
 
     await user.click(toggle);
-    expect(toggle).toHaveAccessibleName("Show sidebar, 2 unread messages");
+    expect(toggle).toHaveAccessibleName("Show sidebar");
   });
 
   it("switches between unified people and chat filters", async () => {

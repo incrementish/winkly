@@ -1,4 +1,3 @@
-import { Mail } from "lucide-react";
 import {
   useCallback,
   useEffect,
@@ -9,17 +8,17 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { MemberReply } from "../../../../shared/memberProtocol.mjs";
+import {
+  SIDEBAR_UNREAD_EXACT_LIMIT,
+  type MemberReply,
+} from "../../../../shared/memberProtocol.mjs";
 import type { MessageRetention } from "../../../../shared/messageRetention.mjs";
 import type { TypingApi } from "../chat/useTyping";
-import { useTranslation } from "react-i18next";
 import { memberAction, type MemberRequest } from "../memberApi";
 import { transitionChat } from "../chatTransition";
 import type { MemberSimulation } from "../memberSimulation";
-import { Button } from "./Button";
 import {
   MemberFeaturesContext as Context,
-  useMemberFeatures,
   type MemberDraft as Draft,
   type MemberView as View,
 } from "./memberFeaturesContext";
@@ -40,9 +39,6 @@ export function MemberFeaturesProvider({
   identity = token,
   simulation = null,
   simulationFavoritesOnly = false,
-  ready = true,
-  initialInboxOpen = false,
-  onInboxChange,
   onConversationMissing,
   onOpenOwnProfile,
   onOpenOverlay,
@@ -58,9 +54,6 @@ export function MemberFeaturesProvider({
   identity?: string | null;
   simulation?: MemberSimulation | null;
   simulationFavoritesOnly?: boolean;
-  ready?: boolean;
-  initialInboxOpen?: boolean;
-  onInboxChange?: (open: boolean) => void;
   onConversationMissing?: () => void;
   onOpenOwnProfile?: () => void;
   onOpenOverlay?: () => void;
@@ -142,7 +135,6 @@ export function MemberFeaturesProvider({
     reply: MemberReply | Error;
   } | null>(null);
   const conversationRequest = useRef<AbortController | null>(null);
-  const restoreInbox = useRef(initialInboxOpen);
   // On by default: fake people must go through the same approval flow as real ones.
   const [simulationActive, setSimulationActive] = useState(true);
   const [unread, setUnread] = useState(0);
@@ -172,12 +164,7 @@ export function MemberFeaturesProvider({
     setPreviousReset(resetVersion);
     setConversationLoad(null);
     drafts.current.clear();
-    if (simulation && view)
-      setView(
-        view.kind === "inbox" && !simulationFavoritesOnly
-          ? { kind: "inbox" }
-          : null,
-      );
+    if (simulation && view) setView(null);
   }
   if (identity !== previousIdentity) {
     setPreviousIdentity(identity);
@@ -285,27 +272,9 @@ export function MemberFeaturesProvider({
     }
   };
   const notifyOverlayOpen = useEffectEvent(() => onOpenOverlay?.());
-  const notifyInboxChange = useEffectEvent((open: boolean) =>
-    onInboxChange?.(open),
-  );
-  useEffect(() => {
-    if (!ready) return;
-    if (restoreInbox.current) {
-      if (enabled && view?.kind !== "inbox") {
-        setView({ kind: "inbox" });
-        return;
-      }
-      restoreInbox.current = false;
-    }
-    notifyInboxChange(enabled && view?.kind === "inbox");
-  }, [ready, enabled, view]);
   useEffect(() => {
     if (view) notifyOverlayOpen();
   }, [view]);
-  const openInbox = useCallback(() => {
-    if (simulation) setSimulationActive(true);
-    setView({ kind: "inbox" });
-  }, [simulation]);
   const openConversation = (target: string) => {
     if (simulation) setSimulationActive(true);
     navigate({
@@ -344,32 +313,31 @@ export function MemberFeaturesProvider({
       if (busy || document.visibilityState === "hidden") return;
       busy = true;
       try {
-        const result = await request({ action: "unread" }, controller.signal);
-        if (result.kind !== "unread") throw new Error("unavailable");
-        let mutedUnread = 0;
-        if (mutedPeople.length) {
-          let page = 1;
-          let more = true;
-          while (more) {
-            const inbox = await request(
-              { action: "inbox", page },
-              controller.signal,
-            );
-            if (inbox.kind !== "inbox") throw new Error("unavailable");
-            mutedUnread += inbox.requests.filter(({ profile }) =>
-              mutedPeople.includes(profile.id),
-            ).length;
-            mutedUnread += inbox.conversations.reduce(
-              (total, profile) =>
-                total + (mutedPeople.includes(profile.id) ? profile.unread : 0),
-              0,
-            );
-            more = inbox.nextPage;
-            page += 1;
-          }
+        let unread = 0;
+        let page = 1;
+        let more = true;
+        while (more && unread <= SIDEBAR_UNREAD_EXACT_LIMIT) {
+          const result = await request(
+            {
+              action: "private-chats",
+              page,
+              cappedUnread: true,
+              pauseSaturatedPreviews: true,
+            },
+            controller.signal,
+          );
+          if (result.kind !== "private-chats") throw new Error("unavailable");
+          unread += result.chats.reduce(
+            (total, chat) =>
+              total +
+              (mutedPeople.includes(chat.profile.id) ? 0 : (chat.unread ?? 0)),
+            0,
+          );
+          more = result.nextPage;
+          page += 1;
         }
         if (controller.signal.aborted) return;
-        setUnread(Math.max(0, result.count - mutedUnread));
+        setUnread(Math.min(SIDEBAR_UNREAD_EXACT_LIMIT + 1, unread));
         setError(null);
       } catch (failure) {
         if (!controller.signal.aborted)
@@ -420,7 +388,6 @@ export function MemberFeaturesProvider({
                     typing={simulation ? undefined : typing}
                   />
                 ) : null,
-              openInbox,
               openBlocked,
               request,
               revision,
@@ -500,27 +467,5 @@ export function MemberFeaturesProvider({
         />
       )}
     </Context>
-  );
-}
-
-export function MemberInboxButton() {
-  const features = useMemberFeatures();
-  const { t } = useTranslation();
-  if (!features || features.simulationFavoritesOnly) return null;
-  return (
-    <Button
-      variant="icon"
-      className="relative"
-      onClick={features.openInbox}
-      aria-label={t("members.inbox")}
-      title={features.error ? t("errors.unavailable") : t("members.inbox")}
-    >
-      <Mail aria-hidden="true" className="size-5" />
-      {features.unread > 0 && (
-        <span className="absolute -right-1 -top-1 rounded-full bg-indigo-500 px-1 text-[10px]">
-          {features.unread}
-        </span>
-      )}
-    </Button>
   );
 }

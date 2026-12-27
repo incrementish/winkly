@@ -814,14 +814,6 @@ export function AdminMenu({
                     <UsersRound aria-hidden="true" className="size-4" />
                     {t("members.myProfile")}
                   </button>
-                  <button
-                    type="button"
-                    className={item}
-                    onClick={() => features?.openInbox()}
-                  >
-                    <MessageSquare aria-hidden="true" className="size-4" />
-                    {t("members.inbox")}
-                  </button>
                   <MemberSimulationControls simulation={memberSimulation} />
                 </AdminSection>
               </>

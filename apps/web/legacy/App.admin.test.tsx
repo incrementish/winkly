@@ -215,6 +215,94 @@ describe("the admin's rooms", () => {
     ).toBeVisible();
   });
 
+  it("shows and opens local unread room examples in the mixed scenario", async () => {
+    saveSession({ nickname: "Ada Admin", token: "admin-token" });
+    window.history.replaceState(null, "", "/rooms/admin-lab");
+    const server = makeFakeServer();
+    server.acks["admin:fake:scenario"] = (payload: { ids: string[] }) => {
+      server.latest.serverEmit("room:presence", {
+        roomSlug: "admin-lab",
+        members: [
+          {
+            guestId: server.latest.guestId,
+            nickname: "Ada Admin",
+            role: "moderator",
+          },
+          ...payload.ids.map((guestId, index) => ({
+            guestId,
+            nickname: `Scenario ${index + 1}`,
+            role: "member",
+          })),
+        ],
+      });
+      return { ok: true };
+    };
+    const { user } = setup(server);
+    await screen.findByRole("button", { name: "Admin tools" });
+    await openTools(user, ["Quick scenarios"]);
+    await user.click(screen.getByRole("button", { name: "All scenarios" }));
+    await screen.findByText("Scenario ready.");
+    await user.click(screen.getByRole("button", { name: "Admin tools" }));
+
+    const people = screen.getByRole("list", { name: "People" });
+    await waitFor(() => {
+      expect(
+        within(people).getByRole("button", { name: "Message Scenario 5" }),
+      ).toHaveAccessibleDescription(/More than 5 unread messages/);
+      expect(
+        within(people).getByRole("button", { name: "Message Scenario 6" }),
+      ).toHaveAccessibleDescription(/1 unread message/);
+    });
+    const exampleMany = screen.getByRole("button", {
+      name: /Example room · Multiple unread.*6 here/,
+    });
+    const exampleOne = screen.getByRole("button", {
+      name: /Example room · One unread.*1 here/,
+    });
+    const personMany = within(people).getByRole("button", {
+      name: "Message Scenario 5",
+    });
+    expect(exampleMany).toHaveAccessibleDescription(
+      "More than 5 unread messages",
+    );
+    expect(exampleMany).toHaveTextContent("5+");
+    expect(exampleMany.querySelector(".row-time time")).toBeNull();
+    expect(personMany.querySelector(".row-time time")).toBeInTheDocument();
+    expect(exampleMany.querySelector(".row-badges > span")).toHaveClass(
+      "bg-amber-400",
+    );
+    expect(exampleMany.querySelector(".row-badges > span")?.className).toBe(
+      personMany.querySelector(".row-badges > span")?.className,
+    );
+    expect(exampleOne).toHaveAccessibleDescription("1 unread message");
+    expect(exampleOne.querySelector(".row-badges")).toBeEmptyDOMElement();
+    await user.click(exampleMany);
+    const preview = screen.getByRole("region", {
+      name: "Example room · Multiple unread",
+    });
+    expect(within(preview).getAllByRole("listitem")).toHaveLength(6);
+    expect(
+      screen.getByRole("button", {
+        name: /Example room · Multiple unread.*6 here/,
+      }),
+    ).not.toHaveTextContent("5+");
+    expect(exampleOne).toHaveAccessibleDescription("1 unread message");
+    await user.click(exampleOne);
+    expect(
+      within(
+        screen.getByRole("region", { name: "Example room · One unread" }),
+      ).getAllByRole("listitem"),
+    ).toHaveLength(1);
+    expect(exampleOne).not.toHaveAccessibleDescription();
+    await user.click(
+      screen.getByRole("button", { name: /Admin rooms · Test lab.*here/ }),
+    );
+    expect(screen.getByRole("log", { name: "Test lab" })).toBeVisible();
+    expect(
+      screen.queryByRole("region", { name: "Example room · One unread" }),
+    ).toBeNull();
+  });
+
   it("creates the mixed scenario from the tools and shows its unread chats", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer();
@@ -306,7 +394,14 @@ describe("the admin's rooms", () => {
     expect(
       within(list).getByRole("heading", { name: "Accepted chats" }),
     ).toBeVisible();
-    expect(within(list).getByText("2 unread messages")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        within(list).getByRole("button", { name: "Message Scenario 5" }),
+      ).toHaveAccessibleDescription(/More than 5 unread messages/);
+      expect(
+        within(list).getByRole("button", { name: "Message Scenario 6" }),
+      ).toHaveAccessibleDescription(/1 unread message/);
+    });
     expect(scenario.ids).toHaveLength(20);
     expect(scenario.roomMessages).toHaveLength(20);
     expect(scenario.ownRoomMessages).toHaveLength(2);

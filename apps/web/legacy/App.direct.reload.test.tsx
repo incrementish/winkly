@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubRooms, setup, joinRoom, leaveRoom } from "./test/app";
 import {
@@ -12,6 +12,7 @@ import {
   enter,
   people,
   threads,
+  returnToRoom,
   threadAction,
   receive,
   pane,
@@ -21,7 +22,10 @@ import { makeFakeServer } from "./test/fakeSocket";
 
 beforeEach(() => {
   stubRooms();
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
+afterEach(() => vi.restoreAllMocks());
 
 describe("direct messages", () => {
   it("uses browser history to return to the room and reopen a private chat", async () => {
@@ -40,7 +44,7 @@ describe("direct messages", () => {
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);
     act(() => window.history.forward());
     await waitFor(() => expect(pane("Bob")).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await returnToRoom(user);
     await waitFor(() =>
       expect(new URLSearchParams(window.location.search).has("chat")).toBe(
         false,
@@ -55,12 +59,12 @@ describe("direct messages", () => {
     expect(
       screen.queryByRole("button", { name: "Leave room" }),
     ).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await returnToRoom(user);
     expect(screen.getByRole("log", { name: "General" })).toBeVisible();
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);
     await leaveRoom(user);
     expect(
-      await screen.findByRole("heading", { name: "Public rooms" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     ).toBeInTheDocument();
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(1);
   });
@@ -158,8 +162,9 @@ describe("direct messages", () => {
       receive(server, dm());
 
       await leaveRoom(user);
-      await screen.findByRole("heading", { name: "Public rooms" });
-      await user.click(screen.getByRole("button", { name: "Join General" }));
+      await user.click(
+        await screen.findByRole("button", { name: /^Join General/ }),
+      );
       await screen.findByRole("log", { name: "General" });
       await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
@@ -171,8 +176,9 @@ describe("direct messages", () => {
       receive(server, dm());
 
       await leaveRoom(user);
-      await screen.findByRole("heading", { name: "Public rooms" });
-      await user.click(screen.getByRole("button", { name: "Join Music" }));
+      await user.click(
+        await screen.findByRole("button", { name: /^Join Music/ }),
+      );
       await screen.findByRole("log", { name: "Music" });
       await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
@@ -386,9 +392,7 @@ describe("direct messages", () => {
 
       it("is not opened again after it was closed", async () => {
         const first = await openBob();
-        await first.user.click(
-          screen.getByRole("button", { name: "Back to the room" }),
-        );
+        await returnToRoom(first.user);
 
         await reloadWith(first, [bob]);
 
@@ -418,10 +422,10 @@ describe("direct messages", () => {
         });
         const { user } = setup(server);
 
-        await screen.findByRole("heading", { name: "Public rooms" });
+        await screen.findByRole("button", { name: /^Join Music/ });
         await waitFor(() => expect(server.sockets).toHaveLength(1));
         server.latest.acks["room:join"] = () => ({ ok: true });
-        await user.click(screen.getByRole("button", { name: "Join Music" }));
+        await user.click(screen.getByRole("button", { name: /^Join Music/ }));
         await screen.findByRole("log", { name: "Music" });
 
         expect(
@@ -479,9 +483,7 @@ describe("direct messages", () => {
         expect(
           log(name).getByText("Alice is back online."),
         ).toBeInTheDocument();
-        await user.click(
-          screen.getByRole("button", { name: "Back to the room" }),
-        );
+        await returnToRoom(user);
       }
     });
 
@@ -529,7 +531,7 @@ describe("direct messages", () => {
         first.server.latest.serverEmit("disconnect", "io server disconnect");
       });
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("button", { name: /^Join General/ });
       expect(sessionStorage.getItem(DIRECT)).toBeNull();
     });
 
@@ -592,13 +594,12 @@ describe("direct messages", () => {
         screen.getByRole("textbox", { name: "Message to Bob" }),
         "unfinished reply",
       );
-      await user.click(
-        screen.getByRole("button", { name: "Back to the room" }),
-      );
+      await returnToRoom(user);
 
       await leaveRoom(user);
-      await screen.findByRole("heading", { name: "Public rooms" });
-      await user.click(screen.getByRole("button", { name: "Join Music" }));
+      await user.click(
+        await screen.findByRole("button", { name: /^Join Music/ }),
+      );
       await screen.findByRole("log", { name: "Music" });
 
       expect(
@@ -626,9 +627,11 @@ describe("direct messages", () => {
       receive(server, dm());
       await user.click(threads().getByRole("button", { name: "Message Bob" }));
 
+      await returnToRoom(user);
       await leaveRoom(user);
-      await screen.findByRole("heading", { name: "Public rooms" });
-      await user.click(screen.getByRole("button", { name: "Join Music" }));
+      await user.click(
+        await screen.findByRole("button", { name: /^Join Music/ }),
+      );
       await screen.findByRole("log", { name: "Music" });
 
       expect(pane("Bob")).not.toBeInTheDocument();
@@ -644,7 +647,7 @@ describe("direct messages", () => {
 
       act(() => server.latest.serverEmit("disconnect", "transport close"));
       await leaveRoom(user);
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("button", { name: /^Join General/ });
       await joinRoom(user);
       await screen.findByRole("log", { name: "General" });
 

@@ -27,6 +27,7 @@ import {
 } from "../../prototype/src/components/people/PersonTags/PersonTags";
 import { RelativeTimestamp } from "./Timestamp";
 import { MemberCategoryLabel } from "../../prototype/src/components/people/MemberCategoryLabel/MemberCategoryLabel";
+import { UnreadCountBadge } from "../../prototype/src/components/ui/UnreadCountBadge/UnreadCountBadge";
 
 const nameClass = (role: Partner["role"]) =>
   role === "moderator" ? "font-bold text-green-400" : undefined;
@@ -349,9 +350,9 @@ export function PersonListRow({
               <SafetyTags blocked={blocked} reported={reported} />
               {blockedBy && !blocked && <BlockedByTag compact />}
               {unread > 1 && (
-                <span aria-hidden="true" className="whitespace-nowrap">
+                <UnreadCountBadge>
                   {unreadOverflow ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+` : unread}
-                </span>
+                </UnreadCountBadge>
               )}
             </>
           }

@@ -3,7 +3,6 @@ import type { MemberRequest } from "../memberApi";
 import type { MemberSimulation } from "../memberSimulation";
 
 export type MemberView =
-  | { kind: "inbox"; reported?: string }
   | { kind: "blocked" }
   | {
       kind: "profile";
@@ -20,7 +19,6 @@ interface MemberFeatures {
   closeConversation: () => void;
   conversation: ReactNode;
   conversationTarget: string | null;
-  openInbox: () => void;
   openBlocked: () => void;
   request: MemberRequest;
   revision: number;

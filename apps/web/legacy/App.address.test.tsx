@@ -132,37 +132,23 @@ describe("keeping your place", () => {
       expect(screen.getByRole("log", { name: "General" })).toBeVisible();
     });
 
-    it("restores the closed sidebar and open inbox from the address after reload", async () => {
+    it("restores the closed sidebar from the address after reload", async () => {
       const { user, server, unmount } = setup();
       await joinRoom(user);
       await user.click(
         await screen.findByRole("button", { name: "Hide sidebar" }),
       );
-      await user.click(screen.getByRole("button", { name: "Inbox" }));
-      await screen.findByRole("dialog", { name: "Inbox" });
       await waitFor(() => {
         expect(new URLSearchParams(window.location.search).get("sidebar")).toBe(
           "closed",
-        );
-        expect(new URLSearchParams(window.location.search).get("inbox")).toBe(
-          "open",
         );
       });
 
       unmount();
       localStorage.setItem("chatter.sidebarOpen", "true");
       const reloaded = setup(server);
-      const inbox = await screen.findByRole("dialog", { name: "Inbox" });
       await reloaded.user.click(
-        within(inbox).getByRole("button", { name: "Close" }),
-      );
-      await waitFor(() =>
-        expect(new URLSearchParams(window.location.search).has("inbox")).toBe(
-          false,
-        ),
-      );
-      await reloaded.user.click(
-        screen.getByRole("button", { name: "Show sidebar" }),
+        await screen.findByRole("button", { name: "Show sidebar" }),
       );
       await waitFor(() =>
         expect(new URLSearchParams(window.location.search).has("sidebar")).toBe(

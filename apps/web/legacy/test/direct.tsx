@@ -81,10 +81,17 @@ export async function enter(others = [bob, carol, ada]) {
 }
 
 export const people = () => {
-  fireEvent.click(screen.getByRole("button", { name: "All" }));
-  return within(screen.getByRole("list", { name: "People" }));
+  const show = screen.queryByRole("button", { name: "Show room members" });
+  if (show) fireEvent.click(show);
+  return within(
+    within(
+      screen.getByRole("complementary", { name: "People in this room" }),
+    ).getByRole("list", { name: "People" }),
+  );
 };
 export const threads = () => {
+  const hide = screen.queryByRole("button", { name: "Hide room members" });
+  if (hide) fireEvent.click(hide);
   fireEvent.click(
     within(screen.getByRole("toolbar", { name: "Filter chats" })).getByRole(
       "button",
@@ -93,6 +100,17 @@ export const threads = () => {
   );
   return within(screen.getByRole("list", { name: "People" }));
 };
+export async function returnToRoom(user: UserEvent) {
+  await user.click(
+    within(screen.getByRole("toolbar", { name: "Filter chats" })).getByRole(
+      "button",
+      { name: "All" },
+    ),
+  );
+  await user.click(
+    screen.getByRole("button", { name: /^(Current chat)?Casual · General/ }),
+  );
+}
 export async function threadAction(
   user: UserEvent,
   name: string,
@@ -105,10 +123,12 @@ export async function threadAction(
     action === `Block ${name}`
       ? "Block"
       : action === `Stop notifications from ${name}`
-        ? "Disable notifications"
+        ? "Turn off notifications"
         : action === `Turn on notifications from ${name}`
-          ? "Enable notifications"
-          : action;
+          ? "Turn on notifications"
+          : action === "Remove from list"
+            ? "Remove"
+            : action;
   await user.click(await screen.findByRole("menuitem", { name: label }));
 }
 export const receive = (server: Server, message: unknown) =>

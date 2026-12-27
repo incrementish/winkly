@@ -96,6 +96,13 @@ export function createMemberSimulation(self: Member, bio: string) {
     }
   >();
   let roomMessages = new Map<string, ChatMessage>();
+  let scenarioRooms: {
+    id: string;
+    unread: number;
+    messageCount: number;
+    memberCount: number;
+    createdAt: string;
+  }[] = [];
   const listeners = new Set<() => void>();
   // Who is in the room now: the people kept for their old messages are not.
   let hereIds = new Set<string>();
@@ -282,6 +289,7 @@ export function createMemberSimulation(self: Member, bio: string) {
     ownFields = { bio, interests: [], languages: [], cityRegion: "" };
     introductionTimes = [];
     reports.clear();
+    scenarioRooms = [];
     resetVersion += 1;
     changed();
   };
@@ -914,6 +922,19 @@ export function createMemberSimulation(self: Member, bio: string) {
     get resetVersion() {
       return resetVersion;
     },
+    get scenarioRooms() {
+      return scenarioRooms;
+    },
+    readScenarioRoom: (id: string) => {
+      scenarioRooms = scenarioRooms.map((room) =>
+        room.id === id ? { ...room, unread: 0 } : room,
+      );
+      changed();
+    },
+    removeScenarioRoom: (id: string) => {
+      scenarioRooms = scenarioRooms.filter((room) => room.id !== id);
+      changed();
+    },
     get people() {
       return [...peers.values()].map((peer) => profile(peer));
     },
@@ -1032,7 +1053,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         };
         peer.activityAt = now;
       };
-      const seedAccepted = (peer: Peer, unread = false, replies = true) => {
+      const seedAccepted = (peer: Peer, unread = 0, replies = true) => {
         peer.contact = {
           state: "accepted",
           incoming: false,
@@ -1050,10 +1071,10 @@ export function createMemberSimulation(self: Member, bio: string) {
         peer.messages = replies
           ? [
               { ...message(replyText, true, "never"), read: true },
-              { ...message(replyText, false, "never"), read: !unread },
-              ...(unread
-                ? [{ ...message(replyText, false, "never"), read: false }]
-                : []),
+              ...Array.from({ length: Math.max(1, unread) }, () => ({
+                ...message(replyText, false, "never"),
+                read: unread === 0,
+              })),
             ]
           : [];
         peer.messages.forEach((value, index) => {
@@ -1168,7 +1189,16 @@ export function createMemberSimulation(self: Member, bio: string) {
         if (index < incoming + outgoing) {
           seedPending(peer, index < incoming);
         } else if (index < incoming + outgoing + accepted) {
-          seedAccepted(peer, index === incoming + outgoing);
+          seedAccepted(
+            peer,
+            index === incoming + outgoing
+              ? preset === "all"
+                ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                : 2
+              : preset === "all" && index === incoming + outgoing + 1
+                ? 1
+                : 0,
+          );
         } else if (blocked && index === incoming + outgoing + accepted) {
           seedAccepted(peer);
           block(peer, false, true);
@@ -1178,7 +1208,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         }
         if (preset === "all") {
           if (index === 9 || index === 10) {
-            seedAccepted(peer, false, index === 9);
+            seedAccepted(peer, 0, index === 9);
             peer.favorite = true;
           }
           if (index === 11 || index === 12) peer.favorite = true;
@@ -1245,6 +1275,18 @@ export function createMemberSimulation(self: Member, bio: string) {
           }
         }
       });
+      if (preset === "all") {
+        scenarioRooms = [
+          ...scenarioRooms,
+          ...[SIDEBAR_UNREAD_EXACT_LIMIT + 1, 1].map((messageCount) => ({
+            id: `scenario-room-${crypto.randomUUID()}`,
+            unread: messageCount,
+            messageCount,
+            memberCount: messageCount,
+            createdAt: now,
+          })),
+        ];
+      }
       changed();
     },
     trigger: (scenario: MemberScenario, target: string, text: string) => {

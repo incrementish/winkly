@@ -31,7 +31,6 @@ function readUi(search: string) {
     adminTools:
       params.get("tools") === "admin" || params.get("menu") === "admin",
     sidebarClosed: params.get("sidebar") === "closed",
-    inboxOpen: params.get("inbox") === "open",
     room: params.get("room")?.slice(0, 200) ?? null,
     picker: PICKER_TABS.find((value) => value === params.get("picker")) ?? null,
   };
@@ -61,7 +60,6 @@ export function useReloadUi(ready = true) {
           picker: null,
           adminTools: deferredState.adminTools,
           sidebarClosed: deferredState.sidebarClosed,
-          inboxOpen: deferredState.inboxOpen,
         }
       : deferredState;
     if (reset) setState(next);
@@ -75,7 +73,6 @@ export function useReloadUi(ready = true) {
     params.delete("inbox");
     if (next.adminTools) params.set("tools", "admin");
     if (next.sidebarClosed) params.set("sidebar", "closed");
-    if (next.inboxOpen) params.set("inbox", "open");
     if (next.dialog) params.set("dialog", next.dialog);
     if (next.menu && !next.dialog) params.set("menu", next.menu);
     if (next.dialog === "join" && next.room) params.set("room", next.room);
@@ -115,10 +112,6 @@ export function useReloadUi(ready = true) {
         value.sidebarClosed === sidebarClosed
           ? value
           : { ...value, sidebarClosed },
-      ),
-    setInboxOpen: (inboxOpen: boolean) =>
-      setState((value) =>
-        value.inboxOpen === inboxOpen ? value : { ...value, inboxOpen },
       ),
     setDialog: (dialog: ReloadDialog | null, room?: string) =>
       setState((value) => ({

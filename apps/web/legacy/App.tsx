@@ -10,12 +10,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import {
-  LoaderCircle,
-  LogIn,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from "lucide-react";
+import { LoaderCircle, LogIn } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
 import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../shared/memberProtocol.mjs";
@@ -86,10 +81,9 @@ import { PageFrame } from "./components/PageFrame";
 import { SignedInShell } from "./components/SignedInShell";
 import { ProfileDialog, type ProfileSubject } from "./components/ProfileDialog";
 import { RoomSitePage } from "./components/RoomSitePage";
-import {
-  MemberFeaturesProvider,
-  MemberInboxButton,
-} from "./components/MemberFeatures";
+import { MemberFeaturesProvider } from "./components/MemberFeatures";
+import { SidebarToggle } from "./components/SidebarToggle";
+import type { SidebarRoom } from "./components/RoomPanel";
 import { roomTheme } from "./roomThemes";
 import { QueueDialog } from "./components/QueueDialog";
 import { IdentityProvider } from "./components/Identity";
@@ -459,7 +453,6 @@ export function App({
       Math.min(SIDEBAR_UNREAD_EXACT_LIMIT + 1, sum + thread.unread),
     0,
   );
-
   // The tab says the room while in one, the page on one of those, and the site alone in the lobby; private messages
   // not yet seen are counted in front.
   usePageTitle(
@@ -1356,6 +1349,23 @@ export function App({
       retainedSimulation?.people.some((person) => person.favorite))
       ? retainedSimulation
       : null;
+  const scenarioRooms = inTestLab
+    ? (memberSimulation?.scenarioRooms ?? [])
+    : [];
+  const sidebarUnread = roomHistory.rooms.reduce(
+    (total, room) =>
+      roomHistory.muted.includes(room.slug) ||
+      !knownRooms.some((known) => known.slug === room.slug)
+        ? total
+        : Math.min(
+            SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+            total + (roomUnread.unread[room.slug] ?? 0),
+          ),
+    Math.min(
+      SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+      unreadCount + scenarioRooms.reduce((sum, room) => sum + room.unread, 0),
+    ),
+  );
   const previousTestLab = useRef({ identity: simulationIdentity, inTestLab });
   useEffect(() => {
     if (
@@ -1435,7 +1445,7 @@ export function App({
     />
   ) : null;
   const lobbyError = !pendingRoom && !moderatorOpen && chat.error;
-  const sidebarRooms = roomHistory.rooms.flatMap((visit) => {
+  const sidebarRooms: SidebarRoom[] = roomHistory.rooms.flatMap((visit) => {
     const room = knownRooms.find((item) => item.slug === visit.slug);
     if (!room) return [];
     const category =
@@ -1463,6 +1473,30 @@ export function App({
       },
     ];
   });
+  sidebarRooms.push(
+    ...scenarioRooms.map((room) => ({
+      slug: room.id,
+      name: t(
+        room.messageCount > 1
+          ? "admin.members.scenarioRoomMany"
+          : "admin.members.scenarioRoomOne",
+      ),
+      theme: "casual",
+      selected: false,
+      favorite: false,
+      muted: false,
+      unread: room.unread,
+      memberCount: room.memberCount,
+      visitedAt: room.createdAt,
+      onFavorite: undefined,
+      onToggleNotifications: undefined,
+      onOpen: () => memberSimulation?.readScenarioRoom(room.id),
+      onRemove: () => memberSimulation?.removeScenarioRoom(room.id),
+      scenarioMessages: Array.from({ length: room.messageCount }, (_, index) =>
+        t(`admin.members.roomMessage${index + 1}`),
+      ),
+    })),
+  );
   const outsideRoom =
     page === "terms" || page === "privacy" ? (
       <LegalPage page={page} state={legalState} retry={retryLegal} />
@@ -1515,13 +1549,9 @@ export function App({
                   <div className="header-group flex min-w-0 items-center gap-inline">
                     {(!mobileSidebar || !inRoom) && (
                       <HeaderControl>
-                        <button
-                          type="button"
-                          aria-label={`${t(sidebarOpen ? "room.hidePanel" : "room.showPanel")}${!sidebarOpen && unreadCount > 0 ? `, ${unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT ? t("dm.unreadOverflow", { limit: SIDEBAR_UNREAD_EXACT_LIMIT }) : t("dm.unread", { count: unreadCount })}` : ""}`}
-                          title={t(
-                            sidebarOpen ? "room.hidePanel" : "room.showPanel",
-                          )}
-                          aria-expanded={sidebarOpen}
+                        <SidebarToggle
+                          open={sidebarOpen}
+                          unread={sidebarUnread}
                           aria-controls={
                             inRoom
                               ? `room-sidebar-${chat.roomSlug}`
@@ -1533,23 +1563,7 @@ export function App({
                             else setSidebarOpen(!sidebarOpen);
                           }}
                           className={`relative shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 ${inRoom ? "hidden min-[701px]:grid" : ""}`}
-                        >
-                          {sidebarOpen ? (
-                            <PanelLeftClose aria-hidden="true" size={21} />
-                          ) : (
-                            <PanelLeftOpen aria-hidden="true" size={21} />
-                          )}
-                          {!sidebarOpen && unreadCount > 0 && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
-                            >
-                              {unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT
-                                ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
-                                : unreadCount}
-                            </span>
-                          )}
-                        </button>
+                        />
                       </HeaderControl>
                     )}
                     {mobileSidebar && inRoom && (
@@ -1597,7 +1611,6 @@ export function App({
                         : "relative flex shrink-0 items-center gap-1 sm:gap-2"
                     }
                   >
-                    <MemberInboxButton />
                     {settled &&
                       !account &&
                       !chat.session &&
@@ -1726,7 +1739,7 @@ export function App({
                     )
                   }
                   focusSidebar={focusSidebar}
-                  unreadCount={unreadCount}
+                  unreadCount={sidebarUnread}
                   sidebarToggleTarget={sidebarToggleTarget}
                   roomsOverview={(close, onNavigate) => (
                     <RoomsOverview
@@ -1963,9 +1976,6 @@ export function App({
       }
       simulation={memberSimulation}
       simulationFavoritesOnly={Boolean(memberSimulation && !inTestLab)}
-      ready={settled}
-      initialInboxOpen={reloadUi.inboxOpen}
-      onInboxChange={reloadUi.setInboxOpen}
       onConversationMissing={() => reloadUi.setPrivateChat(null, true)}
       inRoom={chatLayout}
       onOpenOwnProfile={() => setProfileOpen(true)}

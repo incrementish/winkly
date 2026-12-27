@@ -1,5 +1,5 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubRooms } from "./test/app";
 import { publicIdentityTag } from "./identity";
@@ -12,6 +12,7 @@ import {
   enter,
   people,
   threads,
+  returnToRoom,
   threadAction,
   receive,
   pane,
@@ -20,7 +21,10 @@ import {
 
 beforeEach(() => {
   stubRooms();
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
+afterEach(() => vi.restoreAllMocks());
 
 const row = (name: string) =>
   threads()
@@ -118,14 +122,18 @@ describe("direct messages", () => {
         screen.getByRole("button", { name: "Blocked & reported" }),
       );
       const blocked = within(screen.getByRole("list", { name: "People" }));
-      await waitFor(() => expect(blocked.getByText("Blocked")).toBeVisible());
+      await waitFor(() =>
+        expect(blocked.getByRole("img", { name: "Blocked" })).toBeVisible(),
+      );
       await user.click(
         blocked.getByRole("button", { name: "Actions for Bob" }),
       );
       await user.click(
         await screen.findByRole("menuitem", { name: "Unblock" }),
       );
-      await waitFor(() => expect(threads().queryByText("Blocked")).toBeNull());
+      await waitFor(() =>
+        expect(threads().queryByRole("img", { name: "Blocked" })).toBeNull(),
+      );
 
       await user.click(
         threads().getByRole("button", { name: "Actions for Ada Mod" }),
@@ -149,11 +157,10 @@ describe("direct messages", () => {
       receive(server, dm());
 
       await user.click(screen.getByRole("button", { name: /^Show sidebar/ }));
-      const sheet = within(
-        screen.getByRole("complementary", {
-          name: "People and private chats",
-        }),
-      );
+      const mobileSidebar = document.getElementById(
+        "mobile-room-sidebar-general",
+      )!;
+      const sheet = within(mobileSidebar);
       await user.click(
         within(sheet.getByRole("list", { name: "People" })).getByRole(
           "button",
@@ -162,11 +169,7 @@ describe("direct messages", () => {
       );
 
       expect(pane("Bob")).toBeInTheDocument();
-      expect(
-        screen.queryByRole("complementary", {
-          name: "People and private chats",
-        }),
-      ).toBeNull();
+      expect(mobileSidebar).toHaveAttribute("aria-hidden", "true");
     });
 
     it("lists the people in the room, but not to write to oneself", async () => {
@@ -193,9 +196,7 @@ describe("direct messages", () => {
       expect(pane("Bob")).toBeInTheDocument();
       expect(threads().queryAllByRole("listitem")).toHaveLength(0);
 
-      await user.click(
-        screen.getByRole("button", { name: "Back to the room" }),
-      );
+      await returnToRoom(user);
       receive(server, dm());
       receive(server, fromMe(carol));
 
@@ -247,10 +248,10 @@ describe("direct messages", () => {
       );
 
       expect(
-        people().getByText("Ada Mod").closest(".text-green-400"),
+        people().getByText("Ada Mod").closest(".moderator-row"),
       ).toBeInTheDocument();
       expect(
-        threads().getByText("Ada Mod").closest(".text-green-400"),
+        threads().getByText("Ada Mod").closest(".moderator-row"),
       ).toBeInTheDocument();
     });
 
@@ -325,12 +326,7 @@ describe("direct messages", () => {
       expect(document.title).toBe("(2 messages) General \u2013 Winkly");
 
       await user.click(threads().getByRole("button", { name: "Message Bob" }));
-      await user.click(screen.getByRole("button", { name: "All" }));
-      await user.click(
-        screen.getByRole("button", {
-          name: /^(Current chat)?Casual · General/,
-        }),
-      );
+      await returnToRoom(user);
 
       expect(unread("Bob")).toBeNull();
       expect(
@@ -432,7 +428,7 @@ describe("direct messages", () => {
       );
 
       await user.type(
-        screen.getByRole("searchbox", { name: "Search people" }),
+        screen.getByRole("searchbox", { name: "Search chats" }),
         "bo",
       );
 
@@ -444,12 +440,12 @@ describe("direct messages", () => {
       ).toBeNull();
 
       await user.type(
-        screen.getByRole("searchbox", { name: "Search people" }),
+        screen.getByRole("searchbox", { name: "Search chats" }),
         "zz",
       );
 
       expect(threads().queryAllByRole("listitem")).toHaveLength(0);
-      expect(screen.getAllByText("Nobody matches.")).toHaveLength(1);
+      expect(screen.getAllByText("No chats found.")).toHaveLength(1);
     });
 
     it("can be switched off for one person, and back on", async () => {
