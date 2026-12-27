@@ -137,6 +137,111 @@ beforeEach(async () => {
 });
 
 describe("member overlays", () => {
+  it("opens the profile person's chat instead of a different current conversation", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-ada", nickname: "Ada", role: "member" },
+      { guestId: "fake-bob", nickname: "Bob", role: "member" },
+    ]);
+    const bob = simulation.targetFor("fake-bob")!;
+    await simulation.request({ action: "block", target: bob });
+    function Navigation() {
+      const features = useMemberFeatures();
+      return (
+        <>
+          <button onClick={() => features?.openConversation("fake-ada")}>
+            Open Ada chat
+          </button>
+          <button onClick={() => features?.openProfile("fake-bob")}>
+            Open Bob profile
+          </button>
+          {features?.conversation}
+        </>
+      );
+    }
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation} inRoom>
+        <Navigation />
+      </MemberFeaturesProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open Ada chat" }));
+    await screen.findByRole("log", { name: "Private chat with Ada" });
+    await user.click(screen.getByRole("button", { name: "Open Bob profile" }));
+    const profileDialog = await screen.findByRole("dialog", { name: "Bob" });
+    expect(
+      within(profileDialog).queryByRole("button", {
+        name: "Back to conversation",
+      }),
+    ).toBeNull();
+    await user.click(
+      within(profileDialog).getByRole("button", { name: "View private chat" }),
+    );
+    await screen.findByRole("log", { name: "Private chat with Bob" });
+    await user.click(screen.getByRole("button", { name: "Open Bob profile" }));
+    const sameProfile = await screen.findByRole("dialog", { name: "Bob" });
+    expect(
+      within(sameProfile).getByRole("button", { name: "Back to conversation" }),
+    ).toBeVisible();
+  });
+
+  it("loads a staff profile without enabling member chat features", async () => {
+    api.mockImplementation(async (_token: string, command: MemberCommand) => {
+      if (command.action === "profile")
+        return {
+          kind: "profile",
+          profile: { ...profile, owner: true },
+          now: Date.now(),
+        };
+      if (command.action === "gallery")
+        return { kind: "gallery", images: [], revision: null, now: Date.now() };
+      throw new Error("Unexpected member request");
+    });
+    function MemberAvailability() {
+      return (
+        <div>
+          {useMemberFeatures()
+            ? "Member features enabled"
+            : "Staff profile only"}
+        </div>
+      );
+    }
+    render(
+      <MemberFeaturesProvider
+        token={null}
+        staffProfile
+        staffToken="staff-token"
+      >
+        <MemberAvailability />
+        <ProfileDialog
+          open
+          onClose={() => {}}
+          profile={{
+            nickname: "Ada",
+            role: "moderator",
+            avatar: "other",
+            age: 25,
+          }}
+          account={null}
+          staffToken="staff-token"
+          onSave={async () => ({ ok: true })}
+          onDelete={async () => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    expect(screen.getByText("Staff profile only")).toBeVisible();
+    expect(await screen.findByText("Hiking")).toBeVisible();
+    expect(
+      api.mock.calls.map(([token, command]) => [token, command.action]),
+    ).toEqual([
+      ["staff-token", "profile"],
+      ["staff-token", "gallery"],
+    ]);
+  });
+
   it.each(["sent", "received"] as const)(
     "shows the %s request and acceptance with timestamps in the inbox conversation",
     async (direction) => {

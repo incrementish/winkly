@@ -32,6 +32,7 @@ interface MemberFeatures {
   simulationActive: boolean;
   simulationFavoritesOnly: boolean;
   guestMode: boolean;
+  profileOnly: boolean;
   toggleSimulation?: () => void;
   ownProfile: (facts: ReactNode) => ReactNode;
   profileEditor: ReactNode;
@@ -40,4 +41,8 @@ interface MemberFeatures {
 }
 
 export const MemberFeaturesContext = createContext<MemberFeatures | null>(null);
-export const useMemberFeatures = () => useContext(MemberFeaturesContext);
+export const useOwnProfileFeatures = () => useContext(MemberFeaturesContext);
+export const useMemberFeatures = () => {
+  const features = useOwnProfileFeatures();
+  return features?.profileOnly ? null : features;
+};

@@ -6,12 +6,14 @@ export function ProfileHeader({
   avatar,
   presence,
   status,
+  badges,
   children,
 }: {
   avatarSrc?: string;
   avatar?: ReactNode;
   presence?: "online" | "inactive" | "offline";
   status?: string;
+  badges?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -29,8 +31,11 @@ export function ProfileHeader({
         ))}
       <div className="min-w-0 flex-1">
         {children}
-        {status && (
-          <p className="mt-1.5! text-label text-text-muted">{status}</p>
+        {(status || badges) && (
+          <div className="mt-1.5 flex flex-wrap items-center gap-inline-compact">
+            {status && <p className="text-label text-text-muted">{status}</p>}
+            {badges}
+          </div>
         )}
       </div>
     </div>

@@ -849,15 +849,19 @@ export function MemberOverlayContent({
       </li>
     );
   };
-  const restrictionNotice = (profile: MemberProfile) => {
+  const restrictionNotice = (
+    profile: MemberProfile,
+    compact = false,
+    extraAction?: ReactNode,
+  ) => {
     const message = t(
-      profile.blocked
-        ? personReports.reported
-          ? "members.youReported"
-          : "members.youBlocked"
-        : denied
-          ? "members.contactUnavailable"
-          : "members.blockedBy",
+      personReports.reported
+        ? "members.youReported"
+        : profile.blocked
+          ? "members.youBlocked"
+          : denied
+            ? "members.contactUnavailable"
+            : "members.blockedBy",
       { name: profile.nickname },
     );
     const label = t(personReports.reported ? "report.view" : "members.unblock");
@@ -866,25 +870,26 @@ export function MemberOverlayContent({
       else void act({ action: "unblock", target: profile.id });
     };
     const disabled = busy || !personReports.ready;
-    return inline ? (
-      <div className="composer-surface relative z-20 px-0!">
+    return (
+      <div
+        className={
+          inline && !compact
+            ? "composer-surface relative z-20 px-0!"
+            : undefined
+        }
+      >
         <ConversationNotice
           kind="restriction"
+          compact={compact || !inline}
+          extraAction={extraAction}
           message={message}
           description={t("members.messagesUnavailable")}
           action={
-            profile.blocked ? { label, onClick: onAction, disabled } : undefined
+            profile.blocked || personReports.reported
+              ? { label, onClick: onAction, disabled }
+              : undefined
           }
         />
-      </div>
-    ) : (
-      <div role="alert" className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-neutral-400">{message}</span>
-        {profile.blocked && (
-          <Button disabled={disabled} onClick={onAction}>
-            {label}
-          </Button>
-        )}
       </div>
     );
   };
@@ -1163,15 +1168,13 @@ export function MemberOverlayContent({
                         ) : undefined
                       }
                       gallery={profileGallery}
-                      headerActions={
-                        <>
-                          <PersonStatusTags
-                            blocked={person.blocked || personReports.reported}
-                            reported={personReports.reported}
-                            onViewReport={personReports.openDetails}
-                          />
-                          {profileActions(person)}
-                        </>
+                      headerActions={profileActions(person)}
+                      headerBadges={
+                        <PersonStatusTags
+                          blocked={person.blocked || personReports.reported}
+                          reported={personReports.reported}
+                          onViewReport={personReports.openDetails}
+                        />
                       }
                       profile={{
                         about: person.bio,
@@ -1283,42 +1286,55 @@ export function MemberOverlayContent({
                   )}
                 </div>
               )}
-              {!reply.profile.owner && (
-                <Button
-                  onClick={() =>
-                    setView({
-                      kind: "conversation",
-                      target: returnTo?.target ?? reply.profile.id,
-                      ...(returnTo && { scrollTop: returnTo.scrollTop }),
-                    })
-                  }
-                >
-                  {t(
-                    returnTo
-                      ? "members.backToConversation"
-                      : reply.profile.contact === "unavailable" &&
-                          reply.profile.pendingIntroduction === null
-                        ? "dm.openChat"
-                        : "members.message",
-                  )}
-                </Button>
-              )}
               {!reply.profile.owner &&
-                (personReports.reported ||
-                  reply.profile.blocked ||
-                  (reply.profile.contact === "unavailable" &&
-                    reply.profile.pendingIntroduction === null)) && (
-                  <MutedText>
-                    {t(
-                      personReports.reported
-                        ? "members.reportedContactUnavailable"
-                        : reply.profile.blocked
-                          ? "members.youBlocked"
-                          : "members.contactUnavailable",
-                      { name: reply.profile.nickname },
-                    )}
-                  </MutedText>
-                )}
+                (() => {
+                  const person = reply.profile;
+                  const returningToPerson =
+                    returnTo !== undefined &&
+                    ((view.kind === "profile" &&
+                      returnTo.target === view.target) ||
+                      returnTo.target === person.id);
+                  const chatAction = (
+                    <Button
+                      onClick={() =>
+                        setView({
+                          kind: "conversation",
+                          target: returningToPerson
+                            ? returnTo.target
+                            : person.id,
+                          ...(returningToPerson &&
+                            returnTo && { scrollTop: returnTo.scrollTop }),
+                        })
+                      }
+                    >
+                      {t(
+                        returningToPerson
+                          ? "members.backToConversation"
+                          : personReports.reported || person.blocked
+                            ? "members.viewPrivateChat"
+                            : person.contact === "unavailable" &&
+                                person.pendingIntroduction === null
+                              ? "dm.openChat"
+                              : "members.message",
+                      )}
+                    </Button>
+                  );
+                  return personReports.reported || person.blocked ? (
+                    restrictionNotice(person, true, chatAction)
+                  ) : (
+                    <div className="space-y-3">
+                      {person.contact === "unavailable" &&
+                        person.pendingIntroduction === null && (
+                          <MutedText>
+                            {t("members.contactUnavailable", {
+                              name: person.nickname,
+                            })}
+                          </MutedText>
+                        )}
+                      {chatAction}
+                    </div>
+                  );
+                })()}
             </>
           )}
         </>

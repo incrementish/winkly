@@ -889,8 +889,53 @@ async function perform(
           const report = value.reports
             .filter((entry) => entry.reporter === actor && entry.sender === id)
             .at(-1);
+          const paused = value.pausedSidebar?.[actor];
+          const intro =
+            !value.hiddenFrom?.includes(actor) &&
+            !paused &&
+            !blockOnly(value) &&
+            liveIntroduction(value, now)
+              ? introductionOf(value, actor)
+              : undefined;
+          const latest =
+            !value.hiddenFrom?.includes(actor) && value.state === "accepted"
+              ? paused
+                ? liveMessages(value, now).find(
+                    (message) => message.key === paused.key,
+                  )
+                : liveMessages(value, now).reduce<StoredMessage | undefined>(
+                    (previous, message) =>
+                      !previous || message.sentAt >= previous.sentAt
+                        ? message
+                        : previous,
+                    undefined,
+                  )
+              : undefined;
+          const lastMessage =
+            latest && (!intro || latest.sentAt >= Date.parse(intro.sentAt))
+              ? {
+                  text: latest.text,
+                  own: latest.sender === actor,
+                  sentAt: iso(latest.sentAt),
+                  expiresAt:
+                    latest.expiresAt === null ? null : iso(latest.expiresAt),
+                }
+              : intro;
+          const lastEvent = latestMemberEvent(
+            value.events,
+            actor,
+            now,
+            value.state === "accepted" && value.acceptedAt !== undefined
+              ? {
+                  own: value.initiator !== actor,
+                  sentAt: iso(value.acceptedAt),
+                }
+              : undefined,
+          );
           people.push({
             profile: await profile(id, value),
+            ...(lastMessage ? { lastMessage } : {}),
+            ...(lastEvent ? { lastEvent } : {}),
             report: report
               ? {
                   reason: report.reason,

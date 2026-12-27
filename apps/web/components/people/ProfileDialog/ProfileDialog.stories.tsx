@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DK } from "country-flag-icons/react/3x2";
-import { Venus } from "lucide-react";
+import { Ban, Flag, MoreHorizontal, Venus } from "lucide-react";
 import { ProfileDialog } from "./ProfileDialog";
 
 const portrait =
@@ -52,6 +52,51 @@ export const FullProfile: Story = {};
 export const IdentityOnly: Story = {
   args: { profile: undefined, status: undefined, presence: undefined },
 };
+export const EmptyProfile: Story = {
+  args: {
+    age: undefined,
+    gender: undefined,
+    genderIcon: undefined,
+    countryFlag: undefined,
+    profile: {
+      about: "",
+      country: "",
+      languages: [],
+      openTo: [],
+      interestedIn: [],
+      sexualInterests: [],
+      hobbies: [],
+    },
+  },
+};
 export const Gallery: Story = {
   args: { gallery: [portrait] },
+};
+export const StatusBadges: Story = {
+  args: {
+    displayName: "A Longer Display Name",
+    status: "Member",
+    headerBadges: (
+      <>
+        <span className="inline-flex items-center gap-1 rounded bg-red-500/15 px-1.5 py-0.5 text-xs font-semibold text-red-300">
+          <Ban size={12} aria-hidden="true" /> Blocked
+        </span>
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300"
+        >
+          <Flag size={12} aria-hidden="true" /> Reported
+        </button>
+      </>
+    ),
+    headerActions: (
+      <button
+        type="button"
+        aria-label="Profile actions"
+        className="grid size-9 shrink-0 place-items-center rounded text-text-muted"
+      >
+        <MoreHorizontal size={16} aria-hidden="true" />
+      </button>
+    ),
+  },
 };

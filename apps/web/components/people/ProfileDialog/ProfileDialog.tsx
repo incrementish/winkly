@@ -42,10 +42,12 @@ const galleryPlugins = [Inline];
 
 function InterestList({ title, items }: { title: string; items: string[] }) {
   const { t, i18n } = useTranslation("prototype");
+  const { t: common } = useTranslation();
   return (
     <ProfileInterestList
       title={title}
       items={items}
+      empty={common("avatar.other")}
       renderItem={(item) =>
         i18n.exists(`profileValues.${item}`, { ns: "prototype" })
           ? t(`profileValues.${item}`)
@@ -75,6 +77,7 @@ export function ProfileDialog({
   saving = false,
   embedded = false,
   headerActions,
+  headerBadges,
 }: {
   open: boolean;
   onClose: () => void;
@@ -95,8 +98,11 @@ export function ProfileDialog({
   saving?: boolean;
   embedded?: boolean;
   headerActions?: ReactNode;
+  headerBadges?: ReactNode;
 }) {
   const { t, i18n } = useTranslation("prototype");
+  const { t: common } = useTranslation();
+  const notSpecified = common("avatar.other");
   const locale = i18n.resolvedLanguage ?? "en";
   const languageOptions = useMemo(() => getLanguageOptions(locale), [locale]);
   const [selectedImage, setSelectedImage] = useState<number | null>(null);
@@ -163,9 +169,10 @@ export function ProfileDialog({
             avatar={avatar}
             presence={presence}
             status={status}
+            badges={headerBadges}
           >
             <div className="flex items-center justify-between gap-2">
-              <DialogTitle className="text-dialog-title">
+              <DialogTitle className="min-w-0 break-words text-dialog-title">
                 {displayName}
               </DialogTitle>
               {headerActions}
@@ -217,50 +224,51 @@ export function ProfileDialog({
                 title={t("about")}
                 separated={Boolean(onEdit || (gallery && gallery.length > 0))}
               >
-                {profile.about}
+                {profile.about.trim() ? profile.about : notSpecified}
               </ProfileAbout>
               <ProfileFacts>
-                {age !== undefined && (
-                  <div>
-                    <dt>{t("age")}</dt>
-                    <dd>{age}</dd>
-                  </div>
-                )}
-                {gender && genderIcon && (
-                  <div>
-                    <dt>{t("gender")}</dt>
-                    <dd className="flex items-center gap-inline-compact [&_svg]:shrink-0">
-                      {genderIcon}
-                      {option(gender)}
-                    </dd>
-                  </div>
-                )}
+                <div>
+                  <dt>{t("age")}</dt>
+                  <dd>{age ?? notSpecified}</dd>
+                </div>
+                <div>
+                  <dt>{t("gender")}</dt>
+                  <dd className="flex items-center gap-inline-compact [&_svg]:shrink-0">
+                    {genderIcon}
+                    {gender ? option(gender) : notSpecified}
+                  </dd>
+                </div>
                 <div>
                   <dt>{t("country")}</dt>
                   <dd className="flex items-center gap-inline-compact [&_svg]:h-3 [&_svg]:w-5 [&_svg]:shrink-0 [&_svg]:rounded-xs">
                     {countryFlag}
-                    {getCountryLabel(
-                      profile.country,
-                      i18n.resolvedLanguage ?? "en",
-                    )}
+                    {profile.country.trim()
+                      ? getCountryLabel(
+                          profile.country,
+                          i18n.resolvedLanguage ?? "en",
+                        )
+                      : notSpecified}
                   </dd>
                 </div>
                 <div>
                   <dt>{t("languages")}</dt>
                   <dd>
-                    {profile.languages
-                      .map(
-                        (language) =>
-                          findLanguageOption(languageOptions, language)
-                            ?.label ?? option(language),
-                      )
-                      .join(", ")}
+                    {profile.languages.length
+                      ? profile.languages
+                          .map(
+                            (language) =>
+                              findLanguageOption(languageOptions, language)
+                                ?.label ?? option(language),
+                          )
+                          .join(", ")
+                      : notSpecified}
                   </dd>
                 </div>
                 {extraFacts}
               </ProfileFacts>
               <div className="grid gap-5 border-0 border-t border-solid border-border-divider pt-5 @[480px]:grid-cols-2">
                 <InterestList title={t("openTo")} items={profile.openTo} />
+                <InterestList title={t("hobbies")} items={profile.hobbies} />
                 <InterestList
                   title={t("interestedIn")}
                   items={profile.interestedIn}
@@ -269,7 +277,6 @@ export function ProfileDialog({
                   title={t("sexualInterests")}
                   items={profile.sexualInterests}
                 />
-                <InterestList title={t("hobbies")} items={profile.hobbies} />
               </div>
               {onEdit && (
                 <button

@@ -26,6 +26,7 @@ import { AccountSection } from "./AccountSection";
 import { AvatarIcon, GenderLabel } from "./Avatar";
 import { Button } from "./Button";
 import { useMemberFeatures } from "./MemberFeatures";
+import { useOwnProfileFeatures } from "./memberFeaturesContext";
 import { ErrorAlert } from "./ErrorAlert";
 import { Field } from "./Field";
 import { SectionHeading } from "./Typography";
@@ -79,7 +80,7 @@ export function ProfileDialog({
   accountSettings?: boolean;
 }) {
   const { t } = useTranslation();
-  const memberFeatures = useMemberFeatures();
+  const memberFeatures = useOwnProfileFeatures();
   const features =
     (memberFeatures?.simulationFavoritesOnly && profile.role !== "moderator") ||
     memberFeatures?.guestMode

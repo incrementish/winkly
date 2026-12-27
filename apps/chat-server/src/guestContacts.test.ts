@@ -110,6 +110,48 @@ beforeEach(() => {
 });
 
 describe("private conversations with guests", () => {
+  it("preserves frozen and hidden previews in blocked people", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      const start = Date.now();
+      await run(ALICE, { action: "introduction", target: BOB, text: "Hello" });
+      await run(BOB, { action: "accept", target: ALICE });
+      for (let index = 0; index < 7; index += 1) {
+        vi.setSystemTime(start + index * 1000);
+        await run(ALICE, {
+          action: "send",
+          target: BOB,
+          key: crypto.randomUUID(),
+          text: `Message ${index}`,
+          retention: index === 5 ? "hour" : "never",
+        });
+        if (index >= 5)
+          await run(BOB, {
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+            pauseSaturatedPreviews: true,
+          });
+      }
+      await run(BOB, { action: "block", target: ALICE });
+      expect(await run(BOB, { action: "blocked", page: 1 })).toMatchObject({
+        people: [{ lastMessage: { text: "Message 5" } }],
+      });
+      vi.setSystemTime(start + 60 * 60 * 1000 + 5000);
+      const expired = await run(BOB, { action: "blocked", page: 1 });
+      if (expired.kind !== "blocked")
+        throw new Error("Expected blocked people");
+      expect(expired.people[0]?.lastMessage).toBeUndefined();
+      await run(BOB, { action: "hide-chat", target: ALICE });
+      const hidden = await run(BOB, { action: "blocked", page: 1 });
+      if (hidden.kind !== "blocked") throw new Error("Expected blocked people");
+      expect(hidden.people[0]?.lastMessage).toBeUndefined();
+      expect(hidden.people[0]?.lastEvent?.event).toBe("blocked");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ["guest to guest", ALICE, BOB],
     ["member to guest", MEMBER, ALICE],
@@ -874,6 +916,14 @@ describe("private conversations with guests", () => {
     });
     expect(own).toMatchObject({
       events: [{ event: "reported", own: true }],
+    });
+    expect(await run(ALICE, { action: "blocked", page: 1 })).toMatchObject({
+      people: [
+        {
+          lastMessage: { text: "Reply", own: false },
+          lastEvent: { event: "reported", own: true },
+        },
+      ],
     });
     const other = await run(BOB, {
       action: "conversation",

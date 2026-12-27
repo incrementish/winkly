@@ -181,6 +181,11 @@ export type MemberReply =
       kind: "blocked";
       people: {
         profile: MemberProfile;
+        lastMessage?: Pick<
+          MemberMessage,
+          "text" | "own" | "sentAt" | "expiresAt"
+        > & { introduction?: boolean };
+        lastEvent?: MemberLastEvent;
         report: {
           reason: "spam" | "harassment" | "sexual" | "illegal" | "other";
           note: string | null;

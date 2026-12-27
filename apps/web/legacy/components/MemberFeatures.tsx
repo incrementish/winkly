@@ -78,7 +78,8 @@ export function MemberFeaturesProvider({
     simulation?.snapshot ?? zero,
     zero,
   );
-  const enabled = Boolean(token || simulation || staffProfile);
+  const memberEnabled = Boolean(token || simulation);
+  const enabled = memberEnabled || staffProfile;
   const retentionValue = retention?.value;
   const retentionStatus = retention?.status;
   const [chatsRevision, setChatsRevision] = useState(0);
@@ -321,7 +322,7 @@ export function MemberFeaturesProvider({
     [identity, resetVersion, inRoom, request, view],
   );
   useEffect(() => {
-    if (!enabled) {
+    if (!memberEnabled) {
       setView(null);
       setUnread(0);
       setError(null);
@@ -377,7 +378,7 @@ export function MemberFeaturesProvider({
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
     };
-  }, [request, revision, chatsRevision, enabled, mutedPeople]);
+  }, [request, revision, chatsRevision, memberEnabled, mutedPeople]);
   return (
     <Context
       value={
@@ -430,6 +431,7 @@ export function MemberFeaturesProvider({
               simulationActive,
               simulationFavoritesOnly,
               guestMode: guest && !simulation,
+              profileOnly: !memberEnabled,
               ownProfile: (facts) => (
                 <MemberOverlayContent
                   key={`${resetVersion}:${ownProfileRevision}`}

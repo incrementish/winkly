@@ -16,7 +16,10 @@ import {
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 
-import { DialogSurface } from "../../components/layout/DialogFrame/DialogFrame";
+import {
+  closeOnEscape,
+  DialogSurface,
+} from "../../components/layout/DialogFrame/DialogFrame";
 import { DialogScrollArea } from "../../components/layout/DialogScrollArea/DialogScrollArea";
 
 const ModalViewTransition = createContext<(update: () => void) => void>(
@@ -193,6 +196,7 @@ export function Modal({
       autoFocus={autoFocus}
       open={open && entered && !closing}
       onClose={() => setClosing(true)}
+      onKeyDown={(event) => closeOnEscape(event, () => setClosing(true))}
       inert={!open || closing}
       style={{ pointerEvents: !open || closing ? "none" : undefined }}
       className="fixed inset-0 z-40"

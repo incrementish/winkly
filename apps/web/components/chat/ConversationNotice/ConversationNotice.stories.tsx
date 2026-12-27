@@ -45,6 +45,26 @@ export const RestrictedWithoutAction: Story = {
     description: "Messages and reactions are unavailable.",
   },
 };
+export const RestrictedCompact: Story = {
+  args: {
+    kind: "restriction",
+    compact: true,
+    message: "You have reported and blocked Maya.",
+    description: "Messages and reactions are unavailable.",
+    extraAction: <button type="button">View private chat</button>,
+    action: { label: "View report", onClick: () => {} },
+  },
+};
+export const RestrictedCompactNarrow: Story = {
+  args: RestrictedCompact.args,
+  decorators: [
+    (Story) => (
+      <div className="w-72 max-w-full">
+        <Story />
+      </div>
+    ),
+  ],
+};
 export const Blocked: Story = {
   args: {
     kind: "read-only",

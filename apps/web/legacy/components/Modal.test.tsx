@@ -5,11 +5,82 @@ import {
   waitFor,
   waitForElementToBeRemoved,
 } from "@testing-library/react";
+import { Menu, MenuButton, MenuItem, MenuItems } from "@headlessui/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 
 import { Modal } from "./Modal";
 
 describe("modal closing", () => {
+  it("closes a focused modal with Escape", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <Modal title="Example" closable onClose={onClose}>
+        Modal content
+      </Modal>,
+    );
+    const close = await screen.findByRole("button", { name: "Close" });
+    close.focus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("closes a menu before its modal", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <Modal title="Example" onClose={onClose}>
+        <Menu>
+          <MenuButton>Actions</MenuButton>
+          <MenuItems anchor="bottom end">
+            <MenuItem>
+              <button>Action</button>
+            </MenuItem>
+          </MenuItems>
+        </Menu>
+      </Modal>,
+    );
+    await user.click(await screen.findByRole("button", { name: "Actions" }));
+    expect(await screen.findByRole("menu")).toBeVisible();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+  });
+
+  it("closes only the top nested modal on Escape", async () => {
+    const user = userEvent.setup();
+    const outerClose = vi.fn();
+    function Nested() {
+      const [innerOpen, setInnerOpen] = useState(false);
+      return (
+        <Modal title="Outer" onClose={outerClose}>
+          <button onClick={() => setInnerOpen(true)}>Open inner</button>
+          {innerOpen && (
+            <Modal title="Inner" onClose={() => setInnerOpen(false)}>
+              Inner content
+            </Modal>
+          )}
+        </Modal>
+      );
+    }
+    render(<Nested />);
+    await user.click(await screen.findByRole("button", { name: "Open inner" }));
+    expect(await screen.findByRole("dialog", { name: "Inner" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "Inner" })).toBeNull(),
+    );
+    expect(screen.getByRole("dialog", { name: "Outer" })).toBeVisible();
+    expect(outerClose).not.toHaveBeenCalled();
+    screen.getByRole("button", { name: "Open inner" }).focus();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(outerClose).toHaveBeenCalledOnce());
+  });
+
   it.each(["close button", "Escape", "outside click"])(
     "releases the page immediately after %s while leaving the exit mounted",
     async (method) => {

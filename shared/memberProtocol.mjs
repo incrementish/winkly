@@ -274,6 +274,26 @@ const reportedMessage = z.object({
   note: z.string().nullable(),
   reportedAt: z.string().datetime(),
 });
+const sidebarMessage = z.object({
+  text: z.string(),
+  own: z.boolean(),
+  sentAt: z.string().datetime(),
+  expiresAt: z.string().datetime().nullable(),
+  introduction: z.boolean().optional(),
+});
+const sidebarEvent = z.object({
+  event: z.enum([
+    "accepted",
+    "declined",
+    "blocked",
+    "unblocked",
+    "reported",
+    "report-withdrawn",
+  ]),
+  own: z.boolean(),
+  sentAt: z.string().datetime(),
+  expiresAt: z.string().datetime().nullable(),
+});
 export const memberReplySchema = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("gallery"),
@@ -320,6 +340,8 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
             reportedAt: z.string().datetime(),
           })
           .nullable(),
+        lastMessage: sidebarMessage.optional(),
+        lastEvent: sidebarEvent.optional(),
       }),
     ),
     nextPage: z.boolean(),
@@ -354,30 +376,8 @@ export const memberReplySchema = z.discriminatedUnion("kind", [
         activityAt: z.string().datetime(),
         // With cappedUnread, the limit plus one is a saturated count.
         unread: z.number().int().nonnegative().optional(),
-        lastMessage: z
-          .object({
-            text: z.string(),
-            own: z.boolean(),
-            sentAt: z.string().datetime(),
-            expiresAt: z.string().datetime().nullable(),
-            introduction: z.boolean().optional(),
-          })
-          .optional(),
-        lastEvent: z
-          .object({
-            event: z.enum([
-              "accepted",
-              "declined",
-              "blocked",
-              "unblocked",
-              "reported",
-              "report-withdrawn",
-            ]),
-            own: z.boolean(),
-            sentAt: z.string().datetime(),
-            expiresAt: z.string().datetime().nullable(),
-          })
-          .optional(),
+        lastMessage: sidebarMessage.optional(),
+        lastEvent: sidebarEvent.optional(),
       }),
     ),
     nextPage: z.boolean(),

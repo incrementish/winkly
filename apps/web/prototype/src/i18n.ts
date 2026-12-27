@@ -29,6 +29,7 @@ void i18n
         prototype: prototypeEn,
         media: {
           about: legacyEn.about,
+          avatar: legacyEn.avatar,
           gif: legacyEn.gif,
           youtube: legacyEn.youtube,
           picker: legacyEn.picker,
@@ -45,6 +46,7 @@ void i18n
         prototype: prototypeDa,
         media: {
           about: legacyDa.about,
+          avatar: legacyDa.avatar,
           gif: legacyDa.gif,
           youtube: legacyDa.youtube,
           picker: legacyDa.picker,

@@ -24,6 +24,10 @@ export function hasStaffReportTarget(
 }
 
 type Chat = Extract<MemberReply, { kind: "private-chats" }>["chats"][number];
+type BlockedPerson = Extract<
+  MemberReply,
+  { kind: "blocked" }
+>["people"][number];
 type PersonReport = Extract<
   MemberReply,
   { kind: "person-reports" }
@@ -31,7 +35,7 @@ type PersonReport = Extract<
 type Lists = {
   "private-chats": Chat[];
   favorites: MemberProfile[];
-  blocked: MemberProfile[];
+  blocked: BlockedPerson[];
   "person-reports": PersonReport[];
 };
 type Kind = keyof Lists;
@@ -84,7 +88,8 @@ export function usePagedList<K extends Kind>(
       if (busy || document.visibilityState === "hidden") return;
       busy = true;
       try {
-        const values: (Chat | MemberProfile | PersonReport)[] = [];
+        const values: (Chat | MemberProfile | BlockedPerson | PersonReport)[] =
+          [];
         let page = 1;
         let more = true;
         let clockOffset = 0;
@@ -106,7 +111,7 @@ export function usePagedList<K extends Kind>(
           else if (result.kind === "favorites" && kind === "favorites")
             values.push(...result.people);
           else if (result.kind === "blocked" && kind === "blocked")
-            values.push(...result.people.map((person) => person.profile));
+            values.push(...result.people);
           else if (
             result.kind === "person-reports" &&
             kind === "person-reports"

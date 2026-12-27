@@ -3,6 +3,7 @@ import clsx from "clsx";
 import type { ReactNode } from "react";
 
 import { Backdrop, PanelHeader } from "./Modal";
+import { closeOnEscape } from "../../components/layout/DialogFrame/DialogFrame";
 import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
 
 // A panel that slides in from the right (or the left) over the page.
@@ -20,7 +21,12 @@ export function SideDrawer({
   children: ReactNode;
 }) {
   return (
-    <Dialog open={open} onClose={onClose} className="relative z-40">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      onKeyDown={(event) => closeOnEscape(event, onClose)}
+      className="relative z-40"
+    >
       <Backdrop />
       <div
         className={clsx(

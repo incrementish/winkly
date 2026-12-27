@@ -157,6 +157,52 @@ describe("unified people sidebar", () => {
     expect(screen.queryByText("Later message")).toBeNull();
   });
 
+  it("shows the latest block and report events in blocked chat rows", async () => {
+    const simulation = createMemberSimulation(
+      { guestId: "admin", nickname: "Admin" },
+      "Demo",
+    );
+    simulation.setPeople([
+      { guestId: "fake-ada", nickname: "Ada", role: "member" },
+    ]);
+    const target = simulation.targetFor("fake-ada")!;
+    await simulation.request({ action: "block", target });
+    render(
+      <MemberFeaturesProvider token={null} simulation={simulation}>
+        <RoomPanel
+          mode="chats"
+          members={[]}
+          selfGuestId="admin"
+          threads={[]}
+          onOpen={() => {}}
+          onSetMuted={() => {}}
+          blockedIds={[]}
+          blockedByIds={[]}
+          onSetBlocked={() => {}}
+          onOpenFavorite={() => {}}
+        />
+      </MemberFeaturesProvider>,
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Blocked & reported" }));
+    const row = await screen.findByRole("button", { name: "Message Ada" });
+    expect(await within(row).findByText("You have blocked Ada.")).toBeVisible();
+    expect(within(row).getByRole("time")).toBeInTheDocument();
+
+    await act(() =>
+      simulation.request({
+        action: "report-person",
+        target,
+        key: crypto.randomUUID(),
+        reason: "spam",
+      }),
+    );
+    expect(
+      await within(row).findByText("You have reported and blocked Ada."),
+    ).toBeVisible();
+  });
+
   it("updates the sidebar as simulated unread messages cross the limit and are read", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },
@@ -558,10 +604,17 @@ describe("unified people sidebar", () => {
       expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
       await user.click(screen.getByRole("menuitem", { name: "View profile" }));
       const profile = await screen.findByRole("dialog", {
-        name: "Simulation: Member profile",
+        name: "Ada",
       });
+      const notice = Array.from(
+        (await within(profile).findByRole("alert")).querySelectorAll("p"),
+        (paragraph) => paragraph.textContent,
+      );
+      expect(notice).toContain("Messages and reactions are unavailable.");
       expect(
-        await within(profile).findByRole("button", { name: "Private chat" }),
+        await within(profile).findByRole("button", {
+          name: "View private chat",
+        }),
       ).toBeEnabled();
       await user.click(
         await within(profile).findByRole("button", { name: "Actions for Ada" }),
@@ -579,14 +632,17 @@ describe("unified people sidebar", () => {
       expect(simulation.people[0].favorite).toBe(false);
       await user.keyboard("{Escape}");
       await user.click(
-        within(profile).getByRole("button", { name: "Private chat" }),
+        within(profile).getByRole("button", { name: "View private chat" }),
       );
       expect(
         await screen.findByRole("log", { name: "Private chat with Ada" }),
       ).toBeVisible();
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "You have blocked Ada.",
-      );
+      expect(
+        Array.from(
+          (await screen.findByRole("alert")).querySelectorAll("p"),
+          (paragraph) => paragraph.textContent,
+        ),
+      ).toEqual(notice);
     },
   );
 
@@ -622,7 +678,7 @@ describe("unified people sidebar", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
+      name: "Ada",
     });
     await user.click(
       await within(profile).findByRole("button", { name: "Actions for Ada" }),
@@ -661,11 +717,25 @@ describe("unified people sidebar", () => {
       name: "Reported",
     });
     expect(reportedBadge).toHaveClass("text-amber-300");
+    expect(profile).toHaveTextContent("You have reported and blocked Ada.");
     expect(profile).toHaveTextContent(
-      "You have reported and blocked Ada. Withdraw your report to remove your block.",
+      "Messages and reactions are unavailable.",
     );
     expect(profile).not.toHaveTextContent(
       "You cannot message Ada unless they allow it.",
+    );
+    expect(
+      within(profile).getByRole("button", { name: "View private chat" }),
+    ).toBeEnabled();
+    expect(
+      within(profile).getByRole("button", { name: "View report" }),
+    ).toBeEnabled();
+    expect(
+      within(profile).getByRole("button", { name: "View private chat" })
+        .parentElement,
+    ).toBe(
+      within(profile).getByRole("button", { name: "View report" })
+        .parentElement,
     );
     await user.click(
       within(profile).getByRole("button", { name: "Actions for Ada" }),
@@ -676,7 +746,9 @@ describe("unified people sidebar", () => {
       await screen.findByRole("menuitem", { name: "View report" }),
     ).toBeVisible();
     await user.keyboard("{Escape}");
-    await user.click(reportedBadge);
+    await user.click(
+      within(profile).getByRole("button", { name: "View report" }),
+    );
     const details = await screen.findByRole("dialog", {
       name: "Report about Ada",
     });

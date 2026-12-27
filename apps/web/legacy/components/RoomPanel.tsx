@@ -634,32 +634,35 @@ export function RoomPanel({
                       sentAt: directEntry.sentAt,
                     }
                 : undefined;
-              const event = chat?.lastEvent;
-              const eventPreview = event
-                ? {
-                    text: t(
-                      event.event === "accepted"
-                        ? event.own
-                          ? "members.youAcceptedContact"
-                          : "members.personAcceptedContact"
-                        : event.event === "declined"
-                          ? "members.youDeclinedContact"
-                          : event.own
-                            ? `members.chatEvents.${event.event}`
-                            : event.event === "blocked"
-                              ? "members.blockedBy"
-                              : "members.unblockedBy",
-                      { name },
-                    ),
-                    own: false,
-                    sentAt: event.sentAt,
-                    expiresAt: event.expiresAt,
-                  }
-                : undefined;
               const chatPreviews = [
-                chat?.lastMessage?.introduction ? chat.lastMessage : undefined,
-                eventPreview,
-                chat?.lastMessage?.introduction ? undefined : chat?.lastMessage,
+                ...[chat, row.blockedPerson].flatMap((activity) => {
+                  if (!activity) return [];
+                  const event = activity.lastEvent;
+                  return [
+                    activity.lastMessage,
+                    event
+                      ? {
+                          text: t(
+                            event.event === "accepted"
+                              ? event.own
+                                ? "members.youAcceptedContact"
+                                : "members.personAcceptedContact"
+                              : event.event === "declined"
+                                ? "members.youDeclinedContact"
+                                : event.own
+                                  ? `members.chatEvents.${event.event}`
+                                  : event.event === "blocked"
+                                    ? "members.blockedBy"
+                                    : "members.unblockedBy",
+                            { name },
+                          ),
+                          own: false,
+                          sentAt: event.sentAt,
+                          expiresAt: event.expiresAt,
+                        }
+                      : undefined,
+                  ];
+                }),
                 directPreview,
               ].filter((preview) => preview !== undefined);
               return (
@@ -697,7 +700,11 @@ export function RoomPanel({
                       muted ? 0 : (thread?.unread ?? 0) + (chat?.unread ?? 0)
                     }
                     chatPreviews={mode === "chats" ? chatPreviews : undefined}
-                    clockOffset={lists.chats.clockOffset}
+                    clockOffset={
+                      row.blockedPerson
+                        ? lists.blocked.clockOffset
+                        : lists.chats.clockOffset
+                    }
                     presence={
                       mode === "chats"
                         ? row.inRoom

@@ -554,8 +554,43 @@ export function createMemberSimulation(self: Member, bio: string) {
               .find(
                 (value) => value.target === peer.id && value.expiresAt > now,
               );
+            const lastMessage = peer.hidden
+              ? undefined
+              : peer.pausedSidebar
+                ? live(peer.pausedSidebar.message, now)
+                  ? peer.pausedSidebar.message
+                  : undefined
+                : [
+                    ...(peer.contact?.introduction
+                      ? [peer.contact.introduction]
+                      : []),
+                    ...(peer.contact?.state === "accepted"
+                      ? peer.messages
+                      : []),
+                  ]
+                    .filter((value) => live(value, now))
+                    .reduce<MemberMessage | undefined>(
+                      (latest, value) =>
+                        !latest || value.sentAt >= latest.sentAt
+                          ? value
+                          : latest,
+                      undefined,
+                    );
+            const lastEvent = latestMemberEvent(
+              peer.events,
+              "self",
+              now,
+              peer.contact?.state === "accepted" && peer.contact.acceptedAt
+                ? {
+                    own: peer.contact.incoming,
+                    sentAt: peer.contact.acceptedAt,
+                  }
+                : undefined,
+            );
             return {
               profile: profile(peer),
+              ...(lastMessage ? { lastMessage } : {}),
+              ...(lastEvent ? { lastEvent } : {}),
               report: report
                 ? {
                     reason: report.reason,

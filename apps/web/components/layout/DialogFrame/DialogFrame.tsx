@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode, Ref } from "react";
+import type { ComponentProps, KeyboardEvent, ReactNode, Ref } from "react";
 import {
   CloseButton,
   Dialog,
@@ -8,6 +8,20 @@ import {
 import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DialogScrollArea } from "../DialogScrollArea/DialogScrollArea";
+
+export function closeOnEscape(event: KeyboardEvent, onClose: () => void) {
+  if (
+    event.key !== "Escape" ||
+    event.defaultPrevented ||
+    event.nativeEvent.isComposing ||
+    !(event.target instanceof Node) ||
+    !event.currentTarget.contains(event.target)
+  )
+    return;
+  event.preventDefault();
+  event.stopPropagation();
+  onClose();
+}
 
 export function DialogFrame({
   open,
@@ -25,19 +39,7 @@ export function DialogFrame({
       open={open}
       onClose={onClose}
       className="fixed inset-0 z-20"
-      onKeyDown={(event) => {
-        if (
-          event.key !== "Escape" ||
-          event.defaultPrevented ||
-          event.nativeEvent.isComposing ||
-          !(event.target instanceof Node) ||
-          !event.currentTarget.contains(event.target)
-        )
-          return;
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }}
+      onKeyDown={(event) => closeOnEscape(event, onClose)}
     >
       <DialogBackdrop className="pointer-events-none fixed inset-0 bg-dialog-backdrop" />
       <DialogScrollArea>

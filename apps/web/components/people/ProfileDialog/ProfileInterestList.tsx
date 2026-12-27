@@ -26,7 +26,7 @@ export function ProfileInterestList({
           ))}
         </ul>
       ) : empty ? (
-        <p className="mt-1.5! text-label text-text-muted">{empty}</p>
+        <p className="mt-1.5! text-body text-text-primary">{empty}</p>
       ) : null}
     </section>
   );

@@ -31,7 +31,7 @@ describe("sidebarPeople", () => {
       threads: [],
       chats: [{ profile: ada, activityAt: "2026-01-01T00:00:00Z" }],
       favorites: [ada, other],
-      blocked: [ada],
+      blocked: [{ profile: ada, report: null }],
     });
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({

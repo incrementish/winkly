@@ -903,8 +903,56 @@ async function perform(
                   req,
                 })
               ).docs[0]
+              const hidden = Array.isArray(value.hiddenFrom) && value.hiddenFrom.includes(actor)
+              const paused = pausedSidebarOf(value)?.[String(actor)]
+              const intro =
+                !hidden && !paused && !blockOnly(value) && introductionIsLive(value, now)
+                  ? introduction(value)
+                  : undefined
+              const latest =
+                !hidden && value.state === 'accepted'
+                  ? paused
+                    ? !paused.expiresAt || Date.parse(paused.expiresAt) > now
+                      ? await payload.findByID({
+                          collection: 'member-messages',
+                          id: paused.id,
+                          depth: 0,
+                          disableErrors: true,
+                          req,
+                        })
+                      : undefined
+                    : (
+                        await payload.find({
+                          collection: 'member-messages',
+                          where: { and: [{ contact: { equals: value.id } }, liveMessage(now)] },
+                          depth: 0,
+                          limit: 1,
+                          sort: '-sentAt',
+                          req,
+                        })
+                      ).docs[0]
+                  : undefined
+              const lastMessage =
+                latest && (!intro || latest.sentAt >= intro.sentAt)
+                  ? {
+                      text: latest.text,
+                      own: idOf(latest.sender) === actor,
+                      sentAt: latest.sentAt,
+                      expiresAt: latest.expiresAt ?? null,
+                    }
+                  : intro
+              const lastEvent = latestMemberEvent(
+                value.conversationEvents,
+                String(actor),
+                now,
+                value.state === 'accepted' && value.acceptedAt
+                  ? { own: idOf(value.initiator) !== actor, sentAt: value.acceptedAt }
+                  : undefined,
+              )
               return {
                 profile: await profile(id),
+                ...(lastMessage ? { lastMessage } : {}),
+                ...(lastEvent ? { lastEvent } : {}),
                 report: report
                   ? {
                       reason: report.reason,

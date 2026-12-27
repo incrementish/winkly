@@ -572,6 +572,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       events: [{ event: 'reported', own: true }],
       blockedBy: false,
     })
+    expect((await call(a, { action: 'blocked', page: 1 })).body).toMatchObject({
+      people: [
+        {
+          lastMessage: { text: 'A reply', own: false },
+          lastEvent: { event: 'reported', own: true },
+        },
+      ],
+    })
     const other = await call(b, { action: 'conversation', target: a, page: 1 })
     expect(other.body).toMatchObject({
       profile: { blocked: false },

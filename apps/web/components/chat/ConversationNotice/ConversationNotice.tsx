@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import type { ReactNode } from "react";
 
 type ConversationNoticeProps =
   | {
@@ -20,6 +21,8 @@ type ConversationNoticeProps =
       kind: "restriction";
       message: string;
       description: string;
+      compact?: boolean;
+      extraAction?: ReactNode;
       action?: {
         label: string;
         onClick: () => void;
@@ -64,26 +67,35 @@ export function ConversationNotice(props: ConversationNoticeProps) {
 
   return (
     <div
-      className="request-notice flex min-h-conversation-footer flex-wrap content-end items-center justify-between gap-2.5 border-0 border-t border-solid border-border-divider bg-surface-raised px-4 pt-2.5 pb-4 text-label text-text-request chat-mobile:px-3 chat-mobile:pt-2 chat-mobile:pb-safe-area-mobile"
+      className={
+        props.kind === "restriction" && props.compact
+          ? "request-notice flex flex-wrap items-center justify-between gap-2.5 text-label text-text-request"
+          : "request-notice flex min-h-conversation-footer flex-wrap content-end items-center justify-between gap-2.5 border-0 border-t border-solid border-border-divider bg-surface-raised px-4 pt-2.5 pb-4 text-label text-text-request chat-mobile:px-3 chat-mobile:pt-2 chat-mobile:pb-safe-area-mobile"
+      }
       role={props.kind === "restriction" ? "alert" : "status"}
     >
       {props.kind === "restriction" ? (
         <>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 basis-48 grow wrap-anywhere">
             <p>{props.message}</p>
             <p className="mt-1.5">{props.description}</p>
           </div>
-          {props.action && (
-            <button
-              type="button"
-              id={props.action.id}
-              aria-label={props.action.ariaLabel}
-              disabled={props.action.disabled}
-              className={noticeButton}
-              onClick={props.action.onClick}
-            >
-              {props.action.label}
-            </button>
+          {(props.action || props.extraAction) && (
+            <div className="flex flex-wrap items-center gap-2">
+              {props.extraAction}
+              {props.action && (
+                <button
+                  type="button"
+                  id={props.action.id}
+                  aria-label={props.action.ariaLabel}
+                  disabled={props.action.disabled}
+                  className={noticeButton}
+                  onClick={props.action.onClick}
+                >
+                  {props.action.label}
+                </button>
+              )}
+            </div>
           )}
         </>
       ) : props.kind === "incoming" ? (

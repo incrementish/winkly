@@ -7,11 +7,16 @@ import type { DirectThread, Partner } from "../chat/direct";
 import type { Member } from "../chat/useChat";
 
 type Chat = Extract<MemberReply, { kind: "private-chats" }>["chats"][number];
+type BlockedPerson = Extract<
+  MemberReply,
+  { kind: "blocked" }
+>["people"][number];
 export interface SidebarPerson {
   person: Partner;
   inRoom: boolean;
   thread?: DirectThread;
   chat?: Chat;
+  blockedPerson?: BlockedPerson;
   profile?: MemberProfile;
   favorite: boolean;
   blocked: boolean;
@@ -31,7 +36,7 @@ export function sidebarPeople({
   threads: DirectThread[];
   chats: Chat[];
   favorites: MemberProfile[];
-  blocked: MemberProfile[];
+  blocked: BlockedPerson[];
   reports?: { target: string; nickname: string }[];
   blockedPeople?: Partner[];
   simulationPerson?: (target: string) => Member | undefined;
@@ -82,7 +87,11 @@ export function sidebarPeople({
   };
   for (const chat of chats) fromProfile(chat.profile).chat = chat;
   for (const profile of favorites) fromProfile(profile).favorite = true;
-  for (const profile of blocked) fromProfile(profile).blocked = true;
+  for (const person of blocked) {
+    const row = fromProfile(person.profile);
+    row.blocked = true;
+    row.blockedPerson = person;
+  }
   for (const report of reports) {
     const simulated = simulationPerson?.(report.target);
     get(
