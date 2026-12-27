@@ -819,8 +819,6 @@
     "retry": "Private Chats erneut laden",
     "unread": "{count, plural, one {# ungelesene Nachricht} other {# ungelesene Nachrichten}}",
     "unreadOverflow": "Mehr als {limit} ungelesene Nachrichten",
-    "unreadShort": "{count} ungelesen",
-    "unreadShortOverflow": "{limit}+ ungelesen",
     "titleCount": "{count, plural, one {(# Nachricht)} other {(# Nachrichten)}}",
     "title": "Privater Chat mit {name}",
     "back": "Zurück zum Raum",

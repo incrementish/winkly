@@ -810,8 +810,6 @@
     "retry": "Prøv at indlæse private chats igen",
     "unread": "{count, plural, one {# ulæst besked} other {# ulæste beskeder}}",
     "unreadOverflow": "Mere end {limit} ulæste beskeder",
-    "unreadShort": "{count} ulæste",
-    "unreadShortOverflow": "{limit}+ ulæste",
     "titleCount": "{count, plural, one {(# besked)} other {(# beskeder)}}",
     "title": "Privat chat med {name}",
     "back": "Tilbage til rummet",

@@ -277,25 +277,15 @@ export function PersonListRow({
             <>
               <SafetyTags blocked={blocked} reported={reported} />
               {blockedBy && !blocked && <BlockedByTag compact />}
-              {unread > 0 && (
-                <span
-                  aria-hidden="true"
-                  className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
-                >
-                  {unreadOverflow ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+` : unread}
-                </span>
-              )}
             </>
           }
           moderator={person.role === "moderator"}
-          highlighted={unread > 0}
           ariaLabel={t(
             self || !onMessage ? "person.profile" : "person.message",
             {
               name: names.label(person),
             },
           )}
-          description={unread > 0 ? unreadDescription : undefined}
           disabled={!self && messageDisabled}
           buttonTestId={self ? undefined : "person-message"}
           onOpen={self || !onMessage ? openProfile : onMessage}
@@ -358,13 +348,9 @@ export function PersonListRow({
             <>
               <SafetyTags blocked={blocked} reported={reported} />
               {blockedBy && !blocked && <BlockedByTag compact />}
-              {unread > 0 && (
+              {unread > 1 && (
                 <span aria-hidden="true" className="whitespace-nowrap">
-                  {unreadOverflow
-                    ? t("dm.unreadShortOverflow", {
-                        limit: SIDEBAR_UNREAD_EXACT_LIMIT,
-                      })
-                    : t("dm.unreadShort", { count: unread })}
+                  {unreadOverflow ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+` : unread}
                 </span>
               )}
             </>

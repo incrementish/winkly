@@ -164,7 +164,7 @@ export function RoomPanel({
   onReportsChanged?: () => void;
   onOpenReport?: (person: Partner) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { t: prototypeT } = useTranslation("prototype");
   const features = useMemberFeatures();
   const [staffReportRevision, setStaffReportRevision] = useState(0);
@@ -341,6 +341,12 @@ export function RoomPanel({
                   ? "favorites"
                   : "people";
   visible.sort((a, b) => {
+    if (mode === "members")
+      return a.person.nickname.localeCompare(
+        b.person.nickname,
+        i18n.resolvedLanguage,
+        { sensitivity: "base" },
+      );
     if (mode === "chats" && a.favorite !== b.favorite)
       return a.favorite ? -1 : 1;
     const section = sectionOrder[sectionFor(a)] - sectionOrder[sectionFor(b)];
@@ -887,16 +893,16 @@ export function RoomPanel({
                     : undefined
                 }
                 badges={
-                  !room.muted && room.unread ? (
+                  !room.muted &&
+                  room.unread !== undefined &&
+                  room.unread > 1 ? (
                     <span
                       aria-hidden="true"
                       className="rounded-full bg-amber-400 px-2 text-xs font-bold text-neutral-950"
                     >
                       {room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
-                        ? t("dm.unreadShortOverflow", {
-                            limit: SIDEBAR_UNREAD_EXACT_LIMIT,
-                          })
-                        : t("dm.unreadShort", { count: room.unread })}
+                        ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
+                        : room.unread}
                     </span>
                   ) : undefined
                 }

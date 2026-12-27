@@ -15,10 +15,11 @@ const blockedFilter = () =>
 
 describe("unified people sidebar", () => {
   it.each([
-    [1, "1 unread", "1 unread message"],
-    [5, "5 unread", "5 unread messages"],
-    [6, "5+ unread", "More than 5 unread messages"],
-    [12, "5+ unread", "More than 5 unread messages"],
+    [1, null, "1 unread message"],
+    [2, "2", "2 unread messages"],
+    [5, "5", "5 unread messages"],
+    [6, "5+", "More than 5 unread messages"],
+    [12, "5+", "More than 5 unread messages"],
   ])("shows %i unread messages as %s", (unread, label, description) => {
     render(
       <PersonListRow
@@ -35,8 +36,60 @@ describe("unified people sidebar", () => {
     );
 
     const row = screen.getByRole("button", { name: "Message Ada" });
-    expect(within(row).getByText(label)).toBeVisible();
+    if (label) expect(within(row).getByText(label)).toBeVisible();
+    else expect(within(row).queryByText("1")).toBeNull();
+    expect(row).toHaveClass("unread");
     expect(row).toHaveAccessibleDescription(description);
+  });
+
+  it("does not show private-message unread indicators in the room people list", async () => {
+    const onMessage = vi.fn();
+    render(
+      <PersonListRow
+        person={{
+          guestId: "ada",
+          nickname: "Ada",
+          role: "guest",
+          avatar: "other",
+        }}
+        memberRow
+        unread={6}
+        onMessage={onMessage}
+      />,
+    );
+    const row = screen.getByRole("button", { name: "Message Ada" });
+    expect(row).not.toHaveClass("unread");
+    expect(row).not.toHaveAccessibleDescription();
+    expect(within(row).queryByText("5+")).toBeNull();
+    await userEvent.setup().click(row);
+    expect(onMessage).toHaveBeenCalledOnce();
+  });
+
+  it("sorts room members alphabetically regardless of their arrival order", () => {
+    render(
+      <RoomPanel
+        mode="members"
+        members={[
+          { guestId: "zoe", nickname: "Zoe", role: "guest" },
+          { guestId: "bob", nickname: "bob", role: "guest" },
+          { guestId: "ada", nickname: "Ada", role: "guest" },
+        ]}
+        selfGuestId="someone-else"
+        threads={[]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+      />,
+    );
+    const list = screen.getByRole("list", { name: "People" });
+    expect(
+      within(list)
+        .getAllByTestId("person-message")
+        .map((row) => row.getAttribute("aria-label")),
+    ).toEqual(["Message Ada", "Message bob", "Message Zoe"]);
   });
 
   it("updates the sidebar as simulated unread messages cross the limit and are read", async () => {
@@ -66,9 +119,9 @@ describe("unified people sidebar", () => {
         />
       </MemberFeaturesProvider>,
     );
-    expect(await screen.findByText("5 unread")).toBeVisible();
+    expect(await screen.findByText("5")).toBeVisible();
     act(() => simulation.trigger("receive-message", target, "Reply 5"));
-    expect(await screen.findByText("5+ unread")).toBeVisible();
+    expect(await screen.findByText("5+")).toBeVisible();
     expect(await screen.findByText("Reply 5")).toBeVisible();
     const request = vi.spyOn(simulation, "request");
     act(() => simulation.trigger("receive-message", target, "Reply 6"));
@@ -102,7 +155,7 @@ describe("unified people sidebar", () => {
           .map((message) => message.key),
       }),
     );
-    await waitFor(() => expect(screen.queryByText("5+ unread")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("5+")).toBeNull());
     expect(await screen.findByText("Reply 6")).toBeVisible();
   });
 
@@ -214,9 +267,13 @@ describe("unified people sidebar", () => {
         onOpenFavorite={() => {}}
       />,
     );
-    expect(screen.getByText("1 unread")).toBeVisible();
-    expect(screen.getByText("5 unread")).toBeVisible();
-    expect(screen.getByText("5+ unread")).toBeVisible();
+    expect(screen.getByText("5")).toBeVisible();
+    expect(screen.getByText("5+")).toBeVisible();
+    const singleUnread = screen.getByRole("button", {
+      name: /unread messageThree/,
+    });
+    expect(singleUnread).toHaveClass("unread");
+    expect(within(singleUnread).queryByText("1")).toBeNull();
     expect(
       screen.getByRole("button", { name: /unread messagesTwo/ }),
     ).toHaveAccessibleDescription("More than 5 unread messages");

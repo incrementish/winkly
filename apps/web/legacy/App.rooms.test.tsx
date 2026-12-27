@@ -97,7 +97,7 @@ describe("room read checkpoints", () => {
     await screen.findByRole("log", { name: "Music" });
     generalSequence = 11;
     expect(
-      await screen.findByText("5+ unread", {}, { timeout: 20_000 }),
+      await screen.findByText("5+", {}, { timeout: 20_000 }),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: /General.*Visited/ }));
     await screen.findByRole("log", { name: "General" });
@@ -106,7 +106,7 @@ describe("room read checkpoints", () => {
         JSON.stringify(cursor(11)),
       ),
     );
-    await waitFor(() => expect(screen.queryByText("5+ unread")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("5+")).toBeNull());
   });
 
   it("only advances in the visible room and waits for gaps", async () => {
