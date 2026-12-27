@@ -109,6 +109,134 @@ beforeEach(() => {
 });
 
 describe("private conversations with guests", () => {
+  it.each([
+    ["guest to guest", ALICE, BOB],
+    ["member to guest", MEMBER, ALICE],
+    ["guest to member", ALICE, MEMBER],
+  ])(
+    "tracks bounded sidebar unread counts for %s",
+    async (_, sender, recipient) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const start = Date.now();
+        await run(sender, {
+          action: "introduction",
+          target: recipient,
+          text: "Hello",
+        });
+        expect(
+          await run(recipient, {
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+          }),
+        ).toMatchObject({ chats: [{ unread: 1 }] });
+        const conversation = await run(recipient, {
+          action: "conversation",
+          target: sender,
+          page: 1,
+        });
+        if (conversation.kind !== "conversation")
+          throw new Error("Expected conversation");
+        await run(recipient, {
+          action: "read",
+          target: sender,
+          keys: conversation.messages.map(({ key }) => key),
+        });
+        expect(await run(recipient, { action: "unread" })).toMatchObject({
+          count: 0,
+        });
+        expect(
+          await run(recipient, {
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+          }),
+        ).toMatchObject({ chats: [{ unread: 0 }] });
+        await run(recipient, { action: "accept", target: sender });
+
+        const keys: string[] = [];
+        for (let index = 0; index < 7; index += 1) {
+          vi.setSystemTime(start + index * 6_000);
+          const key = crypto.randomUUID();
+          keys.push(key);
+          await run(sender, {
+            action: "send",
+            target: recipient,
+            key,
+            text: `Message ${index}`,
+            retention: index === 0 ? "hour" : "never",
+          });
+          if (index >= 4)
+            expect(
+              await run(recipient, {
+                action: "private-chats",
+                page: 1,
+                cappedUnread: true,
+              }),
+            ).toMatchObject({ chats: [{ unread: Math.min(index + 1, 6) }] });
+        }
+
+        expect(await run(recipient, { action: "unread" })).toMatchObject({
+          count: 7,
+        });
+        expect(
+          await run(recipient, { action: "private-chats", page: 1 }),
+        ).toMatchObject({
+          chats: [{ unread: 7 }],
+        });
+        expect(
+          await run(recipient, { action: "inbox", page: 1 }),
+        ).toMatchObject({
+          conversations: [{ unread: 7 }],
+        });
+        expect(
+          await run(sender, {
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+          }),
+        ).toMatchObject({ chats: [{ unread: 0 }] });
+        vi.setSystemTime(start + 60 * 60 * 1000);
+        expect(await run(recipient, { action: "unread" })).toMatchObject({
+          count: 6,
+        });
+        await run(recipient, {
+          action: "read",
+          target: sender,
+          keys: [keys[1]],
+        });
+        expect(
+          await run(recipient, {
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+          }),
+        ).toMatchObject({ chats: [{ unread: 5 }] });
+        await run(recipient, { action: "read", target: sender, keys });
+        expect(
+          await run(recipient, {
+            action: "private-chats",
+            page: 1,
+            cappedUnread: true,
+          }),
+        ).toMatchObject({ chats: [{ unread: 0 }] });
+        const history = await run(recipient, {
+          action: "conversation",
+          target: sender,
+          page: 1,
+        });
+        if (history.kind !== "conversation")
+          throw new Error("Expected conversation");
+        expect(
+          history.messages.filter((message) => keys.includes(message.key)),
+        ).toHaveLength(6);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("keeps every decline after acceptance without disclosing declines to the sender", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
@@ -166,6 +294,18 @@ describe("private conversations with guests", () => {
         text: "Hello",
         retention: "hour",
       });
+      const request = await run(BOB, {
+        action: "conversation",
+        target: ALICE,
+        page: 1,
+      });
+      if (request.kind !== "conversation")
+        throw new Error("Expected conversation");
+      await run(BOB, {
+        action: "read",
+        target: ALICE,
+        keys: request.messages.map(({ key }) => key),
+      });
       await run(BOB, { action: "decline", target: ALICE });
       expect(
         await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
@@ -189,6 +329,14 @@ describe("private conversations with guests", () => {
       expect(
         await run(BOB, { action: "conversation", target: ALICE, page: 1 }),
       ).toMatchObject({ messages: [{ text: "Retry", own: false }] });
+      expect(await run(BOB, { action: "unread" })).toMatchObject({ count: 1 });
+      expect(
+        await run(BOB, {
+          action: "private-chats",
+          page: 1,
+          cappedUnread: true,
+        }),
+      ).toMatchObject({ chats: [{ unread: 1 }] });
     } finally {
       vi.useRealTimers();
     }

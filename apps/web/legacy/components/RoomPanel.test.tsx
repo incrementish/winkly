@@ -124,9 +124,7 @@ describe("unified people sidebar", () => {
     await user.click(
       screen.getByRole("button", { name: "Actions for General" }),
     );
-    await user.click(
-      screen.getByRole("menuitem", { name: "Remove from list" }),
-    );
+    await user.click(screen.getByRole("menuitem", { name: "Remove" }));
     expect(remove).toHaveBeenCalledOnce();
   });
 
@@ -318,10 +316,10 @@ describe("unified people sidebar", () => {
         await screen.findByRole("button", { name: "Actions for Ada" }),
       );
       expect(
-        screen.queryByRole("menuitem", { name: "Add to favorites" }),
+        screen.queryByRole("menuitem", { name: "Add favorite" }),
       ).toBeNull();
       expect(
-        screen.queryByRole("menuitem", { name: "Remove from favorites" }),
+        screen.queryByRole("menuitem", { name: "Remove favorite" }),
       ).toBeNull();
       expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
       await user.click(screen.getByRole("menuitem", { name: "View profile" }));
@@ -335,14 +333,14 @@ describe("unified people sidebar", () => {
         await within(profile).findByRole("button", { name: "Actions for Ada" }),
       );
       expect(
-        screen.queryByRole("menuitem", { name: "Add to favorites" }),
+        screen.queryByRole("menuitem", { name: "Add favorite" }),
       ).toBeNull();
       expect(
-        screen.queryByRole("menuitem", { name: "Remove from favorites" }),
+        screen.queryByRole("menuitem", { name: "Remove favorite" }),
       ).toBeNull();
       expect(screen.getByRole("menuitem", { name: "Unblock" })).toBeVisible();
       expect(
-        await screen.findByRole("menuitem", { name: "Report" }),
+        await screen.findByRole("menuitem", { name: "Report person" }),
       ).toBeVisible();
       expect(simulation.people[0].favorite).toBe(false);
       await user.keyboard("{Escape}");
@@ -395,7 +393,9 @@ describe("unified people sidebar", () => {
     await user.click(
       await within(profile).findByRole("button", { name: "Actions for Ada" }),
     );
-    await user.click(await screen.findByRole("menuitem", { name: "Report" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Report person" }),
+    );
     const report = await screen.findByRole("dialog", {
       name: "Report about Ada",
     });
@@ -436,9 +436,7 @@ describe("unified people sidebar", () => {
     await user.click(
       within(profile).getByRole("button", { name: "Actions for Ada" }),
     );
-    expect(
-      screen.queryByRole("menuitem", { name: "Add to favorites" }),
-    ).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: "Add favorite" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
     expect(
       await screen.findByRole("menuitem", { name: "View report" }),
@@ -691,7 +689,7 @@ describe("unified people sidebar", () => {
       within(list).getByRole("button", { name: "Actions for Blocked" }),
     );
     expect(
-      screen.queryByRole("menuitem", { name: "Remove from favorites" }),
+      screen.queryByRole("menuitem", { name: "Remove favorite" }),
     ).toBeNull();
     await user.click(screen.getByRole("menuitem", { name: "Unblock" }));
     await waitFor(() =>
@@ -999,7 +997,7 @@ describe("unified people sidebar", () => {
     await user.click(
       within(list).getByRole("button", { name: "Actions for Ada" }),
     );
-    await user.click(screen.getByRole("menuitem", { name: "Report" }));
+    await user.click(screen.getByRole("menuitem", { name: "Report person" }));
     const dialog = screen.getByRole("dialog", { name: "Report about Ada" });
     expect(
       within(dialog).queryByText(/reported message is included/i),
@@ -1045,7 +1043,9 @@ describe("unified people sidebar", () => {
     });
     expect(screen.queryByRole("menuitem", { name: "Block" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
-    expect(screen.queryByRole("menuitem", { name: "Report" })).toBeNull();
+    expect(
+      screen.queryByRole("menuitem", { name: "Report person" }),
+    ).toBeNull();
     await expect(
       simulation.request({
         action: "unblock",

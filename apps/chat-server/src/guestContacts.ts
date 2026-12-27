@@ -5,6 +5,7 @@ import {
   MEMBER_INTRODUCTION_WINDOW_MS,
   MEMBER_DECLINED_RETRY_MS,
   MEMBER_REACTION_KINDS,
+  SIDEBAR_UNREAD_EXACT_LIMIT,
   appendMemberEvent,
   memberEventsFor,
   latestMemberEvent,
@@ -80,6 +81,7 @@ interface Contact {
   acceptedAt?: number;
   declinedAt?: number;
   introductionExpiresAt: number | null;
+  introductionReadAt?: number;
   introductionRetentionVersion?: 1;
   // The emoji the recipient gave the introduction.
   introductionReactions?: string[];
@@ -263,6 +265,25 @@ const liveIntroduction = (contact: Contact, now: number) =>
   Boolean(contact.introduction) &&
   (contact.introductionExpiresAt === null ||
     contact.introductionExpiresAt > now);
+const unreadMessages = (
+  contact: Contact,
+  actor: string,
+  now: number,
+  limit = Infinity,
+) => {
+  let count = 0;
+  for (const message of contact.messages) {
+    if (
+      message.sender !== actor &&
+      message.readAt === undefined &&
+      (message.expiresAt === null || message.expiresAt > now)
+    ) {
+      count += 1;
+      if (count >= limit) break;
+    }
+  }
+  return count;
+};
 const messageActivity = (contact: Contact) =>
   contact.messageActivityAt ??
   Math.max(
@@ -465,14 +486,12 @@ async function perform(
         if (
           value.state === "pending" &&
           value.initiator !== actor &&
+          value.introductionReadAt === undefined &&
           liveIntroduction(value, now)
         )
           count++;
         if (value.state === "accepted")
-          count += liveMessages(value, now).filter(
-            (message) =>
-              message.sender !== actor && message.readAt === undefined,
-          ).length;
+          count += unreadMessages(value, actor, now);
       }
       return { kind: "unread", count, now };
     }
@@ -503,6 +522,7 @@ async function perform(
       value.state = "pending";
       value.introduction = command.text;
       value.introducedAt = now;
+      delete value.introductionReadAt;
       delete value.acceptedAt;
       delete value.declinedAt;
       value.introductionReactions = [];
@@ -660,10 +680,7 @@ async function perform(
           else
             conversations.push({
               ...person,
-              unread: liveMessages(value, now).filter(
-                (message) =>
-                  message.sender !== actor && message.readAt === undefined,
-              ).length,
+              unread: unreadMessages(value, actor, now),
             });
         } catch (error) {
           if (!(error instanceof ContactError)) throw error;
@@ -730,6 +747,20 @@ async function perform(
           chats.push({
             profile: await profile(otherOf(value, actor), value),
             activityAt: iso(messageActivity(value)),
+            unread:
+              value.state === "pending"
+                ? Number(
+                    value.initiator !== actor &&
+                      value.introductionReadAt === undefined,
+                  )
+                : unreadMessages(
+                    value,
+                    actor,
+                    now,
+                    command.cappedUnread
+                      ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                      : undefined,
+                  ),
             ...(lastMessage ? { lastMessage } : {}),
             ...(lastEvent ? { lastEvent } : {}),
           });
@@ -926,6 +957,21 @@ async function perform(
     }
     case "read": {
       const value = requireContact();
+      if (
+        value.state === "pending" &&
+        !blocked(value) &&
+        value.initiator !== actor
+      ) {
+        if (!liveIntroduction(value, now)) throw unavailable();
+        if (
+          value.introductionReadAt === undefined &&
+          command.keys.includes(introductionKey(value))
+        ) {
+          value.introductionReadAt = now;
+          await save(value, now);
+        }
+        return ok;
+      }
       if (value.state !== "accepted" || blocked(value)) throw unavailable();
       let changed = false;
       for (const message of liveMessages(value, now)) {
