@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { z } from "zod";
 
 import { avatarSchema, pictureSchema } from "./avatars.js";
@@ -10,6 +11,7 @@ import {
   REPORT_MESSAGE_LIMIT,
   type MessageReport,
 } from "../../../shared/reportDetails.mjs";
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../shared/memberProtocol.mjs";
 
 // Who reacted with an emoji, in the order the emojis were first used.
 const reactionsSchema = z
@@ -88,18 +90,112 @@ export type PublicMessage =
   | z.infer<typeof hiddenSchema>;
 
 const historyKey = (slug: string) => `chatter:history:${slug}`;
+const activityEpochKey = (slug: string) =>
+  `chatter:room-activity:${slug}:epoch`;
+const activitySequenceKey = (slug: string) =>
+  `chatter:room-activity:${slug}:sequence`;
 
 export async function clearHistory(slug: string): Promise<void> {
-  await redis.del(historyKey(slug));
+  await redis.del(
+    historyKey(slug),
+    activityEpochKey(slug),
+    activitySequenceKey(slug),
+  );
 }
 
 // One Redis list per room, so every server node sees the same history. It expires after a quiet period.
 export async function recordMessage(message: StoredMessage): Promise<void> {
-  await append(message);
+  await append(message, true);
 }
 
 export async function recordMovement(movement: StoredMovement): Promise<void> {
-  await append(movement);
+  await append(movement, false);
+}
+
+const APPEND_HISTORY_SCRIPT = `
+local epoch = redis.call('GET', KEYS[2])
+local sequence = redis.call('GET', KEYS[3])
+if ARGV[4] == '1' and (not epoch or not sequence or tonumber(sequence) >= 9007199254740991) then
+  epoch = ARGV[5]
+  redis.call('SET', KEYS[2], epoch)
+  redis.call('SET', KEYS[3], '0')
+end
+local raw = ARGV[1]
+if ARGV[4] == '1' then
+  local nextSequence = redis.call('INCR', KEYS[3])
+  raw = string.sub(raw, 1, -2) .. ',"activityEpoch":"' .. epoch ..
+    '","activitySequence":' .. nextSequence .. '}'
+end
+redis.call('RPUSH', KEYS[1], raw)
+redis.call('LTRIM', KEYS[1], -tonumber(ARGV[2]), -1)
+redis.call('EXPIRE', KEYS[1], ARGV[3])
+if epoch and redis.call('EXISTS', KEYS[3]) == 1 then
+  redis.call('EXPIRE', KEYS[2], ARGV[3])
+  redis.call('EXPIRE', KEYS[3], ARGV[3])
+end
+return 1
+`;
+
+const ROOM_ACTIVITY_SCRIPT = `
+local epoch = redis.call('GET', KEYS[2])
+local sequence = redis.call('GET', KEYS[3])
+if not epoch or not sequence then return {false, '0', 0} end
+local after = ARGV[1] == epoch and tonumber(ARGV[2]) or 0
+local excluded = {}
+for index = 4, #ARGV do excluded[ARGV[index]] = true end
+local entries = redis.call('LRANGE', KEYS[1], 0, -1)
+local count = 0
+for index = #entries, 1, -1 do
+  local ok, entry = pcall(cjson.decode, entries[index])
+  if ok and type(entry) == 'table' and entry.activityEpoch == epoch and
+    type(entry.activitySequence) == 'number' and entry.activitySequence > after and
+    type(entry.id) == 'string' and type(entry.text) == 'string' and
+    type(entry.guestId) == 'string' and not excluded[entry.guestId] and
+    not entry.event and not entry.banned and not entry.hidden then
+    count = count + 1
+    if count == tonumber(ARGV[3]) then break end
+  end
+end
+return {epoch, sequence, count}
+`;
+
+export async function roomActivitySince(
+  slug: string,
+  cursor: string | null,
+  excludedGuestIds: readonly string[],
+): Promise<{ cursor: string | null; unread: number }> {
+  const parsed = cursor?.match(/^([a-f0-9-]{36}):(\d+)$/);
+  if (cursor !== null && (!parsed || !Number.isSafeInteger(Number(parsed[2]))))
+    throw new Error("Invalid room activity cursor");
+  const result = await redis.eval(
+    ROOM_ACTIVITY_SCRIPT,
+    3,
+    historyKey(slug),
+    activityEpochKey(slug),
+    activitySequenceKey(slug),
+    parsed?.[1] ?? "",
+    parsed?.[2] ?? "0",
+    SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+    ...excludedGuestIds,
+  );
+  if (
+    !Array.isArray(result) ||
+    result.length !== 3 ||
+    (result[0] !== null &&
+      (typeof result[0] !== "string" || !/^[a-f0-9-]{36}$/.test(result[0]))) ||
+    typeof result[1] !== "string" ||
+    !/^\d+$/.test(result[1]) ||
+    !Number.isSafeInteger(Number(result[1])) ||
+    Number(result[1]) < 0 ||
+    !Number.isSafeInteger(result[2]) ||
+    result[2] < 0 ||
+    result[2] > SIDEBAR_UNREAD_EXACT_LIMIT + 1
+  )
+    throw new Error("Invalid room activity response");
+  return {
+    cursor: result[0] === null ? null : `${result[0]}:${result[1]}`,
+    unread: result[2],
+  };
 }
 
 const awayKey = (slug: string, guestId: string) =>
@@ -142,20 +238,23 @@ export async function takeAway(
   return (await redis.del(awayKey(slug, guestId))) === 1;
 }
 
-async function append(message: StoredMessage | StoredMovement): Promise<void> {
-  const key = historyKey(message.roomSlug);
-
-  const results = await redis
-    .multi()
-    .rpush(key, JSON.stringify(message))
-    .ltrim(key, -env.ROOM_HISTORY_SIZE, -1)
-    .expire(key, env.ROOM_HISTORY_TTL_SECONDS)
-    .exec();
-
-  const failure = results?.find(([error]) => error)?.[0];
-
-  if (failure) throw failure;
-  if (!results) throw new Error("Redis discarded the history update");
+async function append(
+  message: StoredMessage | StoredMovement,
+  isMessage: boolean,
+): Promise<void> {
+  const result = await redis.eval(
+    APPEND_HISTORY_SCRIPT,
+    3,
+    historyKey(message.roomSlug),
+    activityEpochKey(message.roomSlug),
+    activitySequenceKey(message.roomSlug),
+    JSON.stringify(message),
+    env.ROOM_HISTORY_SIZE,
+    env.ROOM_HISTORY_TTL_SECONDS,
+    isMessage ? "1" : "0",
+    crypto.randomUUID(),
+  );
+  if (result !== 1) throw new Error("Redis discarded the history update");
 }
 
 function toPublic(

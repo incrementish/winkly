@@ -835,7 +835,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     ).toBe(200)
   })
 
-  it('prunes general person reports at 30 days without removing blocks', async () => {
+  it('retains person reports and blocks beyond the former 30-day expiry', async () => {
     const a = member(0),
       b = member(1)
     const key = randomUUID()
@@ -853,20 +853,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
         expiresAt: new Date(now + 30 * MEMBER_DAY_MS).toISOString(),
       },
     })
-    expect((await call(a, { action: 'block', target: b })).status).toBe(200)
-    vi.setSystemTime(now + MEMBER_DAY_MS)
-    expect((await call(a, { action: 'prune' })).status).toBe(200)
-    expect(
-      (await payload.count({ collection: 'person-reports', where: { key: { equals: key } } }))
-        .totalDocs,
-    ).toBe(1)
-    vi.setSystemTime(now + 30 * MEMBER_DAY_MS)
-    expect((await call(a, { action: 'prune' })).status).toBe(200)
-    expect(
-      (await payload.count({ collection: 'person-reports', where: { key: { equals: key } } }))
-        .totalDocs,
-    ).toBe(0)
-    expect((await call(a, { action: 'profile', target: b })).body.profile.blocked).toBe(true)
+    try {
+      expect((await call(a, { action: 'block', target: b })).status).toBe(200)
+      for (const days of [1, 30, 60]) {
+        vi.setSystemTime(now + days * MEMBER_DAY_MS)
+        expect((await call(a, { action: 'prune' })).status).toBe(200)
+        expect(
+          (await payload.count({ collection: 'person-reports', where: { key: { equals: key } } }))
+            .totalDocs,
+        ).toBe(1)
+        expect((await call(a, { action: 'profile', target: b })).body.profile.blocked).toBe(true)
+      }
+    } finally {
+      await payload.delete({ collection: 'person-reports', where: { key: { equals: key } } })
+    }
   })
 
   it('retains only reported evidence for 30 days, including after account deletion', async () => {

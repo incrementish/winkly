@@ -30,9 +30,11 @@ vi.mock("./redis.js", async () => {
 
 const {
   getHistory,
+  clearHistory,
   markAway,
   recordMessage,
   recordMovement,
+  roomActivitySince,
   reportMessage,
   reportMessages,
   getReportBatch,
@@ -80,10 +82,159 @@ describe.skipIf(!URL)("history against a real Redis", () => {
   });
 
   afterEach(async () => {
+    await clearHistory(slug);
     await redis().del(keyOf(), ...receiptKeys);
   });
 
   afterAll(() => redis().disconnect());
+
+  it("counts at most six room messages after a read cursor and resets with cleared history", async () => {
+    expect(await roomActivitySince(slug, null, ["self"])).toMatchObject({
+      unread: 0,
+    });
+    await recordMessage(message("one"));
+    await recordMessage(message("two"));
+    const read = await roomActivitySince(slug, null, ["self"]);
+    expect(read.unread).toBe(2);
+    expect(read.cursor).not.toBeNull();
+    await recordMovement({
+      id: "movement",
+      roomSlug: slug,
+      event: "joined",
+      guestId: "visitor",
+      nickname: "Visitor",
+      sentAt: new Date().toISOString(),
+      ipHash: "hash-visitor",
+    });
+    await recordMessage(message("own", { guestId: "self" }));
+    expect((await roomActivitySince(slug, read.cursor, ["self"])).unread).toBe(
+      0,
+    );
+
+    for (let index = 0; index < 7; index += 1) {
+      await recordMessage(message(`new-${index}`));
+      expect(
+        (await roomActivitySince(slug, read.cursor, ["self"])).unread,
+      ).toBe(Math.min(index + 1, 6));
+    }
+    const latest = await roomActivitySince(slug, read.cursor, ["self"]);
+    expect(
+      (await roomActivitySince(slug, latest.cursor, ["self"])).unread,
+    ).toBe(0);
+    expect(
+      (
+        await roomActivitySince(
+          slug,
+          "00000000-0000-0000-0000-000000000000:100",
+          ["self"],
+        )
+      ).unread,
+    ).toBe(6);
+    await redis().expire(keyOf(), 10);
+    await redis().expire(`chatter:room-activity:${slug}:epoch`, 10);
+    await redis().expire(`chatter:room-activity:${slug}:sequence`, 10);
+    await recordMovement({
+      id: "movement-again",
+      roomSlug: slug,
+      event: "left",
+      guestId: "visitor",
+      nickname: "Visitor",
+      sentAt: new Date().toISOString(),
+      ipHash: "hash-visitor",
+    });
+    expect(await redis().ttl(keyOf())).toBeGreaterThan(10);
+    expect(
+      await redis().ttl(`chatter:room-activity:${slug}:epoch`),
+    ).toBeGreaterThan(10);
+    expect(
+      await redis().ttl(`chatter:room-activity:${slug}:sequence`),
+    ).toBeGreaterThan(10);
+    await clearHistory(slug);
+    expect((await roomActivitySince(slug, read.cursor, ["self"])).unread).toBe(
+      0,
+    );
+    await recordMessage(message("after-clear"));
+    expect((await roomActivitySince(slug, read.cursor, ["self"])).unread).toBe(
+      1,
+    );
+  });
+
+  it("preserves the unread bound when messages are recorded concurrently", async () => {
+    const before = await roomActivitySince(slug, null, []);
+    await Promise.all(
+      Array.from({ length: 20 }, (_, index) =>
+        recordMessage(message(`concurrent-${index}`)),
+      ),
+    );
+    expect(await getHistory(slug)).toHaveLength(20);
+    expect((await roomActivitySince(slug, before.cursor, [])).unread).toBe(6);
+  });
+
+  it("does not reveal activity in other rooms through a cursor", async () => {
+    const other = `${slug}-other`;
+    try {
+      await recordMessage(message("first"));
+      const before = await roomActivitySince(slug, null, []);
+      await recordMessage({ ...message("other"), roomSlug: other });
+      expect(await roomActivitySince(slug, before.cursor, [])).toEqual({
+        cursor: before.cursor,
+        unread: 0,
+      });
+    } finally {
+      await clearHistory(other);
+    }
+  });
+
+  it("recovers when a room's activity keys are lost", async () => {
+    await recordMessage(message("before-reset"));
+    const before = await roomActivitySince(slug, null, []);
+    await redis().del(
+      `chatter:room-activity:${slug}:epoch`,
+      `chatter:room-activity:${slug}:sequence`,
+    );
+    await recordMessage(message("after-reset"));
+    const after = await roomActivitySince(slug, before.cursor, []);
+    expect(after.unread).toBe(1);
+    expect(after.cursor?.split(":")[0]).not.toBe(before.cursor?.split(":")[0]);
+  });
+
+  it("keeps message payloads unchanged and never exposes activity metadata", async () => {
+    const stored = message("empty-mentions", { mentions: [] });
+    await recordMessage(stored);
+    const history = await getHistory(slug);
+    expect(history).toEqual([
+      {
+        id: stored.id,
+        roomSlug: stored.roomSlug,
+        guestId: stored.guestId,
+        nickname: stored.nickname,
+        role: stored.role,
+        avatar: stored.avatar,
+        text: stored.text,
+        sentAt: stored.sentAt,
+        mentions: [],
+      },
+    ]);
+  });
+
+  it("does not count redacted or evicted messages", async () => {
+    const before = await roomActivitySince(slug, null, []);
+    await recordMessage(message("redacted"));
+    await recordMessage(message("visible"));
+    await redactMessagesFrom(slug, ["hash-redacted"]);
+    expect((await roomActivitySince(slug, before.cursor, [])).unread).toBe(1);
+    for (let index = 0; index < 50; index += 1)
+      await recordMovement({
+        id: `movement-${index}`,
+        roomSlug: slug,
+        event: "joined",
+        guestId: "visitor",
+        nickname: "Visitor",
+        sentAt: new Date().toISOString(),
+        ipHash: "hash-visitor",
+      });
+    expect((await roomActivitySince(slug, before.cursor, [])).unread).toBe(0);
+  });
 
   it("atomically reports several messages, retains trusted evidence after moderation, and retries without counting again", async () => {
     await recordMessage({ ...message("a"), guestId: "sender" });

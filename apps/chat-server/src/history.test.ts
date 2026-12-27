@@ -36,6 +36,7 @@ const {
   markAway,
   recordMessage,
   recordMovement,
+  roomActivitySince,
   redactMessagesFrom,
   reportMessage,
   takeAway,
@@ -80,16 +81,25 @@ beforeEach(() => {
 });
 
 describe("recordMessage", () => {
-  it("appends the message, keeps the newest 50 and refreshes the expiry, in one transaction", async () => {
+  beforeEach(() => {
+    redis.eval.mockResolvedValue(1);
+  });
+
+  it("records the message and its activity cursor atomically", async () => {
     await recordMessage(stored(1));
 
-    expect(redis.multi).toHaveBeenCalledTimes(1);
-    expect(redis.chain.exec).toHaveBeenCalledTimes(1);
-    expect(redis.calls).toEqual([
-      ["rpush", "chatter:history:general", JSON.stringify(stored(1))],
-      ["ltrim", "chatter:history:general", -50, -1],
-      ["expire", "chatter:history:general", 3600],
-    ]);
+    expect(redis.eval).toHaveBeenCalledWith(
+      expect.any(String),
+      3,
+      "chatter:history:general",
+      "chatter:room-activity:general:epoch",
+      "chatter:room-activity:general:sequence",
+      JSON.stringify(stored(1)),
+      50,
+      3600,
+      "1",
+      expect.any(String),
+    );
   });
 
   describe("clearHistory", () => {
@@ -99,7 +109,11 @@ describe("recordMessage", () => {
         .mockResolvedValueOnce(1)
         .mockRejectedValueOnce(new Error("redis down"));
       await clearHistory("admin-lab");
-      expect(redis.del).toHaveBeenCalledWith("chatter:history:admin-lab");
+      expect(redis.del).toHaveBeenCalledWith(
+        "chatter:history:admin-lab",
+        "chatter:room-activity:admin-lab:epoch",
+        "chatter:room-activity:admin-lab:sequence",
+      );
       await expect(clearHistory("admin-lab")).rejects.toThrow("redis down");
     });
   });
@@ -107,23 +121,29 @@ describe("recordMessage", () => {
   it("keeps each room's history under its own key", async () => {
     await recordMessage(stored(1, "random"));
 
-    expect(redis.calls[0]?.[1]).toBe("chatter:history:random");
+    expect(redis.eval.mock.calls[0][2]).toBe("chatter:history:random");
   });
 
-  it("fails when Redis rejects one of the commands", async () => {
-    redis.chain.exec.mockResolvedValue([
-      [null, 1],
-      [new Error("WRONGTYPE"), null],
-      [null, 1],
-    ]);
-
+  it("fails when Redis rejects the update", async () => {
+    redis.eval.mockRejectedValue(new Error("WRONGTYPE"));
     await expect(recordMessage(stored(1))).rejects.toThrow(/WRONGTYPE/);
   });
 
-  it("fails when the transaction was discarded", async () => {
-    redis.chain.exec.mockResolvedValue(null);
-
+  it("fails when the update was discarded", async () => {
+    redis.eval.mockResolvedValue(null);
     await expect(recordMessage(stored(1))).rejects.toThrow();
+  });
+});
+
+describe("room activity cursors", () => {
+  it("rejects malformed cursors and Redis replies", async () => {
+    await expect(roomActivitySince("general", "invalid", [])).rejects.toThrow(
+      "Invalid room activity cursor",
+    );
+    redis.eval.mockResolvedValue(["bad epoch", "0", 0]);
+    await expect(roomActivitySince("general", null, [])).rejects.toThrow(
+      "Invalid room activity response",
+    );
   });
 });
 
@@ -407,13 +427,20 @@ describe("who came and went, in the history", () => {
   });
 
   it("is kept in the room's list like a message", async () => {
+    redis.eval.mockResolvedValue(1);
     await recordMovement({ ...came(1), ipHash: "hash-1" });
-
-    expect(redis.calls[0]).toEqual([
-      "rpush",
+    expect(redis.eval).toHaveBeenCalledWith(
+      expect.any(String),
+      3,
       "chatter:history:general",
+      "chatter:room-activity:general:epoch",
+      "chatter:room-activity:general:sequence",
       JSON.stringify({ ...came(1), ipHash: "hash-1" }),
-    ]);
+      50,
+      3600,
+      "0",
+      expect.any(String),
+    );
   });
 
   it("is handed out among the messages, without the hash", async () => {
