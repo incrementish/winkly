@@ -80,6 +80,36 @@ describe("isolated member simulation", () => {
     });
   });
 
+  it("keeps a saturated badge after expiry until the conversation is opened", async () => {
+    const request = simulation.request;
+    await request({ action: "introduction", target, text: "Hello" });
+    simulation.trigger("accept", target, "");
+    for (let index = 0; index < 6; index += 1)
+      simulation.trigger("receive-message", target, `Reply ${index}`);
+    const sidebar = {
+      action: "private-chats",
+      page: 1,
+      cappedUnread: true,
+      pauseSaturatedPreviews: true,
+    } as const;
+    expect(await request(sidebar)).toMatchObject({
+      chats: [{ unread: 6, lastMessage: { text: "Reply 5" } }],
+    });
+
+    simulation.trigger("expire", target, "");
+    simulation.trigger("receive-message", target, "After expiry");
+    const frozen = await request(sidebar);
+    if (frozen.kind !== "private-chats") throw new Error("Expected chats");
+    expect(frozen.chats[0]?.unread).toBe(6);
+    expect(frozen.chats[0]?.lastMessage).toBeUndefined();
+    expect(await request({ action: "unread" })).toMatchObject({ count: 1 });
+
+    await request({ action: "conversation", target, page: 1 });
+    expect(await request(sidebar)).toMatchObject({
+      chats: [{ unread: 1, lastMessage: { text: "After expiry" } }],
+    });
+  });
+
   it("lists the latest live message and falls back when it expires", async () => {
     vi.useFakeTimers();
     try {

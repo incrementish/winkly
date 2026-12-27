@@ -45,7 +45,12 @@ describe("the title of the page", () => {
     rerender({ unread: 2 });
     expect(document.title).toBe("(2 messages) Dating \u2013 Winkly");
 
+    rerender({ unread: 6 });
+    expect(document.title).toBe("(5+ messages) Dating \u2013 Winkly");
+
     await act(() => i18n.changeLanguage("da"));
+    expect(document.title).toBe("(5+ beskeder) Dating \u2013 Winkly");
+    rerender({ unread: 2 });
     expect(document.title).toBe("(2 beskeder) Dating \u2013 Winkly");
 
     rerender({ unread: 0 });
@@ -66,6 +71,9 @@ describe("the title of the page", () => {
 
     rerender({ unread: 4 });
     expect(setAppBadge).toHaveBeenLastCalledWith(4);
+
+    rerender({ unread: 6 });
+    expect(setAppBadge).toHaveBeenLastCalledWith();
 
     rerender({ unread: 0 });
     expect(clearAppBadge).toHaveBeenCalledTimes(1);

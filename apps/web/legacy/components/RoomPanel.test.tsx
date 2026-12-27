@@ -92,6 +92,71 @@ describe("unified people sidebar", () => {
     ).toEqual(["Message Ada", "Message bob", "Message Zoe"]);
   });
 
+  it("keeps a frozen live preview from advancing while showing later status changes", () => {
+    const person = {
+      guestId: "ada",
+      nickname: "Ada",
+      role: "guest" as const,
+      avatar: "other" as const,
+    };
+    const sentAt = "2026-01-01T12:00:00.000Z";
+    const frozen = {
+      id: "frozen",
+      fromGuestId: person.guestId,
+      fromNickname: person.nickname,
+      fromRole: person.role,
+      fromAvatar: person.avatar,
+      toGuestId: "self",
+      toNickname: "Self",
+      toAvatar: person.avatar,
+      text: "Frozen preview",
+      sentAt,
+    };
+    const later = { ...frozen, id: "later", text: "Later message" };
+    const status = {
+      kind: "status" as const,
+      id: "status",
+      event: "left" as const,
+      sentAt,
+    };
+    const panel = (entries: (typeof frozen | typeof status)[]) => (
+      <RoomPanel
+        mode="chats"
+        members={[]}
+        selfGuestId="self"
+        threads={[
+          {
+            ...person,
+            entries,
+            unread: 6,
+            present: false,
+            pausedPreview: { id: frozen.id, sentAt },
+          },
+        ]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+      />
+    );
+    const { rerender } = render(panel([status, frozen, later]));
+    expect(screen.getByText("Frozen preview")).toBeVisible();
+    expect(screen.queryByText("Later message")).toBeNull();
+    expect(screen.queryByText("Ada went offline.")).toBeNull();
+
+    rerender(panel([frozen, status, later]));
+    expect(screen.getByText("Ada went offline.")).toBeVisible();
+    expect(screen.queryByText("Later message")).toBeNull();
+
+    rerender(panel([later]));
+    expect(screen.queryByText("Later message")).toBeNull();
+    rerender(panel([status, later]));
+    expect(screen.getByText("Ada went offline.")).toBeVisible();
+    expect(screen.queryByText("Later message")).toBeNull();
+  });
+
   it("updates the sidebar as simulated unread messages cross the limit and are read", async () => {
     const simulation = createMemberSimulation(
       { guestId: "admin", nickname: "Admin" },

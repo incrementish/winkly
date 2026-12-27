@@ -18,6 +18,7 @@ const store = vi.hoisted(() => {
     exists: async (key: string) => (inactive.has(key) ? 0 : 1),
     set: async (key: string, value: string, ...args: unknown[]) => {
       if (args.includes("NX") && strings.has(key)) return null;
+      if (args.includes("XX") && !strings.has(key)) return null;
       strings.set(key, value);
       return "OK";
     },
@@ -209,14 +210,15 @@ describe("private conversations with guests", () => {
         expect(await run(recipient, { action: "unread" })).toMatchObject({
           count: 6,
         });
-        expect(
-          await run(recipient, {
-            action: "private-chats",
-            page: 1,
-            cappedUnread: true,
-            pauseSaturatedPreviews: true,
-          }),
-        ).toMatchObject({ chats: [{ lastMessage: { text: "Message 6" } }] });
+        const frozen = await run(recipient, {
+          action: "private-chats",
+          page: 1,
+          cappedUnread: true,
+          pauseSaturatedPreviews: true,
+        });
+        if (frozen.kind !== "private-chats") throw new Error("Expected chats");
+        expect(frozen.chats[0]?.unread).toBe(6);
+        expect(frozen.chats[0]?.lastMessage).toBeUndefined();
         await run(recipient, {
           action: "read",
           target: sender,
@@ -250,6 +252,121 @@ describe("private conversations with guests", () => {
         expect(
           history.messages.filter((message) => keys.includes(message.key)),
         ).toHaveLength(6);
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  it("reports a lock failure rather than hiding a saturated chat", async () => {
+    vi.useFakeTimers();
+    try {
+      const start = Date.now();
+      await run(ALICE, {
+        action: "introduction",
+        target: BOB,
+        text: "Hello",
+      });
+      await run(BOB, { action: "accept", target: ALICE });
+      for (let index = 0; index < 6; index += 1) {
+        vi.setSystemTime(start + index * 6_000);
+        await run(ALICE, {
+          action: "send",
+          target: BOB,
+          key: crypto.randomUUID(),
+          text: `Message ${index}`,
+        });
+      }
+      (store.strings as Map<string, string>).set(
+        `chatter:gc:l:${ALICE}|${BOB}`,
+        "another operation",
+      );
+      const result = expect(
+        run(BOB, {
+          action: "private-chats",
+          page: 1,
+          cappedUnread: true,
+          pauseSaturatedPreviews: true,
+        }),
+      ).rejects.toMatchObject({ message: "unavailable", status: 503 });
+      await vi.advanceTimersByTimeAsync(2_100);
+      await result;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ["guest to guest", ALICE, BOB],
+    ["member to guest", MEMBER, ALICE],
+    ["guest to member", ALICE, MEMBER],
+  ])(
+    "keeps the sidebar paused through expiry for %s until opened",
+    async (_, sender, recipient) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const start = Date.now();
+        await run(sender, {
+          action: "introduction",
+          target: recipient,
+          text: "Hello",
+        });
+        await run(recipient, { action: "accept", target: sender });
+        for (let index = 0; index < 6; index += 1) {
+          vi.setSystemTime(start + index * 6_000);
+          await run(sender, {
+            action: "send",
+            target: recipient,
+            key: crypto.randomUUID(),
+            text: `Temporary ${index}`,
+            retention: "hour",
+          });
+        }
+        const sidebar = {
+          action: "private-chats",
+          page: 1,
+          cappedUnread: true,
+          pauseSaturatedPreviews: true,
+        };
+        expect(await run(recipient, sidebar)).toMatchObject({
+          chats: [{ unread: 6, lastMessage: { text: "Temporary 5" } }],
+        });
+        await run(recipient, { action: "block", target: sender });
+        expect(await run(recipient, sidebar)).toMatchObject({ chats: [] });
+        await run(recipient, { action: "unblock", target: sender });
+        expect(await run(recipient, sidebar)).toMatchObject({
+          chats: [{ unread: 6, lastMessage: { text: "Temporary 5" } }],
+        });
+        vi.setSystemTime(start + 60 * 60 * 1000 + 40_000);
+        await run(sender, {
+          action: "send",
+          target: recipient,
+          key: crypto.randomUUID(),
+          text: "New message",
+          retention: "never",
+        });
+        expect(await run(recipient, { action: "unread" })).toMatchObject({
+          count: 1,
+        });
+        const frozen = await run(recipient, sidebar);
+        if (frozen.kind !== "private-chats") throw new Error("Expected chats");
+        expect(frozen.chats[0]?.unread).toBe(6);
+        expect(frozen.chats[0]?.lastMessage).toBeUndefined();
+        const history = await run(recipient, {
+          action: "conversation",
+          target: sender,
+          page: 1,
+        });
+        if (history.kind !== "conversation")
+          throw new Error("Expected conversation");
+        expect(history.messages).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ text: "New message" }),
+          ]),
+        );
+        expect(await run(recipient, sidebar)).toMatchObject({
+          chats: [{ unread: 1, lastMessage: { text: "New message" } }],
+        });
       } finally {
         vi.useRealTimers();
       }

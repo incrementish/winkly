@@ -195,6 +195,89 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     ).toHaveLength(6)
   })
 
+  it('keeps a paused sidebar badge through deletion and expiry until opened', async () => {
+    const a = member(0),
+      b = member(1)
+    await accept(a, b)
+    await payload.update({ collection: 'users', id: a, data: { messageRetention: 'hour' } })
+    const keys: string[] = []
+    for (let index = 0; index < 6; index += 1) {
+      vi.setSystemTime(now + index * 6_000)
+      const key = randomUUID()
+      keys.push(key)
+      expect(
+        (await call(a, { action: 'send', target: b, text: `Temporary ${index}`, key })).status,
+      ).toBe(200)
+    }
+    const sidebar: MemberCommand = {
+      action: 'private-chats',
+      page: 1,
+      cappedUnread: true,
+      pauseSaturatedPreviews: true,
+    }
+    expect((await call(b, sidebar)).body.chats[0]).toMatchObject({
+      unread: 6,
+      lastMessage: { text: 'Temporary 5' },
+    })
+    await payload.delete({ collection: 'member-messages', where: { key: { equals: keys[5] } } })
+    const afterDelete = (await call(b, sidebar)).body.chats[0]
+    expect(afterDelete.unread).toBe(6)
+    expect(afterDelete.lastMessage).toBeUndefined()
+    expect((await call(b, { action: 'unread' })).body.count).toBe(5)
+
+    expect((await call(b, { action: 'block', target: a })).status).toBe(200)
+    expect((await call(b, sidebar)).body.chats).toEqual([])
+    expect((await call(b, { action: 'unblock', target: a })).status).toBe(200)
+    expect((await call(b, sidebar)).body.chats[0].unread).toBe(6)
+
+    vi.setSystemTime(now + 60 * 60 * 1000 + 40_000)
+    await payload.update({ collection: 'users', id: a, data: { messageRetention: 'never' } })
+    const key = randomUUID()
+    expect((await call(a, { action: 'send', target: b, text: 'New message', key })).status).toBe(
+      200,
+    )
+    expect((await call(b, { action: 'unread' })).body.count).toBe(1)
+    const afterExpiry = (await call(b, sidebar)).body.chats[0]
+    expect(afterExpiry.unread).toBe(6)
+    expect(afterExpiry.lastMessage).toBeUndefined()
+    const conversation = await call(b, { action: 'conversation', target: a, page: 1 })
+    expect(conversation.body.messages).toEqual(
+      expect.arrayContaining([expect.objectContaining({ text: 'New message' })]),
+    )
+    expect((await call(b, sidebar)).body.chats[0]).toMatchObject({
+      unread: 1,
+      lastMessage: { text: 'New message' },
+    })
+  })
+
+  it('does not re-freeze a conversation when a read races with sidebar polling', async () => {
+    const a = member(0),
+      b = member(1)
+    await accept(a, b)
+    const keys: string[] = []
+    for (let index = 0; index < 6; index += 1) {
+      vi.setSystemTime(now + index * 6_000)
+      const key = randomUUID()
+      keys.push(key)
+      expect(
+        (await call(a, { action: 'send', target: b, text: `Message ${index}`, key })).status,
+      ).toBe(200)
+    }
+    const sidebar: MemberCommand = {
+      action: 'private-chats',
+      page: 1,
+      cappedUnread: true,
+      pauseSaturatedPreviews: true,
+    }
+    const [listed, read] = await Promise.all([
+      call(b, sidebar),
+      call(b, { action: 'read', target: a, keys: [keys[0]] }),
+    ])
+    expect(listed.status).toBe(200)
+    expect(read.status).toBe(200)
+    expect((await call(b, sidebar)).body.chats[0].unread).toBe(5)
+  })
+
   it('hides private chats per account until a new message, without deleting history', async () => {
     const a = member(0),
       b = member(1)

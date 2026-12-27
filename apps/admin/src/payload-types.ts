@@ -458,6 +458,15 @@ export interface MemberContact {
     | number
     | boolean
     | null;
+  pausedSidebar?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   messageActivityAt?: string | null;
   blockedBy?: (number | User)[] | null;
   conversationEvents?:
@@ -852,6 +861,7 @@ export interface MemberContactsSelect<T extends boolean = true> {
   introductionExpiresAt?: T;
   introductionReactions?: T;
   hiddenFrom?: T;
+  pausedSidebar?: T;
   messageActivityAt?: T;
   blockedBy?: T;
   conversationEvents?: T;

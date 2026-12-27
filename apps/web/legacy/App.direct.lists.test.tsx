@@ -265,6 +265,36 @@ describe("direct messages", () => {
   });
 
   describe("new activity", () => {
+    it("freezes a live DM badge and preview at 5+ without losing later messages", async () => {
+      const { user, server } = await enter();
+      for (let index = 0; index < 7; index += 1)
+        receive(server, dm({ text: `Message ${index}` }));
+
+      const bobRow = within(
+        screen.getByRole("button", { name: "Message Bob" }).closest("li")!,
+      );
+      expect(bobRow.getByText("5+")).toBeVisible();
+      expect(bobRow.getByText("Message 5")).toBeVisible();
+      expect(bobRow.queryByText("Message 6")).toBeNull();
+      expect(document.title).toBe("(5+ messages) General \u2013 Winkly");
+
+      await user.click(screen.getByRole("button", { name: "Message Bob" }));
+      await waitFor(() => {
+        const saved = JSON.parse(sessionStorage.getItem("chatter.direct")!);
+        const thread = saved.threads.find(
+          (entry: { guestId: string }) => entry.guestId === bob.guestId,
+        );
+        expect(thread.entries).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ text: "Message 6" }),
+          ]),
+        );
+        expect(thread.unread).toBe(0);
+        expect(thread.pausedPreview).toBeUndefined();
+      });
+      expect(document.title).toBe("General \u2013 Winkly");
+    });
+
     it("counts what has not been seen, in the list and the page title, until it is opened", async () => {
       const { user, server } = await enter();
       receive(server, dm());

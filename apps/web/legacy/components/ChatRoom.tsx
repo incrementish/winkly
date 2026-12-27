@@ -23,6 +23,7 @@ import {
 import { useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../shared/memberProtocol.mjs";
 
 import type {
   ActionResult,
@@ -1704,7 +1705,7 @@ function ChatRoomContent({
                 <HeaderControl>
                   <button
                     type="button"
-                    aria-label={`${t(mobilePanelOpen ? "room.hidePanel" : "room.showPanel")}${!mobilePanelOpen && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                    aria-label={`${t(mobilePanelOpen ? "room.hidePanel" : "room.showPanel")}${!mobilePanelOpen && unreadCount > 0 ? `, ${unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT ? t("dm.unreadOverflow", { limit: SIDEBAR_UNREAD_EXACT_LIMIT }) : t("dm.unread", { count: unreadCount })}` : ""}`}
                     title={t(
                       mobilePanelOpen ? "room.hidePanel" : "room.showPanel",
                     )}
@@ -1732,7 +1733,9 @@ function ChatRoomContent({
                         aria-hidden="true"
                         className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
                       >
-                        {unreadCount}
+                        {unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT
+                          ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
+                          : unreadCount}
                       </span>
                     )}
                   </button>

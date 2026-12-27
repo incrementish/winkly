@@ -65,6 +65,16 @@ const reactionsOf = (value: unknown): string[] =>
         .filter((emoji): emoji is string => typeof emoji === 'string')
         .slice(0, MEMBER_REACTION_KINDS)
     : []
+const pausedSidebarSchema = z.record(
+  z.string().regex(/^[1-9]\d*$/),
+  z.object({
+    id: z.number().int().positive(),
+    sentAt: z.string().datetime(),
+    expiresAt: z.string().datetime().nullable(),
+  }),
+)
+const pausedSidebarOf = (contact: MemberContact) =>
+  pausedSidebarSchema.parse(contact.pausedSidebar ?? {})
 
 async function perform(
   req: PayloadRequest,
@@ -167,6 +177,17 @@ async function perform(
       }
     }
     const contact = actor === target ? undefined : await findContact()
+    const clearPausedSidebar = async (value: MemberContact) => {
+      const paused = pausedSidebarOf(value)
+      if (!paused[String(actor)]) return
+      delete paused[String(actor)]
+      await payload.update({
+        collection: 'member-contacts',
+        id: value.id,
+        data: { pausedSidebar: Object.keys(paused).length ? paused : null },
+        req,
+      })
+    }
     const unreadMessageWhere = (value: MemberContact): Where => ({
       and: [
         { contact: { equals: value.id } },
@@ -376,6 +397,7 @@ async function perform(
           introductionReadAt: null,
           messageActivityAt: expires(now),
           hiddenFrom: [],
+          pausedSidebar: null,
           acceptedAt: null,
           declinedAt: null,
           introductionReactions: [],
@@ -667,35 +689,61 @@ async function perform(
           kind: 'private-chats',
           chats: await Promise.all(
             visible.map(async (value) => {
+              const pause =
+                value.state === 'accepted' && command.cappedUnread && command.pauseSaturatedPreviews
+              const saved = pause ? pausedSidebarOf(value) : undefined
+              let paused = saved?.[String(actor)]
               const sidebarUnread =
-                value.state === 'accepted' && command.cappedUnread
+                value.state === 'accepted' && command.cappedUnread && !paused
                   ? await sidebarUnreadMessages(value)
                   : undefined
               const unread =
                 value.state === 'pending'
                   ? Number(idOf(value.initiator) !== actor && !value.introductionReadAt)
-                  : sidebarUnread
-                    ? sidebarUnread.length
-                    : await unreadMessages(value)
+                  : paused
+                    ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                    : sidebarUnread
+                      ? sidebarUnread.length
+                      : await unreadMessages(value)
               const pausedMessage =
-                command.pauseSaturatedPreviews &&
-                sidebarUnread?.length === SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                pause && !paused && sidebarUnread?.length === SIDEBAR_UNREAD_EXACT_LIMIT + 1
                   ? sidebarUnread[SIDEBAR_UNREAD_EXACT_LIMIT]
                   : undefined
-              const pausedPreview = pausedMessage
-                ? await payload.findByID({
-                    collection: 'member-messages',
-                    id: pausedMessage.id,
-                    depth: 0,
-                    select: { text: true, sentAt: true, expiresAt: true },
-                    disableErrors: true,
-                    req,
-                  })
-                : undefined
+              const pausedId = paused?.id ?? pausedMessage?.id
+              const pausedPreview =
+                pausedId && (!paused?.expiresAt || Date.parse(paused.expiresAt) > now)
+                  ? await payload.findByID({
+                      collection: 'member-messages',
+                      id: pausedId,
+                      depth: 0,
+                      select: { text: true, sentAt: true, expiresAt: true },
+                      disableErrors: true,
+                      req,
+                    })
+                  : undefined
               if (pausedMessage && !pausedPreview)
                 throw new Error('Paused sidebar message is unavailable')
+              if (pausedMessage && pausedPreview && saved) {
+                paused = {
+                  id: pausedMessage.id,
+                  sentAt: pausedPreview.sentAt,
+                  expiresAt: pausedPreview.expiresAt ?? null,
+                }
+                saved[String(actor)] = paused
+                await payload.update({
+                  collection: 'member-contacts',
+                  id: value.id,
+                  data: { pausedSidebar: saved },
+                  req,
+                })
+              }
+              const livePausedPreview =
+                pausedPreview &&
+                (!pausedPreview.expiresAt || Date.parse(pausedPreview.expiresAt) > now)
+                  ? pausedPreview
+                  : undefined
               const latest =
-                value.state === 'accepted' && !pausedPreview
+                value.state === 'accepted' && !paused
                   ? (
                       await payload.find({
                         collection: 'member-messages',
@@ -708,13 +756,15 @@ async function perform(
                     ).docs[0]
                   : undefined
               const intro = introductionIsLive(value, now) ? introduction(value) : undefined
-              const lastMessage = pausedPreview
-                ? {
-                    text: pausedPreview.text,
-                    own: false,
-                    sentAt: pausedPreview.sentAt,
-                    expiresAt: pausedPreview.expiresAt ?? null,
-                  }
+              const lastMessage = paused
+                ? livePausedPreview
+                  ? {
+                      text: livePausedPreview.text,
+                      own: false,
+                      sentAt: livePausedPreview.sentAt,
+                      expiresAt: livePausedPreview.expiresAt ?? null,
+                    }
+                  : undefined
                 : latest && (!intro || latest.sentAt >= intro.sentAt)
                   ? {
                       text: latest.text,
@@ -736,7 +786,7 @@ async function perform(
               return {
                 profile: await profile(other(value, actor)),
                 activityAt:
-                  pausedPreview?.sentAt ??
+                  paused?.sentAt ??
                   value.messageActivityAt ??
                   value.introducedAt ??
                   value.updatedAt,
@@ -753,6 +803,7 @@ async function perform(
       }
       case 'hide-chat': {
         const value = requireContact()
+        await clearPausedSidebar(value)
         const hidden = Array.isArray(value.hiddenFrom)
           ? value.hiddenFrom.filter((id): id is number => typeof id === 'number')
           : []
@@ -814,6 +865,7 @@ async function perform(
       }
       case 'conversation': {
         if (target === actor) throw unavailable()
+        if (contact) await clearPausedSidebar(contact)
         const status = {
           events: memberEventsFor(contact?.conversationEvents, String(actor), now),
           blockedBy: Boolean(contact?.blockedBy?.some((value) => idOf(value) !== actor)),
@@ -1012,6 +1064,7 @@ async function perform(
           break
         }
         if (value.state !== 'accepted' || blocked(value)) throw unavailable()
+        await clearPausedSidebar(value)
         if (command.keys.length)
           checkBulk(
             await payload.update({

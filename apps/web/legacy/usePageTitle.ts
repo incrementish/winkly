@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../shared/memberProtocol.mjs";
 
 const ICON = "/favicon.svg";
 const ICON_UNREAD = "/favicon-unread.svg";
@@ -19,7 +20,11 @@ export function usePageTitle(page?: string, unread = 0) {
   const site = t("app.title");
   const base = page ? `${page} \u2013 ${site}` : site;
   const title =
-    unread > 0 ? `${t("dm.titleCount", { count: unread })} ${base}` : base;
+    unread > SIDEBAR_UNREAD_EXACT_LIMIT
+      ? `${t("dm.titleCountOverflow", { limit: SIDEBAR_UNREAD_EXACT_LIMIT })} ${base}`
+      : unread > 0
+        ? `${t("dm.titleCount", { count: unread })} ${base}`
+        : base;
 
   useEffect(() => {
     document.title = title;
@@ -34,7 +39,9 @@ export function usePageTitle(page?: string, unread = 0) {
     const badging = navigator as Navigator & Badging;
     const done = () => undefined;
 
-    if (unread > 0) badging.setAppBadge?.(unread).catch(done);
+    if (unread > SIDEBAR_UNREAD_EXACT_LIMIT)
+      badging.setAppBadge?.().catch(done);
+    else if (unread > 0) badging.setAppBadge?.(unread).catch(done);
     else badging.clearAppBadge?.().catch(done);
   }, [unread]);
 }

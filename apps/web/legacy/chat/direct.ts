@@ -1,3 +1,4 @@
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../shared/memberProtocol.mjs";
 import { isRecord } from "../isRecord";
 import { parseAge } from "../profile";
 import type { Avatar } from "./avatar";
@@ -66,6 +67,7 @@ export interface Partner {
 export interface DirectThread extends Partner {
   entries: DirectEntry[];
   unread: number;
+  pausedPreview?: { id: string; sentAt: string } | null;
   // Whether they are connected, independently of which room they are in.
   present: boolean;
   // The guest asked not to be told about what this person writes: it still arrives, but is not counted as new.
@@ -125,13 +127,24 @@ export function addDirectMessage(
     return threads;
   }
 
+  const count = Math.min(
+    SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+    (existing?.unread ?? 0) + (unread && !existing?.muted ? 1 : 0),
+  );
+  const pausedPreview =
+    count > SIDEBAR_UNREAD_EXACT_LIMIT
+      ? (existing?.unread ?? 0) > SIDEBAR_UNREAD_EXACT_LIMIT
+        ? (existing?.pausedPreview ?? null)
+        : { id: message.id, sentAt: message.sentAt }
+      : undefined;
   const updated: DirectThread = {
     ...withAge(existing?.age),
     ...partner,
     entries: [...(existing?.entries ?? []), message].slice(
       -MAX_ENTRIES_PER_THREAD,
     ),
-    unread: (existing?.unread ?? 0) + (unread && !existing?.muted ? 1 : 0),
+    unread: count,
+    ...(pausedPreview !== undefined ? { pausedPreview } : {}),
     // They just wrote, or were just written to, so they are here.
     present: true,
     ...(existing?.muted ? { muted: true } : {}),
@@ -246,7 +259,9 @@ export function markRead(
 ): DirectThread[] {
   return threads.some((thread) => thread.guestId === guestId && thread.unread)
     ? threads.map((thread) =>
-        thread.guestId === guestId ? { ...thread, unread: 0 } : thread,
+        thread.guestId === guestId
+          ? { ...thread, unread: 0, pausedPreview: undefined }
+          : thread,
       )
     : threads;
 }
@@ -540,6 +555,33 @@ export function parseThreads(value: unknown): DirectThread[] {
       continue;
     }
 
+    const parsedEntries = entries
+      .flatMap((entry) => {
+        const parsed = parseEntry(entry);
+        return parsed ? [parsed] : [];
+      })
+      .slice(-MAX_ENTRIES_PER_THREAD);
+    const parsedUnread =
+      typeof unread === "number" && Number.isFinite(unread) && unread > 0
+        ? Math.min(SIDEBAR_UNREAD_EXACT_LIMIT + 1, Math.floor(unread))
+        : 0;
+    const storedPreview = raw.pausedPreview;
+    const fallbackPreview = parsedEntries
+      .slice()
+      .reverse()
+      .find((entry) => !isStatus(entry));
+    const pausedPreview =
+      storedPreview === null
+        ? null
+        : isRecord(storedPreview) &&
+            typeof storedPreview.id === "string" &&
+            storedPreview.id.length > 0 &&
+            typeof storedPreview.sentAt === "string" &&
+            Number.isFinite(Date.parse(storedPreview.sentAt))
+          ? { id: storedPreview.id, sentAt: storedPreview.sentAt }
+          : fallbackPreview
+            ? { id: fallbackPreview.id, sentAt: fallbackPreview.sentAt }
+            : null;
     threads.push({
       guestId,
       nickname,
@@ -547,14 +589,10 @@ export function parseThreads(value: unknown): DirectThread[] {
       avatar: parseAvatar(raw.avatar),
       ...withPicture("picture", raw.picture),
       ...withAge(raw.age),
-      entries: entries
-        .flatMap((entry) => {
-          const parsed = parseEntry(entry);
-          return parsed ? [parsed] : [];
-        })
-        .slice(-MAX_ENTRIES_PER_THREAD),
+      entries: parsedEntries,
       ...(raw.blockedBy === true ? { blockedBy: true } : {}),
-      unread: typeof unread === "number" && unread > 0 ? Math.floor(unread) : 0,
+      unread: parsedUnread,
+      ...(parsedUnread > SIDEBAR_UNREAD_EXACT_LIMIT ? { pausedPreview } : {}),
       present: typeof present === "boolean" ? present : true,
       ...(raw.muted === true ? { muted: true } : {}),
       ...(raw.hidden === true ? { hidden: true } : {}),

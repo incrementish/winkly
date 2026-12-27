@@ -253,6 +253,33 @@ describe("direct messages", () => {
       expect(threads().getByText(/1 unread message/)).toBeInTheDocument();
     });
 
+    it("keeps the frozen live DM checkpoint across a reload", async () => {
+      const first = await enter();
+      const messages = Array.from({ length: 7 }, (_, index) =>
+        dm({ text: `Message ${index}` }),
+      );
+      for (const message of messages) receive(first.server, message);
+      const second = await reload(first);
+      receive(second.server, dm({ text: "After reload" }));
+      await waitFor(() => {
+        const saved = JSON.parse(sessionStorage.getItem(DIRECT)!);
+        const thread = saved.threads.find(
+          (entry: { guestId: string }) => entry.guestId === bob.guestId,
+        );
+        expect(thread.unread).toBe(6);
+        expect(thread.pausedPreview.id).toBe(messages[5].id);
+        expect(thread.entries).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ text: "After reload" }),
+          ]),
+        );
+      });
+      await second.user.click(
+        screen.getByRole("button", { name: "Message Bob" }),
+      );
+      await waitFor(() => expect(document.title).toBe("General \u2013 Winkly"));
+    });
+
     it("keeps who was blocked, and tells the new connection", async () => {
       const first = await enter();
       receive(first.server, dm());

@@ -24,6 +24,8 @@ It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a st
 
 The service-only `/api/member-actions` endpoint uses Postgres transaction-scoped account locks in a stable order. An introduction and its quota receipt commit together; consent is stored independently of expiring text. Account deletion takes the same ID locks and an exclusive transaction gate, preventing bulk-delete deadlocks with contact operations. Chat-server reads filter expiry immediately and maintenance removes expired text every five minutes.
 
+The `add_paused_sidebar` migration stores per-participant saturated sidebar checkpoints on member contacts. Capped sidebar requests stop recounting at 5+ until the participant opens, reads or hides the conversation. The checkpoint stores no message text; expired or deleted previews are omitted.
+
 Blocking without an introduction creates only a block record, not messaging consent. After both sides have unblocked, either can send a new request; reopening is available only for a real declined request.
 
 Declined requests are removed from chat lists but remain visible in an open conversation until their sender-selected expiry. The recipient can reconsider, block or report; the original sender may request again seven days after the decline. Each decline remains in the recipient's conversation history until the contact is deleted and is not disclosed to the sender. Apply the `declined_request_retry` migration before deploying. The published privacy text must be reviewed and updated to describe the retry policy and decline history.

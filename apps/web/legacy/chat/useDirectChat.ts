@@ -416,6 +416,7 @@ export function useDirectChat({
               ...thread,
               muted: muted || undefined,
               unread: muted ? 0 : thread.unread,
+              pausedPreview: muted ? undefined : thread.pausedPreview,
             }
           : thread,
       ),
@@ -425,7 +426,7 @@ export function useDirectChat({
     setThreads((previous) =>
       previous.map((thread) =>
         thread.guestId === guestId
-          ? { ...thread, hidden: true, unread: 0 }
+          ? { ...thread, hidden: true, unread: 0, pausedPreview: undefined }
           : thread,
       ),
     );

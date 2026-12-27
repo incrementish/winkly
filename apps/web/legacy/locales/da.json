@@ -811,6 +811,7 @@
     "unread": "{count, plural, one {# ulæst besked} other {# ulæste beskeder}}",
     "unreadOverflow": "Mere end {limit} ulæste beskeder",
     "titleCount": "{count, plural, one {(# besked)} other {(# beskeder)}}",
+    "titleCountOverflow": "({limit}+ beskeder)",
     "title": "Privat chat med {name}",
     "back": "Tilbage til rummet",
     "empty": "Ingen beskeder endnu. Sig hej!",

@@ -67,6 +67,7 @@ type Peer = {
   hidden?: boolean;
   activityAt?: string;
   events?: StoredMemberConversationEvent[];
+  pausedSidebar?: { message: MemberMessage; activityAt: string };
 };
 
 const unavailable = () => new Error("member_contact_unavailable");
@@ -274,6 +275,7 @@ export function createMemberSimulation(self: Member, bio: string) {
       peer.events = [];
       peer.hidden = false;
       peer.activityAt = undefined;
+      delete peer.pausedSidebar;
       peer.blocked = peer.blockedBy = false;
       if (!keepFavorites) peer.favorite = false;
     });
@@ -416,32 +418,50 @@ export function createMemberSimulation(self: Member, bio: string) {
         return {
           kind: "private-chats",
           chats: page.values.map((peer) => {
-            const unreadMessages = peer.messages.filter(
-              (value) => !value.own && !value.read && live(value, now),
-            );
+            const pause =
+              command.cappedUnread &&
+              command.pauseSaturatedPreviews &&
+              peer.contact?.state === "accepted";
+            const unreadMessages: Peer["messages"] = [];
+            if (!pause || !peer.pausedSidebar) {
+              for (const value of peer.messages) {
+                if (!value.own && !value.read && live(value, now)) {
+                  unreadMessages.push(value);
+                  if (
+                    command.cappedUnread &&
+                    unreadMessages.length > SIDEBAR_UNREAD_EXACT_LIMIT
+                  )
+                    break;
+                }
+              }
+            }
             const unread =
               peer.contact?.state === "pending"
                 ? Number(
                     peer.contact.incoming && !peer.contact.introductionRead,
                   )
-                : unreadMessages.length;
-            const pausedPreview =
-              command.cappedUnread &&
-              command.pauseSaturatedPreviews &&
-              unread > SIDEBAR_UNREAD_EXACT_LIMIT
-                ? unreadMessages[SIDEBAR_UNREAD_EXACT_LIMIT]
-                : undefined;
-            const lastMessage =
-              pausedPreview ??
-              [
-                ...(peer.contact?.introduction
-                  ? [peer.contact.introduction]
-                  : []),
-                ...peer.messages,
-              ]
-                .filter((value) => live(value, now))
-                .reverse()
-                .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
+                : pause && peer.pausedSidebar
+                  ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                  : unreadMessages.length;
+            if (pause && !peer.pausedSidebar) {
+              const message = unreadMessages[SIDEBAR_UNREAD_EXACT_LIMIT];
+              if (message)
+                peer.pausedSidebar = { message, activityAt: message.sentAt };
+            }
+            const paused = pause ? peer.pausedSidebar : undefined;
+            const lastMessage = paused
+              ? live(paused.message, now)
+                ? paused.message
+                : undefined
+              : [
+                  ...(peer.contact?.introduction
+                    ? [peer.contact.introduction]
+                    : []),
+                  ...peer.messages,
+                ]
+                  .filter((value) => live(value, now))
+                  .reverse()
+                  .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
             const lastEvent = latestMemberEvent(
               peer.events,
               "self",
@@ -456,7 +476,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             return {
               profile: profile(peer),
               activityAt:
-                pausedPreview?.sentAt ??
+                paused?.activityAt ??
                 peer.activityAt ??
                 peer.contact!.introduction!.sentAt,
               unread: command.cappedUnread
@@ -482,6 +502,7 @@ export function createMemberSimulation(self: Member, bio: string) {
         const peer = peerFor(command.target);
         if (!peer.contact) throw unavailable();
         peer.hidden = true;
+        delete peer.pausedSidebar;
         break;
       }
       case "blocked": {
@@ -569,6 +590,10 @@ export function createMemberSimulation(self: Member, bio: string) {
       }
       case "conversation": {
         const peer = peerFor(command.target);
+        if (peer.pausedSidebar) {
+          delete peer.pausedSidebar;
+          changed();
+        }
         const contact = peer.contact;
         const intro = contact?.introduction;
         const introducedAt = contact?.introducedAt ?? intro?.sentAt;
@@ -646,6 +671,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             `intro-${crypto.randomUUID()}`,
           ),
         };
+        delete peer.pausedSidebar;
         peer.hidden = false;
         peer.activityAt = new Date(now).toISOString();
         introductionTimes.push(now);
@@ -755,6 +781,8 @@ export function createMemberSimulation(self: Member, bio: string) {
           return ok;
         }
         requireAccepted(peer);
+        const wasPaused = !!peer.pausedSidebar;
+        delete peer.pausedSidebar;
         let updated = false;
         peer.messages.forEach((value) => {
           if (
@@ -767,7 +795,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             updated = true;
           }
         });
-        if (updated) changed();
+        if (updated || wasPaused) changed();
         return ok;
       }
       case "report": {
@@ -1238,6 +1266,7 @@ export function createMemberSimulation(self: Member, bio: string) {
             if (peer.contact && !canRetry(peer, true, Date.now()))
               throw unavailable();
             peer.messages = [];
+            delete peer.pausedSidebar;
             peer.contact = {
               state: "pending",
               incoming: true,

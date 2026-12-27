@@ -820,6 +820,7 @@
     "unread": "{count, plural, one {# ungelesene Nachricht} other {# ungelesene Nachrichten}}",
     "unreadOverflow": "Mehr als {limit} ungelesene Nachrichten",
     "titleCount": "{count, plural, one {(# Nachricht)} other {(# Nachrichten)}}",
+    "titleCountOverflow": "({limit}+ Nachrichten)",
     "title": "Privater Chat mit {name}",
     "back": "Zurück zum Raum",
     "empty": "Noch keine Nachrichten. Sag Hallo!",

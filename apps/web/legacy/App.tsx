@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTranslation } from "react-i18next";
+import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../shared/memberProtocol.mjs";
 import {
   Link,
   useLocation,
@@ -454,7 +455,8 @@ export function App({
   // What is shown when not in a room: one of the site's pages, or the lobby.
   const page = pageFromPath(location.pathname);
   const unreadCount = chat.direct.threads.reduce(
-    (sum, thread) => sum + thread.unread,
+    (sum, thread) =>
+      Math.min(SIDEBAR_UNREAD_EXACT_LIMIT + 1, sum + thread.unread),
     0,
   );
 
@@ -1515,7 +1517,7 @@ export function App({
                       <HeaderControl>
                         <button
                           type="button"
-                          aria-label={`${t(sidebarOpen ? "room.hidePanel" : "room.showPanel")}${!sidebarOpen && unreadCount > 0 ? `, ${t("dm.unread", { count: unreadCount })}` : ""}`}
+                          aria-label={`${t(sidebarOpen ? "room.hidePanel" : "room.showPanel")}${!sidebarOpen && unreadCount > 0 ? `, ${unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT ? t("dm.unreadOverflow", { limit: SIDEBAR_UNREAD_EXACT_LIMIT }) : t("dm.unread", { count: unreadCount })}` : ""}`}
                           title={t(
                             sidebarOpen ? "room.hidePanel" : "room.showPanel",
                           )}
@@ -1542,7 +1544,9 @@ export function App({
                               aria-hidden="true"
                               className="absolute -right-1 -top-1.5 rounded-full bg-amber-400 px-1.5 text-xs font-bold text-neutral-950"
                             >
-                              {unreadCount}
+                              {unreadCount > SIDEBAR_UNREAD_EXACT_LIMIT
+                                ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
+                                : unreadCount}
                             </span>
                           )}
                         </button>

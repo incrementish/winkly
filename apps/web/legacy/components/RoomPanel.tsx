@@ -354,10 +354,12 @@ export function RoomPanel({
     const activity = (row: typeof a) =>
       [
         row.chat?.activityAt ?? "",
-        row.thread?.entries
-          .slice()
-          .reverse()
-          .find((entry) => !isStatus(entry))?.sentAt ?? "",
+        row.thread && row.thread.unread > SIDEBAR_UNREAD_EXACT_LIMIT
+          ? (row.thread.pausedPreview?.sentAt ?? "")
+          : (row.thread?.entries
+              .slice()
+              .reverse()
+              .find((entry) => !isStatus(entry))?.sentAt ?? ""),
       ]
         .sort()
         .at(-1) ?? "";
@@ -590,7 +592,29 @@ export function RoomPanel({
               const canReport =
                 person.role !== "moderator" &&
                 (memberAction || !!onReportPerson);
-              const directEntry = thread?.entries.at(-1);
+              const lastStatus = thread?.entries
+                .slice()
+                .reverse()
+                .find(isStatus);
+              const pausedEntry = thread?.pausedPreview
+                ? thread.entries.find(
+                    (entry) =>
+                      !isStatus(entry) && entry.id === thread.pausedPreview?.id,
+                  )
+                : undefined;
+              const statusAfterPause =
+                lastStatus &&
+                (!thread?.pausedPreview ||
+                  (pausedEntry
+                    ? thread.entries.indexOf(lastStatus) >
+                      thread.entries.indexOf(pausedEntry)
+                    : lastStatus.sentAt >= thread.pausedPreview.sentAt));
+              const directEntry =
+                thread && thread.unread > SIDEBAR_UNREAD_EXACT_LIMIT
+                  ? statusAfterPause
+                    ? lastStatus
+                    : pausedEntry
+                  : thread?.entries.at(-1);
               const directPreview = directEntry
                 ? isStatus(directEntry)
                   ? {

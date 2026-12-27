@@ -92,6 +92,7 @@ interface Contact {
   messages: StoredMessage[];
   reports: StoredReport[];
   events?: StoredMemberConversationEvent[];
+  pausedSidebar?: Record<string, { key: string; sentAt: number }>;
 }
 
 const TTL_SECONDS = 2 * 24 * 60 * 60;
@@ -249,6 +250,23 @@ async function save(contact: Contact, now: number): Promise<void> {
     .expire(indexKey(contact.a), TTL_SECONDS)
     .expire(indexKey(contact.b), TTL_SECONDS)
     .exec();
+}
+
+async function savePausedSidebar(contact: Contact): Promise<void> {
+  const saved = await redis.set(
+    contactKey(contact.a, contact.b),
+    JSON.stringify(contact),
+    "KEEPTTL",
+    "XX",
+  );
+  if (saved !== "OK") throw new Error("Could not save paused sidebar state");
+}
+
+function clearPausedSidebar(contact: Contact, actor: string): boolean {
+  if (!contact.pausedSidebar?.[actor]) return false;
+  delete contact.pausedSidebar[actor];
+  if (!Object.keys(contact.pausedSidebar).length) delete contact.pausedSidebar;
+  return true;
 }
 
 async function contactsOf(actor: string): Promise<Contact[]> {
@@ -518,6 +536,7 @@ async function perform(
       )
         throw new ContactError("member_introduction_limit", 429);
       const value = contact ?? newContact(actor);
+      delete value.pausedSidebar;
       value.initiator = actor;
       value.state = "pending";
       value.introduction = command.text;
@@ -707,41 +726,94 @@ async function perform(
       const start = (command.page - 1) * PAGE;
       const chats: Extract<MemberReply, { kind: "private-chats" }>["chats"] =
         [];
-      for (const value of visible.slice(start, start + PAGE)) {
+      for (const listed of visible.slice(start, start + PAGE)) {
         try {
-          const unread =
+          let value = listed;
+          const pause = command.cappedUnread && command.pauseSaturatedPreviews;
+          let paused = pause ? value.pausedSidebar?.[actor] : undefined;
+          let unread =
             value.state === "pending"
               ? Number(
                   value.initiator !== actor &&
                     value.introductionReadAt === undefined,
                 )
-              : unreadMessages(
-                  value,
-                  actor,
-                  now,
-                  command.cappedUnread
-                    ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
-                    : undefined,
-                );
-          const pausedPreview =
-            command.cappedUnread &&
-            command.pauseSaturatedPreviews &&
+              : paused
+                ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                : unreadMessages(
+                    value,
+                    actor,
+                    now,
+                    command.cappedUnread
+                      ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
+                      : undefined,
+                  );
+          if (
+            pause &&
+            !paused &&
             Array.isArray(unread) &&
             unread.length === SIDEBAR_UNREAD_EXACT_LIMIT + 1
-              ? unread[SIDEBAR_UNREAD_EXACT_LIMIT]
-              : undefined;
+          ) {
+            const other = otherOf(value, actor);
+            const refreshed = await withLock(
+              pairOf(actor, other).join("|"),
+              async () => {
+                const current = await load(actor, other);
+                if (
+                  !current ||
+                  blocked(current) ||
+                  blockOnly(current) ||
+                  current.state !== "accepted" ||
+                  current.hiddenFrom?.includes(actor)
+                )
+                  return undefined;
+                const existing = current.pausedSidebar?.[actor];
+                if (existing)
+                  return {
+                    contact: current,
+                    unread: SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+                  };
+                const messages = unreadMessages(
+                  current,
+                  actor,
+                  now,
+                  SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+                );
+                const sixth = messages[SIDEBAR_UNREAD_EXACT_LIMIT];
+                if (sixth) {
+                  current.pausedSidebar ??= {};
+                  current.pausedSidebar[actor] = {
+                    key: sixth.key,
+                    sentAt: sixth.sentAt,
+                  };
+                  await savePausedSidebar(current);
+                }
+                return { contact: current, unread: messages };
+              },
+            );
+            if (!refreshed) continue;
+            value = refreshed.contact;
+            unread = refreshed.unread;
+            paused = value.pausedSidebar?.[actor];
+          }
+          const pausedPreview = paused
+            ? value.messages.find(
+                (message) =>
+                  message.key === paused.key &&
+                  (message.expiresAt === null || message.expiresAt > now),
+              )
+            : undefined;
           const intro = liveIntroduction(value, now)
             ? introductionOf(value, actor)
             : undefined;
-          const latest =
-            pausedPreview ??
-            liveMessages(value, now).reduce<StoredMessage | undefined>(
-              (previous, message) =>
-                !previous || message.sentAt >= previous.sentAt
-                  ? message
-                  : previous,
-              undefined,
-            );
+          const latest = paused
+            ? pausedPreview
+            : liveMessages(value, now).reduce<StoredMessage | undefined>(
+                (previous, message) =>
+                  !previous || message.sentAt >= previous.sentAt
+                    ? message
+                    : previous,
+                undefined,
+              );
           const lastMessage =
             latest &&
             (pausedPreview ||
@@ -754,7 +826,7 @@ async function perform(
                   expiresAt:
                     latest.expiresAt === null ? null : iso(latest.expiresAt),
                 }
-              : intro
+              : intro && !paused
                 ? { ...intro, introduction: true }
                 : undefined;
           const lastEvent = latestMemberEvent(
@@ -770,13 +842,14 @@ async function perform(
           );
           chats.push({
             profile: await profile(otherOf(value, actor), value),
-            activityAt: iso(pausedPreview?.sentAt ?? messageActivity(value)),
+            activityAt: iso(paused?.sentAt ?? messageActivity(value)),
             unread: Array.isArray(unread) ? unread.length : unread,
             ...(lastMessage ? { lastMessage } : {}),
             ...(lastEvent ? { lastEvent } : {}),
           });
         } catch (error) {
-          if (!(error instanceof ContactError)) throw error;
+          if (!(error instanceof ContactError) || error.status !== 404)
+            throw error;
         }
       }
       return {
@@ -788,6 +861,7 @@ async function perform(
     }
     case "hide-chat": {
       const value = requireContact();
+      clearPausedSidebar(value, actor);
       value.hiddenFrom = [...new Set([...(value.hiddenFrom ?? []), actor])];
       await save(value, now);
       return ok;
@@ -827,6 +901,8 @@ async function perform(
     }
     case "conversation": {
       if (target === actor) throw unavailable();
+      if (contact && clearPausedSidebar(contact, actor))
+        await savePausedSidebar(contact);
       const status = {
         events: memberEventsFor(contact?.events, actor, now),
         blockedBy: Boolean(contact?.blockedBy.some((id) => id !== actor)),
@@ -984,6 +1060,7 @@ async function perform(
         return ok;
       }
       if (value.state !== "accepted" || blocked(value)) throw unavailable();
+      const paused = clearPausedSidebar(value, actor);
       let changed = false;
       for (const message of liveMessages(value, now)) {
         if (
@@ -996,6 +1073,7 @@ async function perform(
         }
       }
       if (changed) await save(value, now);
+      else if (paused) await savePausedSidebar(value);
       return ok;
     }
     case "report": {

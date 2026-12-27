@@ -811,6 +811,7 @@
     "unread": "{count, plural, one {# unread message} other {# unread messages}}",
     "unreadOverflow": "More than {limit} unread messages",
     "titleCount": "{count, plural, one {(# message)} other {(# messages)}}",
+    "titleCountOverflow": "({limit}+ messages)",
     "title": "Private chat with {name}",
     "back": "Back to the room",
     "empty": "No messages yet. Say hello!",
