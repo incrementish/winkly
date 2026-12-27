@@ -12,6 +12,7 @@ import {
   enforceModerators,
   liveGuestProfile,
   removeAccountConnections,
+  removeSessionConnections,
   roomOccupancy,
 } from "./socket.js";
 import { startPublicRoomsSync } from "./rooms.js";
@@ -29,6 +30,7 @@ const httpServer = http.createServer(
   createApp({
     occupancy: () => roomOccupancy(io),
     onAccountRemoved: (userId) => removeAccountConnections(io, userId),
+    onSessionRevoked: (sessionId) => removeSessionConnections(io, sessionId),
     guests: (guestId) => liveGuestProfile(io, guestId),
   }),
 );

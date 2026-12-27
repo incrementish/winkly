@@ -101,6 +101,8 @@ const {
 
 const claimGuestAccount = vi.hoisted(() => vi.fn());
 const verifyHuman = vi.hoisted(() => vi.fn());
+const isPersistentSessionActive = vi.hoisted(() => vi.fn());
+vi.mock("./persistentSessions.js", () => ({ isPersistentSessionActive }));
 vi.mock("./turnstile.js", () => ({ verifyHuman }));
 vi.mock("./passwordAccounts.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./passwordAccounts.js")>()),
@@ -348,6 +350,7 @@ afterAll(async () => {
 });
 
 beforeEach(() => {
+  isPersistentSessionActive.mockReset().mockResolvedValue(true);
   verifyHuman.mockReset().mockResolvedValue(undefined);
   claimGuestAccount.mockReset().mockResolvedValue({ token: "member-token" });
   isBanned.mockReset().mockResolvedValue(false);
@@ -5792,8 +5795,44 @@ describe("resuming an identity", () => {
 });
 
 const { hashMember, memberGuestId } = await import("./identity.js");
-const { enforceMembers, removeAccountConnections } =
+const { enforceMembers, removeAccountConnections, removeSessionConnections } =
   await import("./socket.js");
+
+describe("persistent session connections", () => {
+  it.each(["member", "moderator"] as const)(
+    "disconnects a revoked %s session and refuses reconnects",
+    async (role) => {
+      const secret = "a-secret-that-is-long-enough-for-tests";
+      const sessionId = "s".repeat(32);
+      fetchUser.mockResolvedValue({
+        id: 7,
+        nickname: "member",
+        displayName: "Member",
+        avatar: "other",
+      });
+      const { io, port } = await startServer({ authTokenSecret: secret });
+      const token = signToken(
+        { sub: 7, name: "Person", role, sessionId },
+        { secret, ttlMs: 60_000 },
+      );
+      const result = await connect({ token }, port);
+      if (!result.socket || !result.session)
+        throw new Error(`Sign-in failed: ${result.error}`);
+      await result.session;
+      const other = await connectGuest("Other", port);
+      const kicked = waitFor(result.socket, "kicked");
+      const disconnected = waitFor(result.socket, "disconnect");
+      isPersistentSessionActive.mockResolvedValue(false);
+      await removeSessionConnections(io, sessionId);
+      expect(await kicked).toEqual({ reason: "invalid_token" });
+      await disconnected;
+      expect(other.connected).toBe(true);
+      expect((await connect({ token }, port)).error).toBe("invalid_token");
+      await io.close();
+    },
+  );
+});
+
 describe("members", () => {
   const SECRET = "a-secret-that-is-long-enough-for-tests";
   const account = {

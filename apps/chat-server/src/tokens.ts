@@ -12,6 +12,10 @@ const claimsSchema = z.object({
   // Only roles that need signing in: nobody gets a token that says "guest".
   role: chatRoleSchema.exclude(["guest"]),
   authProvider: z.string().min(1).max(32).optional(),
+  sessionId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{32}$/)
+    .optional(),
   exp: z.number(),
 });
 

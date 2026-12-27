@@ -4,6 +4,8 @@ import { env } from "./env.js";
 
 export const MEMBER_TOKEN_TTL_MS =
   env.TEST_ACCESS_TOKEN_TTL_MS ?? 30 * 24 * 60 * 60_000;
+export const PERSISTENT_ACCESS_TOKEN_TTL_MS =
+  env.TEST_ACCESS_TOKEN_TTL_MS ?? 15 * 60_000;
 
 export function profileOf(user: UserRecord) {
   return {
@@ -21,6 +23,7 @@ export function memberSession(
   secret: string,
   authProvider?: string,
   ttlMs = MEMBER_TOKEN_TTL_MS,
+  sessionId?: string,
 ) {
   return {
     token: signToken(
@@ -29,6 +32,7 @@ export function memberSession(
         name: user.nickname,
         role: "member",
         ...(authProvider ? { authProvider } : {}),
+        ...(sessionId ? { sessionId } : {}),
       },
       { secret, ttlMs },
     ),

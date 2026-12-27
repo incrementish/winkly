@@ -77,6 +77,7 @@ import {
 } from "../../../shared/reportDetails.mjs";
 import { pubClient, subClient } from "./redis.js";
 import { ROLE_RULES, type ChatRole } from "./roles.js";
+import { isPersistentSessionActive } from "./persistentSessions.js";
 import { getCachedPublicRooms } from "./rooms.js";
 import {
   newResumeSecret,
@@ -160,6 +161,7 @@ interface SocketData {
   admin?: boolean;
   // The account of a member (the `users` collection), whose profile is kept there.
   memberId?: number;
+  sessionId?: string;
   // A member's username, which their display name must not be taken for.
   username?: string;
   ipHash: string;
@@ -800,6 +802,7 @@ export function createSocketServer(
     let nickname: string | null;
     let role: ChatRole = "guest";
     let accountId: number | undefined;
+    let sessionId: string | undefined;
     let admin = false;
     let memberId: number | undefined;
     let username: string | undefined;
@@ -814,6 +817,17 @@ export function createSocketServer(
         : undefined;
 
       if (!claims) return next(new Error("invalid_token"));
+
+      if (claims.sessionId) {
+        try {
+          if (!(await isPersistentSessionActive(claims.sessionId, claims)))
+            return next(new Error("invalid_token"));
+          sessionId = claims.sessionId;
+        } catch (error) {
+          log.error("Persistent session check failed", error);
+          return next(new Error("unavailable"));
+        }
+      }
 
       if (claims.role === "member") {
         // The token proves whose account it is; who they are shown as is what the account says now.
@@ -993,6 +1007,7 @@ export function createSocketServer(
       accountId,
       ...(admin ? { admin } : {}),
       memberId,
+      sessionId,
       username,
       ipHash,
       identityHash,
@@ -1010,8 +1025,31 @@ export function createSocketServer(
     next();
   });
 
-  io.on("connection", (socket) => {
+  io.on("connection", async (socket) => {
     const data = socket.data as SocketData;
+    if (data.sessionId) {
+      try {
+        const sub = data.memberId ?? data.accountId;
+        if (
+          sub === undefined ||
+          data.role === "guest" ||
+          !(await isPersistentSessionActive(data.sessionId, {
+            sub,
+            role: data.role,
+          }))
+        ) {
+          socket.emit("kicked", { reason: "invalid_token" });
+          disconnectSocket(socket);
+          return;
+        }
+        if (!socket.connected) return;
+      } catch (error) {
+        log.error("Persistent session connection check failed", error);
+        socket.emit("kicked", { reason: "unavailable" });
+        disconnectSocket(socket);
+        return;
+      }
+    }
     const resumeSecret = resumeSecrets.get(socket);
     if (resumeSecret) {
       const resumeRefresh = setInterval(() => {
@@ -3002,6 +3040,19 @@ export async function liveGuestProfile(io: Server, guestId: string) {
 }
 
 // Cuts off whatever is connected as an account that has just been deleted.
+export async function removeSessionConnections(
+  io: Server,
+  sessionId: string,
+): Promise<void> {
+  for (const socket of await io.fetchSockets()) {
+    if ((socket.data as SocketData).sessionId !== sessionId) continue;
+    socket.emit("kicked", { reason: "invalid_token" });
+    const local = io.sockets.sockets.get(socket.id);
+    if (local) disconnectSocket(local);
+    else socket.disconnect(true);
+  }
+}
+
 export async function removeAccountConnections(
   io: Server,
   memberId: number,

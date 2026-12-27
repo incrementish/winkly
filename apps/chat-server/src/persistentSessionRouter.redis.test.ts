@@ -30,7 +30,7 @@ vi.mock("./payloadClient.js", () => ({
 }));
 vi.mock("./env.js", () => ({ env: { TEST_ACCESS_TOKEN_TTL_MS: 30 } }));
 
-const { createPersistentSessionRouter } =
+const { createPersistentSessionRouter, requireActivePersistentSession } =
   await import("./persistentSessionRouter.js");
 const { signToken, verifyToken } = await import("./tokens.js");
 const secret = "a-secret-that-is-long-enough-for-tests";
@@ -42,14 +42,18 @@ describe.skipIf(!process.env.TEST_REDIS_URL)(
     let server: http.Server;
     let base: string;
     let activeCookie: string | undefined;
+    const onSessionRevoked = vi.fn(async (_id: string) => {});
     beforeAll(async () => {
       const app = express();
+      app.use(requireActivePersistentSession(secret));
+      app.get("/protected", (_req, res) => res.json({ ok: true }));
       app.use(
         "/api/session",
         createPersistentSessionRouter({
           secret,
           webOrigin: origin,
           accessTokenTtlMs: 30_000,
+          onSessionRevoked,
         }),
       );
       server = http.createServer(app);
@@ -69,6 +73,8 @@ describe.skipIf(!process.env.TEST_REDIS_URL)(
           headers: { Origin: origin, Cookie: activeCookie },
         });
       activeCookie = undefined;
+      onSessionRevoked.mockReset();
+      onSessionRevoked.mockResolvedValue(undefined);
     });
 
     it.each(["member", "moderator"] as const)(
@@ -110,6 +116,11 @@ describe.skipIf(!process.env.TEST_REDIS_URL)(
         const access = (await renew.json()) as { kind: string; token: string };
         expect(access.kind).toBe(role);
         expect(verifyToken(access.token, { secret })).toMatchObject({ role });
+        const protectedUrl = new URL("/protected", base);
+        const beforeEnd = await fetch(protectedUrl, {
+          headers: { Authorization: `Bearer ${access.token}` },
+        });
+        expect(beforeEnd.status).toBe(200);
         const currentCookie = renew.headers.get("set-cookie")!.split(";")[0]!;
         activeCookie = currentCookie;
         const end = await fetch(`${base}/end`, {
@@ -117,6 +128,10 @@ describe.skipIf(!process.env.TEST_REDIS_URL)(
           headers: { Origin: origin, Cookie: currentCookie },
         });
         expect(end.status).toBe(200);
+        const afterEnd = await fetch(protectedUrl, {
+          headers: { Authorization: `Bearer ${access.token}` },
+        });
+        expect(afterEnd.status).toBe(401);
         const after = await fetch(`${base}/renew`, {
           method: "POST",
           headers: { Origin: origin, Cookie: currentCookie },
@@ -168,6 +183,37 @@ describe.skipIf(!process.env.TEST_REDIS_URL)(
         headers: { Origin: origin, Cookie: activeCookie },
       });
       expect(replay.status).toBe(401);
+    });
+
+    it("retries connection cleanup if sign-out fails after revoking the session", async () => {
+      mocks.fetchStaffAccount.mockResolvedValue({
+        id: 42,
+        displayName: "Staff",
+        role: "moderator",
+      });
+      const token = signToken(
+        { sub: 42, name: "Staff", role: "moderator" },
+        { secret, ttlMs: 60_000 },
+      );
+      const start = await fetch(`${base}/start`, {
+        method: "POST",
+        headers: { Origin: origin, Authorization: `Bearer ${token}` },
+      });
+      activeCookie = start.headers.get("set-cookie")!.split(";")[0]!;
+      onSessionRevoked.mockRejectedValueOnce(new Error("unavailable"));
+      const logger = vi.spyOn(console, "error").mockImplementation(() => {});
+      try {
+        const end = () =>
+          fetch(`${base}/end`, {
+            method: "POST",
+            headers: { Origin: origin, Cookie: activeCookie! },
+          });
+        expect((await end()).status).toBe(503);
+        expect((await end()).status).toBe(200);
+        expect(onSessionRevoked).toHaveBeenCalledTimes(2);
+      } finally {
+        logger.mockRestore();
+      }
     });
   },
 );

@@ -5,6 +5,8 @@ import { memberSession } from "./memberSession.js";
 import { fetchStaffAccount, fetchUser } from "./payloadClient.js";
 import {
   createPersistentSession,
+  isPersistentSessionActive,
+  persistentSessionId,
   renewPersistentSession,
   revokePersistentSession,
   type PersistentIdentity,
@@ -14,10 +16,34 @@ import { signToken, verifyToken } from "./tokens.js";
 const COOKIE_NAME = "winkly.session";
 const COOKIE_AGE_MS = 400 * 24 * 60 * 60_000;
 
+export function requireActivePersistentSession(secret: string) {
+  return async (
+    req: express.Request,
+    res: express.Response,
+    next: express.NextFunction,
+  ) => {
+    const header = req.get("authorization") ?? "";
+    const claims =
+      secret && header.startsWith("Bearer ")
+        ? verifyToken(header.slice(7), { secret })
+        : undefined;
+    if (!claims?.sessionId) return next();
+    try {
+      if (!(await isPersistentSessionActive(claims.sessionId, claims)))
+        return res.status(401).json({ error: "invalid_token" });
+      return next();
+    } catch (error) {
+      log.error("Failed to check the persistent session", error);
+      return res.status(503).json({ error: "unavailable" });
+    }
+  };
+}
+
 export function createPersistentSessionRouter(options: {
   secret: string;
   webOrigin: string;
   accessTokenTtlMs: number;
+  onSessionRevoked?: (sessionId: string) => Promise<void>;
 }): express.Router {
   const router = express.Router();
   const cookieOptions = {
@@ -46,7 +72,10 @@ export function createPersistentSessionRouter(options: {
     next();
   });
 
-  async function accessSession(identity: PersistentIdentity) {
+  async function accessSession(
+    identity: PersistentIdentity,
+    sessionId: string,
+  ) {
     if (identity.role === "member") {
       const user = await fetchUser(identity.sub);
       return user
@@ -57,6 +86,7 @@ export function createPersistentSessionRouter(options: {
               options.secret,
               identity.authProvider,
               options.accessTokenTtlMs,
+              sessionId,
             ),
           }
         : undefined;
@@ -72,6 +102,7 @@ export function createPersistentSessionRouter(options: {
         sub: staff.id,
         name: staff.displayName,
         role: "moderator",
+        sessionId,
         ...(identity.authProvider
           ? { authProvider: identity.authProvider }
           : {}),
@@ -99,17 +130,26 @@ export function createPersistentSessionRouter(options: {
       ...(claims.authProvider ? { authProvider: claims.authProvider } : {}),
     };
     try {
-      const access = await accessSession(identity);
-      if (!access) return res.status(401).json({ error: "invalid_token" });
       const next = await createPersistentSession(identity, options.secret);
       try {
-        await revokePersistentSession(cookieValue(req), options.secret);
+        const sessionId = persistentSessionId(next, options.secret);
+        if (!sessionId) throw new Error("Invalid new persistent session");
+        const access = await accessSession(identity, sessionId);
+        if (!access) {
+          await revokePersistentSession(next, options.secret);
+          return res.status(401).json({ error: "invalid_token" });
+        }
+        const previousId = await revokePersistentSession(
+          cookieValue(req),
+          options.secret,
+        );
+        if (previousId) await options.onSessionRevoked?.(previousId);
+        setCookie(res, next);
+        return res.json(access);
       } catch (error) {
         await revokePersistentSession(next, options.secret);
         throw error;
       }
-      setCookie(res, next);
-      return res.json(access);
     } catch (error) {
       log.error("Failed to create a persistent session", error);
       return res.status(503).json({ error: "unavailable" });
@@ -126,9 +166,15 @@ export function createPersistentSessionRouter(options: {
         clearCookie(res);
         return res.status(401).json({ error: "invalid_token" });
       }
-      const access = await accessSession(session.identity);
+      const sessionId = persistentSessionId(session.credential, options.secret);
+      if (!sessionId) throw new Error("Invalid renewed persistent session");
+      const access = await accessSession(session.identity, sessionId);
       if (!access) {
-        await revokePersistentSession(session.credential, options.secret);
+        const revokedId = await revokePersistentSession(
+          session.credential,
+          options.secret,
+        );
+        if (revokedId) await options.onSessionRevoked?.(revokedId);
         clearCookie(res);
         return res.status(401).json({ error: "invalid_token" });
       }
@@ -142,7 +188,11 @@ export function createPersistentSessionRouter(options: {
 
   router.post("/end", async (req, res) => {
     try {
-      await revokePersistentSession(cookieValue(req), options.secret);
+      const sessionId = await revokePersistentSession(
+        cookieValue(req),
+        options.secret,
+      );
+      if (sessionId) await options.onSessionRevoked?.(sessionId);
       clearCookie(res);
       return res.json({ ok: true });
     } catch (error) {

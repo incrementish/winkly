@@ -57,6 +57,7 @@ vi.mock("./turnstile.js", () => ({ verifyHuman }));
 vi.mock("./env.js", () => ({ env: testEnv }));
 vi.mock("./redis.js", () => ({
   redis: {
+    get: async (key: string) => store.get(key) ?? null,
     set: async (key: string, value: string) => {
       store.set(key, value);
       return "OK";
@@ -1771,6 +1772,37 @@ describe("the account's own data", () => {
     expect(body.provider).toBe("dev");
     expect(body.token).toBeTruthy();
     expect(body.expiresAt).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+  });
+
+  it("keeps a renewed token bound to its revocable session", async () => {
+    await start();
+    const original = await signedIn();
+    const claims = verifyToken(original, { secret: testEnv.AUTH_TOKEN_SECRET });
+    if (!claims) throw new Error("Missing account claims");
+    const sessionId = "s".repeat(32);
+    store.set(
+      `chatter:persistent-session:${sessionId}`,
+      JSON.stringify({
+        sub: claims.sub,
+        role: "member",
+        generation: 0,
+        rotatedAt: Date.now(),
+      }),
+    );
+    const token = signToken(
+      { ...claims, sessionId },
+      { secret: testEnv.AUTH_TOKEN_SECRET, ttlMs: 60_000 },
+    );
+    const response = await get("/me", { Authorization: `Bearer ${token}` });
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { token: string };
+    expect(
+      verifyToken(body.token, { secret: testEnv.AUTH_TOKEN_SECRET }),
+    ).toMatchObject({ sessionId, role: "member", sub: claims.sub });
+    store.delete(`chatter:persistent-session:${sessionId}`);
+    expect(
+      (await get("/me", { Authorization: `Bearer ${body.token}` })).status,
+    ).toBe(401);
   });
 
   it.each([

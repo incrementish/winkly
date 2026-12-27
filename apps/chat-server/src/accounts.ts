@@ -13,7 +13,11 @@ import { cacheMemberNames, isMemberName } from "./members.js";
 import { withMemberNamesLock } from "./memberNamesLock.js";
 import { saveMemberProfile, validateProfileUpdate } from "./memberProfile.js";
 import { withProfileLock } from "./profileLock.js";
-import { MEMBER_TOKEN_TTL_MS, profileOf } from "./memberSession.js";
+import {
+  MEMBER_TOKEN_TTL_MS,
+  PERSISTENT_ACCESS_TOKEN_TTL_MS,
+  profileOf,
+} from "./memberSession.js";
 import { PasswordAccountError, signInPassword } from "./passwordAccounts.js";
 import { hashPassword, passwordSchema, verifyPassword } from "./passwords.js";
 import {
@@ -142,15 +146,23 @@ export function createAccountsRouter(options: {
     options.listRateLimit ?? { max: 60, windowMs: 60_000 },
   );
 
-  const tokenFor = (user: UserRecord, authProvider?: string) =>
+  const tokenFor = (
+    user: UserRecord,
+    authProvider?: string,
+    sessionId?: string,
+  ) =>
     signToken(
       {
         sub: user.id,
         name: user.nickname,
         role: "member",
         ...(authProvider ? { authProvider } : {}),
+        ...(sessionId ? { sessionId } : {}),
       },
-      { secret, ttlMs: MEMBER_TOKEN_TTL_MS },
+      {
+        secret,
+        ttlMs: sessionId ? PERSISTENT_ACCESS_TOKEN_TTL_MS : MEMBER_TOKEN_TTL_MS,
+      },
     );
 
   // The account behind the bearer token, or the answer to send instead.
@@ -923,17 +935,20 @@ export function createAccountsRouter(options: {
   router.get("/me", listLimiter, async (req, res) => {
     const user = await memberOf(req, res);
     if (!user) return;
-    const authProvider = verifyToken(
-      (req.get("authorization") ?? "").slice(7),
-      { secret },
-    )?.authProvider;
+    const claims = verifyToken((req.get("authorization") ?? "").slice(7), {
+      secret,
+    });
+    const authProvider = claims?.authProvider;
+    const sessionId = claims?.sessionId;
 
     res.set("Cache-Control", "no-store").json({
       profile: profileOf(user),
       provider: authProvider ?? user.provider,
       hasPassword: Boolean(user.passwordHash),
-      token: tokenFor(user, authProvider),
-      expiresAt: Date.now() + MEMBER_TOKEN_TTL_MS,
+      token: tokenFor(user, authProvider, sessionId),
+      expiresAt:
+        Date.now() +
+        (sessionId ? PERSISTENT_ACCESS_TOKEN_TTL_MS : MEMBER_TOKEN_TTL_MS),
     });
   });
 

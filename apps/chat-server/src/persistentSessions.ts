@@ -45,6 +45,20 @@ function parseCredential(value: unknown, secret: string) {
   return { id, generation };
 }
 
+export function persistentSessionId(value: unknown, secret: string) {
+  return parseCredential(value, secret)?.id;
+}
+
+export async function isPersistentSessionActive(
+  id: string,
+  identity: Pick<PersistentIdentity, "sub" | "role">,
+): Promise<boolean> {
+  const value = await redis.get(keyOf(id));
+  if (!value) return false;
+  const stored = storedSchema.parse(JSON.parse(value));
+  return stored.sub === identity.sub && stored.role === identity.role;
+}
+
 export async function createPersistentSession(
   identity: PersistentIdentity,
   secret: string,
@@ -102,12 +116,12 @@ export async function renewPersistentSession(
 export async function revokePersistentSession(
   value: unknown,
   secret: string,
-): Promise<void> {
+): Promise<string | undefined> {
   const parsed = parseCredential(value, secret);
   if (!parsed) return;
-  await redis.eval(
+  const result = await redis.eval(
     `local value = redis.call("GET", KEYS[1])
-     if not value then return 0 end
+     if not value then return -1 end
      local data = cjson.decode(value)
      local generation = tonumber(ARGV[1])
      if generation ~= data.generation and generation ~= data.generation - 1 then
@@ -118,4 +132,7 @@ export async function revokePersistentSession(
     keyOf(parsed.id),
     parsed.generation,
   );
+  if (result !== -1 && result !== 0 && result !== 1)
+    throw new Error("Unexpected persistent session revocation response");
+  return result === 0 ? undefined : parsed.id;
 }

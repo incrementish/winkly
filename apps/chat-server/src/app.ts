@@ -11,13 +11,17 @@ import {
   type GuestLookup,
 } from "./memberFeatures.js";
 import { createDevOAuthRouter } from "./devOAuth.js";
-import { createPersistentSessionRouter } from "./persistentSessionRouter.js";
+import {
+  createPersistentSessionRouter,
+  requireActivePersistentSession,
+} from "./persistentSessionRouter.js";
 import { getCachedLegal } from "./legal.js";
 import { rememberModerator } from "./names.js";
 import { loginAccount } from "./payloadClient.js";
 import { chatRoleFor, isAdminRole } from "./roles.js";
 import { getCachedPublicRooms } from "./rooms.js";
 import { signToken } from "./tokens.js";
+import { PERSISTENT_ACCESS_TOKEN_TTL_MS } from "./memberSession.js";
 import { log } from "./log.js";
 import { verifyHuman } from "./turnstile.js";
 
@@ -58,6 +62,7 @@ export function createApp(
     authRateLimit?: { max: number; windowMs: number };
     // Called when an account has been deleted, so whatever is connected as it can be cut off.
     onAccountRemoved?: (userId: number) => unknown;
+    onSessionRevoked?: (sessionId: string) => Promise<void>;
     // Who a connected guest is shown as, for their private conversations.
     guests?: GuestLookup;
   } = {},
@@ -71,13 +76,16 @@ export function createApp(
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
 
+  app.use(requireActivePersistentSession(authTokenSecret ?? ""));
+
   app.use(
     "/api/session",
     limiter(options.authRateLimit ?? { max: 30, windowMs: 60_000 }),
     createPersistentSessionRouter({
       secret: authTokenSecret ?? "",
       webOrigin: env.WEB_ORIGIN,
-      accessTokenTtlMs: env.TEST_ACCESS_TOKEN_TTL_MS ?? 15 * 60_000,
+      accessTokenTtlMs: PERSISTENT_ACCESS_TOKEN_TTL_MS,
+      onSessionRevoked: options.onSessionRevoked,
     }),
   );
 
