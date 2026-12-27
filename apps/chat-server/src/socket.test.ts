@@ -3113,6 +3113,34 @@ describe("inactivity", () => {
     expect(active.connected).toBe(true);
     expect(onKicked).not.toHaveBeenCalled();
   });
+
+  it("does not mistake background presence watches for activity", async () => {
+    const idle = await connectGuest("Watching", server.port);
+    await emit(idle, "room:join", { slug: "general" });
+    const kicked = waitFor(idle, "kicked");
+    const timer = setInterval(() => {
+      idle.emit("dm:watch", { guestIds: [] });
+    }, 40);
+    try {
+      expect(await kicked).toEqual({ reason: "inactivity", roomOnly: true });
+      expect(idle.connected).toBe(true);
+    } finally {
+      clearInterval(timer);
+    }
+  });
+
+  it("keeps a room open when the user reports activity", async () => {
+    const active = await connectGuest("Reading", server.port);
+    await emit(active, "room:join", { slug: "general" });
+    const onKicked = vi.fn();
+    active.on("kicked", onKicked);
+    for (let i = 0; i < 6; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      active.emit("user:activity");
+    }
+    expect(onKicked).not.toHaveBeenCalled();
+    expect(active.connected).toBe(true);
+  });
 });
 
 describe("who comes into a room and who goes out of it", () => {
@@ -3411,7 +3439,7 @@ describe("who comes into a room and who goes out of it", () => {
 
 describe("the warning before an inactivity removal", () => {
   it.each([false, true])(
-    "exempts staff from inactivity in the lobby and rooms (admin: %s)",
+    "removes idle staff from rooms without disconnecting them (admin: %s)",
     async (admin) => {
       getModerators.mockResolvedValue([{ id: 8, name: "Grace", admin }]);
       const secret = "a-secret-that-is-long-enough-for-tests";
@@ -3434,22 +3462,17 @@ describe("the warning before an inactivity removal", () => {
       socket?.on("idle:warning", onWarning);
       socket?.on("kicked", onKicked);
 
-      await new Promise((resolve) => setTimeout(resolve, 350));
-
-      expect(socket?.connected).toBe(true);
-      expect(onWarning).not.toHaveBeenCalled();
-      expect(onKicked).not.toHaveBeenCalled();
-
+      const kicked = waitFor(socket!, "kicked");
       expect(
         await emit(socket!, "room:join", { slug: "general" }),
       ).toMatchObject({
         ok: true,
       });
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      expect(await kicked).toEqual({ reason: "inactivity", roomOnly: true });
 
       expect(socket?.connected).toBe(true);
-      expect(onWarning).not.toHaveBeenCalled();
-      expect(onKicked).not.toHaveBeenCalled();
+      expect(onWarning).toHaveBeenCalledOnce();
+      expect(onKicked).toHaveBeenCalledOnce();
       await io.close();
     },
   );
@@ -5811,6 +5834,25 @@ describe("members", () => {
 
     return { port, io, socket: result.socket, session: await result.session };
   }
+
+  it("removes an idle member from the room without signing them out", async () => {
+    const { port, io } = await startServer({
+      authTokenSecret: SECRET,
+      inactivityTimeoutMs: 200,
+    });
+    const { socket } = await connect({ token: memberToken() }, port);
+    if (!socket) throw new Error("Member failed to connect");
+    const kicked = waitFor(socket, "kicked");
+    expect(await emit(socket, "room:join", { slug: "general" })).toMatchObject({
+      ok: true,
+    });
+    expect(await kicked).toEqual({ reason: "inactivity", roomOnly: true });
+    expect(socket.connected).toBe(true);
+    expect(await emit(socket, "room:join", { slug: "general" })).toMatchObject({
+      ok: true,
+    });
+    await io.close();
+  });
 
   it("signs an account in as who it says it is, whatever the connection claims", async () => {
     const { session } = await member({

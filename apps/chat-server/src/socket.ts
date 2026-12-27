@@ -1208,15 +1208,12 @@ export function createSocketServer(
       })
       .catch((error) => log.error("Failed to read the announcement", error));
 
-    // Any client event counts as activity. A guest who has done nothing for a while is warned once, shortly before they
-    // go, and told when the warning no longer holds because they did something. A moderator is never sent away.
+    // Background watches and restored direct-message state do not indicate user activity.
     let idleTimers: NodeJS.Timeout[] = [];
     let warned = false;
     const isQueued = () =>
       [...roomQueues.values()].some((queue) => queue.has(socket.id));
     const resetIdleTimer = (): void => {
-      if (ROLE_RULES[data.role].ignoresInactivity) return;
-
       idleTimers.forEach(clearTimeout);
 
       if (warned) {
@@ -1246,7 +1243,10 @@ export function createSocketServer(
     };
 
     resetIdleTimer();
-    socket.onAny(resetIdleTimer);
+    socket.onAny((event) => {
+      if (event !== "dm:watch" && event !== "dm:restore") resetIdleTimer();
+    });
+    socket.on("user:activity", () => {});
 
     socket.on("announce:send", async (payload: unknown, ack?: Ack) => {
       const reply = ackOf(ack);

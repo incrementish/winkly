@@ -338,6 +338,17 @@ export class MultiRoomClient {
     if (!this.disposed) this.socket.connect();
   }
 
+  recordActivity(): boolean {
+    if (
+      this.disposed ||
+      !this.socket.connected ||
+      !Object.values(this.state.rooms).some((room) => room.joined)
+    )
+      return false;
+    this.socket.emit("user:activity");
+    return true;
+  }
+
   setBlockedIds(ids: string[] | null): void {
     if (!this.disposed) this.blockedIds = ids ? new Set(ids) : null;
   }

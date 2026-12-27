@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useDirectChat } from "./useDirectChat";
 import { useChatProfile } from "./useChatProfile";
+import { useRoomActivity } from "./useRoomActivity";
 import { useTyping } from "./useTyping";
 import { playNotificationSound } from "../notificationSound";
 import { parseDirectMessage } from "./direct";
@@ -165,6 +166,12 @@ export function useChat(
     },
     [],
   );
+  useRoomActivity(() => {
+    if (!roomRef.current || !socketRef.current || reconnectingRef.current)
+      return false;
+    socketRef.current.emit("user:activity");
+    return true;
+  });
 
   // What an answer to a message or a reaction does to the error shown. It stays until the answer comes: clearing it first
   // and showing it again makes the box under the messages shrink and grow, which moves the chat.

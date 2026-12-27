@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { loadSession, rememberConnection } from "../../../legacy/session";
 import type { ConnectOptions, Session } from "../../../legacy/chat/types";
+import { useRoomActivity } from "../../../legacy/chat/useRoomActivity";
 import { MultiRoomClient, type MultiRoomState } from "./multiRoomClient";
 
 type ConnectionResult =
@@ -13,6 +14,8 @@ export function useLiveChat(persistSession: boolean) {
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const cancelConnectRef = useRef<(() => void) | null>(null);
   const [state, setState] = useState<MultiRoomState | null>(null);
+
+  useRoomActivity(() => clientRef.current?.recordActivity() ?? false);
 
   const disconnect = useCallback(() => {
     cancelConnectRef.current?.();
