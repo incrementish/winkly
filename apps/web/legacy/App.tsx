@@ -413,6 +413,7 @@ export function App({
     ),
     roomReads.cursors,
     chat.requestRoomActivity,
+    chat.roomCheckpoint,
   );
   // What the admin's tools work on: the test room they are in, and otherwise the first.
   const testRoom =

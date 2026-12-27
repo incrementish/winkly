@@ -59,6 +59,51 @@ describe("room unread summaries", () => {
     expect(result.current.unread.general).toBe(1);
   });
 
+  it("retries a changed cursor when the original request outlasts the refresh delay", async () => {
+    vi.useFakeTimers();
+    let finish!: (result: RoomActivityResult) => void;
+    const request = vi
+      .fn<(rooms: RoomActivityRequest[]) => Promise<RoomActivityResult>>()
+      .mockImplementationOnce(
+        () => new Promise<RoomActivityResult>((resolve) => (finish = resolve)),
+      )
+      .mockResolvedValue({
+        ok: true,
+        rooms: [{ slug: "general", unread: 1 }],
+      });
+    const initialProps: { cursor: string | null } = { cursor: null };
+    const { result, rerender } = renderHook(
+      ({ cursor }: { cursor: string | null }) =>
+        useRoomUnread("alice", true, ["general"], { general: cursor }, request),
+      { initialProps },
+    );
+    rerender({ cursor: "12345678-1234-1234-1234-123456789abc:2" });
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    await act(async () => {
+      finish({ ok: true, rooms: [{ slug: "general", unread: 6 }] });
+    });
+    expect(result.current.unread.general).toBeUndefined();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(request).toHaveBeenCalledTimes(2);
+    expect(result.current.unread.general).toBe(1);
+  });
+
+  it("refreshes after throttling instead of dropping a focus event", async () => {
+    vi.useFakeTimers();
+    const request = vi.fn(async () => ({
+      ok: true as const,
+      rooms: [{ slug: "general", unread: 1 }],
+    }));
+    renderHook(() =>
+      useRoomUnread("alice", true, ["general"], { general: null }, request),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    expect(request).toHaveBeenCalledTimes(2);
+    act(() => window.dispatchEvent(new Event("focus")));
+    await act(() => vi.advanceTimersByTimeAsync(1_500));
+    expect(request).toHaveBeenCalledTimes(3);
+  });
+
   it("surfaces request failures and clears them after a successful refresh", async () => {
     vi.useFakeTimers();
     const request = vi
@@ -120,5 +165,43 @@ describe("room unread summaries", () => {
     });
     expect(request).toHaveBeenCalledTimes(1);
     expect(result.current.unread.general).toBe(1);
+  });
+
+  it("refreshes when a room is reopened even if its read cursor is unchanged", async () => {
+    vi.useFakeTimers();
+    const request = vi
+      .fn<(rooms: RoomActivityRequest[]) => Promise<RoomActivityResult>>()
+      .mockResolvedValueOnce({
+        ok: true,
+        rooms: [{ slug: "general", unread: 6 }],
+      })
+      .mockResolvedValue({
+        ok: true,
+        rooms: [{ slug: "general", unread: 0 }],
+      });
+    const initialProps: {
+      checkpoint: { roomSlug: string; cursor: null } | null;
+    } = { checkpoint: null };
+    const { result, rerender } = renderHook(
+      ({
+        checkpoint,
+      }: {
+        checkpoint: { roomSlug: string; cursor: null } | null;
+      }) =>
+        useRoomUnread(
+          "alice",
+          true,
+          ["general"],
+          { general: null },
+          request,
+          checkpoint,
+        ),
+      { initialProps },
+    );
+    await act(async () => {});
+    expect(result.current.unread.general).toBe(6);
+    rerender({ checkpoint: { roomSlug: "general", cursor: null } });
+    await act(() => vi.advanceTimersByTimeAsync(2_000));
+    expect(result.current.unread.general).toBe(0);
   });
 });

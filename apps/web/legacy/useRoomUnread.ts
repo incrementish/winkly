@@ -10,6 +10,7 @@ export function useRoomUnread(
   slugs: readonly string[],
   cursors: Record<string, string | null | undefined>,
   request: (rooms: RoomActivityRequest[]) => Promise<RoomActivityResult>,
+  roomCheckpoint?: { roomSlug: string; cursor: string | null } | null,
 ) {
   const latest = useRef({ identity, slugs, cursors });
   latest.current = { identity, slugs, cursors };
@@ -29,6 +30,8 @@ export function useRoomUnread(
     }
     let active = true;
     let busy = false;
+    let pending = false;
+    let trailing: ReturnType<typeof setTimeout> | undefined;
     let offset = 0;
     let lastRequest = -Infinity;
     setState((previous) =>
@@ -36,15 +39,31 @@ export function useRoomUnread(
         ? previous
         : { identity, rooms: {}, error: null },
     );
+    const scheduleRefresh = (delay: number) => {
+      if (trailing !== undefined) return;
+      trailing = setTimeout(() => {
+        trailing = undefined;
+        void refresh();
+      }, delay);
+    };
     const refresh = async () => {
-      if (busy || document.visibilityState === "hidden") return;
+      if (document.visibilityState === "hidden") return;
+      if (busy) {
+        pending = true;
+        return;
+      }
       const current = latest.current;
       if (current.identity !== identity) return;
       const rooms = current.slugs.flatMap((slug) => {
         const cursor = current.cursors[slug];
         return cursor === undefined ? [] : [{ slug, cursor }];
       });
-      if (!rooms.length || Date.now() - lastRequest < 2_000) return;
+      if (!rooms.length) return;
+      const delay = 2_000 - (Date.now() - lastRequest);
+      if (delay > 0) {
+        scheduleRefresh(delay);
+        return;
+      }
       if (offset >= rooms.length) offset = 0;
       const batch = rooms.slice(offset, offset + 25);
       offset += batch.length;
@@ -85,6 +104,10 @@ export function useRoomUnread(
           }));
       } finally {
         busy = false;
+        if (active && pending) {
+          pending = false;
+          scheduleRefresh(Math.max(0, 2_000 - (Date.now() - lastRequest)));
+        }
       }
     };
     refreshRef.current = () => void refresh();
@@ -96,6 +119,7 @@ export function useRoomUnread(
       active = false;
       refreshRef.current = () => {};
       clearInterval(timer);
+      clearTimeout(trailing);
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
@@ -104,7 +128,7 @@ export function useRoomUnread(
   useEffect(() => {
     const timer = setTimeout(() => refreshRef.current(), 2_000);
     return () => clearTimeout(timer);
-  }, [watched]);
+  }, [watched, roomCheckpoint]);
 
   const unread: Record<string, number> = {};
   if (connected && state.identity === identity) {

@@ -58,6 +58,57 @@ describe("room request fixtures", () => {
 });
 
 describe("room read checkpoints", () => {
+  it("shows unread activity for a visited room and clears it when reopened", async () => {
+    const epoch = "12345678-1234-1234-1234-123456789abc";
+    const cursor = (sequence: number) => `${epoch}:${sequence}`;
+    let generalSequence = 5;
+    const server = makeFakeServer();
+    server.acks["room:join"] = ({ slug }: { slug: string }) => ({
+      ok: true,
+      history: [],
+      activityCursor: slug === "general" ? cursor(generalSequence) : null,
+    });
+    server.acks["room:activity"] = ({
+      rooms,
+    }: {
+      rooms: { slug: string; cursor: string | null }[];
+    }) => ({
+      ok: true,
+      rooms: rooms.map((room) => ({
+        slug: room.slug,
+        unread:
+          room.slug === "general" && room.cursor === cursor(5)
+            ? Math.min(generalSequence - 5, 6)
+            : 0,
+      })),
+    });
+    const { user } = setup(server);
+    await joinRoom(user);
+    await screen.findByRole("log", { name: "General" });
+    await waitFor(() =>
+      expect(localStorage.getItem("chatter.roomRead:guest-me:general")).toBe(
+        JSON.stringify(cursor(5)),
+      ),
+    );
+    await leaveRoom(user);
+    await user.click(
+      await screen.findByRole("button", { name: /^Join Music/ }),
+    );
+    await screen.findByRole("log", { name: "Music" });
+    generalSequence = 11;
+    expect(
+      await screen.findByText("5+ unread", {}, { timeout: 20_000 }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /General.*Visited/ }));
+    await screen.findByRole("log", { name: "General" });
+    await waitFor(() =>
+      expect(localStorage.getItem("chatter.roomRead:guest-me:general")).toBe(
+        JSON.stringify(cursor(11)),
+      ),
+    );
+    await waitFor(() => expect(screen.queryByText("5+ unread")).toBeNull());
+  });
+
   it("only advances in the visible room and waits for gaps", async () => {
     const epoch = "12345678-1234-1234-1234-123456789abc";
     const cursor = (sequence: number) => `${epoch}:${sequence}`;
