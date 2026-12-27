@@ -28,6 +28,7 @@ import {
   applyRedaction,
   MAX_MESSAGES,
   mergeHistory,
+  parseActivityCursor,
   parseAnnouncement,
   strings,
 } from "./messages";
@@ -127,6 +128,10 @@ export function useChat(
   const [roomSlug, setRoomSlug] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [roomCheckpoint, setRoomCheckpoint] = useState<{
+    roomSlug: string;
+    cursor: string | null;
+  } | null>(null);
   const [roomEvents, setRoomEvents] = useState<RoomEvent[]>([]);
   // Counts what arrives live, so messages and events can be put in the order they came.
   const arrivalRef = useRef(0);
@@ -285,6 +290,7 @@ export function useChat(
     setRoomSlug(null);
     setMembers([]);
     setMessages([]);
+    setRoomCheckpoint(null);
     setAnnouncements([]);
     setRoomEvents([]);
   }, [resetDirectRoom, resetTyping]);
@@ -296,7 +302,7 @@ export function useChat(
   }, []);
 
   const finishJoin = useCallback(
-    (slug: string, history: unknown) => {
+    (slug: string, history: unknown, cursor: unknown) => {
       roomRef.current = slug;
       resetQueue();
       setRoomEvents((existing) =>
@@ -312,6 +318,10 @@ export function useChat(
           history,
           slug,
         ),
+      );
+      const parsed = cursor === null ? null : parseActivityCursor(cursor);
+      setRoomCheckpoint(
+        parsed === undefined ? null : { roomSlug: slug, cursor: parsed },
       );
       setRoomSlug(slug);
     },
@@ -459,7 +469,7 @@ export function useChat(
             value.roomSlug !== joiningRoomRef.current
           )
             return;
-          finishJoin(value.roomSlug, value.history);
+          finishJoin(value.roomSlug, value.history, value.activityCursor);
         });
 
         socket.on("room:queue:error", (value: unknown) => {
@@ -502,11 +512,13 @@ export function useChat(
           if (
             !isCurrent() ||
             !isRecord(value) ||
+            typeof value.roomSlug !== "string" ||
             value.roomSlug !== roomRef.current
           )
             return;
           knownRoomEventIds.current.clear();
           setMessages([]);
+          setRoomCheckpoint({ roomSlug: value.roomSlug, cursor: null });
           setRoomEvents([]);
         });
 
@@ -787,7 +799,10 @@ export function useChat(
           const slug = roomRef.current;
           if (!slug) return;
 
-          const ack = await emitWithAck("room:join", { slug });
+          const ack = await emitWithAck("room:join", {
+            slug,
+            includeActivity: true,
+          });
           if (cancelled()) return;
 
           if (!ack.ok) {
@@ -798,6 +813,13 @@ export function useChat(
               mergeHistory(existing, ack.history, slug),
             );
             addRoomEvents(eventsFromHistory(ack.history, slug));
+            const parsed =
+              ack.activityCursor === null
+                ? null
+                : parseActivityCursor(ack.activityCursor);
+            setRoomCheckpoint(
+              parsed === undefined ? null : { roomSlug: slug, cursor: parsed },
+            );
           }
           return;
         }
@@ -881,9 +903,12 @@ export function useChat(
       queueTargetRef.current = slug;
       queueCancelledRef.current = false;
       const socket = socketRef.current;
-      let ack = await emitWithAck("room:join", { slug });
+      let ack = await emitWithAck("room:join", { slug, includeActivity: true });
       if (!ack.ok && ack.error === "room_full" && socketRef.current === socket)
-        ack = await emitWithAck("room:queue:join", { slug });
+        ack = await emitWithAck("room:queue:join", {
+          slug,
+          includeActivity: true,
+        });
       if (socketRef.current !== socket)
         return { ok: false, error: "connection_lost" };
 
@@ -904,7 +929,7 @@ export function useChat(
         return { ok: true };
       }
 
-      finishJoin(slug, ack.history);
+      finishJoin(slug, ack.history, ack.activityCursor);
       return { ok: true };
     },
     [emitWithAck, finishJoin, rejectDirectRestore, resetQueue],
@@ -1054,6 +1079,7 @@ export function useChat(
     queue,
     members,
     messages,
+    roomCheckpoint,
     roomEvents: roomEventsHere,
     error,
     retryAfterSeconds,

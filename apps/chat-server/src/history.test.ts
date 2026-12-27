@@ -81,12 +81,13 @@ beforeEach(() => {
 });
 
 describe("recordMessage", () => {
+  const cursor = "12345678-1234-1234-1234-123456789abc:1";
   beforeEach(() => {
-    redis.eval.mockResolvedValue(1);
+    redis.eval.mockResolvedValue(cursor);
   });
 
   it("records the message and its activity cursor atomically", async () => {
-    await recordMessage(stored(1));
+    await expect(recordMessage(stored(1))).resolves.toBe(cursor);
 
     expect(redis.eval).toHaveBeenCalledWith(
       expect.any(String),

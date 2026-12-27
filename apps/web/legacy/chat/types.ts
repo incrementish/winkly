@@ -48,6 +48,7 @@ export interface ChatMessage {
   nickname: string;
   text: string;
   sentAt: string;
+  activityCursor?: string;
   // Who the server says sent it; absent means an ordinary guest.
   role?: Role;
   // Test-room admins can write without moderator styling while retaining their staff identity.
@@ -126,6 +127,7 @@ export type Ack =
   | {
       ok: true;
       history?: unknown;
+      activityCursor?: unknown;
       profile?: unknown;
       account?: unknown;
       queued?: boolean;

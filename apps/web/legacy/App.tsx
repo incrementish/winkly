@@ -100,6 +100,7 @@ import { loadShowMovements, saveShowMovements } from "./preferences";
 import { useNotificationPreferences } from "./useNotificationPreferences";
 import { useMessageRetention } from "./useMessageRetention";
 import { useRoomHistory } from "./useRoomHistory";
+import { useRoomReadCursors } from "./useRoomReadCursors";
 import {
   NOTIFICATION_KINDS,
   notificationChannel,
@@ -388,6 +389,14 @@ export function App({
     .sort()
     .at(-1);
   const roomHistory = useRoomHistory(chat.roomSlug, lastRoomMessage);
+  const visitedSlugs = useMemo(
+    () => roomHistory.rooms.map((room) => room.slug),
+    [roomHistory.rooms],
+  );
+  const roomReads = useRoomReadCursors(
+    chat.session?.guestId ?? null,
+    visitedSlugs,
+  );
   mutedRooms.current = roomHistory.muted;
   // The rooms only an admin can enter are listed for them alone, in the lobby and the room switcher.
   const adminRooms = (chat.session?.adminRooms ?? []).map((room) => ({
@@ -1670,7 +1679,7 @@ export function App({
                   )}
                   headerRoomsAction={roomHomeAction}
                   roomHistory={sidebarRooms}
-                  roomHistoryError={roomHistory.error}
+                  roomHistoryError={roomHistory.error ?? roomReads.error}
                   sidebarOpen={sidebarOpen}
                   membersOpen={membersRoom === chat.roomSlug}
                   onMembersOpenChange={(open) =>
@@ -1745,6 +1754,8 @@ export function App({
                   connected={chat.status === "connected"}
                   members={chat.members}
                   messages={chat.messages}
+                  roomCheckpoint={chat.roomCheckpoint}
+                  onRoomObserved={roomReads.markObserved}
                   events={chat.roomEvents}
                   showMovements={showMovements}
                   error={chat.error}
@@ -1771,7 +1782,7 @@ export function App({
                 homeAction={roomHomeAction}
                 onHome={() => navigate(LOBBY_PATH)}
                 rooms={sidebarRooms}
-                roomHistoryError={roomHistory.error}
+                roomHistoryError={roomHistory.error ?? roomReads.error}
                 direct={chat.direct}
                 selfGuestId={chat.session?.guestId ?? ""}
               >

@@ -2,6 +2,7 @@ import crypto from "crypto";
 import type { Server as HttpServer } from "http";
 import { Server, type Socket } from "socket.io";
 import { createAdapter } from "@socket.io/redis-adapter";
+import { z } from "zod";
 import {
   PROFILE_UPDATE_EVENT,
   TYPING_EVENT,
@@ -33,6 +34,7 @@ import {
   markAway,
   recordMessage,
   recordMovement,
+  roomActivitySince,
   redactMessagesFrom,
   reportMessage,
   reportMessages,
@@ -124,6 +126,22 @@ const MAX_BLOCKED = 100;
 const MAX_REMEMBERED_PARTNERS = 200;
 const MAX_GUEST_ID_LENGTH = 64;
 const MAX_JOINED_ROOMS = 5;
+const ROOM_ACTIVITY_LIMIT = 25;
+const roomActivityRequest = z.object({
+  rooms: z
+    .array(
+      z.object({
+        slug: z.string().min(1).max(100),
+        cursor: z
+          .string()
+          .max(53)
+          .regex(/^[a-f0-9-]{36}:\d+$/)
+          .refine((value) => Number.isSafeInteger(Number(value.split(":")[1])))
+          .nullable(),
+      }),
+    )
+    .max(ROOM_ACTIVITY_LIMIT),
+});
 // Reactions are cheap, but each one is rewritten into Redis and shown to the whole room.
 const REACTIONS_PER_WINDOW = 10;
 const REACTION_WINDOW_MS = 5_000;
@@ -657,10 +675,16 @@ export function createSocketServer(
           sentAt: new Date().toISOString(),
         };
 
-        await recordMessage({ ...message, ipHash: "" }).catch((error) =>
+        const activityCursor = await recordMessage({
+          ...message,
+          ipHash: "",
+        }).catch((error) =>
           log.error("Failed to record a message of the crowd", error),
         );
-        io.to(roomKey(slug)).emit("message:new", message);
+        io.to(roomKey(slug)).emit("message:new", {
+          ...message,
+          ...(activityCursor ? { activityCursor } : {}),
+        });
         crowd.heard(slug, message);
       },
       react: async (slug, who, messageId, emoji) => {
@@ -1092,6 +1116,7 @@ export function createSocketServer(
     let directWatchVersion = 0;
     let directWatchReady = false;
     let directWatchTimes: number[] = [];
+    let roomActivityTimes: number[] = [];
     let claiming = false;
     let claimed = false;
     let queueTest = { enabled: false, ahead: 0 };
@@ -1282,9 +1307,59 @@ export function createSocketServer(
 
     resetIdleTimer();
     socket.onAny((event) => {
-      if (event !== "dm:watch" && event !== "dm:restore") resetIdleTimer();
+      if (
+        event !== "dm:watch" &&
+        event !== "dm:restore" &&
+        event !== "room:activity"
+      )
+        resetIdleTimer();
     });
     socket.on("user:activity", () => {});
+
+    socket.on("room:activity", async (payload: unknown, ack?: Ack) => {
+      const reply = ackOf(ack);
+      const parsed = roomActivityRequest.safeParse(payload);
+      if (
+        !parsed.success ||
+        new Set(parsed.data.rooms.map((room) => room.slug)).size !==
+          parsed.data.rooms.length
+      )
+        return reply({ ok: false, error: "invalid_request" });
+
+      const now = Date.now();
+      const limit = slidingWindow(roomActivityTimes, now, 60_000, 40);
+      roomActivityTimes = limit.recent;
+      if (limit.waitMs > 0)
+        return reply({
+          ok: false,
+          error: "rate_limited",
+          retryAfterMs: limit.waitMs,
+        });
+      roomActivityTimes.push(now);
+
+      try {
+        const publicRooms = await getCachedPublicRooms();
+        if (
+          parsed.data.rooms.some(
+            ({ slug }) =>
+              !publicRooms.some((room) => room.slug === slug) &&
+              !(data.admin && isAdminRoom(slug)),
+          )
+        )
+          return reply({ ok: false, error: "room_not_found" });
+        const excluded = [data.guestId, ...data.blockedGuestIds];
+        const rooms = await Promise.all(
+          parsed.data.rooms.map(async ({ slug, cursor }) => ({
+            slug,
+            ...(await roomActivitySince(slug, cursor, excluded)),
+          })),
+        );
+        reply({ ok: true, rooms });
+      } catch (error) {
+        log.error("Failed to load room activity", error);
+        reply({ ok: false, error: "unavailable" });
+      }
+    });
 
     socket.on("announce:send", async (payload: unknown, ack?: Ack) => {
       const reply = ackOf(ack);
@@ -2040,7 +2115,11 @@ export function createSocketServer(
       return "joined" as const;
     }
 
-    async function joinedRoom(slug: string, announce: boolean) {
+    async function joinedRoom(
+      slug: string,
+      announce: boolean,
+      includeActivity: boolean,
+    ) {
       if (announce) {
         await emitPresence(slug);
         await announceJoin(slug, data);
@@ -2050,16 +2129,30 @@ export function createSocketServer(
         socket.emit("crowd:state", { roomSlug: slug, ...crowd.state(slug) });
       }
 
+      const activity = includeActivity
+        ? await roomActivitySince(slug, null, []).catch((error) => {
+            log.error("Failed to read the room activity checkpoint", error);
+            return undefined;
+          })
+        : undefined;
       const history = await getHistory(slug, data.guestId).catch((error) => {
         log.error("Failed to read room history", error);
-        return [];
+        return undefined;
       });
-      return { ok: true as const, roomSlug: slug, history };
+      return {
+        ok: true as const,
+        roomSlug: slug,
+        history: history ?? [],
+        ...(history && activity ? { activityCursor: activity.cursor } : {}),
+      };
     }
 
     async function joinRoom(payload: unknown, ack?: Ack, queueIfFull = false) {
       const reply = ackOf(ack);
       const slug = stringField(payload, "slug");
+      const includeActivity =
+        (payload as { includeActivity?: unknown } | null)?.includeActivity ===
+        true;
       const room =
         (await getCachedPublicRooms()).find(
           (candidate) => candidate.slug === slug,
@@ -2084,7 +2177,10 @@ export function createSocketServer(
               const result = await tryJoinRoom(room, entry);
               if (result === "room_full") return false;
               if (result === "joined") {
-                socket.emit("room:joined", await joinedRoom(slug, true));
+                socket.emit(
+                  "room:joined",
+                  await joinedRoom(slug, true, includeActivity),
+                );
               } else {
                 removeFromQueue(socket.id);
                 if (result === "room_limit")
@@ -2121,7 +2217,7 @@ export function createSocketServer(
       if (outcome === "disconnected" || outcome === "cancelled")
         return reply({ ok: false, error: "connection_lost" });
 
-      reply(await joinedRoom(slug, outcome === "joined"));
+      reply(await joinedRoom(slug, outcome === "joined", includeActivity));
     }
 
     socket.on("room:join", (payload: unknown, ack?: Ack) =>
@@ -2425,13 +2521,17 @@ export function createSocketServer(
             text,
             sentAt: new Date().toISOString(),
           };
+          let activityCursor: string;
           try {
-            await recordMessage({ ...message, ipHash: "" });
+            activityCursor = await recordMessage({ ...message, ipHash: "" });
           } catch (error) {
             log.error("Failed to record a scenario message", error);
             return "scenario_message_failed";
           }
-          io.to(roomKey(slug)).emit("message:new", message);
+          io.to(roomKey(slug)).emit("message:new", {
+            ...message,
+            ...(activityCursor ? { activityCursor } : {}),
+          });
           crowd.heard(slug, message);
         }
       }),
@@ -2675,8 +2775,12 @@ export function createSocketServer(
         ? ""
         : data.identityHash;
 
+      let activityCursor: string | undefined;
       try {
-        await recordMessage({ ...message, ipHash: storedIpHash });
+        activityCursor = await recordMessage({
+          ...message,
+          ipHash: storedIpHash,
+        });
       } catch (error) {
         log.error("Failed to record message", error);
       }
@@ -2690,7 +2794,10 @@ export function createSocketServer(
         return reply({ ok: false, error: "banned" });
       }
 
-      io.to(roomKey(message.roomSlug)).emit("message:new", message);
+      io.to(roomKey(message.roomSlug)).emit("message:new", {
+        ...message,
+        ...(activityCursor ? { activityCursor } : {}),
+      });
       crowd.heard(message.roomSlug, message);
 
       reply({ ok: true });

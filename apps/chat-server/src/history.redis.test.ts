@@ -161,13 +161,36 @@ describe.skipIf(!URL)("history against a real Redis", () => {
 
   it("preserves the unread bound when messages are recorded concurrently", async () => {
     const before = await roomActivitySince(slug, null, []);
-    await Promise.all(
+    const cursors = await Promise.all(
       Array.from({ length: 20 }, (_, index) =>
         recordMessage(message(`concurrent-${index}`)),
       ),
     );
-    expect(await getHistory(slug)).toHaveLength(20);
+    const history = await getHistory(slug);
+    expect(history).toHaveLength(20);
+    expect(
+      history.map((entry) => "activityCursor" in entry && entry.activityCursor),
+    ).toEqual(cursors);
     expect((await roomActivitySince(slug, before.cursor, [])).unread).toBe(6);
+  });
+
+  it("preserves safe-integer cursor sequences and rotates before they overflow", async () => {
+    const first = await recordMessage(message("first"));
+    await redis().set(
+      `chatter:room-activity:${slug}:sequence`,
+      "9007199254740989",
+    );
+    const cursor = await recordMessage(message("near-limit"));
+    expect(cursor).toBe(`${first.split(":")[0]}:9007199254740990`);
+    expect(await getHistory(slug)).toContainEqual(
+      expect.objectContaining({ id: "near-limit", activityCursor: cursor }),
+    );
+    const last = await recordMessage(message("last"));
+    expect(last).toBe(`${first.split(":")[0]}:9007199254740991`);
+    const rotated = await recordMessage(message("rotated"));
+    expect(rotated).not.toContain(first.split(":")[0]);
+    expect(rotated.endsWith(":1")).toBe(true);
+    expect((await roomActivitySince(slug, cursor, [])).unread).toBe(1);
   });
 
   it("does not reveal activity in other rooms through a cursor", async () => {
@@ -198,9 +221,9 @@ describe.skipIf(!URL)("history against a real Redis", () => {
     expect(after.cursor?.split(":")[0]).not.toBe(before.cursor?.split(":")[0]);
   });
 
-  it("keeps message payloads unchanged and never exposes activity metadata", async () => {
+  it("exposes the recorded cursor without changing message payloads", async () => {
     const stored = message("empty-mentions", { mentions: [] });
-    await recordMessage(stored);
+    const activityCursor = await recordMessage(stored);
     const history = await getHistory(slug);
     expect(history).toEqual([
       {
@@ -213,8 +236,11 @@ describe.skipIf(!URL)("history against a real Redis", () => {
         text: stored.text,
         sentAt: stored.sentAt,
         mentions: [],
+        activityCursor,
       },
     ]);
+    expect(JSON.stringify(history)).not.toContain("activityEpoch");
+    expect(JSON.stringify(history)).not.toContain("activitySequence");
   });
 
   it("does not count redacted or evicted messages", async () => {

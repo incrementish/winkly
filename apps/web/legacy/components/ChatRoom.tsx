@@ -136,6 +136,11 @@ interface ChatRoomProps {
   connected: boolean;
   members: Member[];
   messages: ChatMessage[];
+  roomCheckpoint?: { roomSlug: string; cursor: string | null } | null;
+  onRoomObserved?: (
+    checkpoint: { roomSlug: string; cursor: string | null },
+    messages: readonly ChatMessage[],
+  ) => void;
   announcements: Announcement[];
   events: RoomEvent[];
   // Whether the room's log also tells who came and went.
@@ -209,6 +214,8 @@ function ChatRoomContent({
   connected,
   members,
   messages,
+  roomCheckpoint,
+  onRoomObserved,
   announcements,
   events,
   showMovements,
@@ -629,6 +636,30 @@ function ChatRoomContent({
     members,
   ]);
   const privateOpen = !!openGuestId || memberConversationOpen;
+  useEffect(() => {
+    if (
+      privateOpen ||
+      mainViewOpen ||
+      !roomCheckpoint ||
+      roomCheckpoint.roomSlug !== roomSlug ||
+      !onRoomObserved
+    )
+      return;
+    const observe = () => {
+      if (document.visibilityState === "visible")
+        onRoomObserved(roomCheckpoint, messages);
+    };
+    observe();
+    document.addEventListener("visibilitychange", observe);
+    return () => document.removeEventListener("visibilitychange", observe);
+  }, [
+    privateOpen,
+    mainViewOpen,
+    roomCheckpoint,
+    roomSlug,
+    messages,
+    onRoomObserved,
+  ]);
   const membersVisible = membersOpen && !privateOpen && !mainViewOpen;
   const syncMembersVisible = useEffectEvent(onMembersVisibleChange);
   useEffect(() => {

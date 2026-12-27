@@ -57,6 +57,87 @@ describe("room request fixtures", () => {
   });
 });
 
+describe("room read checkpoints", () => {
+  it("only advances in the visible room and waits for gaps", async () => {
+    const epoch = "12345678-1234-1234-1234-123456789abc";
+    const cursor = (sequence: number) => `${epoch}:${sequence}`;
+    const server = makeFakeServer();
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [],
+      activityCursor: cursor(5),
+    });
+    const { user } = setup(server);
+    await user.click(
+      await screen.findByRole("button", { name: /^Join General/ }),
+    );
+    await user.click(await screen.findByLabelText("Nickname"));
+    await user.paste("Alice");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("log", { name: "General" });
+    const saved = () =>
+      localStorage.getItem("chatter.roomRead:guest-me:general");
+    await waitFor(() => expect(saved()).toBe(JSON.stringify(cursor(5))));
+    expect(server.latest.emitted).toContainEqual({
+      event: "room:join",
+      payload: { slug: "general", includeActivity: true },
+    });
+
+    act(() => {
+      server.latest.serverEmit(
+        "message:new",
+        message({
+          text: "Seventh",
+          activityCursor: cursor(7),
+        }),
+      );
+    });
+    expect(saved()).toBe(JSON.stringify(cursor(5)));
+    act(() => {
+      server.latest.serverEmit(
+        "message:new",
+        message({
+          text: "Sixth",
+          activityCursor: cursor(6),
+        }),
+      );
+    });
+    await waitFor(() => expect(saved()).toBe(JSON.stringify(cursor(7))));
+
+    const visibility = vi.spyOn(document, "visibilityState", "get");
+    visibility.mockReturnValue("hidden");
+    fireEvent(document, new Event("visibilitychange"));
+    act(() => {
+      server.latest.serverEmit(
+        "message:new",
+        message({
+          text: "While away",
+          activityCursor: cursor(8),
+        }),
+      );
+    });
+    expect(saved()).toBe(JSON.stringify(cursor(7)));
+    visibility.mockReturnValue("visible");
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(saved()).toBe(JSON.stringify(cursor(8))));
+    visibility.mockRestore();
+
+    act(() =>
+      server.latest.serverEmit("room:history:cleared", { roomSlug: "general" }),
+    );
+    await waitFor(() => expect(saved()).toBe("null"));
+    const newCursor = "abcdefab-1234-1234-1234-123456789abc:1";
+    act(() =>
+      server.latest.serverEmit(
+        "message:new",
+        message({ text: "After clearing", activityCursor: newCursor }),
+      ),
+    );
+    await waitFor(() => expect(saved()).toBe(JSON.stringify(newCursor)));
+  });
+});
+
 describe("typing indicators", () => {
   it.each(["room", "private"])(
     "clears the sender immediately when a %s message arrives during the stop grace period",

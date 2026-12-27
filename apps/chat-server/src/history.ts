@@ -69,6 +69,11 @@ const replacedSchema = z.object({ ...messageFields, banned: z.literal(true) });
 // What is left of a message that enough people reported: it stays hidden until a moderator has looked at it.
 const hiddenSchema = z.object({ ...messageFields, hidden: z.literal(true) });
 
+const activityFieldsSchema = z.object({
+  activityEpoch: z.string().regex(/^[a-f0-9-]{36}$/),
+  activitySequence: z.number().int().nonnegative(),
+});
+
 // Somebody coming into the room or going out of it, kept among the messages so that a guest who arrives later sees
 // what happened before they did. It carries the same hash, so a ban removes it with the messages.
 const movementSchema = z.object({
@@ -85,6 +90,7 @@ export type PublicMovement = Omit<StoredMovement, "ipHash">;
 export type PublicMessage =
   | (Omit<StoredMessage, "ipHash" | "reporters" | "reports"> & {
       report?: NonNullable<StoredMessage["reports"]>[string];
+      activityCursor?: string;
     })
   | z.infer<typeof replacedSchema>
   | z.infer<typeof hiddenSchema>;
@@ -104,8 +110,10 @@ export async function clearHistory(slug: string): Promise<void> {
 }
 
 // One Redis list per room, so every server node sees the same history. It expires after a quiet period.
-export async function recordMessage(message: StoredMessage): Promise<void> {
-  await append(message, true);
+export async function recordMessage(message: StoredMessage): Promise<string> {
+  const cursor = await append(message, true);
+  if (cursor === null) throw new Error("Redis omitted the activity cursor");
+  return cursor;
 }
 
 export async function recordMovement(movement: StoredMovement): Promise<void> {
@@ -122,7 +130,8 @@ if ARGV[4] == '1' and (not epoch or not sequence or tonumber(sequence) >= 900719
 end
 local raw = ARGV[1]
 if ARGV[4] == '1' then
-  local nextSequence = redis.call('INCR', KEYS[3])
+  redis.call('INCR', KEYS[3])
+  local nextSequence = redis.call('GET', KEYS[3])
   raw = string.sub(raw, 1, -2) .. ',"activityEpoch":"' .. epoch ..
     '","activitySequence":' .. nextSequence .. '}'
 end
@@ -132,6 +141,9 @@ redis.call('EXPIRE', KEYS[1], ARGV[3])
 if epoch and redis.call('EXISTS', KEYS[3]) == 1 then
   redis.call('EXPIRE', KEYS[2], ARGV[3])
   redis.call('EXPIRE', KEYS[3], ARGV[3])
+end
+if ARGV[4] == '1' then
+  return epoch .. ':' .. redis.call('GET', KEYS[3])
 end
 return 1
 `;
@@ -241,7 +253,7 @@ export async function takeAway(
 async function append(
   message: StoredMessage | StoredMovement,
   isMessage: boolean,
-): Promise<void> {
+): Promise<string | null> {
   const result = await redis.eval(
     APPEND_HISTORY_SCRIPT,
     3,
@@ -254,7 +266,17 @@ async function append(
     isMessage ? "1" : "0",
     crypto.randomUUID(),
   );
+  if (isMessage) {
+    if (
+      typeof result !== "string" ||
+      !/^[a-f0-9-]{36}:\d+$/.test(result) ||
+      !Number.isSafeInteger(Number(result.split(":")[1]))
+    )
+      throw new Error("Invalid room activity cursor from Redis");
+    return result;
+  }
   if (result !== 1) throw new Error("Redis discarded the history update");
+  return null;
 }
 
 function toPublic(
@@ -283,7 +305,16 @@ function toPublic(
     ...message
   } = stored.data;
   const report = reporterId ? reports?.[reporterId] : undefined;
-  return { ...message, ...(report ? { report } : {}) };
+  const activity = activityFieldsSchema.safeParse(entry);
+  return {
+    ...message,
+    ...(report ? { report } : {}),
+    ...(activity.success
+      ? {
+          activityCursor: `${activity.data.activityEpoch}:${activity.data.activitySequence}`,
+        }
+      : {}),
+  };
 }
 
 // What the room remembers, oldest first: the messages, and who came and went between them.

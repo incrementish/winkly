@@ -34,6 +34,7 @@ const {
   markAway,
   takeAway,
   getHistory,
+  roomActivitySince,
   redactMessagesFrom,
   toggleReaction,
   reportMessage,
@@ -70,6 +71,7 @@ const {
   markAway: vi.fn(),
   takeAway: vi.fn(),
   getHistory: vi.fn(),
+  roomActivitySince: vi.fn(),
   redactMessagesFrom: vi.fn(),
   toggleReaction: vi.fn(),
   reportMessage: vi.fn(),
@@ -174,6 +176,7 @@ vi.mock("./history.js", () => ({
   markAway,
   takeAway,
   getHistory,
+  roomActivitySince,
   redactMessagesFrom,
   toggleReaction,
   reportMessage,
@@ -364,6 +367,7 @@ beforeEach(() => {
   markAway.mockReset().mockResolvedValue(undefined);
   takeAway.mockReset().mockResolvedValue(false);
   getHistory.mockReset().mockResolvedValue([]);
+  roomActivitySince.mockReset().mockResolvedValue({ cursor: null, unread: 0 });
   redactMessagesFrom.mockReset().mockResolvedValue([]);
   toggleReaction.mockReset().mockResolvedValue({ ok: true, reactions: [] });
   reportMessage.mockReset().mockResolvedValue(reported());
@@ -1057,6 +1061,108 @@ describe("handshake", () => {
 });
 
 describe("rooms", () => {
+  it("returns bounded room activity using the authenticated identity and blocks", async () => {
+    const connection = await connect({ nickname: "Alice" });
+    const socket = connection.socket!;
+    const session = await connection.session!;
+    await emit(socket, "dm:block", { guestId: "blocked-person" });
+    const cursor = "12345678-1234-1234-1234-123456789abc:2";
+    roomActivitySince.mockResolvedValue({
+      cursor: "12345678-1234-1234-1234-123456789abc:12",
+      unread: 6,
+    });
+
+    expect(
+      await emit(socket, "room:activity", {
+        rooms: [{ slug: "general", cursor }],
+        excludedGuestIds: ["someone-else"],
+      }),
+    ).toEqual({
+      ok: true,
+      rooms: [
+        {
+          slug: "general",
+          cursor: "12345678-1234-1234-1234-123456789abc:12",
+          unread: 6,
+        },
+      ],
+    });
+    expect(roomActivitySince).toHaveBeenCalledWith("general", cursor, [
+      session.guestId,
+      "blocked-person",
+    ]);
+  });
+
+  it("rejects malformed, duplicate, excessive, and inaccessible room activity requests", async () => {
+    const alice = await connectGuest("Alice");
+    for (const payload of [
+      undefined,
+      { rooms: [{ slug: "general" }] },
+      { rooms: [{ slug: "general", cursor: "bad" }] },
+      {
+        rooms: [
+          {
+            slug: "general",
+            cursor: "12345678-1234-1234-1234-123456789abc:9007199254740992",
+          },
+        ],
+      },
+      {
+        rooms: [
+          { slug: "general", cursor: null },
+          { slug: "general", cursor: null },
+        ],
+      },
+      {
+        rooms: Array.from({ length: 26 }, (_, i) => ({
+          slug: `${i}`,
+          cursor: null,
+        })),
+      },
+    ]) {
+      expect(await emit(alice, "room:activity", payload)).toEqual({
+        ok: false,
+        error: "invalid_request",
+      });
+    }
+    for (const slug of ["admin-lab", "unknown"]) {
+      expect(
+        await emit(alice, "room:activity", {
+          rooms: [
+            { slug: "general", cursor: null },
+            { slug, cursor: null },
+          ],
+        }),
+      ).toEqual({ ok: false, error: "room_not_found" });
+    }
+    expect(roomActivitySince).not.toHaveBeenCalled();
+  });
+
+  it("surfaces room activity storage failures", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    roomActivitySince.mockRejectedValue(new Error("redis down"));
+    const alice = await connectGuest("Alice");
+    expect(
+      await emit(alice, "room:activity", {
+        rooms: [{ slug: "general", cursor: null }],
+      }),
+    ).toEqual({ ok: false, error: "unavailable" });
+  });
+
+  it("rate limits background room activity requests", async () => {
+    const alice = await connectGuest("Alice");
+    const payload = { rooms: [{ slug: "general", cursor: null }] };
+    for (let i = 0; i < 40; i++) {
+      expect((await emit(alice, "room:activity", payload)).ok).toBe(true);
+    }
+    expect(await emit(alice, "room:activity", payload)).toMatchObject({
+      ok: false,
+      error: "rate_limited",
+      retryAfterMs: expect.any(Number),
+    });
+    expect(roomActivitySince).toHaveBeenCalledTimes(40);
+  });
+
   it("rejects joining an unknown room", async () => {
     const alice = await connectGuest("Alice");
 
@@ -1122,7 +1228,12 @@ describe("rooms", () => {
     await emit(alice, "room:join", { slug: "tiny" });
     await emit(bob, "room:join", { slug: "general" });
 
-    expect(await emit(bob, "room:queue:join", { slug: "tiny" })).toEqual({
+    expect(
+      await emit(bob, "room:queue:join", {
+        slug: "tiny",
+        includeActivity: true,
+      }),
+    ).toEqual({
       ok: true,
       queued: true,
       roomSlug: "tiny",
@@ -1133,7 +1244,11 @@ describe("rooms", () => {
 
     const joined = waitFor<Ack>(bob, "room:joined");
     await emit(alice, "room:leave");
-    expect(await joined).toMatchObject({ roomSlug: "tiny", history: [] });
+    expect(await joined).toMatchObject({
+      roomSlug: "tiny",
+      history: [],
+      activityCursor: null,
+    });
     expect(await ioServer.in("room:general").fetchSockets()).toHaveLength(0);
     expect(await ioServer.in("room:tiny").fetchSockets()).toHaveLength(1);
   });
@@ -2263,6 +2378,49 @@ describe("history", () => {
     expect(getHistory).toHaveBeenCalledWith("general", expect.any(String));
   });
 
+  it("takes an opted-in read checkpoint before reading room history", async () => {
+    const cursor = "12345678-1234-1234-1234-123456789abc:2";
+    const order: string[] = [];
+    roomActivitySince.mockImplementation(async () => {
+      order.push("checkpoint");
+      return { cursor, unread: 2 };
+    });
+    getHistory.mockImplementation(async () => {
+      order.push("history");
+      return stored;
+    });
+    const alice = await connectGuest("Alice");
+    expect(
+      await emit(alice, "room:join", {
+        slug: "general",
+        includeActivity: true,
+      }),
+    ).toEqual({
+      ok: true,
+      roomSlug: "general",
+      history: stored,
+      activityCursor: cursor,
+    });
+    expect(order).toEqual(["checkpoint", "history"]);
+  });
+
+  it.each(["checkpoint", "history"])(
+    "omits the read checkpoint when %s cannot be loaded",
+    async (failure) => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      if (failure === "checkpoint")
+        roomActivitySince.mockRejectedValue(new Error("redis down"));
+      else getHistory.mockRejectedValue(new Error("redis down"));
+      const alice = await connectGuest("Alice");
+      const response = await emit(alice, "room:join", {
+        slug: "general",
+        includeActivity: true,
+      });
+      expect(response.ok).toBe(true);
+      expect(response).not.toHaveProperty("activityCursor");
+    },
+  );
+
   // A message sent while the history is being read is then either in the history or delivered live (or both),
   // never neither. The client removes the duplicate by id.
   it("reads the history only after the guest is in the room", async () => {
@@ -2319,6 +2477,19 @@ describe("history", () => {
     expect(recordMessage).toHaveBeenCalledWith({
       ...message,
       ipHash: expect.stringMatching(/^[0-9a-f]{64}$/),
+    });
+  });
+
+  it("sends the recorded activity cursor with the corresponding message", async () => {
+    const cursor = "12345678-1234-1234-1234-123456789abc:3";
+    recordMessage.mockResolvedValue(cursor);
+    const alice = await connectGuest("Alice");
+    await emit(alice, "room:join", { slug: "general" });
+    const delivered = waitFor<Record<string, unknown>>(alice, "message:new");
+    await emit(alice, "message:send", { text: "hello" });
+    expect(await delivered).toMatchObject({
+      text: "hello",
+      activityCursor: cursor,
     });
   });
 
@@ -2611,6 +2782,27 @@ describe("roles", () => {
     if (!socket || !session) throw new Error(`sign-in failed: ${error}`);
     return { socket, session: await session };
   }
+
+  it.each([false, true])(
+    "restricts private room activity to admins (admin: %s)",
+    async (admin) => {
+      getModerators.mockResolvedValue([{ id: 7, name: "Ada Mod", admin }]);
+      const { port } = await startServer({ authTokenSecret: SECRET });
+      const staff = await moderator(port);
+      expect(
+        await emit(staff.socket, "room:activity", {
+          rooms: [{ slug: "admin-lab", cursor: null }],
+        }),
+      ).toEqual(
+        admin
+          ? {
+              ok: true,
+              rooms: [{ slug: "admin-lab", cursor: null, unread: 0 }],
+            }
+          : { ok: false, error: "room_not_found" },
+      );
+    },
+  );
 
   it("lets a moderator join a full room without using a participant seat", async () => {
     const { port, io } = await startServer({ authTokenSecret: SECRET });
@@ -3117,12 +3309,15 @@ describe("inactivity", () => {
     expect(onKicked).not.toHaveBeenCalled();
   });
 
-  it("does not mistake background presence watches for activity", async () => {
+  it("does not mistake background presence watches or room counts for activity", async () => {
     const idle = await connectGuest("Watching", server.port);
     await emit(idle, "room:join", { slug: "general" });
     const kicked = waitFor(idle, "kicked");
     const timer = setInterval(() => {
       idle.emit("dm:watch", { guestIds: [] });
+      idle.emit("room:activity", {
+        rooms: [{ slug: "general", cursor: null }],
+      });
     }, 40);
     try {
       expect(await kicked).toEqual({ reason: "inactivity", roomOnly: true });
@@ -5873,6 +6068,21 @@ describe("members", () => {
 
     return { port, io, socket: result.socket, session: await result.session };
   }
+
+  it("uses the member identity when requesting room activity", async () => {
+    const { socket, session } = await member();
+    expect(
+      await emit(socket, "room:activity", {
+        rooms: [{ slug: "general", cursor: null }],
+      }),
+    ).toEqual({
+      ok: true,
+      rooms: [{ slug: "general", cursor: null, unread: 0 }],
+    });
+    expect(roomActivitySince).toHaveBeenCalledWith("general", null, [
+      session.guestId,
+    ]);
+  });
 
   it("removes an idle member from the room without signing them out", async () => {
     const { port, io } = await startServer({

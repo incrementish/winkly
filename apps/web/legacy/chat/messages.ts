@@ -8,6 +8,17 @@ import { messageReportSchema } from "../../../../shared/reportDetails.mjs";
 
 export const MAX_MESSAGES = 200;
 
+export function parseActivityCursor(value: unknown): string | undefined {
+  if (
+    typeof value !== "string" ||
+    value.length > 53 ||
+    !/^[a-f0-9-]{36}:\d+$/.test(value) ||
+    !Number.isSafeInteger(Number(value.split(":")[1]))
+  )
+    return undefined;
+  return value;
+}
+
 function placeholderFor(
   message: {
     id: string;
@@ -59,6 +70,7 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
 
   const reactions = parseReactions(value.reactions);
   const report = messageReportSchema.safeParse(value.report);
+  const activityCursor = parseActivityCursor(value.activityCursor);
   const mentions = Array.isArray(value.mentions)
     ? value.mentions.flatMap((person) => {
         if (
@@ -94,6 +106,7 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
     nickname,
     text,
     sentAt,
+    ...(activityCursor ? { activityCursor } : {}),
     role:
       value.role === "moderator"
         ? "moderator"
@@ -156,12 +169,17 @@ export function mergeHistory(
       !current.banned &&
       !message.banned &&
       (!sameReactions(current.reactions, message.reactions) ||
+        (message.activityCursor &&
+          message.activityCursor !== current.activityCursor) ||
         (message.report &&
           JSON.stringify(current.report) !== JSON.stringify(message.report)))
     ) {
       // The history is the newer news about who reacted.
       byId.set(message.id, {
         ...current,
+        ...(message.activityCursor
+          ? { activityCursor: message.activityCursor }
+          : {}),
         reactions: message.reactions,
         report: message.report ?? current.report,
       });
