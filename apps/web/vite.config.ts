@@ -1,6 +1,8 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
+import { loadEnv } from "vite";
+import { fileURLToPath } from "node:url";
 
 const nodeTests = [
   "legacy/chat/age.test.ts",
@@ -19,12 +21,20 @@ const nodeTests = [
   "scripts/**/*.test.ts",
 ];
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react(), tailwindcss()],
   server: {
     // chat-server only allows this origin through CORS.
     port: 5173,
     strictPort: true,
+    proxy: {
+      "/api/session": {
+        target:
+          loadEnv(mode, fileURLToPath(new URL(".", import.meta.url)), "VITE_")
+            .VITE_CHAT_SERVER_URL || "http://localhost:4000",
+        changeOrigin: true,
+      },
+    },
     watch: {
       ignored: [
         "**/playwright-report/**",
@@ -59,4 +69,4 @@ export default defineConfig({
       },
     ],
   },
-});
+}));

@@ -20,6 +20,7 @@ export function memberSession(
   user: UserRecord,
   secret: string,
   authProvider?: string,
+  ttlMs = MEMBER_TOKEN_TTL_MS,
 ) {
   return {
     token: signToken(
@@ -29,11 +30,11 @@ export function memberSession(
         role: "member",
         ...(authProvider ? { authProvider } : {}),
       },
-      { secret, ttlMs: MEMBER_TOKEN_TTL_MS },
+      { secret, ttlMs },
     ),
     provider: authProvider ?? user.provider,
     hasPassword: Boolean(user.passwordHash),
     profile: profileOf(user),
-    expiresAt: Date.now() + MEMBER_TOKEN_TTL_MS,
+    expiresAt: Date.now() + ttlMs,
   };
 }

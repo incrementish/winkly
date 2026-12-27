@@ -295,11 +295,12 @@ export function parseAccountSession(body: unknown): AccountSession {
 async function accountRequest(
   path: string,
   init: RequestInit,
+  baseUrl = CHAT_SERVER_URL,
 ): Promise<unknown> {
   let response: Response;
 
   try {
-    response = await fetch(`${CHAT_SERVER_URL}${path}`, init);
+    response = await fetch(`${baseUrl}${path}`, init);
   } catch {
     throw new AccountError("connection");
   }
@@ -331,6 +332,56 @@ async function accountRequest(
   }
 
   return body;
+}
+
+export type PersistentSession =
+  | { kind: "member"; session: AccountSession }
+  | {
+      kind: "moderator";
+      token: string;
+      name: string;
+      expiresAt: number;
+    };
+
+function parsePersistentSession(body: unknown): PersistentSession {
+  const fields = (body ?? {}) as Record<string, unknown>;
+  if (fields.kind === "member")
+    return { kind: "member", session: parseAccountSession(body) };
+  if (
+    fields.kind === "moderator" &&
+    typeof fields.token === "string" &&
+    typeof fields.name === "string" &&
+    typeof fields.expiresAt === "number"
+  )
+    return {
+      kind: "moderator",
+      token: fields.token,
+      name: fields.name,
+      expiresAt: fields.expiresAt,
+    };
+  throw new AccountError("connection");
+}
+
+export async function startPersistentSession(
+  token: string,
+): Promise<PersistentSession> {
+  return parsePersistentSession(
+    await accountRequest(
+      "/api/session/start",
+      { method: "POST", headers: bearer(token) },
+      "",
+    ),
+  );
+}
+
+export async function renewPersistentSession(): Promise<PersistentSession> {
+  return parsePersistentSession(
+    await accountRequest("/api/session/renew", { method: "POST" }, ""),
+  );
+}
+
+export async function endPersistentSession(): Promise<void> {
+  await accountRequest("/api/session/end", { method: "POST" }, "");
 }
 
 export async function uploadProfilePhoto(

@@ -132,6 +132,8 @@ Things to know:
 - The web's Content-Security-Policy is in `apps/web/nginx.conf.template`. Cloudflare Pages gets the same policy as a
   `_headers` file written at build time (`apps/web/scripts/pagesHeaders.mjs`); a test fails if the two differ.
 - `VITE_CHAT_SERVER_URL` and `VITE_GIPHY_API_KEY` are baked into the web build (Pages settings). Change them, then redeploy.
+- Pages Functions also needs `CHAT_SESSION_API_ORIGIN` set to the HTTPS API origin, without a path. The same-origin
+  `/api/session` proxy forwards session requests; local Vite forwards that path to `VITE_CHAT_SERVER_URL`.
 - The admin migrates its database when it starts (`prodMigrations`). Change a collection, add a migration
   (`npm run migrate:create --workspace apps/admin -- <name>`); CI fails if one is missing. Production never pushes schema
   changes by itself, so do not run the seed in dev mode against it.

@@ -11,6 +11,7 @@ import {
   type GuestLookup,
 } from "./memberFeatures.js";
 import { createDevOAuthRouter } from "./devOAuth.js";
+import { createPersistentSessionRouter } from "./persistentSessionRouter.js";
 import { getCachedLegal } from "./legal.js";
 import { rememberModerator } from "./names.js";
 import { loginAccount } from "./payloadClient.js";
@@ -69,6 +70,16 @@ export function createApp(
 
   app.use(helmet());
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
+
+  app.use(
+    "/api/session",
+    limiter(options.authRateLimit ?? { max: 30, windowMs: 60_000 }),
+    createPersistentSessionRouter({
+      secret: authTokenSecret ?? "",
+      webOrigin: env.WEB_ORIGIN,
+      accessTokenTtlMs: env.TEST_ACCESS_TOKEN_TTL_MS ?? 15 * 60_000,
+    }),
+  );
 
   app.get("/health", (_req, res) => {
     res.json({ status: "ok" });

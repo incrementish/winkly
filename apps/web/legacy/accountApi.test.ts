@@ -4,13 +4,16 @@ import {
   AccountError,
   authStartUrl,
   deleteAccount,
+  endPersistentSession,
   fetchAccount,
   fetchAuthProviders,
   fetchAuthConfiguration,
   forgetAuthProviders,
   registerAccount,
+  renewPersistentSession,
   signInModerator,
   signInPassword,
+  startPersistentSession,
 } from "./api";
 
 const SESSION = {
@@ -46,6 +49,48 @@ const callOf = (fetchMock: ReturnType<typeof respondWith>) =>
 afterEach(() => {
   vi.unstubAllGlobals();
   forgetAuthProviders();
+});
+
+describe("persistent session API", () => {
+  it("uses the same-origin proxy and parses renewed member and staff credentials", async () => {
+    let request = respondWith({ kind: "member", ...SESSION });
+    expect(await startPersistentSession("existing-token")).toEqual({
+      kind: "member",
+      session: SESSION,
+    });
+    expect(callOf(request)).toMatchObject([
+      "/api/session/start",
+      {
+        method: "POST",
+        headers: { Authorization: "Bearer existing-token" },
+      },
+    ]);
+
+    request = respondWith({
+      kind: "moderator",
+      token: "staff-token",
+      name: "Staff",
+      expiresAt: 12345,
+    });
+    expect(await renewPersistentSession()).toEqual({
+      kind: "moderator",
+      token: "staff-token",
+      name: "Staff",
+      expiresAt: 12345,
+    });
+    expect(callOf(request)[0]).toBe("/api/session/renew");
+
+    request = respondWith({ ok: true });
+    await endPersistentSession();
+    expect(callOf(request)[0]).toBe("/api/session/end");
+  });
+
+  it("surfaces revocation failures instead of reporting sign-out success", async () => {
+    respondWith({ error: "unavailable" }, { status: 503 });
+    await expect(endPersistentSession()).rejects.toMatchObject({
+      code: "unavailable",
+    });
+  });
 });
 
 describe("human verification API", () => {
