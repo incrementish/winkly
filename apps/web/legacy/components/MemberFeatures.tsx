@@ -281,14 +281,14 @@ export function MemberFeaturesProvider({
                 failure instanceof Error ? failure : new Error("unavailable");
             }
             if (controller.signal.aborted) return;
-            transitionChat(true, () => {
+            transitionChat(() => {
               setConversationLoad({ target: nextTarget, reply });
               setView(next);
             });
           };
           void load();
         } else {
-          transitionChat(false, () => {
+          transitionChat(() => {
             setConversationLoad(null);
             setView(next);
           });

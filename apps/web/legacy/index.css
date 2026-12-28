@@ -591,12 +591,6 @@ html:has([data-room-search] input:focus) {
   margin-inline: calc(50% - 50cqw);
 }
 
-[data-page-transitioning] .os-scrollbar,
-[data-chat-switching] .os-scrollbar {
-  transition: none;
-  visibility: hidden;
-}
-
 .site-footer-content {
   display: flex;
   width: 100%;
@@ -663,31 +657,43 @@ html:has([data-room-search] input:focus) {
 
 :root:active-view-transition-type(chat-forward),
 :root:active-view-transition-type(chat-back),
+:root:active-view-transition-type(chat-navigation),
 :root:active-view-transition-type(room-entry) {
   view-transition-name: none;
 }
 
+::view-transition-group(chat-navigation) {
+  animation-duration: calc(
+    var(--view-transition-duration) + var(--view-transition-incoming-delay)
+  );
+}
+
+::view-transition-old(chat-navigation) {
+  animation: chat-chrome-out var(--view-transition-duration) linear both;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(chat-navigation) {
+  animation: chat-chrome-in var(--view-transition-duration) linear
+    var(--view-transition-incoming-delay) both;
+  mix-blend-mode: normal;
+}
+
 ::view-transition-group(room-entry) {
-  animation-duration: calc(2 * var(--room-entry-duration));
+  animation-duration: calc(
+    var(--view-transition-duration) + var(--view-transition-incoming-delay)
+  );
   animation-timing-function: ease-out;
 }
 
 ::view-transition-old(room-entry) {
-  animation:
-    room-slide-out-left var(--room-entry-duration) ease-out both,
-    chat-chrome-out
-      calc(var(--room-entry-duration) - var(--room-entry-fade-delay)) ease-out
-      var(--room-entry-fade-delay) both;
+  animation: chat-chrome-out var(--view-transition-duration) linear both;
   mix-blend-mode: normal;
 }
 
 ::view-transition-new(room-entry) {
-  animation:
-    room-slide-forward var(--room-entry-duration) ease-out
-      var(--room-entry-duration) both,
-    chat-chrome-in
-      calc(var(--room-entry-duration) - var(--room-entry-fade-delay)) ease-out
-      calc(var(--room-entry-duration) + var(--room-entry-fade-delay)) both;
+  animation: chat-chrome-in var(--view-transition-duration) linear
+    var(--view-transition-incoming-delay) both;
   mix-blend-mode: normal;
 }
 

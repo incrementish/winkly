@@ -178,7 +178,7 @@ it("opens another private chat if home is interrupted during the slide", async (
   }
 });
 
-it("slides between the room and a guest conversation without losing the room draft", async () => {
+it("switches between the room and a guest conversation without losing the room draft", async () => {
   const { user } = await enter();
   const roomBox = screen.getByRole("textbox", { name: "Message" });
   await user.type(roomBox, "Keep this room draft");
@@ -186,7 +186,7 @@ it("slides between the room and a guest conversation without losing the room dra
   const privateBox = await screen.findByRole("textbox", {
     name: "Message to Bob",
   });
-  expect(privateBox.closest(".chat-slide-forward")).not.toBeNull();
+  expect(privateBox.closest(".chat-slide-forward")).toBeNull();
   await user.type(privateBox, "Keep this private draft");
   const header = screen
     .getByRole("heading", { name: "Bob", level: 2 })
@@ -207,7 +207,7 @@ it("slides between the room and a guest conversation without losing the room dra
   expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
     "Keep this room draft",
   );
-  expect(roomBox.closest(".chat-slide-back")).not.toBeNull();
+  expect(roomBox.closest(".chat-slide-back")).toBeNull();
 });
 
 it("counts new private messages while hovering a message", async () => {

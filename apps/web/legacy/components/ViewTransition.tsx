@@ -14,11 +14,10 @@ import {
   type ReactNode,
 } from "react";
 
-import { slideAndFade } from "./viewTransitionTiming";
-
-// How far a view travels while it fades, in pixels: enough to be seen as a slide, little enough to stay in the page.
-const SLIDE = 32;
-const PAGE_VIEW_TRANSITION = { duration: 0.25, ease: "easeOut" } as const;
+import {
+  VIEW_TRANSITION,
+  VIEW_TRANSITION_INCOMING_DELAY,
+} from "./viewTransitionTiming";
 
 // A view on its way out is for the eyes only: nothing in it can be focused, clicked or read out, so that it is not
 // taken for what has replaced it.
@@ -36,23 +35,19 @@ function View({ children }: { children: ReactNode }) {
   );
 }
 
-// A direction of 1 is forwards: the view that arrives comes in from the right and the one that goes leaves to the left.
-// The exiting view is given the direction of the change too (see `custom` below), so going back reverses both.
 const variants = {
-  enter: (direction: number) => ({ opacity: 0, x: direction * SLIDE }),
-  center: { opacity: 1, x: 0 },
-  exit: (direction: number) => ({ opacity: 0, x: -direction * SLIDE }),
+  enter: { opacity: 0 },
+  center: { opacity: 1 },
+  exit: { opacity: 0 },
 };
 
 // One view of the page. The view that arrives can move the page under the one that leaves (a room opens scrolled to its
 // end, the lobby is shorter than the room that was left), which would throw the leaving view up or down the screen. So
-// as it leaves it is fixed where it was last seen on the screen, and only fades and slides from there.
+// as it leaves it is fixed where it was last seen on the screen and fades from there.
 function Slide({
-  direction,
   animateOnMount,
   children,
 }: {
-  direction: 1 | -1;
   animateOnMount: boolean;
   children: ReactNode;
 }) {
@@ -88,12 +83,14 @@ function Slide({
   return (
     <m.div
       ref={ref}
-      custom={direction}
       variants={variants}
       initial="enter"
       animate="center"
       exit="exit"
-      transition={slideAndFade(PAGE_VIEW_TRANSITION)}
+      transition={{
+        ...VIEW_TRANSITION,
+        delay: present && entering ? VIEW_TRANSITION_INCOMING_DELAY : 0,
+      }}
       onAnimationComplete={() => setEntering(false)}
       data-page-transitioning={entering || !present ? "" : undefined}
       className="flex min-h-0 flex-1 flex-col"
@@ -114,14 +111,9 @@ function Slide({
   );
 }
 
-// Swaps one view of a page for another with a fade and a slide, the old one still in view as the new one arrives. A view
-// has a depth (the lobby is the top, what is opened from it is a step down): going deeper slides forwards, coming back
-// up slides backwards, and a move to another view as deep goes forwards. Not when the page first opens, and without the
-// slide for somebody who asked their system for less motion. While it is held, nothing is shown (the page does not yet
-// know which view it is to open with); the view that then appears is the page's first, so it does not slide in either.
+// Crossfade successive views, without animating the first view or a view revealed after loading.
 export function ViewTransition({
   viewKey,
-  depth,
   hold = false,
   resetScroll = true,
   mode = "sync",
@@ -135,18 +127,6 @@ export function ViewTransition({
   mode?: "sync" | "wait";
   children: ReactNode;
 }) {
-  const [last, setLast] = useState({
-    viewKey,
-    depth,
-    direction: 1 as 1 | -1,
-  });
-  let direction = last.direction;
-
-  if (last.viewKey !== viewKey) {
-    direction = depth >= last.depth ? 1 : -1;
-    setLast({ viewKey, depth, direction });
-  }
-
   const shown = useRef(viewKey);
   const hasShownView = useRef(false);
   useLayoutEffect(() => {
@@ -171,12 +151,8 @@ export function ViewTransition({
   return (
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
-        <AnimatePresence mode={mode} initial={false} custom={direction}>
-          <Slide
-            key={viewKey}
-            direction={direction}
-            animateOnMount={hasShownView.current}
-          >
+        <AnimatePresence mode={mode} initial={false}>
+          <Slide key={viewKey} animateOnMount={hasShownView.current}>
             {children}
           </Slide>
         </AnimatePresence>

@@ -1,16 +1,13 @@
-export const VIEW_FADE_DELAY_FRACTION = 0.15;
+export const VIEW_TRANSITION = { duration: 0.25, ease: "linear" } as const;
+export const VIEW_TRANSITION_INCOMING_DELAY = 0;
 
-export function slideAndFade(
-  transition: { duration: number; ease: "easeOut" },
-  delay = 0,
-) {
-  const fadeDelay = transition.duration * VIEW_FADE_DELAY_FRACTION;
-  return {
-    x: { ...transition, delay },
-    opacity: {
-      ...transition,
-      delay: delay + fadeDelay,
-      duration: transition.duration - fadeDelay,
-    },
-  };
+export function setViewTransitionTiming() {
+  document.documentElement.style.setProperty(
+    "--view-transition-duration",
+    `${VIEW_TRANSITION.duration}s`,
+  );
+  document.documentElement.style.setProperty(
+    "--view-transition-incoming-delay",
+    `${VIEW_TRANSITION_INCOMING_DELAY}s`,
+  );
 }

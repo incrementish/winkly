@@ -134,9 +134,13 @@ describe("the admin's rooms", () => {
           ).toBeNull(),
         { timeout: 5000 },
       );
-      expect(
-        await screen.findByRole("region", { name: "Explore rooms" }),
-      ).toBeVisible();
+      await waitFor(
+        () =>
+          expect(
+            screen.getByRole("region", { name: "Explore rooms" }),
+          ).toBeVisible(),
+        { timeout: 6000 },
+      );
       expect(window.location.pathname).toBe("/");
       expect(server.latest.emittedEvents("room:leave")).toEqual([]);
     } finally {
@@ -1148,13 +1152,13 @@ describe("the admin's tools", () => {
     fillBox(roomBox, "Room draft");
     const people = within(screen.getByRole("list", { name: "People" }));
     await user.click(
-      people.getByRole("button", { name: "Message Test Person" }),
+      await people.findByRole("button", { name: "Message Test Person" }),
     );
     const introduction = await screen.findByRole("textbox", {
       name: "Your first message",
     });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(introduction.closest(".chat-slide-forward")).not.toBeNull();
+    expect(introduction.closest(".chat-slide-forward")).toBeNull();
     expect(screen.queryByText("0/500")).not.toBeInTheDocument();
     await user.type(introduction, "Private draft");
     await user.click(screen.getAllByRole("button", { name: "Test Person" })[0]);
@@ -1171,7 +1175,7 @@ describe("the admin's tools", () => {
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
       "Room draft",
     );
-    expect(roomBox.closest(".chat-slide-back")).not.toBeNull();
+    expect(roomBox.closest(".chat-slide-back")).toBeNull();
     await user.click(
       people.getByRole("button", { name: "Actions for Test Person" }),
     );

@@ -1269,7 +1269,7 @@ describe("inside a room", () => {
     ).toBeNull();
   });
 
-  it("slides home from the left even when the previous transition is interrupted", async () => {
+  it("fades home even when the previous transition is interrupted", async () => {
     const previous = MotionGlobalConfig.skipAnimations;
     MotionGlobalConfig.skipAnimations = false;
     try {
@@ -1286,18 +1286,13 @@ describe("inside a room", () => {
       const incoming = views.find(
         (view) => view.getAttribute("aria-hidden") !== "true",
       );
-      const position = incoming?.style.transform.match(
-        /translateX\((-?[\d.]+)px\)/,
-      );
-      expect(position).not.toBeNull();
-      expect(Number(position?.[1])).toBeLessThan(0);
+      expect(incoming).toBeDefined();
+      expect(incoming?.style.transform).not.toContain("translateX");
       const outgoing = document.querySelector<HTMLElement>("[data-chat-view]");
       await waitFor(
         () => {
-          const offset = outgoing?.style.transform.match(
-            /translateX\((-?[\d.]+)px\)/,
-          );
-          expect(Number(offset?.[1])).toBeGreaterThan(0);
+          expect(Number(outgoing?.style.opacity)).toBeLessThan(1);
+          expect(outgoing?.style.transform).not.toContain("translateX");
         },
         { timeout: 3000 },
       );
@@ -1306,7 +1301,7 @@ describe("inside a room", () => {
     }
   });
 
-  it("slides into the current room from the right", async () => {
+  it("crossfades into the current room", async () => {
     const previous = MotionGlobalConfig.skipAnimations;
     try {
       MotionGlobalConfig.skipAnimations = true;
@@ -1321,20 +1316,13 @@ describe("inside a room", () => {
         }),
       );
       MotionGlobalConfig.skipAnimations = false;
-      await user.click(button);
+      fireEvent.click(button);
       const incoming = document.querySelector<HTMLElement>("[data-chat-view]");
       const outgoing = document.querySelector<HTMLElement>(
         '[data-main-view][aria-hidden="true"]',
       );
-      await waitFor(() => {
-        const x = (element: HTMLElement | null) =>
-          Number(
-            element?.style.transform.match(/translateX\((-?[\d.]+)px\)/)?.[1],
-          );
-        expect(x(incoming)).toBeGreaterThan(0);
-        expect(x(outgoing)).toBeLessThan(0);
-        expect(incoming).toHaveStyle({ opacity: "0" });
-      });
+      expect(incoming?.style.transform).not.toContain("translateX");
+      expect(outgoing?.style.transform).not.toContain("translateX");
       await waitFor(
         () => {
           expect(outgoing).not.toBeInTheDocument();
@@ -1650,7 +1638,7 @@ describe("inside a room", () => {
       expect(captured).toEqual({
         outgoing: "room-entry",
         incoming: "room-entry",
-        hidden: true,
+        hidden: false,
       });
     } finally {
       if (originalTransition)
@@ -1667,7 +1655,7 @@ describe("inside a room", () => {
   });
 
   it.each(["room", "overview"])(
-    "transitions to a sidebar room from the %s",
+    "navigates to a sidebar room from the %s",
     async (source) => {
       localStorage.setItem(
         "chatter.roomHistory",

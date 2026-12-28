@@ -1,4 +1,5 @@
 import {
+  startTransition,
   useCallback,
   useContext,
   useEffect,
@@ -41,7 +42,7 @@ import {
   type TimelineItem,
 } from "../chat/roomEvents";
 import { focusMessageBox } from "../focusMessageBox";
-import { captureChatChrome, transitionChat } from "../chatTransition";
+import { transitionChat, withoutChatTransition } from "../chatTransition";
 import { memberAction, type MemberRequest } from "../memberApi";
 import {
   MESSAGE_READING_EVENT,
@@ -88,12 +89,15 @@ import { RoomActionMenu } from "../../components/chat/ChatActionMenu/ChatActionM
 import { MoreHorizontal } from "lucide-react";
 import type { SitePage } from "../../components/layout/SiteFooter/SiteFooter";
 import { ViewTransition } from "./ViewTransition";
-import { slideAndFade, VIEW_FADE_DELAY_FRACTION } from "./viewTransitionTiming";
+import {
+  setViewTransitionTiming,
+  VIEW_TRANSITION,
+  VIEW_TRANSITION_INCOMING_DELAY,
+} from "./viewTransitionTiming";
 
 type MessageItem = Extract<TimelineItem, { kind: "message" }>;
 type DirectItem = Extract<TimelineItem, { kind: "direct" }>;
 
-const MAIN_VIEW_TRANSITION = { duration: 0.25, ease: "easeOut" } as const;
 let activeRoomEntry: ViewTransition | undefined;
 let releaseRoomEntry: (() => void) | undefined;
 
@@ -101,12 +105,10 @@ function MainView({
   children,
   mobilePanelOpen,
   animateOnMount,
-  direction,
 }: {
   children: ReactNode;
   mobilePanelOpen: boolean;
   animateOnMount: boolean;
-  direction: 1 | -1;
 }) {
   const present = useIsPresent();
   const [entering, setEntering] = useState(animateOnMount);
@@ -117,23 +119,25 @@ function MainView({
       inert={!present}
       aria-hidden={present ? undefined : true}
       data-page-transitioning={entering || !present ? "" : undefined}
-      custom={direction}
+      custom={{ animate: animateOnMount }}
       variants={{
-        enter: (direction: number) => ({ opacity: 0, x: direction * 32 }),
+        enter: { opacity: 0 },
         center: {
           opacity: 1,
-          x: 0,
-          transition: slideAndFade(
-            MAIN_VIEW_TRANSITION,
-            animateOnMount ? MAIN_VIEW_TRANSITION.duration : 0,
-          ),
+          transition: {
+            ...VIEW_TRANSITION,
+            delay: animateOnMount ? VIEW_TRANSITION_INCOMING_DELAY : 0,
+          },
         },
-        exit: (direction: number) => ({ opacity: 0, x: -direction * 32 }),
+        exit: ({ animate }: { direction: number; animate: boolean }) =>
+          animate
+            ? { opacity: 0 }
+            : { opacity: 0, transition: { duration: 0 } },
       }}
-      initial="enter"
+      initial={animateOnMount ? "enter" : false}
       animate="center"
       exit="exit"
-      transition={slideAndFade(MAIN_VIEW_TRANSITION)}
+      transition={VIEW_TRANSITION}
       onAnimationComplete={() => setEntering(false)}
       className={`show-chat sticky top-(--header-height) -mt-4 col-start-1 row-start-1 flex h-[calc(100dvh-var(--header-height))] min-w-0 overflow-hidden min-[701px]:col-start-2 ${mobilePanelOpen ? "chat-mobile:hidden" : ""}`}
     >
@@ -338,9 +342,12 @@ function ChatRoomContent({
     overviewRoomSlug(location.pathname, location.state) === roomSlug ||
     (!openSitePage && ui?.menu === "rooms");
   const [scenarioRoomId, setScenarioRoomId] = useState<string | null>(null);
-  const scenarioRoom = roomHistory?.find(
-    (room) => room.slug === scenarioRoomId && room.scenarioMessages,
-  );
+  const scenarioRoom =
+    !roomsOpen && !openSitePage
+      ? roomHistory?.find(
+          (room) => room.slug === scenarioRoomId && room.scenarioMessages,
+        )
+      : undefined;
   const mainViewOpen = roomsOpen || openSitePage !== null || !!scenarioRoom;
   const privateOpen = !!openGuestId || memberConversationOpen;
   const membersVisible = membersOpen && !privateOpen && !mainViewOpen;
@@ -684,31 +691,33 @@ function ChatRoomContent({
   const [chatHidden, setChatHidden] = useState(mainViewOpen);
   if (!mainViewOpen && chatHidden) setChatHidden(false);
   const [chatAnimating, setChatAnimating] = useState(false);
+  const [pendingConversation, setPendingConversation] = useState<string | null>(
+    null,
+  );
   const hasMounted = useRef(false);
-  const lastMainViewWasRooms = useRef(roomsOpen);
+  const roomEntryInProgress = useRef(false);
   const navigatingToMainView = useRef(false);
+  const revealingConversation = useRef(false);
   useLayoutEffect(() => {
     hasMounted.current = true;
   }, []);
-  useLayoutEffect(() => {
-    if (mainViewOpen) lastMainViewWasRooms.current = roomsOpen;
-  }, [mainViewOpen, roomsOpen]);
-  const mainDirection: 1 | -1 = mainViewOpen
-    ? roomsOpen
-      ? -1
-      : 1
-    : lastMainViewWasRooms.current
-      ? 1
-      : -1;
-  function setMainView(next: SitePage | "rooms" | null) {
+  function setMainView(
+    next: SitePage | "rooms" | null,
+    preserveConversation = false,
+  ) {
     if (next) {
       activeRoomEntry?.skipTransition();
       releaseRoomEntry?.();
     }
-    setScenarioRoomId(null);
+    if (!preserveConversation && pendingConversation) {
+      setPendingConversation(null);
+      memberFeatures?.closeConversation();
+    }
+    if (!next) setScenarioRoomId(null);
     if (
       next === (openSitePage ?? (roomsOpen ? "rooms" : null)) &&
-      ui?.menu !== "rooms"
+      ui?.menu !== "rooms" &&
+      !(next === null && navigatingToMainView.current)
     )
       return;
     const params = new URLSearchParams(location.search);
@@ -719,10 +728,23 @@ function ChatRoomContent({
       params.delete("chat");
     } else {
       params.delete("view");
+      if (preserveConversation)
+        privateAddress.current = {
+          room: roomSlug,
+          address: params.get("chat"),
+          target: null,
+        };
+      else if (navigatingToMainView.current && privateAddress.current)
+        privateAddress.current = {
+          ...privateAddress.current,
+          address: params.get("chat"),
+        };
       navigatingToMainView.current = false;
-      if (mainViewOpen && !ui?.privateChat) {
-        direct.close();
-        memberFeatures?.closeConversation();
+      if (mainViewOpen && !ui?.privateChat && !preserveConversation) {
+        startTransition(() => {
+          direct.close();
+          memberFeatures?.closeConversation();
+        });
       }
     }
     if (params.get("menu") === "rooms") params.delete("menu");
@@ -739,18 +761,14 @@ function ChatRoomContent({
       },
     );
   }
-  function enterRoomWithTransition(update: () => void) {
+  function enterRoom(update: () => void) {
     const outgoing = mainViewOpen
       ? root.current?.querySelector<HTMLElement>(
           '[data-main-view]:not([aria-hidden="true"])',
         )
       : chatColumn.current;
-    if (!outgoing) {
-      if (mainViewOpen) setMainView(null);
-      update();
-      return;
-    }
     if (
+      !outgoing ||
       !document.startViewTransition ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
@@ -766,26 +784,22 @@ function ChatRoomContent({
     );
     outgoing.dataset.pageTransitioning = "";
     outgoing.style.viewTransitionName = "room-entry";
-    document.documentElement.style.setProperty(
-      "--room-entry-duration",
-      `${MAIN_VIEW_TRANSITION.duration}s`,
-    );
-    document.documentElement.style.setProperty(
-      "--room-entry-fade-delay",
-      `${MAIN_VIEW_TRANSITION.duration * VIEW_FADE_DELAY_FRACTION}s`,
-    );
+    roomEntryInProgress.current = true;
+    setViewTransitionTiming();
     let incoming: HTMLElement | null = null;
     const transition = document.startViewTransition({
       types: ["room-entry"],
       update: () => {
-        flushSync(() => {
-          setMainView(null);
-          update();
-        });
+        flushSync(() =>
+          withoutChatTransition(() => {
+            setMainView(null);
+            update();
+          }),
+        );
         incoming = document.querySelector<HTMLElement>("[data-chat-view]");
         if (incoming) {
-          incoming.dataset.chatSwitching = "";
           incoming.style.viewTransitionName = "room-entry";
+          incoming.style.opacity = "1";
         }
       },
     });
@@ -794,13 +808,13 @@ function ChatRoomContent({
     const cleanup = () => {
       if (cleaned) return;
       cleaned = true;
+      roomEntryInProgress.current = false;
       outgoing.style.removeProperty("view-transition-name");
       if (previousTransitioning === null)
         outgoing.removeAttribute("data-page-transitioning");
       else
         outgoing.setAttribute("data-page-transitioning", previousTransitioning);
       incoming?.style.removeProperty("view-transition-name");
-      incoming?.removeAttribute("data-chat-switching");
       if (activeRoomEntry === transition) {
         activeRoomEntry = undefined;
         releaseRoomEntry = undefined;
@@ -829,6 +843,20 @@ function ChatRoomContent({
     };
   });
   const revealPrivateConversation = useEffectEvent(() => {
+    if (revealingConversation.current) return;
+    if (pendingConversation) {
+      const target = memberConversationTarget
+        ? `member:${memberConversationTarget}`
+        : openGuestId
+          ? `direct:${openGuestId}`
+          : null;
+      if (target === pendingConversation) {
+        revealingConversation.current = true;
+        setPendingConversation(null);
+        setMainView(null, true);
+      }
+      return;
+    }
     if (
       !navigatingToMainView.current &&
       mainViewOpen &&
@@ -836,9 +864,12 @@ function ChatRoomContent({
     )
       setMainView(null);
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     revealPrivateConversation();
-  }, [openGuestId, memberConversationTarget]);
+  }, [openGuestId, memberConversationTarget, pendingConversation]);
+  useLayoutEffect(() => {
+    if (!mainViewOpen) revealingConversation.current = false;
+  }, [mainViewOpen]);
   const [canReturnToRoom, setCanReturnToRoom] = useState(false);
   const privateAddress = useRef<{
     room: string;
@@ -847,6 +878,7 @@ function ChatRoomContent({
   } | null>(null);
   useEffect(() => {
     if (!ui?.ready || !connected || !present) return;
+    if (pendingConversation) return;
     if (navigatingToMainView.current) {
       if (!mainViewOpen || (privateOpen && !chatHidden)) return;
       navigatingToMainView.current = false;
@@ -863,7 +895,6 @@ function ChatRoomContent({
     }
     if (
       mainViewOpen &&
-      !chatHidden &&
       !ui.privateChat &&
       (openGuestId || memberConversationTarget)
     )
@@ -887,19 +918,14 @@ function ChatRoomContent({
           ui.setPrivateChat(target, true);
           return;
         }
-        transitionChat(false, () => {
-          direct.close();
-          memberFeatures?.closeConversation();
-        });
+        direct.close();
+        memberFeatures?.closeConversation();
       } else if (address.startsWith("member:") && address.slice(7)) {
         if (!memberFeatures) {
           privateAddress.current = previous;
           return;
         }
-        transitionChat(true, () => {
-          direct.close();
-          memberFeatures.openConversation(address.slice(7));
-        });
+        memberFeatures.openConversation(address.slice(7));
       } else if (address.startsWith("direct:") && address.slice(7)) {
         const id = address.slice(7);
         const partner =
@@ -910,7 +936,7 @@ function ChatRoomContent({
           return;
         }
         setCanReturnToRoom(false);
-        transitionChat(true, () => {
+        transitionChat(() => {
           memberFeatures?.closeConversation();
           direct.open({
             ...partner,
@@ -931,6 +957,7 @@ function ChatRoomContent({
     mainViewOpen,
     chatHidden,
     privateOpen,
+    pendingConversation,
     roomSlug,
     memberConversationTarget,
     openGuestId,
@@ -1030,8 +1057,6 @@ function ChatRoomContent({
     }
     if (added) setNewMessageCount((count) => count + added);
   }, [messages, direct.threads, openGuestId, memberConversation]);
-  const visitedPrivate = useRef(false);
-  if (privateOpen) visitedPrivate.current = true;
   const closeDirect = direct.close;
   useEffect(() => {
     if (memberConversation && openGuestId) closeDirect();
@@ -1055,41 +1080,6 @@ function ChatRoomContent({
     setBlockFailure(undefined);
     if (changed) focusMessageBox();
   }, [openGuestId, memberConversationTarget, scrollToEnd]);
-  useLayoutEffect(() => {
-    const column = chatColumn.current;
-    if (!column) return;
-    const measure = () => {
-      const bounds = column.getBoundingClientRect();
-      captureChatChrome(column, "new");
-      const style = document.documentElement.style;
-      style.setProperty("--chat-new-top", `${bounds.top}px`);
-      style.setProperty("--chat-new-left", `${bounds.left}px`);
-      const incomingBody = column.querySelector<HTMLElement>(
-        ".chat-transition-incoming-body",
-      );
-      incomingBody?.style.setProperty(
-        "--chat-live-body-top",
-        `${incomingBody.getBoundingClientRect().top}px`,
-      );
-    };
-    measure();
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? null
-        : new ResizeObserver(measure);
-    observer?.observe(column);
-    column
-      .querySelectorAll(".chat-header-surface, .composer-surface")
-      .forEach((element) => observer?.observe(element));
-    window.addEventListener("scroll", measure, { passive: true });
-    window.addEventListener("resize", measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("scroll", measure);
-      window.removeEventListener("resize", measure);
-    };
-  }, [openGuestId, memberConversationTarget]);
-
   async function setBlocked(guestId: string, blocked: boolean) {
     const result = await direct.setBlocked(guestId, blocked);
     setBlockFailure(result.ok ? undefined : result);
@@ -1142,28 +1132,33 @@ function ChatRoomContent({
 
   function openConversation(partner: Partner) {
     rememberConversationOrigin();
-    if (mainViewOpen) setMainView(null);
-    transitionChat(true, () => {
-      const offlineSimulatedMember =
-        partner.role === "member" &&
-        connected &&
-        !direct.isPresent(partner.guestId) &&
-        memberFeatures?.simulation?.targetFor(partner.guestId) != null;
-      if (
-        memberFeatures?.canOpenProfile(partner.guestId) ||
-        offlineSimulatedMember
-      ) {
-        if (direct.active) direct.close();
-        memberFeatures?.openConversation(partner.guestId);
-        return;
-      }
+    const offlineSimulatedMember =
+      partner.role === "member" &&
+      connected &&
+      !direct.isPresent(partner.guestId) &&
+      memberFeatures?.simulation?.targetFor(partner.guestId) != null;
+    const isMember =
+      memberFeatures?.canOpenProfile(partner.guestId) || offlineSimulatedMember;
+    if (mainViewOpen || navigatingToMainView.current) {
+      navigatingToMainView.current = false;
+      setPendingConversation(
+        isMember
+          ? `member:${memberFeatures?.simulation?.targetFor(partner.guestId) ?? partner.guestId}`
+          : `direct:${partner.guestId}`,
+      );
+    }
+    if (isMember) {
+      memberFeatures?.openConversation(partner.guestId);
+      return;
+    }
+    transitionChat(() => {
       if (memberConversation) memberFeatures?.closeConversation();
       direct.open(partner);
     });
   }
 
   function closeConversation() {
-    transitionChat(false, direct.close);
+    transitionChat(direct.close);
   }
 
   function showMobileChats() {
@@ -1301,12 +1296,13 @@ function ChatRoomContent({
   });
 
   function openCurrentRoom() {
-    if (mainViewOpen) setMainView(null);
-    if (privateOpen)
-      transitionChat(false, () => {
+    if (mainViewOpen || navigatingToMainView.current) setMainView(null);
+    if (privateOpen) {
+      transitionChat(() => {
         direct.close();
         memberFeatures?.closeConversation();
       });
+    }
   }
 
   useLayoutEffect(() => {
@@ -1359,8 +1355,10 @@ function ChatRoomContent({
                 onOpen: () => {
                   close?.();
                   setMainView(null);
-                  direct.close();
-                  memberFeatures?.closeConversation();
+                  withoutChatTransition(() => {
+                    direct.close();
+                    memberFeatures?.closeConversation();
+                  });
                   room.onOpen();
                   setScenarioRoomId(room.slug);
                 },
@@ -1371,12 +1369,7 @@ function ChatRoomContent({
                   selected: !privateOpen && !mainViewOpen,
                   onOpen: () => {
                     close?.();
-                    if (mainViewOpen) setMainView(null);
-                    if (privateOpen)
-                      transitionChat(false, () => {
-                        direct.close();
-                        memberFeatures?.closeConversation();
-                      });
+                    openCurrentRoom();
                   },
                 }
               : {
@@ -1387,7 +1380,7 @@ function ChatRoomContent({
                     switchingRoom.current = true;
                     try {
                       await room.onOpen((update) =>
-                        enterRoomWithTransition(() => {
+                        enterRoom(() => {
                           direct.close();
                           memberFeatures?.closeConversation();
                           update();
@@ -1453,7 +1446,12 @@ function ChatRoomContent({
         }
         onOpenFavorite={(target) => {
           close?.();
-          if (mainViewOpen) setMainView(null);
+          if (mainViewOpen || navigatingToMainView.current) {
+            navigatingToMainView.current = false;
+            setPendingConversation(
+              `member:${memberFeatures?.simulation?.targetFor(target) ?? target}`,
+            );
+          }
           memberFeatures?.openConversation(target);
         }}
       />
@@ -1501,20 +1499,20 @@ function ChatRoomContent({
                 mainViewOpen
                   ? {
                       opacity: 0,
-                      x: chatHidden
-                        ? roomsOpen
-                          ? 32
-                          : -32
-                        : -mainDirection * 32,
                     }
-                  : { opacity: 1, x: 0 }
+                  : { opacity: 1 }
               }
-              transition={slideAndFade(
-                mainViewOpen && chatHidden
-                  ? { ...MAIN_VIEW_TRANSITION, duration: 0 }
-                  : MAIN_VIEW_TRANSITION,
-                mainViewOpen ? 0 : MAIN_VIEW_TRANSITION.duration,
-              )}
+              transition={{
+                ...VIEW_TRANSITION,
+                duration:
+                  roomEntryInProgress.current || (mainViewOpen && chatHidden)
+                    ? 0
+                    : VIEW_TRANSITION.duration,
+                delay:
+                  mainViewOpen || roomEntryInProgress.current
+                    ? 0
+                    : VIEW_TRANSITION_INCOMING_DELAY,
+              }}
               onAnimationStart={() => setChatAnimating(true)}
               onAnimationComplete={() => {
                 setChatHidden(mainViewOpen);
@@ -1523,7 +1521,7 @@ function ChatRoomContent({
               className={`col-start-1 row-start-1 flex min-h-0 min-w-0 flex-col overflow-hidden bg-surface-raised px-(--page-gutter) chat-mobile:-mt-4 min-[701px]:col-start-2 min-[701px]:mx-2.5 min-[701px]:-mt-1.5 min-[701px]:mb-2.5 min-[701px]:rounded-event min-[701px]:border min-[701px]:border-solid min-[701px]:border-border-shell ${mainViewOpen && chatHidden ? "invisible" : ""} ${mobilePanelOpen || membersVisible ? "chat-mobile:hidden" : ""}`}
             >
               <div
-                className={`relative z-20 -mx-(--page-gutter) space-y-2 bg-surface-raised pb-2 empty:hidden min-[701px]:rounded-t-event min-[701px]:[&>.conversation-header]:rounded-t-event ${privateOpen ? "chat-slide-forward min-[701px]:pt-4" : ""}`}
+                className={`relative z-20 -mx-(--page-gutter) space-y-2 bg-surface-raised pb-2 empty:hidden min-[701px]:rounded-t-event min-[701px]:[&>.conversation-header]:rounded-t-event ${privateOpen ? "min-[701px]:pt-4" : ""}`}
               >
                 {!privateOpen && (
                   <ConversationHeader
@@ -1637,7 +1635,7 @@ function ChatRoomContent({
                   <BackToRoomContext.Provider
                     value={canReturnToRoom ? openCurrentRoom : null}
                   >
-                    <div className="chat-slide-forward flex min-h-0 flex-1 flex-col">
+                    <div className="flex min-h-0 flex-1 flex-col">
                       {direct.active && !memberConversation && (
                         <DirectChat
                           key={direct.active.guestId}
@@ -1711,7 +1709,7 @@ function ChatRoomContent({
                 )}
                 <div
                   hidden={privateOpen}
-                  className={`flex min-h-0 flex-1 flex-col ${!privateOpen && visitedPrivate.current ? "chat-slide-back" : ""}`}
+                  className="flex min-h-0 flex-1 flex-col"
                 >
                   <MessageLog
                     label={roomName}
@@ -2034,13 +2032,15 @@ function ChatRoomContent({
             </motion.div>
           </>
 
-          <AnimatePresence initial={false} custom={mainDirection}>
+          <AnimatePresence
+            initial={false}
+            custom={{ animate: !roomEntryInProgress.current }}
+          >
             {mainViewOpen && (
               <MainView
                 key={mainViewCycle.generation}
                 mobilePanelOpen={mobilePanelOpen}
                 animateOnMount={hasMounted.current}
-                direction={mainDirection}
               >
                 <ViewTransition
                   viewKey={
@@ -2049,7 +2049,7 @@ function ChatRoomContent({
                       : (openSitePage ?? "rooms")
                   }
                   depth={openSitePage || scenarioRoom ? 1 : 0}
-                  mode="wait"
+                  mode="sync"
                   resetScroll={false}
                 >
                   {scenarioRoom ? (
@@ -2106,7 +2106,7 @@ function ChatRoomContent({
                           setMainView(null);
                       },
                       setMainView,
-                      enterRoomWithTransition,
+                      enterRoom,
                     )
                   )}
                 </ViewTransition>
