@@ -717,9 +717,14 @@ function ChatRoomContent({
       if (next === "rooms") params.delete("view");
       else params.set("view", next);
       params.delete("chat");
-      direct.close();
-      memberFeatures?.closeConversation();
-    } else params.delete("view");
+    } else {
+      params.delete("view");
+      navigatingToMainView.current = false;
+      if (mainViewOpen && !ui?.privateChat) {
+        direct.close();
+        memberFeatures?.closeConversation();
+      }
+    }
     if (params.get("menu") === "rooms") params.delete("menu");
     if (ui?.menu === "rooms") ui.closeMenu("rooms");
     navigate(
@@ -843,9 +848,26 @@ function ChatRoomContent({
   useEffect(() => {
     if (!ui?.ready || !connected || !present) return;
     if (navigatingToMainView.current) {
-      if (!mainViewOpen) return;
+      if (!mainViewOpen || (privateOpen && !chatHidden)) return;
       navigatingToMainView.current = false;
+      if (privateOpen) {
+        privateAddress.current = {
+          room: roomSlug,
+          address: ui.privateChat,
+          target: null,
+        };
+        direct.close();
+        memberFeatures?.closeConversation();
+        return;
+      }
     }
+    if (
+      mainViewOpen &&
+      !chatHidden &&
+      !ui.privateChat &&
+      (openGuestId || memberConversationTarget)
+    )
+      return;
     const target = memberConversationTarget
       ? `member:${memberConversationTarget}`
       : openGuestId
@@ -907,6 +929,8 @@ function ChatRoomContent({
     connected,
     present,
     mainViewOpen,
+    chatHidden,
+    privateOpen,
     roomSlug,
     memberConversationTarget,
     openGuestId,

@@ -46,32 +46,36 @@ it("collapses missing chrome to zero", () => {
   expect(style.getPropertyValue("--chat-new-footer-height")).toBe("0px");
 });
 
-it("updates without taking a snapshot of a hidden chat pane", () => {
-  const column = document.createElement("div");
-  column.dataset.chatView = "";
-  column.style.visibility = "hidden";
-  document.body.append(column);
-  const original = Object.getOwnPropertyDescriptor(
-    document,
-    "startViewTransition",
-  );
-  const start = vi.fn();
-  Object.defineProperty(document, "startViewTransition", {
-    configurable: true,
-    value: start,
-  });
-  try {
-    const update = vi.fn();
-    transitionChat(true, update);
-    expect(update).toHaveBeenCalledOnce();
-    expect(start).not.toHaveBeenCalled();
-  } finally {
-    column.remove();
-    if (original)
-      Object.defineProperty(document, "startViewTransition", original);
-    else Reflect.deleteProperty(document, "startViewTransition");
-  }
-});
+it.each(["hidden", "page transition"])(
+  "updates without taking a chat snapshot during a %s",
+  (condition) => {
+    const column = document.createElement("div");
+    column.dataset.chatView = "";
+    if (condition === "hidden") column.style.visibility = "hidden";
+    else column.dataset.pageTransitioning = "";
+    document.body.append(column);
+    const original = Object.getOwnPropertyDescriptor(
+      document,
+      "startViewTransition",
+    );
+    const start = vi.fn();
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: start,
+    });
+    try {
+      const update = vi.fn();
+      transitionChat(true, update);
+      expect(update).toHaveBeenCalledOnce();
+      expect(start).not.toHaveBeenCalled();
+    } finally {
+      column.remove();
+      if (original)
+        Object.defineProperty(document, "startViewTransition", original);
+      else Reflect.deleteProperty(document, "startViewTransition");
+    }
+  },
+);
 
 it.each([
   [0, 64],

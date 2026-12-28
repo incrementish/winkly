@@ -184,6 +184,7 @@ export function transitionChat(opening: boolean, update: () => void) {
   const columnStyle = column && getComputedStyle(column);
   if (
     !column ||
+    column.hasAttribute("data-page-transitioning") ||
     columnStyle?.display === "none" ||
     columnStyle?.visibility === "hidden" ||
     !document.startViewTransition ||

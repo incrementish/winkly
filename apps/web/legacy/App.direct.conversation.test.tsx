@@ -7,6 +7,7 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MotionGlobalConfig } from "motion/react";
 
 import * as notificationSound from "./notificationSound";
 import { loadNotificationSound } from "./preferences";
@@ -102,6 +103,79 @@ it("opens the rooms overview at home from a guest conversation", async () => {
   await user.click(screen.getByRole("button", { name: /^Open General/ }));
   expect(await screen.findByRole("log", { name: "General" })).toBeVisible();
   expect(window.location.pathname).toBe("/rooms/general");
+});
+
+it("keeps the private chat visible until it has slid out toward home", async () => {
+  const { user } = await enter();
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  await screen.findByRole("log", { name: "Private chat with Bob" });
+  const column = document.querySelector<HTMLElement>("[data-chat-view]")!;
+  const previous = MotionGlobalConfig.skipAnimations;
+  MotionGlobalConfig.skipAnimations = false;
+  try {
+    fireEvent.click(screen.getByRole("link", { name: "Winkly home" }));
+    expect(
+      column.querySelector('[aria-label="Private chat with Bob"]'),
+    ).not.toBeNull();
+    expect(
+      column.querySelector('[aria-label="General"]')?.closest("[hidden]"),
+    ).not.toBeNull();
+    await waitFor(
+      () =>
+        expect(
+          column.querySelector('[aria-label="Private chat with Bob"]'),
+        ).toBeNull(),
+      { timeout: 5000 },
+    );
+    expect(window.location.pathname).toBe("/");
+  } finally {
+    MotionGlobalConfig.skipAnimations = previous;
+  }
+});
+
+it("opens the room if home is interrupted before the private chat slides out", async () => {
+  const { user } = await enter();
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  await screen.findByRole("log", { name: "Private chat with Bob" });
+  const previous = MotionGlobalConfig.skipAnimations;
+  MotionGlobalConfig.skipAnimations = false;
+  try {
+    fireEvent.click(screen.getByRole("link", { name: "Winkly home" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Open General/ }));
+    await waitFor(() =>
+      expect(screen.getByRole("log", { name: "General" })).toBeVisible(),
+    );
+    expect(
+      screen.queryByRole("log", { name: "Private chat with Bob" }),
+    ).toBeNull();
+  } finally {
+    MotionGlobalConfig.skipAnimations = previous;
+  }
+});
+
+it("opens another private chat if home is interrupted during the slide", async () => {
+  const { user, server } = await enter();
+  receive(server, dm());
+  receive(
+    server,
+    dm({ fromGuestId: carol.guestId, fromNickname: carol.nickname }),
+  );
+  await user.click(threads().getByRole("button", { name: "Message Bob" }));
+  await screen.findByRole("log", { name: "Private chat with Bob" });
+  const previous = MotionGlobalConfig.skipAnimations;
+  MotionGlobalConfig.skipAnimations = false;
+  try {
+    fireEvent.click(screen.getByRole("link", { name: "Winkly home" }));
+    fireEvent.click(threads().getByRole("button", { name: "Message Carol" }));
+    expect(
+      await screen.findByRole("log", { name: "Private chat with Carol" }),
+    ).toBeVisible();
+    expect(new URLSearchParams(window.location.search).get("chat")).toBe(
+      "direct:guest-carol",
+    );
+  } finally {
+    MotionGlobalConfig.skipAnimations = previous;
+  }
 });
 
 it("slides between the room and a guest conversation without losing the room draft", async () => {

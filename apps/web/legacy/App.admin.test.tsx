@@ -8,6 +8,7 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
+import { MotionGlobalConfig } from "motion/react";
 
 import { saveModerator, saveSession } from "./session";
 import {
@@ -113,13 +114,34 @@ describe("the admin's rooms", () => {
     );
     await screen.findByRole("log", { name: "Private chat with Ida" });
 
-    await user.click(screen.getByRole("link", { name: "Winkly home" }));
-
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeVisible();
-    expect(window.location.pathname).toBe("/");
-    expect(server.latest.emittedEvents("room:leave")).toEqual([]);
+    const column = document.querySelector<HTMLElement>("[data-chat-view]")!;
+    const previous = MotionGlobalConfig.skipAnimations;
+    MotionGlobalConfig.skipAnimations = false;
+    try {
+      fireEvent.click(screen.getByRole("link", { name: "Winkly home" }));
+      expect(
+        column.querySelector('[aria-label="Private chat with Ida"]'),
+      ).not.toBeNull();
+      expect(
+        column
+          .querySelector('[aria-label="Testing room"]')
+          ?.closest("[hidden]"),
+      ).not.toBeNull();
+      await waitFor(
+        () =>
+          expect(
+            column.querySelector('[aria-label="Private chat with Ida"]'),
+          ).toBeNull(),
+        { timeout: 5000 },
+      );
+      expect(
+        await screen.findByRole("region", { name: "Explore rooms" }),
+      ).toBeVisible();
+      expect(window.location.pathname).toBe("/");
+      expect(server.latest.emittedEvents("room:leave")).toEqual([]);
+    } finally {
+      MotionGlobalConfig.skipAnimations = previous;
+    }
   });
 
   it("returns from a simulated member chat opened from the room", async () => {
