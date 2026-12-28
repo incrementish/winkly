@@ -6,13 +6,22 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from "vitest";
 
 import { loadAccount, saveAccount } from "./account";
 import { loadSession, saveSession } from "./session";
 import { ROOMS, joinRoom, setup } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 import { ageFromBirthDate } from "./profile";
+import { trackInputMode } from "./inputMode";
 const BIRTH_DATE = `${new Date().getUTCFullYear() - 29}-01-01`;
 
 const ACCOUNT = {
@@ -671,6 +680,56 @@ describe("somebody signed in", () => {
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
   });
+
+  it("focuses the first room when the rooms sidebar button is selected", async () => {
+    stubBackend();
+    const { user } = setup();
+    const sidebar = await screen.findByRole("complementary", { name: "Chats" });
+    await user.click(
+      within(sidebar).getByRole("button", { name: "Rooms", current: "page" }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: /^Join General/ }),
+      ).toHaveFocus(),
+    );
+  });
+
+  it.each(["pointer", "keyboard"])(
+    "focuses site pages after %s footer navigation",
+    async (input) => {
+      onTestFinished(trackInputMode());
+      stubBackend();
+      const { user } = setup();
+      await screen.findByRole("region", { name: "Explore rooms" });
+      for (const label of [
+        "Terms of use",
+        "Privacy policy",
+        "How it is built",
+      ]) {
+        const link = screen.getByRole("link", { name: label });
+        if (input === "pointer") await user.click(link);
+        else {
+          link.focus();
+          await user.keyboard("{Enter}");
+        }
+        await waitFor(() =>
+          expect(
+            within(
+              screen.getByRole("navigation", { name: "You are here" }),
+            ).getByRole("link", { name: "Winkly" }),
+          ).toHaveFocus(),
+        );
+        if (input === "pointer")
+          expect(document.documentElement).toHaveAttribute(
+            "data-pointer",
+            "mouse",
+          );
+        else
+          expect(document.documentElement).not.toHaveAttribute("data-pointer");
+      }
+    },
+  );
 
   it("joins a room without being asked for a nickname, as the account", async () => {
     stubBackend();

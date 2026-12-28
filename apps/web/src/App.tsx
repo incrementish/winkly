@@ -1903,6 +1903,7 @@ export function App({
                   sidebarToggleTarget={sidebarToggleTarget}
                   roomsOverview={(close, onNavigate, enter) => (
                     <RoomsOverview
+                      loading={roomsState.status === "loading"}
                       hero={
                         <RoomsHero
                           icons={heroIcons}

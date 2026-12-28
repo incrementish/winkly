@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { focusSitePage } from "../../../src/focusNavigation";
 
 export type SitePage = "terms" | "privacy" | "about";
 
@@ -34,6 +35,7 @@ export function SiteFooter({
                   return;
                 event.preventDefault();
                 onNavigate(page);
+                focusSitePage(page);
               }}
             >
               {page === "about"

@@ -42,6 +42,12 @@ import {
   type TimelineItem,
 } from "../../../chat/roomEvents";
 import { focusMessageBox } from "../../../focusMessageBox";
+import {
+  conversationFocusTarget,
+  firstFocusable,
+  focusAfterNavigation,
+  roomsFocusTarget,
+} from "../../../focusNavigation";
 import { transitionChat, withoutChatTransition } from "../../../chatTransition";
 import { memberAction, type MemberRequest } from "../../../memberApi";
 import {
@@ -440,6 +446,13 @@ function ChatRoomContent({
   const root = useRef<HTMLElement>(null);
   const chatColumn = useRef<HTMLDivElement>(null);
   const membersPanel = useRef<HTMLElement>(null);
+  const focusMembers = useRef(false);
+  useLayoutEffect(() => {
+    if (!membersVisible || !focusMembers.current) return;
+    focusMembers.current = false;
+    if (membersPanel.current)
+      firstFocusable(membersPanel.current)?.focus({ preventScroll: true });
+  }, [membersVisible]);
   const scrollViewport = useContext(ChatScrollContext);
   const sidebarLayout = useRef<{
     open: boolean;
@@ -1409,6 +1422,13 @@ function ChatRoomContent({
             ? () => {
                 close?.();
                 setMainView("rooms");
+                if (root.current)
+                  focusAfterNavigation(root.current, () => {
+                    const page = root.current?.querySelector<HTMLElement>(
+                      '[data-main-view]:not([aria-hidden="true"]) .rooms-overview',
+                    );
+                    return page ? roomsFocusTarget(page) : null;
+                  });
               }
             : undefined
         }
@@ -1420,6 +1440,19 @@ function ChatRoomContent({
         onOpen={(partner) => {
           close?.();
           openConversationStable(partner);
+          if (
+            root.current &&
+            document.documentElement.dataset.pointer !== "touch"
+          ) {
+            const target =
+              memberFeatures?.simulation?.targetFor(partner.guestId) ??
+              partner.guestId;
+            focusAfterNavigation(root.current, () =>
+              root.current
+                ? conversationFocusTarget(root.current, target)
+                : null,
+            );
+          }
         }}
         blockedIds={direct.blockedIds}
         blockedPeople={direct.blockedPeople}
@@ -1463,6 +1496,18 @@ function ChatRoomContent({
             );
           }
           memberFeatures?.openConversation(target);
+          if (
+            root.current &&
+            document.documentElement.dataset.pointer !== "touch"
+          ) {
+            const conversationTarget =
+              memberFeatures?.simulation?.targetFor(target) ?? target;
+            focusAfterNavigation(root.current, () =>
+              root.current
+                ? conversationFocusTarget(root.current, conversationTarget)
+                : null,
+            );
+          }
         }}
       />
     );
@@ -1495,6 +1540,16 @@ function ChatRoomContent({
               : "min-[701px]:grid-cols-[0px_minmax(0,1fr)_var(--members-panel-width)]"
           }`}
         >
+          <aside
+            ref={desktopPanel}
+            id={`room-sidebar-${roomSlug}`}
+            aria-label={t("room.chats")}
+            aria-hidden={!sidebarOpen}
+            inert={!sidebarOpen}
+            className="panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 aria-hidden:pointer-events-none min-[701px]:sticky min-[701px]:top-(--header-height) min-[701px]:col-start-1 min-[701px]:row-start-1 min-[701px]:-mt-4 min-[701px]:block min-[701px]:w-(--room-sidebar-width) min-[701px]:self-start min-[701px]:aria-hidden:-ml-(--room-sidebar-width)"
+          >
+            {peoplePanel()}
+          </aside>
           <>
             <motion.div
               ref={chatColumn}
@@ -1608,7 +1663,10 @@ function ChatRoomContent({
                           )}
                           aria-expanded={membersVisible}
                           aria-controls={`room-members-${roomSlug}`}
-                          onClick={() => setMembersOpen(!membersOpen)}
+                          onClick={() => {
+                            focusMembers.current = !membersOpen;
+                            setMembersOpen(!membersOpen);
+                          }}
                         >
                           {membersVisible ? (
                             <PanelRightClose aria-hidden="true" size={21} />
@@ -1640,7 +1698,12 @@ function ChatRoomContent({
                 )}
               </div>
 
-              <div className="flex min-h-0 flex-1 flex-col">
+              <div
+                data-conversation-target={
+                  memberConversationTarget ?? openGuestId ?? undefined
+                }
+                className="flex min-h-0 flex-1 flex-col"
+              >
                 {(direct.active || memberConversation) && (
                   <BackToRoomContext.Provider
                     value={canReturnToRoom ? openCurrentRoom : null}
@@ -2122,16 +2185,6 @@ function ChatRoomContent({
               </MainView>
             )}
           </AnimatePresence>
-          <aside
-            ref={desktopPanel}
-            id={`room-sidebar-${roomSlug}`}
-            aria-label={t("room.chats")}
-            aria-hidden={!sidebarOpen}
-            inert={!sidebarOpen}
-            className="panel hidden h-[calc(100dvh-var(--header-height))] border-r border-neutral-800 aria-hidden:pointer-events-none min-[701px]:sticky min-[701px]:top-(--header-height) min-[701px]:col-start-1 min-[701px]:row-start-1 min-[701px]:-mt-4 min-[701px]:block min-[701px]:w-(--room-sidebar-width) min-[701px]:self-start min-[701px]:aria-hidden:-ml-(--room-sidebar-width)"
-          >
-            {peoplePanel()}
-          </aside>
           <aside
             ref={membersPanel}
             id={`room-members-${roomSlug}`}

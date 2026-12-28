@@ -217,6 +217,7 @@ export function Lobby({
   return (
     <div className="show-chat flex h-[calc(100dvh-var(--header-height))] min-h-0 min-w-0 bg-surface-canvas">
       <RoomsOverview
+        loading={state.status === "loading"}
         hero={
           <RoomsHero
             icons={heroIcons}

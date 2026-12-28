@@ -1745,11 +1745,24 @@ describe("inside a room", () => {
       name: "You are here",
     });
     expect(breadcrumb).toHaveTextContent("Privacy policy");
+    await waitFor(() =>
+      expect(
+        within(breadcrumb).getByRole("link", { name: "Winkly" }),
+      ).toHaveFocus(),
+    );
     expect(screen.getByRole("complementary", { name: "Chats" })).toBe(sidebar);
-    await user.click(screen.getByRole("link", { name: "How it is built" }));
+    screen.getByRole("link", { name: "How it is built" }).focus();
+    await user.keyboard("{Enter}");
     expect(
       await screen.findByRole("navigation", { name: "You are here" }),
     ).toHaveTextContent("How Winkly is built");
+    await waitFor(() =>
+      expect(
+        within(
+          screen.getByRole("navigation", { name: "You are here" }),
+        ).getByRole("link", { name: "Winkly" }),
+      ).toHaveFocus(),
+    );
     expect(screen.getByRole("complementary", { name: "Chats" })).toBe(sidebar);
 
     await user.click(
@@ -1780,6 +1793,11 @@ describe("inside a room", () => {
         await user.click(toggle);
       }
       await screen.findByRole("button", { name: /^Join Music/ });
+      await waitFor(() =>
+        expect(
+          screen.getByRole("button", { name: /^Open General/ }),
+        ).toHaveFocus(),
+      );
       await user.click(screen.getByRole("button", { name: /^Open General/ }));
       expect(await screen.findByRole("log", { name: "General" })).toBeVisible();
       expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);

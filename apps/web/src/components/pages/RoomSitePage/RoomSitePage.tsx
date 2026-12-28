@@ -33,15 +33,17 @@ export function RoomSitePage({
     const document = legalDocOf(state, i18n.resolvedLanguage, page);
     if (document) {
       return (
-        <LegalPage
-          document={document}
-          updated={document.updated}
-          contactEmail={state.legal.contactEmail}
-          onNavigate={onNavigate}
-          breadcrumb={
-            <Breadcrumb title={document.title} onHome={onBrowseRooms} />
-          }
-        />
+        <div className="contents" data-site-page={page}>
+          <LegalPage
+            document={document}
+            updated={document.updated}
+            contactEmail={state.legal.contactEmail}
+            onNavigate={onNavigate}
+            breadcrumb={
+              <Breadcrumb title={document.title} onHome={onBrowseRooms} />
+            }
+          />
+        </div>
       );
     }
   }
@@ -49,6 +51,7 @@ export function RoomSitePage({
   return (
     <Conversation flat>
       <section
+        data-site-page={page}
         className="border-0"
         aria-label={t(page === "about" ? "about.title" : `legal.${page}`)}
       >

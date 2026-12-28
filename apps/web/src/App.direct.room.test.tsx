@@ -34,6 +34,17 @@ describe("direct messages", () => {
     );
   }
 
+  it("focuses the first control when opening the room members panel", async () => {
+    const { user } = await enter();
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
+    const panel = screen.getByRole("complementary", {
+      name: "People in this room",
+    });
+    expect(
+      within(panel).getByRole("button", { name: "Filters" }),
+    ).toHaveFocus();
+  });
+
   it("opens the mobile sidebar without autofocus and returns focus on Escape", async () => {
     mobileSidebar();
     const { user } = await enter();

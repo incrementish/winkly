@@ -8,6 +8,11 @@ import {
 import { useTranslation } from "react-i18next";
 
 import type { DirectApi } from "../../../chat/useChat";
+import {
+  conversationFocusTarget,
+  focusAfterNavigation,
+  roomsFocusTarget,
+} from "../../../focusNavigation";
 import { Sidebar } from "../../../../components/layout/Sidebar/Sidebar";
 import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
 import { ErrorAlert } from "../../ui/ErrorAlert/ErrorAlert";
@@ -45,17 +50,25 @@ export function SignedInShell({
   const { t } = useTranslation();
   const features = useMemberFeatures();
   const sidebar = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const showRooms = () => {
+  const showRooms = (focusPage = false) => {
     direct.close();
     features?.closeConversation();
     if (mobile) onSidebarChange(false);
     onHome();
+    if (focusPage && content.current)
+      focusAfterNavigation(content.current, () => {
+        const page =
+          content.current?.querySelector<HTMLElement>(".rooms-overview");
+        return page ? roomsFocusTarget(page) : null;
+      });
   };
   useLayoutEffect(() => {
-    homeAction.current = showRooms;
+    const open = () => showRooms();
+    homeAction.current = open;
     return () => {
-      if (homeAction.current === showRooms) homeAction.current = null;
+      if (homeAction.current === open) homeAction.current = null;
     };
   });
   useLayoutEffect(() => {
@@ -74,6 +87,18 @@ export function SignedInShell({
     direct.close();
     features.openConversation(target);
     if (mobile) onSidebarChange(false);
+    if (
+      content.current &&
+      document.documentElement.dataset.pointer !== "touch"
+    ) {
+      const conversationTarget =
+        features.simulation?.targetFor(target) ?? target;
+      focusAfterNavigation(content.current, () =>
+        content.current
+          ? conversationFocusTarget(content.current, conversationTarget)
+          : null,
+      );
+    }
   };
   const conversation = features?.conversation;
   const pageOpen = Boolean(page);
@@ -92,7 +117,7 @@ export function SignedInShell({
             mode="chats"
             roomsSelected={!pageOpen && !conversation}
             selectedPerson={features?.conversationTarget}
-            onBrowseRooms={showRooms}
+            onBrowseRooms={() => showRooms(true)}
             roomHistory={rooms.map((room) => ({
               ...room,
               onOpen: async () => {
@@ -119,6 +144,7 @@ export function SignedInShell({
         </aside>
       </Sidebar>
       <div
+        ref={content}
         data-chat-view=""
         className={`account-content-pane flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden chat-mobile:col-start-1 chat-mobile:row-start-1 ${mobile && sidebarOpen ? "chat-mobile:hidden" : ""}`}
       >
@@ -130,7 +156,12 @@ export function SignedInShell({
           mode="wait"
         >
           {conversation ? (
-            <div className="m-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-event border border-solid border-border-shell bg-surface-raised px-(--page-gutter) chat-mobile:m-0 chat-mobile:rounded-none chat-mobile:border-0">
+            <div
+              data-conversation-target={
+                features?.conversationTarget ?? undefined
+              }
+              className="m-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-event border border-solid border-border-shell bg-surface-raised px-(--page-gutter) chat-mobile:m-0 chat-mobile:rounded-none chat-mobile:border-0"
+            >
               {conversation}
             </div>
           ) : pageOpen ? (

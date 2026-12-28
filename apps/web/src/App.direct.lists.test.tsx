@@ -204,6 +204,9 @@ describe("direct messages", () => {
       expect(chatRows[1]).toHaveFocus();
       await user.tab();
       expect(chatList.contains(document.activeElement)).toBe(false);
+      expect(
+        document.activeElement?.closest("[data-chat-view]"),
+      ).not.toBeNull();
 
       people();
       const memberList = within(
@@ -221,6 +224,17 @@ describe("direct messages", () => {
       expect(memberRows.at(-1)).toHaveFocus();
       await user.keyboard("{Home}{ArrowDown}");
       expect(memberRows[1]).toHaveFocus();
+    });
+
+    it("focuses the private message box after choosing a chat", async () => {
+      const { user, server } = await enter();
+      receive(server, dm());
+      await user.click(threads().getByRole("button", { name: "Message Bob" }));
+      await waitFor(() =>
+        expect(
+          screen.getByRole("textbox", { name: "Message to Bob" }),
+        ).toHaveFocus(),
+      );
     });
 
     it("closes the mobile sidebar when a conversation is chosen", async () => {

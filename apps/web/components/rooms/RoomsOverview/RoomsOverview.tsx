@@ -7,18 +7,24 @@ import { SiteFooter, type SitePage } from "../../layout/SiteFooter/SiteFooter";
 export function RoomsOverview({
   hero,
   notice,
+  loading = false,
   children,
   onNavigate,
 }: {
   hero: ReactNode;
   notice?: ReactNode;
+  loading?: boolean;
   children: ReactNode;
   onNavigate: (page: SitePage) => void;
 }) {
   const { t } = useTranslation("prototype");
   return (
     <Conversation flat>
-      <section className="rooms-overview" aria-label={t("exploreRooms")}>
+      <section
+        className="rooms-overview"
+        aria-label={t("exploreRooms")}
+        aria-busy={loading || undefined}
+      >
         <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col">
           {hero}
           <div className="rooms-overview-content mx-auto w-site-content-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">

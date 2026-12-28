@@ -1444,6 +1444,10 @@ html:not([data-pointer]) .composer-focus:has(:focus-visible) {
   outline: 2px solid var(--color-focus);
 }
 
+html:not([data-pointer]) [data-site-page] nav a:focus {
+  outline: 2px solid var(--color-focus);
+}
+
 [data-search-match] {
   box-shadow: 0 0 0 2px var(--color-focus);
 }

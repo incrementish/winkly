@@ -1,8 +1,10 @@
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
+import type { MouseEvent } from "react";
 
 import { ABOUT_PATH, PRIVACY_PATH, TERMS_PATH } from "../../../place";
+import { focusSitePage } from "../../../focusNavigation";
 
 export const LINK =
   "text-indigo-300 underline hover:text-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-400";
@@ -45,19 +47,32 @@ export function LegalSentence({ i18nKey }: { i18nKey: string }) {
 // The two documents, one after the other, for the bottom of a page.
 export function LegalLinks() {
   const { t } = useTranslation();
+  const focusPage =
+    (page: "terms" | "privacy" | "about") =>
+    (event: MouseEvent<HTMLAnchorElement>) => {
+      if (
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      focusSitePage(page);
+    };
 
   return (
     <nav
       aria-label={t("legal.nav")}
       className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-neutral-400"
     >
-      <Link to={TERMS_PATH} className={LINK}>
+      <Link to={TERMS_PATH} className={LINK} onClick={focusPage("terms")}>
         {t("legal.terms")}
       </Link>
-      <Link to={PRIVACY_PATH} className={LINK}>
+      <Link to={PRIVACY_PATH} className={LINK} onClick={focusPage("privacy")}>
         {t("legal.privacy")}
       </Link>
-      <Link to={ABOUT_PATH} className={LINK}>
+      <Link to={ABOUT_PATH} className={LINK} onClick={focusPage("about")}>
         {t("about.link")}
       </Link>
     </nav>

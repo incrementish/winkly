@@ -62,7 +62,7 @@ export function LegalPage({
     state.status === "ready" ? state.legal.contactEmail : CONTACT_EMAIL;
   const title = doc?.title ?? t(`legal.${page}`);
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-site-page={page}>
       <Breadcrumb title={title} />
 
       <article className="space-y-6 text-neutral-200">
