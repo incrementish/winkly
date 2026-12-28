@@ -40,16 +40,20 @@ export function SidebarList({
       return;
     }
     if (event.shiftKey) return;
+    const primary = (item: HTMLElement) =>
+      item.querySelector<HTMLElement>(
+        ".chat-row:not(:disabled), .chat-list-actions:not(:disabled)",
+      );
     const rows = Array.from(
       event.currentTarget.querySelectorAll<HTMLElement>(".chat-list-item"),
-    ).filter((item) => item.querySelector(".chat-row:not(:disabled)"));
+    ).filter(primary);
     const index = rows.indexOf(row);
     if (index < 0) return;
     let target: HTMLElement | null | undefined;
     if (event.key === "ArrowRight") {
       target = row.querySelector<HTMLElement>(".chat-list-actions");
     } else if (event.key === "ArrowLeft") {
-      target = row.querySelector<HTMLElement>(".chat-row");
+      target = primary(row);
     } else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
       const next =
         event.key === "Home"
@@ -57,14 +61,13 @@ export function SidebarList({
           : event.key === "End"
             ? rows.length - 1
             : index + (event.key === "ArrowUp" ? -1 : 1);
-      target =
-        rows[
-          Math.max(0, Math.min(next, rows.length - 1))
-        ]?.querySelector<HTMLElement>(".chat-row");
+      const nextRow = rows[Math.max(0, Math.min(next, rows.length - 1))];
+      target = nextRow && primary(nextRow);
     } else {
       return;
     }
     event.preventDefault();
+    event.stopPropagation();
     if (target) {
       target.focus();
       reveal(target);
@@ -80,7 +83,8 @@ export function SidebarList({
         if (!(event.target instanceof HTMLElement)) return;
         const row = event.target.closest<HTMLElement>(".chat-list-item");
         const id =
-          kind === "chat" ? row?.dataset.chatId : row?.dataset.memberId;
+          row?.dataset.sidebarNavId ??
+          (kind === "chat" ? row?.dataset.chatId : row?.dataset.memberId);
         if (id) onFocusedChange(id);
       }}
       onKeyDownCapture={onKeyDown}

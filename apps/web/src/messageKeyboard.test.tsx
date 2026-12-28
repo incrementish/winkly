@@ -1,23 +1,23 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App, stubRooms } from "./test/app";
+import { joinRoom, setup, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const ME = { guestId: "guest-me", nickname: "Alice" };
 
-beforeEach(() => stubRooms());
+beforeEach(() => {
+  stubRooms();
+  vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(800);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+});
+afterEach(() => vi.restoreAllMocks());
 
 async function enter() {
   const server = makeFakeServer({ others: [BOB] });
-  const user = userEvent.setup();
-  render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  const { user } = setup(server);
+  await joinRoom(user);
   await screen.findByRole("log", { name: "General" });
 
   return { user, server };
@@ -37,7 +37,7 @@ const say = (
       guestId: from.guestId,
       nickname: from.nickname,
       text,
-      sentAt: new Date(Date.UTC(2026, 9, 3, 12, 0, n)).toISOString(),
+      sentAt: new Date(Date.now() + n * 1000).toISOString(),
       ...extra,
     }),
   );
@@ -49,6 +49,28 @@ const stopOf = (text: string) =>
     .querySelector<HTMLElement>("[data-nav-id]")!;
 
 describe("the keyboard in the messages", () => {
+  it("moves to the shared avatar and back to the originating message", async () => {
+    const { user, server } = await enter();
+    say(server, BOB, "first");
+    say(server, BOB, "second");
+    const first = stopOf("first");
+    const second = stopOf("second");
+    const avatar = first
+      .closest("li")!
+      .querySelector<HTMLButtonElement>("[data-message-avatar] button")!;
+
+    first.focus();
+    await user.keyboard("{ArrowLeft}");
+    expect(avatar).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(first).toHaveFocus();
+
+    await user.keyboard("{ArrowLeft}{ArrowDown}");
+    expect(second).toHaveFocus();
+    await user.keyboard("{ArrowLeft}{Escape}");
+    expect(second).toHaveFocus();
+  });
+
   it("walks left and right through what can be done with a message, in the order it is shown, and back", async () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob", {
@@ -59,25 +81,26 @@ describe("the keyboard in the messages", () => {
     stopOf("from bob").focus();
 
     const seen: (string | null)[] = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 9; i++) {
       await user.keyboard("{ArrowRight}");
       const here = document.activeElement as HTMLElement;
       seen.push(here.getAttribute("aria-label"));
     }
 
-    expect(seen.slice(0, 6)).toEqual([
+    expect(seen.slice(0, 7)).toEqual([
       "React with 👍",
       "React with ❤️",
       "React with 😆",
       "React with 😮",
       "Add reaction",
+      "Report",
       "Actions for Bob",
     ]);
     // Then the reactions under the message, and no further.
-    expect(seen[6]).toContain("🔥");
-    expect(seen[7]).toBe(seen[6]);
+    expect(seen[7]).toContain("🔥");
+    expect(seen[8]).toBe(seen[7]);
 
-    for (let i = 0; i < 7; i++) await user.keyboard("{ArrowLeft}");
+    for (let i = 0; i < 8; i++) await user.keyboard("{ArrowLeft}");
     expect(stopOf("from bob")).toHaveFocus();
   });
 
@@ -97,6 +120,22 @@ describe("the keyboard in the messages", () => {
 
     await user.keyboard("{ArrowRight}{ArrowDown}");
     expect(stopOf("second")).toHaveFocus();
+  });
+
+  it("remembers the message when focus leaves one of its actions", async () => {
+    const { user, server } = await enter();
+    say(server, BOB, "first");
+    say(server, BOB, "second");
+    const first = stopOf("first");
+    const action = within(
+      first.closest("[data-message]")!.parentElement!,
+    ).getByRole("button", { name: "React with 👍", hidden: true });
+
+    action.focus();
+    await user.tab();
+    expect(first).toHaveAttribute("tabindex", "0");
+    await user.tab({ shift: true });
+    expect(first).toHaveFocus();
   });
 
   it("goes back to the message with Escape, or with left from the first action", async () => {
@@ -126,7 +165,7 @@ describe("the keyboard in the messages", () => {
     say(server, BOB, "from bob");
     stopOf("from bob").focus();
 
-    await user.keyboard("{ArrowRight>5}{ArrowRight}");
+    await user.keyboard("{ArrowRight>6}{ArrowRight}");
     const options = within(screen.getByRole("log")).getByRole("button", {
       name: "Actions for Bob",
     });
@@ -136,7 +175,7 @@ describe("the keyboard in the messages", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(options).toHaveFocus());
 
-    await user.keyboard("{ArrowLeft}");
+    await user.keyboard("{ArrowLeft}{ArrowLeft}");
     const add = screen.getByRole("button", { name: "Add reaction" });
     expect(add).toHaveFocus();
     await user.keyboard(" ");

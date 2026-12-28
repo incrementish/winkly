@@ -27,6 +27,7 @@ export function SidebarRowSurface({
 
 type SidebarListItemProps = {
   id: string;
+  navigationId?: string;
   name: ReactNode;
   avatar: ReactNode;
   summary: ReactNode;
@@ -51,6 +52,7 @@ type SidebarListItemProps = {
 
 export function SidebarListItem({
   id,
+  navigationId,
   name,
   avatar,
   summary,
@@ -79,6 +81,7 @@ export function SidebarListItem({
       className="chat-list-item group/sidebar-row relative [&+.chat-list-item]:mt-0.5 [&:has(.chat-list-actions)_:is(.row-name,.row-bottom>span:first-child)]:max-w-sidebar-action-copy [&:has(.chat-list-actions):is(:hover,:has(:focus-visible),:has(.chat-list-actions[data-open]))_:is(.row-time,.row-badges)]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-time]:opacity-0 touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:mr-avatar touch-or-chat:[&:has(.chat-list-actions)_.row-badges]:opacity-100"
       data-chat-id={kind === "chat" ? id : undefined}
       data-member-id={kind === "member" ? id : undefined}
+      data-sidebar-nav-id={navigationId}
     >
       <SidebarRowSurface
         kind={kind}

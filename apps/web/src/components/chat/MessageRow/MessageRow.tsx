@@ -275,6 +275,33 @@ function MessageGroupView({
                   data-message-avatar
                   className="person-avatar-button flex shrink-0"
                   onClick={onSeen}
+                  onKeyDown={(event) => {
+                    if (
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      (event.shiftKey && event.key !== "Tab") ||
+                      (event.key !== "ArrowRight" &&
+                        event.key !== "Escape" &&
+                        event.key !== "Tab") ||
+                      event.target !==
+                        event.currentTarget.querySelector("button")
+                    )
+                      return;
+                    const id = event.currentTarget.dataset.navAvatarOrigin;
+                    const stop = Array.from(
+                      groupRef.current?.querySelectorAll<HTMLElement>(
+                        "[data-nav-id]",
+                      ) ?? [],
+                    ).find((element) => element.dataset.navId === id);
+                    if (stop) {
+                      if (event.key !== "Tab") {
+                        event.preventDefault();
+                        event.stopPropagation();
+                      }
+                      stop.focus();
+                    }
+                  }}
                 >
                   {person ? (
                     <IdentityProfile person={person} tabIndex={-1}>
@@ -370,6 +397,29 @@ function MessageGroupView({
                       onOpen?.();
                   }}
                   onKeyDown={(event) => {
+                    if (
+                      event.target === event.currentTarget &&
+                      event.key === "ArrowLeft" &&
+                      !event.altKey &&
+                      !event.ctrlKey &&
+                      !event.metaKey &&
+                      !event.shiftKey
+                    ) {
+                      const avatar =
+                        groupRef.current?.querySelector<HTMLElement>(
+                          "[data-message-avatar]",
+                        );
+                      const button = avatar?.querySelector<HTMLButtonElement>(
+                        "button:not(:disabled)",
+                      );
+                      if (avatar && button) {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        avatar.dataset.navAvatarOrigin = message.id;
+                        button.focus();
+                        return;
+                      }
+                    }
                     if (
                       onOpen &&
                       !message.banned &&

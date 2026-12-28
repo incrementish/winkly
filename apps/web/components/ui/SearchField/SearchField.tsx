@@ -40,7 +40,7 @@ export function SearchField({
   const { t } = useTranslation("prototype");
   return (
     <div
-      className={`search flex h-search-field items-center gap-inline rounded-composer bg-surface-search ps-3 pe-1.5 text-text-search-icon ${inset ? "mx-4" : ""}`}
+      className={`search search-focus flex h-search-field items-center gap-inline rounded-composer bg-surface-search ps-3 pe-1.5 text-text-search-icon ${inset ? "mx-4" : ""}`}
     >
       <label className="flex min-w-0 flex-1 items-center gap-inline">
         <Search size={18} aria-hidden="true" />
@@ -48,7 +48,7 @@ export function SearchField({
         <input
           type={type}
           autoComplete="off"
-          className="w-0 flex-1 border-0 bg-transparent text-body! text-text-message outline-0 placeholder:text-text-placeholder"
+          className="w-0 flex-1 border-0 bg-transparent text-body! text-text-message outline-none placeholder:text-text-placeholder"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           placeholder={label}

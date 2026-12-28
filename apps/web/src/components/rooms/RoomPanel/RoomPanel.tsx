@@ -42,7 +42,10 @@ import { SearchField } from "../../../../components/ui/SearchField/SearchField";
 import { IconButton } from "../../../../components/ui/IconButton/IconButton";
 import { UnreadCountBadge } from "../../../../components/ui/UnreadCountBadge/UnreadCountBadge";
 import { SidebarListItem } from "../../../../components/layout/SidebarListItem/SidebarListItem";
-import { SidebarListEmpty } from "../../../../components/layout/SidebarList/SidebarList";
+import {
+  SidebarList,
+  SidebarListEmpty,
+} from "../../../../components/layout/SidebarList/SidebarList";
 import { Avatar } from "../../../../components/people/Avatar/Avatar";
 import { RelativeTimestamp } from "../../ui/Timestamp/Timestamp";
 import { RoomActionMenu } from "../../../../components/chat/ChatActionMenu/ChatActionMenu";
@@ -199,6 +202,7 @@ export function RoomPanel({
     onReportsChanged?.();
   };
   const [selection, setSelection] = useState<Selection>("all");
+  const [focusedRow, setFocusedRow] = useState<string | null>(null);
   const [memberCategories, setMemberCategories] =
     useState<MemberCategory[]>(allMemberCategories);
   const [memberAgeRange, setMemberAgeRange] = useState<[number, number]>([
@@ -391,6 +395,26 @@ export function RoomPanel({
         .at(-1) ?? "";
     return activity(b).localeCompare(activity(a));
   });
+  const messageDisabled = (row: SidebarPerson) => {
+    const memberAction =
+      !!features &&
+      (Boolean(row.profile) || features.canOpenProfile(row.person.guestId));
+    return (
+      !memberAction &&
+      !row.thread &&
+      (isBlocked(row) ||
+        blockedByIds.includes(row.person.guestId) ||
+        (!row.inRoom && !memberAction))
+    );
+  };
+  const rowIds = [
+    ...visible
+      .filter((row) => mode !== "chats" || row.person.guestId !== selfGuestId)
+      .map((row) => `person:${row.person.guestId}`),
+    ...roomRows.map((room) => `room:${room.slug}`),
+  ];
+  const stopId =
+    focusedRow && rowIds.includes(focusedRow) ? focusedRow : rowIds[0];
   const names = createIdentityDirectory(
     rows.map((row) => ({
       ...row.person,
@@ -588,418 +612,443 @@ export function RoomPanel({
               {t(mode === "chats" ? "room.noChats" : "dm.noMatches")}
             </SidebarListEmpty>
           )}
-        <IdentityProvider value={names}>
-          <ul
-            aria-label={t("peopleFilter.list")}
-            className={`${mode === "members" ? "space-y-0.5" : "space-y-1"} text-sm`}
-          >
-            {visible.map((row, index) => {
-              const { person, thread, chat, profile } = row;
-              const previous = visible[index - 1];
-              const section = sectionFor(row);
-              const startsSection =
-                mode !== "members" &&
-                section !== "people" &&
-                (!previous || sectionFor(previous) !== section);
-              const own = person.guestId === selfGuestId;
-              const socketBlocked = blockedIds.includes(person.guestId);
-              const personReports = reportsFor(person);
-              const blocked =
-                row.blocked || socketBlocked || personReports.length > 0;
-              const blockedBy =
-                thread?.blockedBy || blockedByIds.includes(person.guestId);
-              const target = profile?.id ?? person.guestId;
-              const muted = isMuted(row);
-              const memberAction =
-                !!features &&
-                (Boolean(profile) || features.canOpenProfile(person.guestId));
-              const favoritable =
-                person.role === "member" && memberAction && !own;
-              const name = names.label(person);
-              const status =
-                section === "blocked" && chat?.profile.contact === "incoming"
-                  ? t("dm.request")
-                  : section === "blocked" &&
-                      chat?.profile.pendingIntroduction != null
-                    ? t("dm.waiting")
-                    : null;
-              const canReport =
-                person.role !== "moderator" &&
-                (memberAction || !!onReportPerson);
-              const lastStatus = thread?.entries
-                .slice()
-                .reverse()
-                .find(isStatus);
-              const pausedEntry = thread?.pausedPreview
-                ? thread.entries.find(
-                    (entry) =>
-                      !isStatus(entry) && entry.id === thread.pausedPreview?.id,
-                  )
-                : undefined;
-              const statusAfterPause =
-                lastStatus &&
-                (!thread?.pausedPreview ||
-                  (pausedEntry
-                    ? thread.entries.indexOf(lastStatus) >
-                      thread.entries.indexOf(pausedEntry)
-                    : lastStatus.sentAt >= thread.pausedPreview.sentAt));
-              const directEntry =
-                thread && thread.unread > SIDEBAR_UNREAD_EXACT_LIMIT
-                  ? statusAfterPause
-                    ? lastStatus
-                    : pausedEntry
-                  : thread?.entries.at(-1);
-              const directPreview = directEntry
-                ? isStatus(directEntry)
-                  ? {
-                      text: t(`dm.${directEntry.event}`, {
-                        name: directEntry.self ? t("members.you") : name,
-                      }),
-                      own: false,
-                      sentAt: directEntry.sentAt,
-                    }
-                  : {
-                      text: directEntry.banned
-                        ? t("room.bannedMessage")
-                        : directEntry.text,
-                      own: directEntry.fromGuestId === selfGuestId,
-                      sentAt: directEntry.sentAt,
-                    }
-                : undefined;
-              const chatPreviews = [
-                ...[chat, row.blockedPerson].flatMap((activity) => {
-                  if (!activity) return [];
-                  const event = activity.lastEvent;
-                  return [
-                    activity.lastMessage,
-                    event
-                      ? {
-                          text: t(
-                            event.event === "accepted"
-                              ? event.own
-                                ? "members.youAcceptedContact"
-                                : "members.personAcceptedContact"
-                              : event.event === "declined"
-                                ? "members.youDeclinedContact"
-                                : event.own
-                                  ? `members.chatEvents.${event.event}`
-                                  : event.event === "blocked"
-                                    ? "members.blockedBy"
-                                    : "members.unblockedBy",
-                            { name },
-                          ),
-                          own: false,
-                          sentAt: event.sentAt,
-                          expiresAt: event.expiresAt,
-                        }
-                      : undefined,
-                  ];
-                }),
-                directPreview,
-              ].filter((preview) => preview !== undefined);
-              return (
-                <li
-                  key={person.guestId}
-                  className={startsSection && previous ? "pt-4" : undefined}
-                >
-                  {startsSection && (
-                    <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
-                      {section === "favorites" &&
-                      features?.simulationFavoritesOnly
-                        ? t("admin.members.title", {
-                            title: t("peopleFilter.favorites"),
-                          })
-                        : t(sectionLabels[section])}
-                    </h4>
-                  )}
-                  <PersonListRow
-                    person={person}
-                    chatRow={mode === "chats"}
-                    memberRow={mode === "members"}
-                    selected={
-                      mode === "chats" &&
-                      !!selectedPerson &&
-                      (person.guestId === selectedPerson ||
-                        profile?.id === selectedPerson)
-                    }
-                    muted={muted}
-                    self={own}
-                    blocked={blocked}
-                    favorite={row.favorite}
-                    reported={personReports.length > 0}
-                    blockedBy={blockedBy}
-                    unread={
-                      muted ? 0 : (thread?.unread ?? 0) + (chat?.unread ?? 0)
-                    }
-                    chatPreviews={mode === "chats" ? chatPreviews : undefined}
-                    clockOffset={
-                      row.blockedPerson
-                        ? lists.blocked.clockOffset
-                        : lists.chats.clockOffset
-                    }
-                    presence={
-                      mode === "chats"
-                        ? row.inRoom
-                          ? true
-                          : thread?.present
-                        : undefined
-                    }
-                    onMessage={
-                      own
-                        ? undefined
-                        : () =>
-                            chat || (!row.inRoom && memberAction)
-                              ? onOpenFavorite(target)
-                              : onOpen(person)
-                    }
-                    messageDisabled={
-                      !memberAction &&
-                      !thread &&
-                      (blocked || blockedBy || (!row.inRoom && !memberAction))
-                    }
-                    actions={
-                      !own
-                        ? (openProfile) => (
-                            <ActionMenu
-                              label={t("person.actions", { name })}
-                              listButton={
-                                mode === "chats" || mode === "members"
-                              }
-                              triggerClassName="grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-700 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-700"
-                            >
-                              <ActionMenuItem onClick={openProfile}>
-                                <UserRound
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
-                                {t("person.viewProfile")}
-                              </ActionMenuItem>
-                              {favoritable && (
-                                <FavoritePersonAction
-                                  favorite={row.favorite}
-                                  unavailable={blocked || blockedBy}
-                                  onClick={() =>
-                                    run(() =>
-                                      act(
-                                        row.favorite
-                                          ? "unfavorite"
-                                          : "favorite",
-                                        target,
-                                      ),
-                                    )
-                                  }
-                                />
-                              )}
-                              {(thread || memberAction) &&
-                                !blocked &&
-                                !blockedBy && (
-                                  <ActionMenuItem
-                                    onClick={() => {
-                                      if (memberAction)
-                                        features?.setMuted(target, !muted);
-                                      if (thread && !memberAction)
-                                        onSetMuted(person.guestId, !muted);
-                                    }}
-                                  >
-                                    <Bell
-                                      aria-hidden="true"
-                                      size={18}
-                                      fill={muted ? "none" : "currentColor"}
-                                    />
-                                    {t(
-                                      muted
-                                        ? "dm.unmuteAction"
-                                        : "dm.muteAction",
-                                    )}
-                                  </ActionMenuItem>
-                                )}
-                              {!row.favorite &&
-                                !blocked &&
-                                (chat || (thread && onRemoveChat)) && (
-                                  <ActionMenuItem
+        <SidebarList
+          kind={mode === "members" ? "member" : "chat"}
+          label={t("peopleFilter.list")}
+          onFocusedChange={setFocusedRow}
+        >
+          <IdentityProvider value={names}>
+            <ul
+              aria-label={t("peopleFilter.list")}
+              className={`${mode === "members" ? "space-y-0.5" : "space-y-1"} text-sm`}
+            >
+              {visible.map((row, index) => {
+                const { person, thread, chat, profile } = row;
+                const previous = visible[index - 1];
+                const section = sectionFor(row);
+                const startsSection =
+                  mode !== "members" &&
+                  section !== "people" &&
+                  (!previous || sectionFor(previous) !== section);
+                const own = person.guestId === selfGuestId;
+                const socketBlocked = blockedIds.includes(person.guestId);
+                const personReports = reportsFor(person);
+                const blocked =
+                  row.blocked || socketBlocked || personReports.length > 0;
+                const blockedBy =
+                  thread?.blockedBy || blockedByIds.includes(person.guestId);
+                const target = profile?.id ?? person.guestId;
+                const muted = isMuted(row);
+                const memberAction =
+                  !!features &&
+                  (Boolean(profile) || features.canOpenProfile(person.guestId));
+                const favoritable =
+                  person.role === "member" && memberAction && !own;
+                const name = names.label(person);
+                const status =
+                  section === "blocked" && chat?.profile.contact === "incoming"
+                    ? t("dm.request")
+                    : section === "blocked" &&
+                        chat?.profile.pendingIntroduction != null
+                      ? t("dm.waiting")
+                      : null;
+                const canReport =
+                  person.role !== "moderator" &&
+                  (memberAction || !!onReportPerson);
+                const lastStatus = thread?.entries
+                  .slice()
+                  .reverse()
+                  .find(isStatus);
+                const pausedEntry = thread?.pausedPreview
+                  ? thread.entries.find(
+                      (entry) =>
+                        !isStatus(entry) &&
+                        entry.id === thread.pausedPreview?.id,
+                    )
+                  : undefined;
+                const statusAfterPause =
+                  lastStatus &&
+                  (!thread?.pausedPreview ||
+                    (pausedEntry
+                      ? thread.entries.indexOf(lastStatus) >
+                        thread.entries.indexOf(pausedEntry)
+                      : lastStatus.sentAt >= thread.pausedPreview.sentAt));
+                const directEntry =
+                  thread && thread.unread > SIDEBAR_UNREAD_EXACT_LIMIT
+                    ? statusAfterPause
+                      ? lastStatus
+                      : pausedEntry
+                    : thread?.entries.at(-1);
+                const directPreview = directEntry
+                  ? isStatus(directEntry)
+                    ? {
+                        text: t(`dm.${directEntry.event}`, {
+                          name: directEntry.self ? t("members.you") : name,
+                        }),
+                        own: false,
+                        sentAt: directEntry.sentAt,
+                      }
+                    : {
+                        text: directEntry.banned
+                          ? t("room.bannedMessage")
+                          : directEntry.text,
+                        own: directEntry.fromGuestId === selfGuestId,
+                        sentAt: directEntry.sentAt,
+                      }
+                  : undefined;
+                const chatPreviews = [
+                  ...[chat, row.blockedPerson].flatMap((activity) => {
+                    if (!activity) return [];
+                    const event = activity.lastEvent;
+                    return [
+                      activity.lastMessage,
+                      event
+                        ? {
+                            text: t(
+                              event.event === "accepted"
+                                ? event.own
+                                  ? "members.youAcceptedContact"
+                                  : "members.personAcceptedContact"
+                                : event.event === "declined"
+                                  ? "members.youDeclinedContact"
+                                  : event.own
+                                    ? `members.chatEvents.${event.event}`
+                                    : event.event === "blocked"
+                                      ? "members.blockedBy"
+                                      : "members.unblockedBy",
+                              { name },
+                            ),
+                            own: false,
+                            sentAt: event.sentAt,
+                            expiresAt: event.expiresAt,
+                          }
+                        : undefined,
+                    ];
+                  }),
+                  directPreview,
+                ].filter((preview) => preview !== undefined);
+                return (
+                  <li
+                    key={person.guestId}
+                    className={startsSection && previous ? "pt-4" : undefined}
+                  >
+                    {startsSection && (
+                      <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
+                        {section === "favorites" &&
+                        features?.simulationFavoritesOnly
+                          ? t("admin.members.title", {
+                              title: t("peopleFilter.favorites"),
+                            })
+                          : t(sectionLabels[section])}
+                      </h4>
+                    )}
+                    <PersonListRow
+                      person={person}
+                      navigationId={`person:${person.guestId}`}
+                      tabIndex={
+                        mode === "all"
+                          ? undefined
+                          : stopId === `person:${person.guestId}`
+                            ? 0
+                            : -1
+                      }
+                      chatRow={mode === "chats"}
+                      memberRow={mode === "members"}
+                      selected={
+                        mode === "chats" &&
+                        !!selectedPerson &&
+                        (person.guestId === selectedPerson ||
+                          profile?.id === selectedPerson)
+                      }
+                      muted={muted}
+                      self={own}
+                      blocked={blocked}
+                      favorite={row.favorite}
+                      reported={personReports.length > 0}
+                      blockedBy={blockedBy}
+                      unread={
+                        muted ? 0 : (thread?.unread ?? 0) + (chat?.unread ?? 0)
+                      }
+                      chatPreviews={mode === "chats" ? chatPreviews : undefined}
+                      clockOffset={
+                        row.blockedPerson
+                          ? lists.blocked.clockOffset
+                          : lists.chats.clockOffset
+                      }
+                      presence={
+                        mode === "chats"
+                          ? row.inRoom
+                            ? true
+                            : thread?.present
+                          : undefined
+                      }
+                      onMessage={
+                        own
+                          ? undefined
+                          : () =>
+                              chat || (!row.inRoom && memberAction)
+                                ? onOpenFavorite(target)
+                                : onOpen(person)
+                      }
+                      messageDisabled={messageDisabled(row)}
+                      actions={
+                        !own
+                          ? (openProfile) => (
+                              <ActionMenu
+                                label={t("person.actions", { name })}
+                                tabIndex={
+                                  mode === "all"
+                                    ? undefined
+                                    : messageDisabled(row) &&
+                                        stopId === `person:${person.guestId}`
+                                      ? 0
+                                      : -1
+                                }
+                                listButton={
+                                  mode === "chats" || mode === "members"
+                                }
+                                triggerClassName="grid size-9 shrink-0 place-items-center rounded text-neutral-400 outline-none hover:bg-neutral-700 hover:text-neutral-100 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-neutral-700"
+                              >
+                                <ActionMenuItem onClick={openProfile}>
+                                  <UserRound
+                                    aria-hidden="true"
+                                    className="size-4"
+                                  />
+                                  {t("person.viewProfile")}
+                                </ActionMenuItem>
+                                {favoritable && (
+                                  <FavoritePersonAction
+                                    favorite={row.favorite}
+                                    unavailable={blocked || blockedBy}
                                     onClick={() =>
-                                      run(async () => {
-                                        if (chat)
-                                          await act(
-                                            "hide-chat",
-                                            chat.profile.id,
-                                          );
-                                        if (thread)
-                                          onRemoveChat?.(person.guestId);
-                                      })
-                                    }
-                                  >
-                                    <ListMinus aria-hidden="true" size={18} />
-                                    {t("dm.removeFromList")}
-                                  </ActionMenuItem>
-                                )}
-                              {person.role !== "moderator" &&
-                                personReports.length === 0 && (
-                                  <BlockPersonAction
-                                    blocked={blocked}
-                                    onClick={() =>
-                                      run(async () => {
-                                        if (
-                                          row.blocked ||
-                                          (memberAction && !socketBlocked)
-                                        )
-                                          await act(
-                                            blocked ? "unblock" : "block",
-                                            target,
-                                          );
-                                        if (socketBlocked || !memberAction) {
-                                          const result = await onSetBlocked(
-                                            person.guestId,
-                                            !blocked,
-                                          );
-                                          if (result && !result.ok)
-                                            throw new Error(result.error);
-                                        }
-                                      })
+                                      run(() =>
+                                        act(
+                                          row.favorite
+                                            ? "unfavorite"
+                                            : "favorite",
+                                          target,
+                                        ),
+                                      )
                                     }
                                   />
                                 )}
-                              {canReport &&
-                                reportLookupReady &&
-                                personReports.length === 0 && (
+                                {(thread || memberAction) &&
+                                  !blocked &&
+                                  !blockedBy && (
+                                    <ActionMenuItem
+                                      onClick={() => {
+                                        if (memberAction)
+                                          features?.setMuted(target, !muted);
+                                        if (thread && !memberAction)
+                                          onSetMuted(person.guestId, !muted);
+                                      }}
+                                    >
+                                      <Bell
+                                        aria-hidden="true"
+                                        size={18}
+                                        fill={muted ? "none" : "currentColor"}
+                                      />
+                                      {t(
+                                        muted
+                                          ? "dm.unmuteAction"
+                                          : "dm.muteAction",
+                                      )}
+                                    </ActionMenuItem>
+                                  )}
+                                {!row.favorite &&
+                                  !blocked &&
+                                  (chat || (thread && onRemoveChat)) && (
+                                    <ActionMenuItem
+                                      onClick={() =>
+                                        run(async () => {
+                                          if (chat)
+                                            await act(
+                                              "hide-chat",
+                                              chat.profile.id,
+                                            );
+                                          if (thread)
+                                            onRemoveChat?.(person.guestId);
+                                        })
+                                      }
+                                    >
+                                      <ListMinus aria-hidden="true" size={18} />
+                                      {t("dm.removeFromList")}
+                                    </ActionMenuItem>
+                                  )}
+                                {person.role !== "moderator" &&
+                                  personReports.length === 0 && (
+                                    <BlockPersonAction
+                                      blocked={blocked}
+                                      onClick={() =>
+                                        run(async () => {
+                                          if (
+                                            row.blocked ||
+                                            (memberAction && !socketBlocked)
+                                          )
+                                            await act(
+                                              blocked ? "unblock" : "block",
+                                              target,
+                                            );
+                                          if (socketBlocked || !memberAction) {
+                                            const result = await onSetBlocked(
+                                              person.guestId,
+                                              !blocked,
+                                            );
+                                            if (result && !result.ok)
+                                              throw new Error(result.error);
+                                          }
+                                        })
+                                      }
+                                    />
+                                  )}
+                                {canReport &&
+                                  reportLookupReady &&
+                                  personReports.length === 0 && (
+                                    <ActionMenuItem
+                                      onClick={() => {
+                                        if (onOpenReport) {
+                                          onOpenReport(person);
+                                          return;
+                                        }
+                                        setReport({
+                                          person,
+                                          target,
+                                          key: crypto.randomUUID(),
+                                          memberAction,
+                                          socketBlocked,
+                                        });
+                                      }}
+                                    >
+                                      <Flag
+                                        aria-hidden="true"
+                                        className="size-4"
+                                      />
+                                      {t("person.reportPerson")}
+                                    </ActionMenuItem>
+                                  )}
+                                {personReports.length > 0 && (
                                   <ActionMenuItem
                                     onClick={() => {
-                                      if (onOpenReport) {
-                                        onOpenReport(person);
-                                        return;
-                                      }
-                                      setReport({
-                                        person,
-                                        target,
-                                        key: crypto.randomUUID(),
-                                        memberAction,
-                                        socketBlocked,
-                                      });
+                                      if (onOpenReport) onOpenReport(person);
+                                      else setReportDetails(person);
                                     }}
                                   >
                                     <Flag
                                       aria-hidden="true"
-                                      className="size-4"
+                                      size={18}
+                                      fill="currentColor"
                                     />
-                                    {t("person.reportPerson")}
+                                    {t("report.view")}
                                   </ActionMenuItem>
                                 )}
-                              {personReports.length > 0 && (
-                                <ActionMenuItem
-                                  onClick={() => {
-                                    if (onOpenReport) onOpenReport(person);
-                                    else setReportDetails(person);
-                                  }}
-                                >
-                                  <Flag
-                                    aria-hidden="true"
-                                    size={18}
-                                    fill="currentColor"
-                                  />
-                                  {t("report.view")}
-                                </ActionMenuItem>
-                              )}
-                            </ActionMenu>
-                          )
-                        : undefined
-                    }
-                  />
-                  {status && (
-                    <p className="pl-2 text-xs text-neutral-400">{status}</p>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </IdentityProvider>
-        {roomRows.length > 0 && (
-          <section className="mt-4">
-            <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
-              {t("room.rooms")}
-            </h4>
-            {roomRows.map((room) => (
-              <SidebarListItem
-                key={room.slug}
-                id={room.slug}
-                name={room.name}
-                avatar={
-                  <Avatar kind="room" color="lavender" theme={room.theme} />
-                }
-                summary={
-                  <>
-                    {room.memberCount !== undefined && (
-                      <>
-                        {prototypeT("here", { count: room.memberCount })}
-                        {room.lastWroteAt && " · "}
-                      </>
-                    )}
-                    {room.lastWroteAt && (
-                      <RelativeTimestamp
-                        sentAt={room.lastWroteAt}
-                        roomActivity
-                      />
-                    )}
-                  </>
-                }
-                selected={room.selected}
-                highlighted={!room.muted && (room.unread ?? 0) > 0}
-                description={
-                  !room.muted && room.unread
-                    ? room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
-                      ? t("dm.unreadOverflow", {
-                          limit: SIDEBAR_UNREAD_EXACT_LIMIT,
-                        })
-                      : t("dm.unread", { count: room.unread })
-                    : undefined
-                }
-                badges={
-                  !room.muted &&
-                  room.unread !== undefined &&
-                  room.unread > 1 ? (
-                    <UnreadCountBadge>
-                      {room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
-                        ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
-                        : room.unread}
-                    </UnreadCountBadge>
-                  ) : undefined
-                }
-                leadingBadges={
-                  <>
-                    {room.favorite && <FavoriteTag />}
-                    {room.muted && <MutedTag />}
-                  </>
-                }
-                onOpen={() => room.onOpen()}
-                actions={
-                  room.onFavorite ? (
-                    <RoomActionMenu
-                      name={room.name}
-                      content={<MoreHorizontal size={20} aria-hidden="true" />}
-                      listButton
-                      favorite={Boolean(room.favorite)}
-                      notificationsOff={Boolean(room.muted)}
-                      onFavorite={room.onFavorite}
-                      onToggleNotifications={room.onToggleNotifications}
-                      onRemove={room.favorite ? undefined : room.onRemove}
+                              </ActionMenu>
+                            )
+                          : undefined
+                      }
                     />
-                  ) : (
-                    room.onRemove && (
-                      <ActionMenu
-                        label={t("person.actions", { name: room.name })}
+                    {status && (
+                      <p className="pl-2 text-xs text-neutral-400">{status}</p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </IdentityProvider>
+          {roomRows.length > 0 && (
+            <section className="mt-4">
+              <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
+                {t("room.rooms")}
+              </h4>
+              {roomRows.map((room) => (
+                <SidebarListItem
+                  key={room.slug}
+                  id={room.slug}
+                  navigationId={`room:${room.slug}`}
+                  tabIndex={stopId === `room:${room.slug}` ? 0 : -1}
+                  name={room.name}
+                  avatar={
+                    <Avatar kind="room" color="lavender" theme={room.theme} />
+                  }
+                  summary={
+                    <>
+                      {room.memberCount !== undefined && (
+                        <>
+                          {prototypeT("here", { count: room.memberCount })}
+                          {room.lastWroteAt && " · "}
+                        </>
+                      )}
+                      {room.lastWroteAt && (
+                        <RelativeTimestamp
+                          sentAt={room.lastWroteAt}
+                          roomActivity
+                        />
+                      )}
+                    </>
+                  }
+                  selected={room.selected}
+                  highlighted={!room.muted && (room.unread ?? 0) > 0}
+                  description={
+                    !room.muted && room.unread
+                      ? room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
+                        ? t("dm.unreadOverflow", {
+                            limit: SIDEBAR_UNREAD_EXACT_LIMIT,
+                          })
+                        : t("dm.unread", { count: room.unread })
+                      : undefined
+                  }
+                  badges={
+                    !room.muted &&
+                    room.unread !== undefined &&
+                    room.unread > 1 ? (
+                      <UnreadCountBadge>
+                        {room.unread > SIDEBAR_UNREAD_EXACT_LIMIT
+                          ? `${SIDEBAR_UNREAD_EXACT_LIMIT}+`
+                          : room.unread}
+                      </UnreadCountBadge>
+                    ) : undefined
+                  }
+                  leadingBadges={
+                    <>
+                      {room.favorite && <FavoriteTag />}
+                      {room.muted && <MutedTag />}
+                    </>
+                  }
+                  onOpen={() => room.onOpen()}
+                  actions={
+                    room.onFavorite ? (
+                      <RoomActionMenu
+                        name={room.name}
+                        tabIndex={-1}
+                        content={
+                          <MoreHorizontal size={20} aria-hidden="true" />
+                        }
                         listButton
-                      >
-                        <ActionMenuItem onClick={room.onRemove}>
-                          <ListMinus aria-hidden="true" size={18} />
-                          {t("dm.removeFromList")}
-                        </ActionMenuItem>
-                      </ActionMenu>
+                        favorite={Boolean(room.favorite)}
+                        notificationsOff={Boolean(room.muted)}
+                        onFavorite={room.onFavorite}
+                        onToggleNotifications={room.onToggleNotifications}
+                        onRemove={room.favorite ? undefined : room.onRemove}
+                      />
+                    ) : (
+                      room.onRemove && (
+                        <ActionMenu
+                          label={t("person.actions", { name: room.name })}
+                          listButton
+                          tabIndex={-1}
+                        >
+                          <ActionMenuItem onClick={room.onRemove}>
+                            <ListMinus aria-hidden="true" size={18} />
+                            {t("dm.removeFromList")}
+                          </ActionMenuItem>
+                        </ActionMenu>
+                      )
                     )
-                  )
-                }
-              />
-            ))}
-          </section>
-        )}
+                  }
+                />
+              ))}
+            </section>
+          )}
+        </SidebarList>
       </SidebarContent>
       {report && (
         <ReportDialog

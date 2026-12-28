@@ -5,6 +5,7 @@
 @import "overlayscrollbars/overlayscrollbars.css";
 @import "./tokens.css";
 @import "./roomThemes.css";
+@import "./searchFocus.css";
 
 @layer utilities {
   @tailwind utilities source(none);

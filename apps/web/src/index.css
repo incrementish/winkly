@@ -6,6 +6,7 @@
 @import "@fontsource-variable/syne";
 @import "./styles/tokens.css";
 @import "./styles/roomThemes.css";
+@import "./styles/searchFocus.css";
 
 @source "../components";
 

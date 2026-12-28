@@ -176,6 +176,8 @@ export function PersonListRow({
   memberRow = false,
   selected = false,
   muted = false,
+  tabIndex,
+  navigationId,
 }: {
   person: Partner;
   self?: boolean;
@@ -199,6 +201,8 @@ export function PersonListRow({
   memberRow?: boolean;
   selected?: boolean;
   muted?: boolean;
+  tabIndex?: number;
+  navigationId?: string;
 }) {
   const { t } = useTranslation();
   const { t: prototypeT } = useTranslation("prototype");
@@ -236,6 +240,8 @@ export function PersonListRow({
       <div data-testid="person-row">
         <SidebarListItem
           id={person.guestId}
+          navigationId={navigationId}
+          tabIndex={tabIndex}
           kind="member"
           name={
             <>
@@ -315,6 +321,8 @@ export function PersonListRow({
       <div data-testid="person-row">
         <SidebarListItem
           id={person.guestId}
+          navigationId={navigationId}
+          tabIndex={tabIndex}
           name={<IdentityName person={person} titled={false} />}
           nameBadges={
             <>

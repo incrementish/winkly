@@ -191,7 +191,6 @@
     "field": "Nachrichten durchsuchen",
     "placeholder": "In {room} suchen",
     "clear": "Suche löschen",
-    "close": "Suche schließen",
     "private": "Private Nachricht",
     "results": "Nachrichtenergebnisse",
     "count": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",

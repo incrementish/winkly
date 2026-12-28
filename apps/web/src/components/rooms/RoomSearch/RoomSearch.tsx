@@ -1,4 +1,4 @@
-import { ArrowUpRight, Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import {
   autoUpdate,
   offset,
@@ -328,21 +328,8 @@ export function RoomSearch({
             if (open) keys.focus();
             else setOpen(true);
           }}
-          className="h-control w-full rounded-filter border-0 bg-surface-hover pr-9 pl-9 text-body text-text-message outline-offset-2 placeholder:text-text-placeholder [&::-webkit-search-cancel-button]:hidden"
+          className="search-focus h-control w-full rounded-filter border-0 bg-surface-hover pr-4 pl-9 text-body text-text-message outline-none placeholder:text-text-placeholder [&::-webkit-search-cancel-button]:hidden"
         />
-        <button
-          type="button"
-          aria-label={t("roomSearch.close")}
-          title={t("roomSearch.close")}
-          onClick={() => {
-            setQuery("");
-            setOpen(false);
-            requestAnimationFrame(() => trigger.current?.focus());
-          }}
-          className="absolute inset-y-0 right-0 grid w-10 place-items-center rounded-r-md text-neutral-400 hover:text-neutral-100"
-        >
-          <X aria-hidden="true" className="size-4" />
-        </button>
       </form>
       {expanded && (
         <div
@@ -454,10 +441,6 @@ export function RoomSearch({
                           {highlighted(preview(message.text, needle), needle)}
                         </span>
                       </span>
-                      <ArrowUpRight
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-neutral-500"
-                      />
                     </button>
                   </li>
                 );

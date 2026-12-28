@@ -1,8 +1,10 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { stubRooms } from "./test/app";
 import { publicIdentityTag } from "./identity";
+import { SidebarList } from "../components/layout/SidebarList/SidebarList";
 import {
   bob,
   carol,
@@ -144,6 +146,83 @@ describe("direct messages", () => {
   });
 
   describe("the lists", () => {
+    it("keeps actions reachable when a row is disabled", async () => {
+      const user = userEvent.setup();
+      render(
+        <SidebarList kind="chat" label="Chats" onFocusedChange={() => {}}>
+          <div className="chat-list-item" data-chat-id="blocked">
+            <button type="button" className="chat-row" disabled>
+              Blocked chat
+            </button>
+            <button type="button" className="chat-list-actions" tabIndex={0}>
+              Blocked actions
+            </button>
+          </div>
+          <div className="chat-list-item" data-chat-id="other">
+            <button type="button" className="chat-row" tabIndex={-1}>
+              Other chat
+            </button>
+          </div>
+        </SidebarList>,
+      );
+      const actions = screen.getByRole("button", { name: "Blocked actions" });
+      actions.focus();
+      await user.keyboard("{ArrowDown}");
+      expect(screen.getByRole("button", { name: "Other chat" })).toHaveFocus();
+      await user.keyboard("{ArrowUp}");
+      expect(actions).toHaveFocus();
+    });
+
+    it("uses one tab stop and arrow navigation for chat and member lists", async () => {
+      const { user, server } = await enter();
+      receive(server, dm());
+      receive(
+        server,
+        dm({ fromGuestId: carol.guestId, fromNickname: carol.nickname }),
+      );
+      threads();
+      const chatList = within(
+        screen.getByRole("complementary", { name: "Chats" }),
+      ).getByRole("list", { name: "People" });
+      const chatRows = Array.from(
+        chatList.querySelectorAll<HTMLButtonElement>(".chat-row"),
+      );
+      expect(chatRows).toHaveLength(2);
+      expect(chatRows.filter((button) => button.tabIndex === 0)).toHaveLength(
+        1,
+      );
+      chatRows[0]!.focus();
+      await user.keyboard("{ArrowDown}");
+      expect(chatRows[1]).toHaveFocus();
+      await user.keyboard("{ArrowRight}");
+      const action = chatRows[1]!
+        .closest(".chat-list-item")!
+        .querySelector<HTMLButtonElement>(".chat-list-actions")!;
+      expect(action).toHaveFocus();
+      expect(action.tabIndex).toBe(-1);
+      await user.keyboard("{ArrowLeft}");
+      expect(chatRows[1]).toHaveFocus();
+      await user.tab();
+      expect(chatList.contains(document.activeElement)).toBe(false);
+
+      people();
+      const memberList = within(
+        screen.getByRole("complementary", { name: "People in this room" }),
+      ).getByRole("list", { name: "People" });
+      const memberRows = Array.from(
+        memberList.querySelectorAll<HTMLButtonElement>(".chat-row"),
+      );
+      expect(memberRows.length).toBeGreaterThan(1);
+      expect(memberRows.filter((button) => button.tabIndex === 0)).toHaveLength(
+        1,
+      );
+      memberRows[0]!.focus();
+      await user.keyboard("{End}");
+      expect(memberRows.at(-1)).toHaveFocus();
+      await user.keyboard("{Home}{ArrowDown}");
+      expect(memberRows[1]).toHaveFocus();
+    });
+
     it("closes the mobile sidebar when a conversation is chosen", async () => {
       vi.stubGlobal(
         "matchMedia",

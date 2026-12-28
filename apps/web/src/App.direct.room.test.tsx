@@ -265,7 +265,7 @@ describe("direct messages", () => {
       expect(rows()[0]).toHaveFocus();
     });
 
-    it("returns to the newest message when the chat is tabbed back into", async () => {
+    it("returns to the last focused message when the chat is tabbed back into", async () => {
       const { user, server } = await enter();
       act(() => {
         server.latest.serverEmit(
@@ -285,9 +285,15 @@ describe("direct messages", () => {
       expect(rows()[0]).toHaveFocus();
 
       await user.tab();
+      act(() => {
+        server.latest.serverEmit(
+          "message:new",
+          message({ text: "arrived later", sentAt: at(3) }),
+        );
+      });
       await user.tab({ shift: true });
 
-      expect(rows()[1]).toHaveFocus();
+      expect(rows()[0]).toHaveFocus();
     });
   });
 });

@@ -14,24 +14,24 @@ export const navStop = (id: string, tabStop: boolean) => ({
 export const NAV_STOP_CLASS =
   "outline-none focus-visible:bg-neutral-100/10 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400";
 
-// One tab stop for a list of rows, with the arrow keys moving between them. The stop is the row focused while focus is
-// in the list, and the newest one otherwise, since that is what the page is scrolled to. Rows mark themselves with
-// `data-nav-id`.
+// One tab stop for a list of rows, with the arrow keys moving between them. It remembers the last focused row, or
+// starts at the newest one. Rows mark themselves with `data-nav-id`.
 export function useRowNavigation(ids: string[]) {
   const [current, setCurrent] = useState<string | null>(null);
   const stopId =
     current && ids.includes(current) ? current : (ids.at(-1) ?? null);
 
   const onFocus = (event: FocusEvent<HTMLElement>) => {
-    const id = (event.target as HTMLElement).dataset.navId;
-    if (id) setCurrent(id);
-  };
-
-  // Coming back to the list starts at the newest message again, not wherever the guest had read to.
-  const onBlur = (event: FocusEvent<HTMLElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-      setCurrent(null);
-    }
+    const target = event.target as HTMLElement;
+    if (!event.currentTarget.contains(target)) return;
+    const id =
+      target.dataset.navId ??
+      target.closest<HTMLElement>("[data-nav-avatar-origin]")?.dataset
+        .navAvatarOrigin ??
+      target
+        .closest<HTMLElement>("[data-message]")
+        ?.querySelector<HTMLElement>("[data-nav-id]")?.dataset.navId;
+    if (id && ids.includes(id)) setCurrent(id);
   };
 
   const onKeyDownCapture = (event: KeyboardEvent<HTMLElement>) => {
@@ -45,7 +45,9 @@ export function useRowNavigation(ids: string[]) {
           ?.querySelector<HTMLElement>("[data-nav-id]");
     if (!row) return;
 
-    const at = ids.indexOf(row.dataset.navId ?? "");
+    const avatarOrigin = target.closest<HTMLElement>("[data-nav-avatar-origin]")
+      ?.dataset.navAvatarOrigin;
+    const at = ids.indexOf(avatarOrigin ?? row.dataset.navId ?? "");
     const moves: Record<string, number> = {
       ArrowUp: at - 1,
       ArrowDown: at + 1,
@@ -66,5 +68,5 @@ export function useRowNavigation(ids: string[]) {
       revealMessage(event.currentTarget, id, (element) => element.focus());
   };
 
-  return { stopId, onFocus, onBlur, onKeyDownCapture };
+  return { stopId, onFocus, onKeyDownCapture };
 }

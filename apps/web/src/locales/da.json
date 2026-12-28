@@ -191,7 +191,6 @@
     "field": "Søg i beskeder",
     "placeholder": "Søg i {room}",
     "clear": "Ryd søgning",
-    "close": "Luk søgning",
     "private": "Privat besked",
     "results": "Beskedresultater",
     "count": "{count, plural, one {# resultat} other {# resultater}}",

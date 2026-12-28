@@ -191,7 +191,6 @@
     "field": "Search messages",
     "placeholder": "Search in {room}",
     "clear": "Clear search",
-    "close": "Close search",
     "private": "Private message",
     "results": "Message results",
     "count": "{count, plural, one {# result} other {# results}}",

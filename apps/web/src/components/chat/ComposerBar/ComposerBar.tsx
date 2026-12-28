@@ -174,7 +174,7 @@ export function ComposerBar({
                   ?.focus();
               }
             }}
-            className="relative w-full max-h-[calc(5*1.5rem+1rem+2px)] cursor-text overflow-y-auto has-[[data-type=gif]]:max-h-[min(20rem,50dvh)] has-[[data-type=youtube]]:max-h-[min(20rem,50dvh)]"
+            className="relative w-full max-h-[calc(5*1.5rem+1rem+2px+2*var(--spacing-focus-ring))] cursor-text overflow-y-auto p-focus-ring has-[[data-type=gif]]:max-h-[calc(min(20rem,50dvh)+2*var(--spacing-focus-ring))] has-[[data-type=youtube]]:max-h-[calc(min(20rem,50dvh)+2*var(--spacing-focus-ring))]"
           >
             <div className="flex min-w-0 items-end gap-2">
               <label id={`${id}-label`} className="sr-only">

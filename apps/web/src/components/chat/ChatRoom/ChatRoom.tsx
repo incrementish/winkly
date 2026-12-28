@@ -1727,7 +1727,6 @@ function ChatRoomContent({
                     pauseFollowing={pauseFollowing}
                     onHoverChange={changeHover}
                     onFocus={rows.onFocus}
-                    onBlur={rows.onBlur}
                     onKeyDownCapture={rows.onKeyDownCapture}
                   >
                     <li key="room-intro">
