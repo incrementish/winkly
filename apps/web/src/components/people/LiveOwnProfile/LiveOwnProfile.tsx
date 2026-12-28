@@ -8,10 +8,7 @@ import {
 } from "../../../../components/people/OwnProfileDialog/OwnProfileDialog";
 import { ProfileDialog as PrototypeProfileDialog } from "../../../../components/people/ProfileDialog/ProfileDialog";
 import { memberCategoryIcons } from "../../../../components/people/MemberFilters/MemberFilters";
-import {
-  getCountryCode,
-  getCountryFlag,
-} from "../../../../prototype/src/countries";
+import { getCountryCode, getCountryFlag } from "../../../profile/countries";
 import type { Account } from "../../../account";
 import { uploadProfilePhoto } from "../../../api";
 import { usePictureUri } from "../../../chat/pictureImage";

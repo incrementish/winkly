@@ -18,10 +18,7 @@ import { timeline } from "../../../src/chat/roomEvents";
 import { memberAction } from "../../../src/memberApi";
 import { MAX_MESSAGE_LENGTH } from "../../../src/chat/limits";
 import { loadDirect, loadSession } from "../../../src/session";
-import type {
-  LiveRoom,
-  MultiRoomState,
-} from "../../../prototype/src/chat/multiRoomClient";
+import type { LiveRoom, MultiRoomState } from "./LiveRoomChat.types";
 import { MessageActions } from "../../chat/MessageActions/MessageActions";
 import { MessageBubble } from "../../chat/MessageBubble/MessageBubble";
 import { MessageList } from "../../chat/MessageList/MessageList";

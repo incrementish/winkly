@@ -96,8 +96,10 @@ An empty database is seeded with the prototype rooms. To add any missing prototy
 
 To replace the configured seed admin's extended profile with local sample data, run
 `npm run seed:staff-profile --workspace apps/admin`. This requires `SEED_ADMIN_EMAIL`
-and the five local development images in `apps/web/prototype/local-images/1.webp` through
+and the five local development images in `apps/web/local-images/1.webp` through
 `5.webp`; it updates only that admin's profile and does not change their password.
+If you have images in the former `apps/web/prototype/local-images/` directory, move
+them to `apps/web/local-images/` before running the command.
 Apply the staff-profile migration first.
 
 Schema changes live in `src/migrations`. `next dev` pushes collection changes to your local database on its own; do not point it at production. Production never pushes schema automatically: the configured `prodMigrations` applies committed migrations when Payload starts. For an explicit migration run:

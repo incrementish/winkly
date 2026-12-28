@@ -33,6 +33,7 @@ export default defineConfig([
     // Config and Playwright files run in Node.
     files: [
       "*.{ts,mjs}",
+      ".storybook/**/*.{ts,mjs}",
       "e2e/**/*.ts",
       "e2e-current/**/*.ts",
       "scripts/**/*.{ts,mjs}",
@@ -58,7 +59,6 @@ export default defineConfig([
   globalIgnores([
     "dist/",
     "legacy-dist/",
-    "prototype/dist/",
     "storybook-static/",
     "playwright-report/",
     "test-results/",

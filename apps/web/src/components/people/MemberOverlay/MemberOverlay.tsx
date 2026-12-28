@@ -87,10 +87,7 @@ import { ProfileAbout } from "../../../../components/people/ProfileDialog/Profil
 import { ProfileInterestList } from "../../../../components/people/ProfileDialog/ProfileInterestList";
 import { ProfileDialog as PrototypeProfileDialog } from "../../../../components/people/ProfileDialog/ProfileDialog";
 import { memberCategoryIcons } from "../../../../components/people/MemberFilters/MemberFilters";
-import {
-  getCountryCode,
-  getCountryFlag,
-} from "../../../../prototype/src/countries";
+import { getCountryCode, getCountryFlag } from "../../../profile/countries";
 import { genderFor } from "../LiveOwnProfile/LiveOwnProfile";
 const EMPTY_MESSAGES: MemberMessage[] = [];
 

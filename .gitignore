@@ -46,5 +46,6 @@ test-results/
 test-results-current/
 playwright-report/
 
-# Local prototype uploads
+# Local Storybook and seed images
+apps/web/local-images/
 apps/web/prototype/local-images/

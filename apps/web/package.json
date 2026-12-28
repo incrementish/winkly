@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "storybook": "storybook dev -c prototype/.storybook -p 6006",
-    "build:storybook": "storybook build -c prototype/.storybook -o storybook-static",
+    "storybook": "storybook dev -c .storybook -p 6006",
+    "build:storybook": "storybook build -c .storybook -o storybook-static",
     "lint": "eslint .",
     "build": "tsc --noEmit -p tsconfig.build.json && vite build",
     "build:pages": "npm run build && node scripts/pagesHeaders.mjs",
@@ -23,7 +23,7 @@
     "test:e2e:smoke": "playwright test --grep @smoke",
     "test:e2e:ui": "playwright test --ui",
     "test:timings": "node scripts/testTimings.mjs",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p prototype/tsconfig.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.build.json && tsc --noEmit -p tsconfig.storybook.json"
   },
   "dependencies": {
     "@dicebear/core": "^10.7.0",

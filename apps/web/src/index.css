@@ -4,8 +4,8 @@
 @import "@fontsource-variable/roboto/wght-italic.css";
 @import "@fontsource/bebas-neue/400.css";
 @import "@fontsource-variable/syne";
-@import "../prototype/src/tokens.css";
-@import "../prototype/src/roomThemes.css";
+@import "./styles/tokens.css";
+@import "./styles/roomThemes.css";
 
 @source "../components";
 

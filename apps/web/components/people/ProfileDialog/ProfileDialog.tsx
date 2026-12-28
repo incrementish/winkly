@@ -16,12 +16,12 @@ import { useTranslation } from "react-i18next";
 import Lightbox, { ImageSlide, isImageSlide } from "yet-another-react-lightbox";
 import Inline from "yet-another-react-lightbox/plugins/inline";
 import "yet-another-react-lightbox/styles.css";
-import { getCountryLabel } from "../../../prototype/src/countries";
-import { galleryThumbnailUrl } from "../../../prototype/src/galleryImages";
+import { getCountryLabel } from "../../../src/profile/countries";
+import { galleryThumbnailUrl } from "../../../src/profile/galleryImages";
 import {
   findLanguageOption,
   getLanguageOptions,
-} from "../../../prototype/src/languages";
+} from "../../../src/profile/languages";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 import { ProfileHeader } from "./ProfileHeader";
 import { ProfileFacts } from "./ProfileFacts";

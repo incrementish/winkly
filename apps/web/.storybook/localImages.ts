@@ -14,7 +14,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
 import sharp from "sharp";
 
-const directory = fileURLToPath(new URL("./local-images/", import.meta.url));
+const directory = fileURLToPath(new URL("../local-images/", import.meta.url));
 const route = "/__prototype-images";
 const imageName = /^(avatar|generated|[1-5])\.webp$/;
 const galleryName = /^[1-5]\.webp$/;

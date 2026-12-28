@@ -2,6 +2,8 @@
 
 The real-time client lives in `src/`. Reusable components and their adjacent Storybook stories live in `components/`; application-specific components are organized by purpose in `src/components/`.
 
+The live app and Storybook share the design tokens in `src/styles/tokens.css` and room themes in `src/styles/roomThemes.css`. Storybook's optional local profile images live in `local-images/`.
+
 ## Local setup
 
 1. Start the backend: Postgres/Redis (`docker compose up -d`), `apps/admin` and `apps/chat-server` (see their READMEs).

@@ -913,7 +913,8 @@
   "humanCheck": {
     "label": "Menschliche Verifizierung",
     "retry": "Erneut versuchen",
-    "localhost": "Auf localhost nicht verfügbar"
+    "localhost": "Auf localhost nicht verfügbar",
+    "unavailable": "Die Verifizierung konnte nicht geladen werden. Versuche es erneut, um fortzufahren."
   },
   "identity": {
     "publicTag": "Öffentliche Kennung",

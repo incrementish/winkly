@@ -26,7 +26,7 @@ function Example() {
           }}
           images={[]}
           imageVersion={0}
-          imageError="Local image storage is available in the prototype app."
+          imageError="Local image storage is unavailable."
           onImagesChanged={async () => {}}
           onSavingChange={() => {}}
           onSave={() => setOpen(false)}

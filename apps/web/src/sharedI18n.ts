@@ -1,10 +1,10 @@
 import { createInstance } from "i18next";
 import ICU from "i18next-icu";
 import { initReactI18next } from "react-i18next";
-import prototypeEn from "./locales/en.json";
-import prototypeDa from "./locales/da.json";
-import legacyEn from "../../src/locales/en.json";
-import legacyDa from "../../src/locales/da.json";
+import prototypeEn from "./locales/shared/en.json";
+import prototypeDa from "./locales/shared/da.json";
+import legacyEn from "./locales/en.json";
+import legacyDa from "./locales/da.json";
 
 export const LANGUAGES = [
   { code: "en", labelKey: "languageEnglish" },

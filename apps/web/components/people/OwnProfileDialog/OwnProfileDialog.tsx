@@ -47,12 +47,12 @@ import { MAX_AGE, MIN_AGE, readBirthDate } from "../../../src/profile";
 import {
   getCountryFlag,
   getCountryOptions,
-} from "../../../prototype/src/countries";
-import { galleryThumbnailUrl } from "../../../prototype/src/galleryImages";
+} from "../../../src/profile/countries";
+import { galleryThumbnailUrl } from "../../../src/profile/galleryImages";
 import {
   findLanguageOption,
   getLanguageOptions,
-} from "../../../prototype/src/languages";
+} from "../../../src/profile/languages";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import { memberCategoryIcons } from "../MemberFilters/MemberFilters";
 import { ProfileHeader } from "../ProfileDialog/ProfileHeader";

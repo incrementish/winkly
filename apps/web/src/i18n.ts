@@ -5,8 +5,8 @@ import { initReactI18next } from "react-i18next";
 import da from "./locales/da.json";
 import de from "./locales/de.json";
 import en from "./locales/en.json";
-import prototypeDa from "../prototype/src/locales/da.json";
-import prototypeEn from "../prototype/src/locales/en.json";
+import prototypeDa from "./locales/shared/da.json";
+import prototypeEn from "./locales/shared/en.json";
 
 export const LANGUAGES = [
   { code: "en", label: "English" },

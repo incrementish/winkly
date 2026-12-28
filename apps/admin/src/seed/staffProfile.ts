@@ -14,7 +14,7 @@ async function main() {
   const images = await Promise.all(
     [1, 2, 3, 4, 5].map(async (number) => {
       const bytes = await readFile(
-        new URL(`../../../web/prototype/local-images/${number}.webp`, import.meta.url),
+        new URL(`../../../web/local-images/${number}.webp`, import.meta.url),
       )
       const image = sharp(bytes, { limitInputPixels: 250000, failOn: 'error' })
       const metadata = await image.metadata()

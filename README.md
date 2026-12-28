@@ -23,7 +23,7 @@ setup still requires Docker to be running before `npm run setup`.
 
 The web client runs at http://localhost:5173 with `npm run dev:web`. Its application code is in
 [`apps/web/src`](apps/web/src), with reusable components and their stories in [`apps/web/components`](apps/web/components).
-Run `npm run storybook` and open http://localhost:6006 to explore components and example screens.
+Run `npm run storybook` and open http://localhost:6006 to explore components.
 See the [web README](apps/web/README.md) for client behavior and testing.
 
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
