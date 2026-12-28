@@ -51,6 +51,24 @@ export const PublicRooms: CollectionConfig = {
       options: ROOM_CATEGORIES.map((value) => ({ value, label: categoryLabels[value] })),
     },
     {
+      name: 'isRegion',
+      type: 'checkbox',
+      defaultValue: false,
+      admin: {
+        description: 'Show this room in the location group below the divider.',
+      },
+    },
+    {
+      name: 'displayOrder',
+      type: 'number',
+      min: 1,
+      validate: wholeNumberFrom1,
+      admin: {
+        description:
+          'Lower numbers appear first within the regular or location group. Rooms without an order follow alphabetically.',
+      },
+    },
+    {
       name: 'maxMembers',
       type: 'number',
       min: 1,

@@ -142,7 +142,7 @@ export function groupRoomsByCategory(
   rooms: Room[],
   language: string,
 ): { category: RoomCategory | "admin" | "other"; rooms: Room[] }[] {
-  const sorted = sortRooms(rooms, language);
+  const sorted = sortCategoryRooms(rooms, language);
   return (["admin", ...ROOM_CATEGORIES, "other"] as const)
     .map((category) => ({
       category,
@@ -157,4 +157,15 @@ export function groupRoomsByCategory(
       ),
     }))
     .filter((entry) => entry.rooms.length > 0);
+}
+
+export function sortCategoryRooms(rooms: Room[], language: string): Room[] {
+  const collator = new Intl.Collator(language);
+  return [...rooms].sort(
+    (a, b) =>
+      Number(Boolean(a.isRegion)) - Number(Boolean(b.isRegion)) ||
+      (a.displayOrder ?? Number.MAX_SAFE_INTEGER) -
+        (b.displayOrder ?? Number.MAX_SAFE_INTEGER) ||
+      collator.compare(a.name, b.name),
+  );
 }

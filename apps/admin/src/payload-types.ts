@@ -208,6 +208,14 @@ export interface PublicRoom {
   slug: string;
   category: 'casual' | 'dating' | 'naughty' | 'men' | 'women' | 'trans';
   /**
+   * Show this room in the location group below the divider.
+   */
+  isRegion?: boolean | null;
+  /**
+   * Lower numbers appear first within the regular or location group. Rooms without an order follow alphabetically.
+   */
+  displayOrder?: number | null;
+  /**
    * Leave empty for no limit.
    */
   maxMembers?: number | null;
@@ -767,6 +775,8 @@ export interface PublicRoomsSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   category?: T;
+  isRegion?: T;
+  displayOrder?: T;
   maxMembers?: T;
   slowModeSeconds?: T;
   description?: T;

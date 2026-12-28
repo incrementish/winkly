@@ -225,7 +225,10 @@ const prototypeRooms: SeedRoom[] = [
 
 export async function seedPrototypeRooms(payload: Payload) {
   let created = 0
+  const positions = new Map<RoomCategory, number>()
   for (const room of prototypeRooms) {
+    const displayOrder = (positions.get(room.category) ?? 0) + 1
+    positions.set(room.category, displayOrder)
     const existing = await payload.find({
       collection: 'public-rooms',
       where: { slug: { equals: room.slug } },
@@ -237,7 +240,13 @@ export async function seedPrototypeRooms(payload: Payload) {
     const record = await payload.create({
       collection: 'public-rooms',
       locale: 'en',
-      data: { slug: room.slug, category: room.category, ...room.en },
+      data: {
+        slug: room.slug,
+        category: room.category,
+        isRegion: regions.some(([id]) => room.slug === `${room.category}-${id}`),
+        displayOrder,
+        ...room.en,
+      },
     })
     await payload.update({
       collection: 'public-rooms',

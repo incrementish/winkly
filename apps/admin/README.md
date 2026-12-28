@@ -87,6 +87,10 @@ Postgres connections are pooled and reused. Idle connections expire after 60 sec
 Public rooms have a category for the new frontend's room sections. Existing rooms default to Casual and can be
 recategorized in Payload without replacing their records.
 
+In each public room, use **Is Region** to place it below the location divider and **Display Order** to control its
+position within that group. Lower numbers come first; unordered rooms follow alphabetically. Set matching orders for
+locations across categories to keep them consistent.
+
 An empty database is seeded with the prototype rooms. To add any missing prototype rooms to an existing database, run
 `npm run seed:rooms --workspace apps/admin`. Existing rooms are left unchanged.
 

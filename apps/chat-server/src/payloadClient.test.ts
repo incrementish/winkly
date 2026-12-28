@@ -287,6 +287,16 @@ describe("staff self-service", () => {
 });
 
 describe("fetchPublicRooms", () => {
+  it("preserves directory grouping and validates the display order", async () => {
+    respondWith({ docs: [{ ...room, isRegion: true, displayOrder: 3 }] });
+    expect(await fetchPublicRooms()).toMatchObject([
+      { isRegion: true, displayOrder: 3 },
+    ]);
+
+    respondWith({ docs: [{ ...room, displayOrder: 1.5 }] });
+    await expect(fetchPublicRooms()).rejects.toThrow(/displayOrder/);
+  });
+
   it("preserves valid room categories and rejects unknown categories", async () => {
     respondWith({ docs: [{ ...room, category: "dating" }] });
     expect(await fetchPublicRooms()).toMatchObject([{ category: "dating" }]);

@@ -40,6 +40,7 @@
   --spacing-room-list-grouped-max: calc(
     var(--spacing-room-list-max) + 3 * var(--spacing) + 1px
   );
+  --spacing-room-section: calc(var(--spacing-room-list-grouped-max) + 8rem);
   --spacing-gif-tile: 82px;
   --spacing-conversation-header: 72px;
   --spacing-site-header: 60px;

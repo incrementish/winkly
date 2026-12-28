@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { Room } from "./api";
-import { groupRooms, roomTheme, roomVars, sortRooms } from "./roomThemes";
+import {
+  groupRooms,
+  groupRoomsByCategory,
+  roomTheme,
+  roomVars,
+  sortRooms,
+} from "./roomThemes";
 
 const room = (name: string, slug: string, id = 1): Room => ({
   id,
@@ -67,6 +73,55 @@ describe("groupRooms", () => {
       ["topics", 4],
       ["open", 2],
     ]);
+  });
+
+  describe("groupRoomsByCategory", () => {
+    it("orders regular and location rooms independently using CMS order, then name", () => {
+      const rooms: Room[] = [
+        {
+          ...room("Bornholm", "men-bornholm"),
+          category: "men",
+          isRegion: true,
+          displayOrder: 4,
+        },
+        { ...room("18–25", "men-18-25"), category: "men", displayOrder: 2 },
+        {
+          ...room("Fyn", "men-fyn"),
+          category: "men",
+          isRegion: true,
+          displayOrder: 2,
+        },
+        {
+          ...room("All ages", "men-all-ages"),
+          category: "men",
+          displayOrder: 1,
+        },
+        {
+          ...room("Sjælland", "men-sjaelland"),
+          category: "men",
+          isRegion: true,
+          displayOrder: 1,
+        },
+        {
+          ...room("Jylland", "men-jylland"),
+          category: "men",
+          isRegion: true,
+          displayOrder: 3,
+        },
+        { ...room("Unordered", "men-unordered"), category: "men" },
+      ];
+      expect(
+        groupRoomsByCategory(rooms, "en")[0].rooms.map((r) => r.name),
+      ).toEqual([
+        "All ages",
+        "18–25",
+        "Unordered",
+        "Sjælland",
+        "Fyn",
+        "Jylland",
+        "Bornholm",
+      ]);
+    });
   });
 
   it("leaves out a group without rooms", () => {

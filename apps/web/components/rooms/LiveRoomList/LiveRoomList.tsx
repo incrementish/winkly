@@ -2,9 +2,10 @@ import { type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { Room } from "../../../legacy/api";
 import { useRooms } from "../../../legacy/components/Lobby";
+import { sortCategoryRooms } from "../../../legacy/roomThemes";
 import type { RoomCategory } from "../../../../../shared/roomCategories.mjs";
 import { RoomListItem } from "../RoomListItem/RoomListItem";
-import { RoomSection } from "../RoomSection/RoomSection";
+import { RoomListGroups, RoomSection } from "../RoomSection/RoomSection";
 
 export function LiveRoomList({
   sections,
@@ -23,7 +24,7 @@ export function LiveRoomList({
   joinedRooms: string[];
   busy: boolean;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t, i18n } = useTranslation("prototype");
   const { state, retry, liveUpdates } = useRooms(true);
 
   if (state.status === "loading")
@@ -59,8 +60,11 @@ export function LiveRoomList({
         </p>
       )}
       {sections.map(({ category, title, description, theme, icon: Icon }) => {
-        const rooms = state.rooms.filter(
-          (room) => (room.category ?? "casual") === category,
+        const rooms = sortCategoryRooms(
+          state.rooms.filter(
+            (room) => (room.category ?? "casual") === category,
+          ),
+          i18n.language,
         );
         if (!rooms.length) return null;
         return (
@@ -71,8 +75,9 @@ export function LiveRoomList({
             theme={theme}
             icon={<Icon size={20} aria-hidden="true" />}
           >
-            <div className="p-1.5">
-              {rooms.map((room) => (
+            <RoomListGroups
+              rooms={rooms}
+              renderRoom={(room) => (
                 <RoomListItem
                   key={room.slug}
                   name={room.name}
@@ -83,8 +88,8 @@ export function LiveRoomList({
                   disabled={busy}
                   onOpen={() => onOpen(room)}
                 />
-              ))}
-            </div>
+              )}
+            />
           </RoomSection>
         );
       })}

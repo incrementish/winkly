@@ -624,6 +624,54 @@ describe("lobby", () => {
     }
   });
 
+  it("separates location rooms after the regular rooms in CMS order", async () => {
+    stubRooms(async () => ({
+      ok: true,
+      json: async () => [
+        {
+          id: 1,
+          slug: "men-fyn",
+          name: "Fyn",
+          category: "men",
+          isRegion: true,
+          displayOrder: 2,
+        },
+        {
+          id: 2,
+          slug: "men-all",
+          name: "All ages",
+          category: "men",
+          displayOrder: 1,
+        },
+        {
+          id: 3,
+          slug: "men-sjaelland",
+          name: "Sjælland",
+          category: "men",
+          isRegion: true,
+          displayOrder: 1,
+        },
+      ],
+    }));
+    setup();
+
+    const section = await screen.findByRole("region", { name: "Men" });
+    const toolbar = within(section).getByRole("toolbar");
+    expect(
+      within(toolbar)
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual([
+      expect.stringContaining("All ages"),
+      expect.stringContaining("Sjælland"),
+      expect.stringContaining("Fyn"),
+    ]);
+    const divider = toolbar.querySelector("hr");
+    expect(divider).not.toBeNull();
+    expect(divider?.previousElementSibling).toHaveTextContent("All ages");
+    expect(divider?.nextElementSibling).toHaveTextContent("Sjælland");
+  });
+
   it("shows no capacity for a room without a limit", async () => {
     setup();
 

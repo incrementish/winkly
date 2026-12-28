@@ -23,7 +23,7 @@ export function RoomsOverview({
           {hero}
           <div className="rooms-overview-content mx-auto w-site-content-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">
             {notice}
-            <div className="rooms-groups grid grid-cols-room-groups items-start gap-4">
+            <div className="rooms-groups grid grid-cols-room-groups gap-4">
               {children}
             </div>
           </div>

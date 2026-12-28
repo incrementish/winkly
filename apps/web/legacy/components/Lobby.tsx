@@ -23,7 +23,10 @@ import { fetchRooms, localizeRoom, type Room } from "../api";
 import { createLobbySocket, type CreateLobbySocket } from "../chat/socket";
 import { groupRoomsByCategory, isTestingRoom } from "../roomThemes";
 import { LoadError, Loading } from "./LoadState";
-import { RoomSection } from "../../components/rooms/RoomSection/RoomSection";
+import {
+  RoomListGroups,
+  RoomSection,
+} from "../../components/rooms/RoomSection/RoomSection";
 import { RoomListItem } from "../../components/rooms/RoomListItem/RoomListItem";
 import { RoomsHero } from "../../components/rooms/RoomsHero/RoomsHero";
 import { RoomsOverview } from "../../components/rooms/RoomsOverview/RoomsOverview";
@@ -265,8 +268,9 @@ export function RoomDirectory({
           headingLevel="h2"
           icon={<Icon aria-hidden="true" size={20} />}
         >
-          <div className="p-1.5">
-            {rooms.map((room) => (
+          <RoomListGroups
+            rooms={rooms}
+            renderRoom={(room) => (
               <RoomListItem
                 key={room.id}
                 name={room.name}
@@ -288,8 +292,8 @@ export function RoomDirectory({
                 ].join(". ")}
                 onOpen={() => onSelect(room)}
               />
-            ))}
-          </div>
+            )}
+          />
         </RoomSection>
       );
     },
