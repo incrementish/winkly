@@ -1,8 +1,8 @@
 import { type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Room } from "../../../legacy/api";
-import { useRooms } from "../../../legacy/components/Lobby";
-import { sortCategoryRooms } from "../../../legacy/roomThemes";
+import type { Room } from "../../../src/api";
+import { useRooms } from "../../../src/components/rooms/Lobby/Lobby";
+import { sortCategoryRooms } from "../../../src/roomThemes";
 import type { RoomCategory } from "../../../../../shared/roomCategories.mjs";
 import { RoomListItem } from "../RoomListItem/RoomListItem";
 import { RoomListGroups, RoomSection } from "../RoomSection/RoomSection";

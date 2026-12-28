@@ -8,7 +8,7 @@ import {
 import { DialogTitle } from "@headlessui/react";
 import { ArrowRight, Eye, EyeOff, LogIn, UserRoundPlus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { LegalPageName } from "../../../legacy/legal";
+import type { LegalPageName } from "../../../src/legal";
 import {
   authStartUrl,
   fetchAuthConfiguration,
@@ -18,14 +18,14 @@ import {
   type AccountSession,
   type ModeratorSession,
   type PasswordClaim,
-} from "../../../legacy/api";
-import { providerIcon } from "../../../legacy/components/ProviderIcons";
-import { providerName } from "../../../legacy/components/AccountOptions";
-import { HumanCheck } from "../../../legacy/components/HumanCheck";
-import { normalizeNickname } from "../../../legacy/nickname";
-import { useLegal } from "../../../legacy/legal/useLegal";
-import { saveTermsAccepted } from "../../../legacy/preferences";
-import { saveSession } from "../../../legacy/session";
+} from "../../../src/api";
+import { providerIcon } from "../../../src/components/auth/ProviderIcons/ProviderIcons";
+import { providerName } from "../../../src/components/auth/AccountOptions/AccountOptions";
+import { HumanCheck } from "../../../src/components/auth/HumanCheck/HumanCheck";
+import { normalizeNickname } from "../../../src/nickname";
+import { useLegal } from "../../../src/legal/useLegal";
+import { saveTermsAccepted } from "../../../src/preferences";
+import { saveSession } from "../../../src/session";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 
 function AuthProviderButton({

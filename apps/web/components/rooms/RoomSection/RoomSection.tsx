@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from "react";
-import { useGridNavigation } from "../../../legacy/gridNavigation";
+import { useGridNavigation } from "../../../src/gridNavigation";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 
 export function RoomSection({

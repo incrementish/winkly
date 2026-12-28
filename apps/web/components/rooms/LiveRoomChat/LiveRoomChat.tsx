@@ -8,16 +8,16 @@ import {
 import { Compass, PanelRightClose, UsersRound } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
-import type { Room } from "../../../legacy/api";
+import type { Room } from "../../../src/api";
 import type {
   ActionResult,
   ReportReason,
   Session,
-} from "../../../legacy/chat/types";
-import { timeline } from "../../../legacy/chat/roomEvents";
-import { memberAction } from "../../../legacy/memberApi";
-import { MAX_MESSAGE_LENGTH } from "../../../legacy/chat/limits";
-import { loadDirect, loadSession } from "../../../legacy/session";
+} from "../../../src/chat/types";
+import { timeline } from "../../../src/chat/roomEvents";
+import { memberAction } from "../../../src/memberApi";
+import { MAX_MESSAGE_LENGTH } from "../../../src/chat/limits";
+import { loadDirect, loadSession } from "../../../src/session";
 import type {
   LiveRoom,
   MultiRoomState,

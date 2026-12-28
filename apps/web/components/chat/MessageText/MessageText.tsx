@@ -1,4 +1,4 @@
-import { splitMentions } from "../../../legacy/chat/mentions";
+import { splitMentions } from "../../../src/chat/mentions";
 
 export function MessageText({
   text,

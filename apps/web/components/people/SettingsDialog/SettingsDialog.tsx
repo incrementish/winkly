@@ -24,8 +24,8 @@ import {
   type NotificationKind,
   type NotificationSoundId,
 } from "../../../../../shared/notificationPreferences.mjs";
-import { playNotificationSound } from "../../../legacy/notificationSound";
-import type { useNotificationPreferences } from "../../../legacy/useNotificationPreferences";
+import { playNotificationSound } from "../../../src/notificationSound";
+import type { useNotificationPreferences } from "../../../src/useNotificationPreferences";
 import { LANGUAGES, setLanguage } from "../../../prototype/src/i18n";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";

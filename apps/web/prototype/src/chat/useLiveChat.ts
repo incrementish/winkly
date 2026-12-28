@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { loadSession, rememberConnection } from "../../../legacy/session";
-import type { ConnectOptions, Session } from "../../../legacy/chat/types";
-import { useRoomActivity } from "../../../legacy/chat/useRoomActivity";
+import { loadSession, rememberConnection } from "../../../src/session";
+import type { ConnectOptions, Session } from "../../../src/chat/types";
+import { useRoomActivity } from "../../../src/chat/useRoomActivity";
 import { MultiRoomClient, type MultiRoomState } from "./multiRoomClient";
 
 type ConnectionResult =

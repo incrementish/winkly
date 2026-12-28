@@ -231,7 +231,7 @@ jobs:
 
       - name: Run the end-to-end tests
         timeout-minutes: 15
-        run: npm run test:e2e:legacy --workspace apps/web -- --fully-parallel --shard=${{ matrix.shard }}/4
+        run: npm run test:e2e:integration --workspace apps/web -- --fully-parallel --shard=${{ matrix.shard }}/4
       - name: Check current frontend entry
         if: matrix.shard == 1
         run: npm run test:e2e --workspace apps/web

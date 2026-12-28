@@ -10,10 +10,10 @@ import {
 } from "@headlessui/react";
 import { ImagePlus, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { EmojiPane } from "../../../legacy/components/EmojiPane";
-import { GifPane } from "../../../legacy/components/GifPane";
-import { YouTubePane } from "../../../legacy/components/YouTubePane";
-import { gifApiKey } from "../../../legacy/gifApi";
+import { EmojiPane } from "../../../src/components/media/EmojiPane/EmojiPane";
+import { GifPane } from "../../../src/components/media/GifPane/GifPane";
+import { YouTubePane } from "../../../src/components/media/YouTubePane/YouTubePane";
+import { gifApiKey } from "../../../src/gifApi";
 import { FloatingPanel } from "../../ui/FloatingPanel/FloatingPanel";
 import "./AttachmentPicker.css";
 

@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import type { Partner } from "../../../legacy/chat/direct";
+import type { Partner } from "../../../src/chat/direct";
 import { PrototypeMessageInput } from "./PrototypeMessageInput";
 
 const people: Partner[] = [

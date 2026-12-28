@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { withContact } from "../../../legacy/legal";
+import { withContact } from "../../../src/legal";
 import { ScrollArea } from "../ScrollArea/ScrollArea";
 import { Conversation } from "../Conversation/Conversation";
 import { SiteFooter, type SitePage } from "../SiteFooter/SiteFooter";

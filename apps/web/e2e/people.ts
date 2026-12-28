@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import type { Account } from "../legacy/account";
-import type { SavedSession } from "../legacy/session";
+import type { Account } from "../src/account";
+import type { SavedSession } from "../src/session";
 import {
   memberReplySchema,
   type MemberCommand,

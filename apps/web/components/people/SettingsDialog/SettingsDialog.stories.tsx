@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { useNotificationPreferences } from "../../../legacy/useNotificationPreferences";
+import { useNotificationPreferences } from "../../../src/useNotificationPreferences";
 import { SettingsDialog } from "./SettingsDialog";
 
 function Example() {

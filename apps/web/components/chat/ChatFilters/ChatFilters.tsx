@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { neighbour, reveal } from "../../../legacy/gridNavigation";
+import { neighbour, reveal } from "../../../src/gridNavigation";
 
 export type ChatFilter =
   "All" | "Unread" | "Rooms" | "People" | "Favorites" | "Blocked & reported";

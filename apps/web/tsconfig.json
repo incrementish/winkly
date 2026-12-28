@@ -16,12 +16,12 @@
     "types": ["vite/client", "node"]
   },
   "include": [
-    "legacy",
+    "src",
     "e2e",
     "e2e-current",
     "scripts",
     "vite.config.ts",
     "playwright.config.ts",
-    "playwright.legacy.config.ts"
+    "playwright.integration.config.ts"
   ]
 }

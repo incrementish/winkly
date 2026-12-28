@@ -2,8 +2,8 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import {
   CHAT_PERSON_BUTTON_CLASS,
   ChatHeader,
-} from "../../../legacy/components/ChatHeader";
-import { AvatarIcon } from "../../../legacy/components/Avatar";
+} from "../../../src/components/chat/ChatHeader/ChatHeader";
+import { AvatarIcon } from "../../../src/components/people/Avatar/Avatar";
 import { IconButton } from "../../ui/IconButton/IconButton";
 import { ChevronLeft, MoreHorizontal } from "lucide-react";
 

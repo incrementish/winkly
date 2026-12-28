@@ -1,25 +1,25 @@
 import { io, type Socket } from "socket.io-client";
 
-import { CHAT_SERVER_URL } from "../../../legacy/config";
-import { isRecord } from "../../../legacy/isRecord";
-import { playNotificationSound } from "../../../legacy/notificationSound";
-import { loadSession } from "../../../legacy/session";
+import { CHAT_SERVER_URL } from "../../../src/config";
+import { isRecord } from "../../../src/isRecord";
+import { playNotificationSound } from "../../../src/notificationSound";
+import { loadSession } from "../../../src/session";
 import {
   applyHidden,
   applyRedaction,
   mergeHistory,
   parseMessage,
   strings,
-} from "../../../legacy/chat/messages";
+} from "../../../src/chat/messages";
 import {
   eventsFromHistory,
   mergeEvents,
   parseRoomEvent,
   type RoomEvent,
-} from "../../../legacy/chat/roomEvents";
-import { parseReactions } from "../../../legacy/chat/reactions";
-import { HANDSHAKE_ERRORS } from "../../../legacy/chat/reconnect";
-import type { Resume } from "../../../legacy/chat/socket";
+} from "../../../src/chat/roomEvents";
+import { parseReactions } from "../../../src/chat/reactions";
+import { HANDSHAKE_ERRORS } from "../../../src/chat/reconnect";
+import type { Resume } from "../../../src/chat/socket";
 import type {
   ActionResult,
   ChatMessage,
@@ -27,7 +27,7 @@ import type {
   Member,
   ReportReason,
   Session,
-} from "../../../legacy/chat/types";
+} from "../../../src/chat/types";
 
 export type RecentVisitor = Member & { expiresAt: number };
 

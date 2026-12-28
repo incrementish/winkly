@@ -1,4 +1,4 @@
-import { getProfileListOptions } from "../../legacy/components/ProfileListField";
+import { getProfileListOptions } from "../../src/components/people/ProfileListField/ProfileListField";
 import languageNames from "./locales/languageNames.json";
 
 const namesByCode = new Map(Object.entries(languageNames));

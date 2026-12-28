@@ -1,5 +1,5 @@
 import type { KeyboardEvent, ReactNode, Ref } from "react";
-import { reveal } from "../../../legacy/gridNavigation";
+import { reveal } from "../../../src/gridNavigation";
 
 export function SidebarListEmpty({ children }: { children: ReactNode }) {
   return (

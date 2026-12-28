@@ -40,10 +40,10 @@ import Cropper, { type Area } from "react-easy-crop";
 import { ReactCrop, type PercentCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { useTranslation } from "react-i18next";
-import { cropProfilePhoto } from "../../../legacy/profilePhotoCrop";
-import { randomPictures } from "../../../legacy/chat/picture";
-import { getProfileListOptions } from "../../../legacy/components/ProfileListField";
-import { MAX_AGE, MIN_AGE, readBirthDate } from "../../../legacy/profile";
+import { cropProfilePhoto } from "../../../src/profilePhotoCrop";
+import { randomPictures } from "../../../src/chat/picture";
+import { getProfileListOptions } from "../../../src/components/people/ProfileListField/ProfileListField";
+import { MAX_AGE, MIN_AGE, readBirthDate } from "../../../src/profile";
 import {
   getCountryFlag,
   getCountryOptions,

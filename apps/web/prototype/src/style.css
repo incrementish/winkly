@@ -9,20 +9,7 @@
 
 @source ".";
 @source "../../components";
-@source "../../legacy/components/EmojiPane.tsx";
-@source "../../legacy/components/GifPane.tsx";
-@source "../../legacy/components/YouTubePane.tsx";
-@source "../../legacy/components/YouTubeEmbed.tsx";
-@source "../../legacy/components/GifImage.tsx";
-@source "../../legacy/components/AttachedGif.tsx";
-@source "../../legacy/components/AttachedYouTube.tsx";
-@source "../../legacy/components/SearchBox.tsx";
-@source "../../legacy/components/Typography.tsx";
-@source "../../legacy/components/composerControls.tsx";
-@source "../../legacy/components/AboutPage.tsx";
-@source "../../legacy/components/Button.tsx";
-@source "../../legacy/components/Avatar.tsx";
-@source "../../legacy/components/ChatHeader.tsx";
+@source "../../src/components";
 
 .os-theme-winkly {
   --os-size: 12px;

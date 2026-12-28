@@ -96,7 +96,7 @@ An empty database is seeded with the prototype rooms. To add any missing prototy
 
 To replace the configured seed admin's extended profile with local sample data, run
 `npm run seed:staff-profile --workspace apps/admin`. This requires `SEED_ADMIN_EMAIL`
-and the five local prototype images in `apps/web/prototype/local-images/1.webp` through
+and the five local development images in `apps/web/prototype/local-images/1.webp` through
 `5.webp`; it updates only that admin's profile and does not change their password.
 Apply the staff-profile migration first.
 

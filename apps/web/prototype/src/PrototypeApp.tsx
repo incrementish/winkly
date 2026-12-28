@@ -26,14 +26,14 @@ import {
   Venus,
   type LucideIcon,
 } from "lucide-react";
-import { onMessageKey } from "../../legacy/messageKeys";
-import { usePictureUri } from "../../legacy/chat/pictureImage";
+import { onMessageKey } from "../../src/messageKeys";
+import { usePictureUri } from "../../src/chat/pictureImage";
 import {
   accountOf,
   clearAccount,
   loadAccount,
   saveAccount,
-} from "../../legacy/account";
+} from "../../src/account";
 import {
   AccountError,
   fetchAccount,
@@ -42,7 +42,7 @@ import {
   localizeRoom,
   SignInError,
   type Room,
-} from "../../legacy/api";
+} from "../../src/api";
 import {
   clearSession,
   loadSession,
@@ -50,24 +50,24 @@ import {
   onSignedOutElsewhere,
   saveModerator,
   saveSession,
-} from "../../legacy/session";
-import { ageFromBirthDate } from "../../legacy/profile";
-import { loadShowMovements, saveShowMovements } from "../../legacy/preferences";
-import { useNotificationPreferences } from "../../legacy/useNotificationPreferences";
-import { prepareNotificationSound } from "../../legacy/notificationSound";
+} from "../../src/session";
+import { ageFromBirthDate } from "../../src/profile";
+import { loadShowMovements, saveShowMovements } from "../../src/preferences";
+import { useNotificationPreferences } from "../../src/useNotificationPreferences";
+import { prepareNotificationSound } from "../../src/notificationSound";
 import { notificationChannel } from "../../../../shared/notificationPreferences.mjs";
 import { getCountryCode, getCountryFlag } from "./countries";
-import type { Partner } from "../../legacy/chat/direct";
+import type { Partner } from "../../src/chat/direct";
 import type { PrototypeMessageInputHandle } from "../../components/chat/MessageComposer/PrototypeMessageInput";
 import { MessageComposer } from "../../components/chat/MessageComposer/MessageComposer";
 import {
   PersonActionMenu,
   RoomActionMenu,
 } from "../../components/chat/ChatActionMenu/ChatActionMenu";
-import { useRowNavigation } from "../../legacy/rowNavigation";
-import type { LegalPageName } from "../../legacy/legal";
-import { AboutPage } from "../../legacy/components/AboutPage";
-import { CONTACT_EMAIL } from "../../legacy/config";
+import { useRowNavigation } from "../../src/rowNavigation";
+import type { LegalPageName } from "../../src/legal";
+import { AboutPage } from "../../src/components/pages/AboutPage/AboutPage";
+import { CONTACT_EMAIL } from "../../src/config";
 import { claimAccount } from "./claimAccount";
 import { en as legalEn } from "../../../admin/src/seed/legal/en";
 import { da as legalDa } from "../../../admin/src/seed/legal/da";
@@ -83,7 +83,7 @@ import {
 } from "../../components/chat/MessageList/MessageList";
 import { MessageText } from "../../components/chat/MessageText/MessageText";
 import { MessageContent } from "../../components/chat/MessageText/MessageContent";
-import { messageParts } from "../../legacy/chat/gifs";
+import { messageParts } from "../../src/chat/gifs";
 import { RoomMembersSidebar } from "../../components/people/RoomMembersSidebar/RoomMembersSidebar";
 import { ChatSidebar } from "../../components/chat/ChatSidebar/ChatSidebar";
 import { LegalPage } from "../../components/layout/LegalPage/LegalPage";

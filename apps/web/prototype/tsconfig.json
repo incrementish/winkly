@@ -1,4 +1,5 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["src", "../components", ".storybook", "vite.config.ts"]
+  "compilerOptions": { "allowImportingTsExtensions": true },
+  "include": ["src", "../components", ".storybook"]
 }

@@ -84,7 +84,7 @@ export function createChecks(mode, files = []) {
       ...npmCheck(
         "Browser tests",
         "run",
-        "test:e2e:legacy",
+        "test:e2e:integration",
         "--workspace",
         "apps/web",
       ),

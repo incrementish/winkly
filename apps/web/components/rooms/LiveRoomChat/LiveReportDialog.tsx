@@ -11,14 +11,14 @@ import {
   REPORT_REASONS,
   type ActionResult,
   type ReportReason,
-} from "../../../legacy/chat/types";
-import { useRetryCountdown } from "../../../legacy/chat/useRetryCountdown";
+} from "../../../src/chat/types";
+import { useRetryCountdown } from "../../../src/chat/useRetryCountdown";
 import {
   normalizePersonReports,
   reportReferenceKey,
   type PersonReport,
-} from "../../../legacy/components/PersonReportDialog";
-import { memberAction, type MemberRequest } from "../../../legacy/memberApi";
+} from "../../../src/components/moderation/PersonReportDialog/PersonReportDialog";
+import { memberAction, type MemberRequest } from "../../../src/memberApi";
 import { DialogClose, DialogFrame } from "../../layout/DialogFrame/DialogFrame";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 

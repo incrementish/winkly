@@ -3,11 +3,11 @@ import {
   parseAccountSession,
   type AccountSession,
   type PasswordClaim,
-} from "../../legacy/api";
-import { HANDSHAKE_ERRORS } from "../../legacy/chat/reconnect";
-import { randomPicture } from "../../legacy/chat/picture";
-import { createSocket } from "../../legacy/chat/socket";
-import { isRecord } from "../../legacy/isRecord";
+} from "../../src/api";
+import { HANDSHAKE_ERRORS } from "../../src/chat/reconnect";
+import { randomPicture } from "../../src/chat/picture";
+import { createSocket } from "../../src/chat/socket";
+import { isRecord } from "../../src/isRecord";
 
 export function claimAccount(
   nickname: string,

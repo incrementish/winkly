@@ -17,19 +17,19 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Partner } from "../../../legacy/chat/direct";
-import { gifOf } from "../../../legacy/chat/gifs";
-import { plainText, withinMessageLimit } from "../../../legacy/chat/plainText";
-import { youtubeUrl } from "../../../legacy/chat/youtube";
-import { GifAttachment } from "../../../legacy/components/AttachedGif";
-import { YouTubeAttachment } from "../../../legacy/components/AttachedYouTube";
+import type { Partner } from "../../../src/chat/direct";
+import { gifOf } from "../../../src/chat/gifs";
+import { plainText, withinMessageLimit } from "../../../src/chat/plainText";
+import { youtubeUrl } from "../../../src/chat/youtube";
+import { GifAttachment } from "../../../src/components/media/AttachedGif/AttachedGif";
+import { YouTubeAttachment } from "../../../src/components/media/AttachedYouTube/AttachedYouTube";
 import {
   MAX_NAME_LENGTH,
   mentionLabel,
   splitMentions,
   suggestMentions,
-} from "../../../legacy/chat/mentions";
-import { isTouchScreen } from "../../../legacy/touch";
+} from "../../../src/chat/mentions";
+import { isTouchScreen } from "../../../src/touch";
 
 type Choice = { id: string; label: string };
 const PrototypeYouTubeAttachment = YouTubeAttachment.extend({

@@ -3,8 +3,8 @@ import ICU from "i18next-icu";
 import { initReactI18next } from "react-i18next";
 import prototypeEn from "./locales/en.json";
 import prototypeDa from "./locales/da.json";
-import legacyEn from "../../legacy/locales/en.json";
-import legacyDa from "../../legacy/locales/da.json";
+import legacyEn from "../../src/locales/en.json";
+import legacyDa from "../../src/locales/da.json";
 
 export const LANGUAGES = [
   { code: "en", labelKey: "languageEnglish" },

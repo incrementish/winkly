@@ -1,7 +1,7 @@
 import type { FormEventHandler, ReactNode, Ref } from "react";
 import { Send, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import type { Partner } from "../../../legacy/chat/direct";
+import type { Partner } from "../../../src/chat/direct";
 import { AttachmentPicker } from "../AttachmentPicker/AttachmentPicker";
 import { ComposerFrame } from "./ComposerFrame";
 import {

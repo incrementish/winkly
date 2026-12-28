@@ -1,6 +1,6 @@
 # Winkly
 
-Winkly is a monorepo with a web client, chat server and admin app. The existing real-time client is being redesigned using components from the visual prototype.
+Winkly is a monorepo with a web client, chat server and admin app.
 
 | App                                            | What it is                                                                      |
 | ---------------------------------------------- | ------------------------------------------------------------------------------- |
@@ -21,53 +21,10 @@ npm start        # admin :3000, chat-server :4000, web :5173 (npm run stop to st
 the Docker engine. The Docker Desktop CLI must be available; on Linux, start the Docker daemon manually. The first-time
 setup still requires Docker to be running before `npm run setup`.
 
-The live frontend runs at http://localhost:5173 with `npm run dev:web` and is the default web build. Its source is in
-[`apps/web/legacy`](apps/web/legacy). Run the separate visual prototype with `npm run dev:prototype` at
-http://localhost:5174; its source is in [`apps/web/prototype`](apps/web/prototype). Live backend access from the
-prototype requires a matching `WEB_ORIGIN`.
-
-The prototype includes mock chat data; preview chat changes disappear on reload. Search the chat list in the sidebar or messages in the current
-conversation; notifications and profile are visual placeholders.
-Opening an empty private conversation does not add it to the chat list. Sent or received messages, requests and
-conversation events do; favorites and blocked or reported people remain available in their respective filters.
-Run `npm run storybook` and open http://localhost:6006 to explore the prototype screens and extracted components.
-Stories use local mock state and do not connect to the backend. New reusable prototype components keep their stories
-beside the component; the remaining prototype is being extracted incrementally.
-The profile menu offers a mock profile editor and settings. Profile edits are not saved to the account and last only
-until reload. Language and chat-activity preferences persist in the browser; sound preferences persist in the browser
-when signed out and on the account when signed in. Sounds are off by default and can be previewed in settings.
-Chat-activity messages and automatic sounds will apply once live chat is connected.
-Profile photos and up to five gallery images are saved immediately as WebP files in the Git-ignored
-`apps/web/prototype/local-images` folder. Gallery images retain their aspect ratio within 500×500 pixels; profile
-photos use the existing square crop. This development-server storage is shared by local browser sessions, has no
-account isolation, and is not included in production builds. Use only images suitable for a shared development folder.
-Rooms navigation lives beside Chats in the sidebar heading. Terms of use (`/terms`), Privacy policy (`/privacy`) and
-About (`/about`) are linked from the footer. Settings are in the account menu when signed in, or accessed directly from
-the header when signed out. Legal text is local sample data.
-Room discovery uses `/`; the old `/rooms` URL redirects there. Individual room URLs remain `/rooms/<room-id>`.
-Its full-width dark hero includes floating room icons on desktop, with reduced-motion support. Prototype fonts load before the interface renders to avoid layout shifts.
-Room section headings and descriptions target WCAG AAA text contrast (7:1); category icons target AA non-text contrast (3:1).
-Use the header's Chats toggle to show or hide the sidebar on desktop and mobile.
-The composer’s attachment picker uses local example emoji and GIFs; its YouTube field is a visual placeholder.
-Choose Log out in the profile menu to sign out and return to the logged-out layout.
-Password and configured provider sign-in use the existing backend, including provider registration and staff sign-in.
-Account tokens are restored and refreshed using the legacy account storage; passwords are never stored.
-Password account creation uses a temporary verified guest connection. The preview guest and simulated chat history
-are not real chat sessions and are not transferred to the account.
-Logged-out room clicks open a Join room dialog. Live rooms connect with the supplied guest or account identity;
-preview room interactions remain simulated. Joined live rooms are restored per tab after reload, using available server history.
-The header's Sign in dialog also offers guest entry with just a display name, without selecting a room first.
-Logged-out headers show labeled Sign up and Sign in buttons; Sign up opens the registration form directly.
-Chat context menus show favorite, notification, block and report icons to the left of their labels, filled when active and outlined otherwise.
-Favorite and muted indicators appear below the chat name in the conversation header and sidebar; the notification indicator appears only when notifications are off.
-The notification panel groups mock activity by chat, excluding muted and removed chats. Groups with multiple items expand to show activity labels, icons, one-line message previews, read status and timestamps for messages, contact requests, mentions, replies and reactions. Opening a chat or room marks its notifications as read while keeping up to three per private chat and ten per room; dismissing removes an individual notification. Room notifications also expire with their target messages. Blocking and reporting do not create notifications. Notification state is in-memory.
-The header bell is filled and displays the total unread notification count (capped at `10+` above ten) when notifications are available; otherwise it is outlined without a badge.
-Room rows highlight and appear in the Unread filter only for unread notifications, not ordinary room messages.
-Creative includes older-notification examples: open Notifications, expand Casual · Creative, then choose the mention, reply or reaction to jump to its highlighted message. The reaction is shown on the message, and the mention is 300 messages back.
-Room history keeps up to 500 local messages and initially renders the latest 50. Notification jumps render 50 around their target; older/newer buttons add up to 50 at a time without moving the reader's position, and Jump to latest returns to the newest 50. This simulates pagination locally, with no server requests.
-The prototype composer uses the same Tiptap mention extension and name-resolution helpers as the real chat. In rooms, type `@` to choose someone with the mouse or arrow keys and Enter/Tab; selected mentions are colored tokens while composing and remain highlighted in sent messages. Duplicate names retain their separate identities; sidebars distinguish visible namesakes by age when possible, otherwise by ID. Room messages and mentions use the current room membership for the same disambiguation. No notification or message requests are sent.
-Use Reply in a message's action bar to quote its avatar, author and text in a local reply; cancel the quote above the composer if needed. The Creative reply notification demonstrates a message quoting an earlier message.
-The prototype reuses the real chat's emoji picker, GIPHY search and YouTube previews and player. GIFs require the public GIPHY key in the generated `apps/web/.env`; run `npm run env:generate` after changing the root `.env`, then restart the prototype or Storybook. GIF searches and media requests go to GIPHY; YouTube thumbnails and playback contact YouTube. Messages remain local.
+The web client runs at http://localhost:5173 with `npm run dev:web`. Its application code is in
+[`apps/web/src`](apps/web/src), with reusable components and their stories in [`apps/web/components`](apps/web/components).
+Run `npm run storybook` and open http://localhost:6006 to explore components and example screens.
+See the [web README](apps/web/README.md) for client behavior and testing.
 
 The single editable configuration is the ignored root `.env` (see [`.env.example`](.env.example)). On an existing
 checkout, `npm run env:generate` imports the old service files the first time, then regenerates them. On a new checkout,
