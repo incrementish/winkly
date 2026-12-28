@@ -38,7 +38,7 @@ import { Button } from "./Button";
 import {
   CHAT_PERSON_BUTTON_CLASS,
   CHAT_PERSON_NAME_CLASS,
-  BackToChatsContext,
+  BackToRoomContext,
   ChatBackButton,
 } from "./ChatHeader";
 import { ErrorAlert } from "./ErrorAlert";
@@ -69,12 +69,14 @@ import { MessageSearch } from "../../components/chat/MessageSearch/MessageSearch
 import { MessageSearchResults } from "../../components/chat/MessageList/MessageList";
 import { MessageRow as PrototypeMessageRow } from "../../components/chat/MessageRow/MessageRow";
 import { PresenceDot } from "../../components/people/Avatar/Avatar";
+import { MutedTag } from "../../components/people/PersonTags/PersonTags";
 import { ActionMenu as PrototypeActionMenu } from "../../components/ui/ActionMenu/ActionMenu";
 import {
   ChatScrollContext,
   useChatScrollRegistration,
 } from "./ChatScrollContext";
 import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
+import { DIALOG_CONTROL_CLASS } from "../../components/layout/DialogFrame/DialogFrame";
 import { ProfileAbout } from "../../components/people/ProfileDialog/ProfileDetails";
 import { ProfileInterestList } from "../../components/people/ProfileDialog/ProfileInterestList";
 import { ProfileDialog as PrototypeProfileDialog } from "../../components/people/ProfileDialog/ProfileDialog";
@@ -135,7 +137,12 @@ export function MemberOverlay({
       }
       closable
       autoFocus={false}
-      size="wide"
+      titleHidden={view.kind === "profile" && view.target !== "self"}
+      size={
+        view.kind === "profile" && view.target !== "self"
+          ? "person-profile"
+          : "wide"
+      }
     >
       <MemberOverlayContent
         key={`${key}:${simulation?.resetVersion ?? 0}`}
@@ -183,7 +190,7 @@ export function MemberOverlayContent({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
-  const backToChats = useContext(BackToChatsContext);
+  const returnToRoom = useContext(BackToRoomContext);
   const timePrefix = useId();
   const viewport = useContext(ChatScrollContext);
   const registerViewport = useChatScrollRegistration();
@@ -615,7 +622,7 @@ export function MemberOverlayContent({
   const profileActions = (
     profile: MemberProfile,
     message?: MemberMessage,
-    trigger?: "avatar" | "intro" | "header" | "message",
+    trigger?: "avatar" | "intro" | "header" | "message" | "profile",
   ) => {
     const present = features?.simulation?.here.some(
       (person) => person.id === profile.id,
@@ -623,7 +630,7 @@ export function MemberOverlayContent({
     const muted = features?.mutedPeople.includes(profile.id) ?? false;
     const items = (
       <>
-        {(message || trigger) && (
+        {(message || (trigger && trigger !== "profile")) && (
           <ActionMenuItem onClick={() => showProfile(profile)}>
             <UserRound aria-hidden="true" className="size-4" />
             {t("person.viewProfile")}
@@ -688,7 +695,7 @@ export function MemberOverlayContent({
         )}
       </>
     );
-    if (trigger) {
+    if (trigger && trigger !== "profile") {
       return (
         <PrototypeActionMenu
           name={profile.nickname}
@@ -721,7 +728,14 @@ export function MemberOverlayContent({
       );
     }
     return (
-      <ActionMenu label={t("person.actions", { name: profile.nickname })}>
+      <ActionMenu
+        label={t("person.actions", { name: profile.nickname })}
+        triggerClassName={
+          trigger === "profile"
+            ? `${DIALOG_CONTROL_CLASS} shrink-0 data-focus:outline-2 data-focus:outline-indigo-400 data-open:bg-dialog-control-hover [&_svg]:size-5`
+            : undefined
+        }
+      >
         {items}
       </ActionMenu>
     );
@@ -894,7 +908,7 @@ export function MemberOverlayContent({
     );
   };
   const ConversationComposer = inline ? MemberInlineComposer : MemberComposer;
-  const backToRoom = <ChatBackButton onClick={() => setView(null)} />;
+  const backToRoom = returnToRoom && <ChatBackButton onClick={returnToRoom} />;
   const conversationLost =
     view.kind === "conversation" && reply?.kind !== "conversation";
   const pendingRequest =
@@ -912,13 +926,14 @@ export function MemberOverlayContent({
     !requestDetails;
   const retryReady =
     !!requestDetails?.retryAt && Date.parse(requestDetails.retryAt) <= clock;
-  const declinedRequest =
-    !restricted &&
-    !!requestDetails?.declinedAt &&
-    reply?.kind === "conversation" &&
-    reply.profile.canReopen;
+  const reopenableRequest =
+    !restricted && reply?.kind === "conversation" && reply.profile.canReopen;
+  const declinedRequest = reopenableRequest && !!requestDetails?.declinedAt;
   const showRequestIntro =
-    needsRequest || pendingRequest || requestDetails !== undefined;
+    needsRequest ||
+    pendingRequest ||
+    reopenableRequest ||
+    requestDetails !== undefined;
   const requestMessage =
     pendingRequest || requestDetails
       ? messages.find(
@@ -933,7 +948,7 @@ export function MemberOverlayContent({
   const requestSentAt = requestDetails?.sentAt ?? requestMessage?.sentAt;
   const requestControls = (profile: MemberProfile) => (
     <>
-      {declinedRequest ? (
+      {reopenableRequest ? (
         <Button
           disabled={busy}
           onClick={() => void act({ action: "reopen", target: profile.id })}
@@ -1147,7 +1162,7 @@ export function MemberOverlayContent({
                         <AvatarIcon
                           avatar={parseAvatar(person.avatar)}
                           picture={person.picture ?? undefined}
-                          large
+                          profileSize
                         />
                       }
                       status={t("identity.member")}
@@ -1168,13 +1183,23 @@ export function MemberOverlayContent({
                         ) : undefined
                       }
                       gallery={profileGallery}
-                      headerActions={profileActions(person)}
+                      headerActions={profileActions(
+                        person,
+                        undefined,
+                        "profile",
+                      )}
                       headerBadges={
-                        <PersonStatusTags
-                          blocked={person.blocked || personReports.reported}
-                          reported={personReports.reported}
-                          onViewReport={personReports.openDetails}
-                        />
+                        <>
+                          {features?.mutedPeople.includes(person.id) && (
+                            <MutedTag />
+                          )}
+                          <PersonStatusTags
+                            compact
+                            blocked={person.blocked || personReports.reported}
+                            reported={personReports.reported}
+                            onViewReport={personReports.openDetails}
+                          />
+                        </>
                       }
                       profile={{
                         about: person.bio,
@@ -1269,72 +1294,62 @@ export function MemberOverlayContent({
                   )}
                 </>
               )}
-              {!reply.profile.owner && reply.profile.canReopen && (
-                <div className="flex flex-wrap gap-2">
-                  {reply.profile.canReopen && (
-                    <Button
-                      disabled={busy}
-                      onClick={() =>
-                        void act({
-                          action: "reopen",
-                          target: reply.profile.id,
-                        })
-                      }
-                    >
-                      {t("members.reopen")}
-                    </Button>
-                  )}
+              {!reply.profile.owner && (
+                <div
+                  className={
+                    embedded
+                      ? "space-y-5"
+                      : "space-y-5 border-0 border-t border-solid border-border-divider pt-5"
+                  }
+                >
+                  {(() => {
+                    const person = reply.profile;
+                    const returningToPerson =
+                      returnTo !== undefined &&
+                      ((view.kind === "profile" &&
+                        returnTo.target === view.target) ||
+                        returnTo.target === person.id);
+                    const chatAction = (
+                      <Button
+                        onClick={() =>
+                          setView({
+                            kind: "conversation",
+                            target: returningToPerson
+                              ? returnTo.target
+                              : person.id,
+                            ...(returningToPerson &&
+                              returnTo && { scrollTop: returnTo.scrollTop }),
+                          })
+                        }
+                      >
+                        {t(
+                          returningToPerson
+                            ? "members.backToPrivateChat"
+                            : personReports.reported || person.blocked
+                              ? "members.viewPrivateChat"
+                              : "dm.openChat",
+                        )}
+                      </Button>
+                    );
+                    return personReports.reported || person.blocked ? (
+                      restrictionNotice(person, true, chatAction)
+                    ) : (
+                      <div className="space-y-3">
+                        {person.contact === "unavailable" &&
+                          !person.canReopen &&
+                          person.pendingIntroduction === null && (
+                            <MutedText>
+                              {t("members.contactUnavailable", {
+                                name: person.nickname,
+                              })}
+                            </MutedText>
+                          )}
+                        {chatAction}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
-              {!reply.profile.owner &&
-                (() => {
-                  const person = reply.profile;
-                  const returningToPerson =
-                    returnTo !== undefined &&
-                    ((view.kind === "profile" &&
-                      returnTo.target === view.target) ||
-                      returnTo.target === person.id);
-                  const chatAction = (
-                    <Button
-                      onClick={() =>
-                        setView({
-                          kind: "conversation",
-                          target: returningToPerson
-                            ? returnTo.target
-                            : person.id,
-                          ...(returningToPerson &&
-                            returnTo && { scrollTop: returnTo.scrollTop }),
-                        })
-                      }
-                    >
-                      {t(
-                        returningToPerson
-                          ? "members.backToConversation"
-                          : personReports.reported || person.blocked
-                            ? "members.viewPrivateChat"
-                            : person.contact === "unavailable" &&
-                                person.pendingIntroduction === null
-                              ? "dm.openChat"
-                              : "members.message",
-                      )}
-                    </Button>
-                  );
-                  return personReports.reported || person.blocked ? (
-                    restrictionNotice(person, true, chatAction)
-                  ) : (
-                    <div className="space-y-3">
-                      {person.contact === "unavailable" &&
-                        person.pendingIntroduction === null && (
-                          <MutedText>
-                            {t("members.contactUnavailable", {
-                              name: person.nickname,
-                            })}
-                          </MutedText>
-                        )}
-                      {chatAction}
-                    </div>
-                  );
-                })()}
             </>
           )}
         </>
@@ -1359,8 +1374,8 @@ export function MemberOverlayContent({
                 blocked={reply.profile.blocked}
                 reported={personReports.reported}
                 searching={searchOpen}
-                backToRoom={false}
-                onBack={backToChats ?? (() => setView(null))}
+                backToRoom={Boolean(returnToRoom)}
+                onBack={returnToRoom ?? undefined}
                 avatar={profileActions(reply.profile, undefined, "avatar")}
                 search={
                   <MessageSearch
@@ -1486,7 +1501,8 @@ export function MemberOverlayContent({
                           ? t("members.requestIntroduction")
                           : t(
                               (requestDetails?.own ??
-                                reply.profile.contact !== "incoming")
+                                (!reopenableRequest &&
+                                  reply.profile.contact !== "incoming"))
                                 ? "members.youRequestedContact"
                                 : "members.personRequestedContact",
                               { name: reply.profile.nickname },
@@ -1519,7 +1535,7 @@ export function MemberOverlayContent({
                   >
                     {inline &&
                       (reply.profile.contact === "incoming" ||
-                        declinedRequest) &&
+                        reopenableRequest) &&
                       requestControls(reply.profile)}
                   </ConversationIntro>
                 </li>
@@ -1628,12 +1644,13 @@ export function MemberOverlayContent({
                 )}
             </ul>
           </ScrollArea>
-          {(reply.profile.contact === "incoming" || declinedRequest) &&
+          {(reply.profile.contact === "incoming" || reopenableRequest) &&
             !restricted &&
             !inline && (
               <div className="flex gap-2">{requestControls(reply.profile)}</div>
             )}
-          {(inline && pendingRequest) || declinedRequest ? null : restricted ? (
+          {(inline && pendingRequest) ||
+          reopenableRequest ? null : restricted ? (
             restrictionNotice(reply.profile)
           ) : reply.profile.contact === "none" ||
             reply.profile.contact === "accepted" ||

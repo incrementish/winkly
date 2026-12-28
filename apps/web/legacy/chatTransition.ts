@@ -4,6 +4,7 @@ import { flushSync } from "react-dom";
 let changingChat = false;
 let activeTransition: ViewTransition | undefined;
 let releaseIncoming: (() => void) | undefined;
+let releaseScrollbars: (() => void) | undefined;
 
 function visibleElement(column: Element, selector: string) {
   return Array.from(column.querySelectorAll<HTMLElement>(selector)).find(
@@ -29,6 +30,7 @@ function incomingChat(column: Element, opening: boolean) {
   let released = false;
   const chromeDuration = duration("--chat-chrome-transition-duration");
   const bodyDuration = duration("--chat-transition-duration");
+  const incomingOffset = `${opening ? 32 : -32}px 0`;
   const animate = (
     element: Element,
     keyframes: Keyframe[],
@@ -55,7 +57,7 @@ function incomingChat(column: Element, opening: boolean) {
     animate(
       body,
       [
-        { opacity: 0, translate: `${opening ? 32 : -32}px 0` },
+        { opacity: 0, translate: incomingOffset },
         { opacity: 1, translate: "0px 0" },
       ],
       bodyDuration,
@@ -82,7 +84,14 @@ function incomingChat(column: Element, opening: boolean) {
     );
     if (!surface) continue;
     if (headerAppearing)
-      animate(surface, [{ opacity: 0 }, { opacity: 1 }], chromeDuration);
+      animate(
+        surface,
+        [
+          { opacity: 0, translate: incomingOffset },
+          { opacity: 1, translate: "0px 0" },
+        ],
+        chromeDuration,
+      );
     for (const child of Array.from(surface.children)) {
       if (!(child instanceof HTMLElement)) continue;
       if (getComputedStyle(child).position !== "absolute") {
@@ -97,7 +106,14 @@ function incomingChat(column: Element, opening: boolean) {
         });
       }
       if (!headerAppearing)
-        animate(child, [{ opacity: 0 }, { opacity: 1 }], chromeDuration);
+        animate(
+          child,
+          [
+            { opacity: 0, translate: incomingOffset },
+            { opacity: 1, translate: "0px 0" },
+          ],
+          chromeDuration,
+        );
     }
   }
   root.dataset.chatTransition = "";
@@ -162,9 +178,14 @@ export function transitionChat(opening: boolean, update: () => void) {
   activeTransition?.skipTransition();
   releaseIncoming?.();
   releaseIncoming = undefined;
+  releaseScrollbars?.();
+  releaseScrollbars = undefined;
   const column = document.querySelector<HTMLElement>("[data-chat-view]");
+  const columnStyle = column && getComputedStyle(column);
   if (
     !column ||
+    columnStyle?.display === "none" ||
+    columnStyle?.visibility === "hidden" ||
     !document.startViewTransition ||
     window.matchMedia("(prefers-reduced-motion: reduce)").matches
   ) {
@@ -179,6 +200,13 @@ export function transitionChat(opening: boolean, update: () => void) {
     return;
   }
   const bounds = column.getBoundingClientRect();
+  const scrollbarState = column.getAttribute("data-chat-switching");
+  column.setAttribute("data-chat-switching", "");
+  const restoreScrollbars = () => {
+    if (scrollbarState === null) column.removeAttribute("data-chat-switching");
+    else column.setAttribute("data-chat-switching", scrollbarState);
+  };
+  releaseScrollbars = restoreScrollbars;
   captureChatChrome(column, "old");
   const style = document.documentElement.style;
   style.setProperty("--chat-old-top", `${bounds.top}px`);
@@ -232,12 +260,20 @@ export function transitionChat(opening: boolean, update: () => void) {
       await incoming?.finished;
       incoming?.release();
       if (activeTransition === transition) {
+        restoreScrollbars();
         activeTransition = undefined;
         releaseIncoming = undefined;
+        releaseScrollbars = undefined;
       }
     },
     (error: unknown) => {
       incoming?.release();
+      if (activeTransition === transition) {
+        restoreScrollbars();
+        activeTransition = undefined;
+        releaseIncoming = undefined;
+        releaseScrollbars = undefined;
+      }
       console.error("Could not finish chat navigation", error);
     },
   );

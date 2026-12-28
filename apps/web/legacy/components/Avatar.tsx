@@ -53,6 +53,7 @@ export function AvatarIcon({
   picture,
   small = false,
   large = false,
+  profileSize = false,
   fill = false,
   titled = true,
   dimmed = false,
@@ -64,6 +65,7 @@ export function AvatarIcon({
   picture?: string;
   small?: boolean;
   large?: boolean;
+  profileSize?: boolean;
   // As wide as its box, for a grid whose cells are not a fixed size.
   fill?: boolean;
   // Whether hovering names the avatar ("Other"); off where it would only be in the way.
@@ -85,11 +87,13 @@ export function AvatarIcon({
     ? "aspect-square w-full"
     : sidebar
       ? "size-avatar"
-      : large
-        ? "h-14 w-14"
-        : small
-          ? "h-6 w-6"
-          : "h-9 w-9";
+      : profileSize
+        ? "size-avatar-large"
+        : large
+          ? "h-14 w-14"
+          : small
+            ? "h-6 w-6"
+            : "h-9 w-9";
   const fade = dimmed ? "opacity-50 grayscale" : "";
 
   if (moderator) {
@@ -121,11 +125,13 @@ export function AvatarIcon({
                   ? "(max-width: 416px) calc(25vw - 20.75px), 83px"
                   : sidebar
                     ? "46px"
-                    : large
-                      ? "56px"
-                      : small
-                        ? "24px"
-                        : "36px"
+                    : profileSize
+                      ? "72px"
+                      : large
+                        ? "56px"
+                        : small
+                          ? "24px"
+                          : "36px"
                 : undefined
             }
             alt=""

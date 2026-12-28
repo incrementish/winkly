@@ -42,6 +42,7 @@ export function MemberFeaturesProvider({
   simulation = null,
   simulationFavoritesOnly = false,
   onConversationMissing,
+  onConversationOpen,
   onOpenOwnProfile,
   onOpenOverlay,
   onMutePerson,
@@ -59,6 +60,7 @@ export function MemberFeaturesProvider({
   simulation?: MemberSimulation | null;
   simulationFavoritesOnly?: boolean;
   onConversationMissing?: () => void;
+  onConversationOpen?: () => void;
   onOpenOwnProfile?: () => void;
   onOpenOverlay?: () => void;
   onMutePerson?: (target: string, muted: boolean) => void;
@@ -250,6 +252,7 @@ export function MemberFeaturesProvider({
             : undefined;
       if (inRoom && currentTarget !== nextTarget) {
         if (nextTarget) {
+          onConversationOpen?.();
           if (simulation && !simulation.isMember(nextTarget)) {
             onConversationMissing?.();
             navigate(null);

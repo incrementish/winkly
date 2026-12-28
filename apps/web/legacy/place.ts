@@ -7,6 +7,22 @@ const ROOM_PATHS = new Map([["admin-lab", "/rooms/admin/testing-room"]]);
 
 export const LOBBY_PATH = "/";
 
+export function overviewRoomSlug(
+  pathname: string,
+  state: unknown,
+): string | null {
+  if (
+    pathname !== LOBBY_PATH ||
+    !state ||
+    typeof state !== "object" ||
+    !("overviewRoom" in state) ||
+    typeof state.overviewRoom !== "string" ||
+    !state.overviewRoom
+  )
+    return null;
+  return state.overviewRoom;
+}
+
 export const TERMS_PATH = "/terms";
 export const PRIVACY_PATH = "/privacy";
 

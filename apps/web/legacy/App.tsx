@@ -90,7 +90,13 @@ import { IdentityProvider } from "./components/Identity";
 import { createIdentityDirectory } from "./identity";
 import { TabNotice } from "./components/TabNotice";
 import { ViewTransition } from "./components/ViewTransition";
-import { LOBBY_PATH, pageFromPath, roomPath, slugFromPath } from "./place";
+import {
+  LOBBY_PATH,
+  overviewRoomSlug,
+  pageFromPath,
+  roomPath,
+  slugFromPath,
+} from "./place";
 import { useLegal } from "./legal/useLegal";
 import { loadShowMovements, saveShowMovements } from "./preferences";
 import { useNotificationPreferences } from "./useNotificationPreferences";
@@ -208,14 +214,21 @@ export function App({
   // Whether it is known who this tab is: not while the saved guest is being brought back, so that the header does not
   // show no profile for a moment to somebody who has one. A page that starts in a room shows nothing of the lobby until then.
   const [settled, setSettledState] = useState(
-    () => slugFromPath(location.pathname) === null && !loadSession(),
+    () =>
+      slugFromPath(location.pathname) === null &&
+      !overviewRoomSlug(location.pathname, location.state) &&
+      !loadSession(),
   );
   const setSettled = (value: boolean) =>
     startTransition(() => setSettledState(value));
   const reloadUi = useReloadUi(settled);
-  const startedInRoom = useRef(slugFromPath(location.pathname) !== null);
+  const startedInRoom = useRef(
+    slugFromPath(location.pathname) !== null ||
+      overviewRoomSlug(location.pathname, location.state) !== null,
+  );
   const roomHomeAction = useRef<(() => void) | null>(null);
   const roomChatAction = useRef<(() => void) | null>(null);
+  const roomConversationOpen = useRef<(() => void) | null>(null);
   // The room last tried, and whether the numbers have shown it full since it turned out to be.
   const attemptedRoom = useRef<string | null>(null);
   const signInRoom = useRef<Room | null>(null);
@@ -420,6 +433,32 @@ export function App({
     chat.requestRoomActivity,
     chat.roomCheckpoint,
   );
+  const lastVisibleRoomMessage = chat.messages
+    .filter(
+      (message) =>
+        message.roomSlug === chat.roomSlug &&
+        !message.banned &&
+        !chat.direct.blockedIds.includes(message.guestId),
+    )
+    .map((message) => message.sentAt)
+    .sort()
+    .at(-1);
+  const { recordActivity } = roomHistory;
+  const { activity: roomActivity } = roomUnread;
+  useEffect(() => {
+    recordActivity({
+      ...roomActivity,
+      ...(chat.roomSlug && lastVisibleRoomMessage
+        ? { [chat.roomSlug]: lastVisibleRoomMessage }
+        : {}),
+    });
+  }, [
+    recordActivity,
+    roomActivity,
+    chat.roomSlug,
+    lastVisibleRoomMessage,
+    roomHistory.rooms,
+  ]);
   const { resumeRoom } = roomUnread;
   const { markObserved } = roomReads;
   const markRoomObserved = useCallback(
@@ -478,7 +517,8 @@ export function App({
   // The tab says the room while in one, the page on one of those, and the site alone in the lobby; private messages
   // not yet seen are counted in front.
   usePageTitle(
-    inRoom
+    inRoom &&
+      overviewRoomSlug(location.pathname, location.state) !== chat.roomSlug
       ? currentRoom && isTestingRoom(currentRoom.slug)
         ? sidebarRoomName(currentRoom)
         : (currentRoom?.name ?? chat.roomSlug ?? undefined)
@@ -508,11 +548,13 @@ export function App({
     return true;
   }
 
-  async function handleSelect(room: Room) {
+  async function handleSelect(
+    room: Room,
+    commit?: (update: () => void) => void,
+  ) {
     if (await otherTabHasRoom(room.slug)) return;
 
-    roomHistory.prepareVisit(room.slug);
-    await enterRoom(room);
+    await enterRoom(room, commit);
   }
 
   // This tab becomes the one that is in a room; the other is told to leave its own.
@@ -551,12 +593,12 @@ export function App({
     if (room) await enterRoom(room);
   }
 
-  async function enterRoom(room: Room) {
+  async function enterRoom(room: Room, commit?: (update: () => void) => void) {
     chat.clearError();
     attemptedRoom.current = room.slug;
 
     if (chat.status === "connected") {
-      const joined = await chat.joinRoom(room.slug);
+      const joined = await chat.joinRoom(room.slug, commit);
 
       // Somebody in that room has the guest's name: they are asked for another.
       if (!joined.ok && joined.error === NAME_TAKEN) setPendingRoom(room);
@@ -1005,7 +1047,10 @@ export function App({
     const { location, navigate } = latest.current;
 
     if (slug) {
-      if (location.pathname !== roomPath(slug))
+      if (
+        location.pathname !== roomPath(slug) &&
+        overviewRoomSlug(location.pathname, location.state) !== slug
+      )
         navigate(roomPath(slug), {
           replace: slugFromPath(location.pathname) === slug,
         });
@@ -1195,7 +1240,9 @@ export function App({
   useEffect(() => {
     if (restored.current || !authReady) return;
 
-    const slug = slugFromPath(location.pathname);
+    const slug =
+      slugFromPath(location.pathname) ??
+      overviewRoomSlug(location.pathname, location.state);
 
     if (!slug) {
       // Not before the rooms have been asked for: a connection made in the first moments of the page is closed again by
@@ -1310,7 +1357,9 @@ export function App({
     if (navigationType !== "POP") return;
 
     const { chat, rooms, handleSelect, location: here } = latest.current;
-    const slug = slugFromPath(here.pathname);
+    const slug =
+      slugFromPath(here.pathname) ??
+      overviewRoomSlug(here.pathname, here.state);
 
     if (!slug) {
       clearPendingRoom();
@@ -1493,7 +1542,7 @@ export function App({
         unread: roomUnread.unread[room.slug],
         onFavorite: () => roomHistory.toggleFavorite(room.slug),
         onToggleNotifications: () => roomHistory.toggleMuted(room.slug),
-        onOpen: () => handleSelect(room),
+        onOpen: (commit) => handleSelect(room, commit),
         onRemove: () => roomHistory.remove(room.slug),
       },
     ];
@@ -1513,6 +1562,7 @@ export function App({
       unread: room.unread,
       memberCount: room.memberCount,
       visitedAt: room.createdAt,
+      lastActivityAt: room.createdAt,
       onFavorite: undefined,
       onToggleNotifications: undefined,
       onOpen: () => memberSimulation?.readScenarioRoom(room.id),
@@ -1753,7 +1803,7 @@ export function App({
         >
           {(inRoom || page) && announcementBanner}
           <ViewTransition
-            viewKey={inRoom ? "room" : (page ?? "lobby")}
+            viewKey={chatLayout ? "chat-layout" : (page ?? "lobby")}
             depth={inRoom || page ? 1 : 0}
             hold={
               (!settled && startedInRoom.current) ||
@@ -1794,6 +1844,7 @@ export function App({
                   )}
                   headerRoomsAction={roomHomeAction}
                   headerRoomAction={roomChatAction}
+                  conversationOpenAction={roomConversationOpen}
                   onRoomViewActiveChange={(active) =>
                     setActiveRoomView((current) =>
                       active
@@ -1804,6 +1855,21 @@ export function App({
                     )
                   }
                   roomHistory={sidebarRooms}
+                  currentRoomActions={{
+                    favorite: roomHistory.favorites.includes(chat.roomSlug),
+                    muted: roomHistory.muted.includes(chat.roomSlug),
+                    onFavorite: () => {
+                      if (chat.roomSlug)
+                        roomHistory.toggleFavorite(chat.roomSlug);
+                    },
+                    onToggleNotifications: () => {
+                      if (chat.roomSlug) roomHistory.toggleMuted(chat.roomSlug);
+                    },
+                  }}
+                  onRoomInteraction={() => {
+                    if (chat.roomSlug)
+                      roomHistory.recordInteraction(chat.roomSlug);
+                  }}
                   roomHistoryError={
                     roomHistory.error ?? roomReads.error ?? roomUnread.error
                   }
@@ -1824,7 +1890,7 @@ export function App({
                   focusSidebar={focusSidebar}
                   unreadCount={sidebarUnread}
                   sidebarToggleTarget={sidebarToggleTarget}
-                  roomsOverview={(close, onNavigate) => (
+                  roomsOverview={(close, onNavigate, enter) => (
                     <RoomsOverview
                       hero={
                         <RoomsHero
@@ -1858,9 +1924,17 @@ export function App({
                         disabled={chat.status !== "connected"}
                         onRetry={retry}
                         onSelect={(room) => {
-                          close();
-                          if (room.slug !== chat.roomSlug)
-                            void handleSelect(room);
+                          if (room.slug === chat.roomSlug) {
+                            close();
+                            return;
+                          }
+                          let committed = false;
+                          void handleSelect(room, (update) => {
+                            committed = true;
+                            enter(update);
+                          }).then(() => {
+                            if (!committed) close();
+                          });
                         }}
                       />
                     </RoomsOverview>
@@ -1872,6 +1946,7 @@ export function App({
                       state={legalState}
                       retry={retryLegal}
                       onNavigate={onNavigate}
+                      onBrowseRooms={() => onNavigate("rooms")}
                     />
                   )}
                   onLeave={() => void chat.leaveRoom()}
@@ -1888,11 +1963,30 @@ export function App({
                   error={chat.error}
                   retryAfterSeconds={chat.retryAfterSeconds}
                   onClearError={chat.clearError}
-                  onSend={chat.sendMessage}
-                  onReact={chat.react}
-                  onReport={chat.reportMessage}
+                  onSend={async (text) => {
+                    const slug = chat.roomSlug;
+                    const sent = await chat.sendMessage(text);
+                    if (sent && slug) roomHistory.recordInteraction(slug);
+                    return sent;
+                  }}
+                  onReact={async (messageId, emoji) => {
+                    const slug = chat.roomSlug;
+                    if ((await chat.react(messageId, emoji)) && slug)
+                      roomHistory.recordInteraction(slug);
+                  }}
+                  onReport={async (...args) => {
+                    const slug = chat.roomSlug;
+                    const result = await chat.reportMessage(...args);
+                    if (result.ok && slug) roomHistory.recordInteraction(slug);
+                    return result;
+                  }}
                   onReportWithdrawn={chat.clearMessageReports}
-                  onAnnounce={chat.sendAnnouncement}
+                  onAnnounce={async (text) => {
+                    const slug = chat.roomSlug;
+                    const result = await chat.sendAnnouncement(text);
+                    if (result.ok && slug) roomHistory.recordInteraction(slug);
+                    return result;
+                  }}
                   announcements={chat.announcements}
                   direct={chat.direct}
                   typing={chat.typing}
@@ -1901,7 +1995,7 @@ export function App({
               </Suspense>
             ) : signedInShell ? (
               <SignedInShell
-                pageOpen={Boolean(page)}
+                page={page}
                 sidebarOpen={sidebarOpen}
                 mobile={mobileSidebar}
                 onSidebarChange={setSidebarOpen}
@@ -2070,6 +2164,7 @@ export function App({
       simulation={memberSimulation}
       simulationFavoritesOnly={Boolean(memberSimulation && !inTestLab)}
       onConversationMissing={() => reloadUi.setPrivateChat(null, true)}
+      onConversationOpen={() => roomConversationOpen.current?.()}
       inRoom={chatLayout}
       onOpenOwnProfile={() => setProfileOpen(true)}
       onOpenOverlay={() => setProfileOpen(false)}

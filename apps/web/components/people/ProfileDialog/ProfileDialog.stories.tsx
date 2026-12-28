@@ -1,8 +1,10 @@
 import { useState, type ComponentProps } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { DK } from "country-flag-icons/react/3x2";
-import { Ban, Flag, MoreHorizontal, Venus } from "lucide-react";
+import { MoreHorizontal, Venus } from "lucide-react";
 import { ProfileDialog } from "./ProfileDialog";
+import { DIALOG_CONTROL_CLASS } from "../../layout/DialogFrame/DialogFrame";
+import { MutedTag, SafetyTags } from "../PersonTags/PersonTags";
 
 const portrait =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23b3a5cc'/%3E%3Ccircle cx='16' cy='13' r='6' fill='%23f8f3ff'/%3E%3Cpath d='M5 30c1-8 21-8 22 0' fill='%23f8f3ff'/%3E%3C/svg%3E";
@@ -78,24 +80,17 @@ export const StatusBadges: Story = {
     status: "Member",
     headerBadges: (
       <>
-        <span className="inline-flex items-center gap-1 rounded bg-red-500/15 px-1.5 py-0.5 text-xs font-semibold text-red-300">
-          <Ban size={12} aria-hidden="true" /> Blocked
-        </span>
-        <button
-          type="button"
-          className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-xs font-semibold text-amber-300"
-        >
-          <Flag size={12} aria-hidden="true" /> Reported
-        </button>
+        <MutedTag />
+        <SafetyTags blocked reported />
       </>
     ),
     headerActions: (
       <button
         type="button"
         aria-label="Profile actions"
-        className="grid size-9 shrink-0 place-items-center rounded text-text-muted"
+        className={DIALOG_CONTROL_CLASS}
       >
-        <MoreHorizontal size={16} aria-hidden="true" />
+        <MoreHorizontal size={20} aria-hidden="true" />
       </button>
     ),
   },

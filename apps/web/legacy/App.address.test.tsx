@@ -174,6 +174,49 @@ describe("keeping your place", () => {
       expect(path()).toBe("/rooms/general");
     });
 
+    it("restores the connected room behind the home overview after reload", async () => {
+      const { user, server, unmount } = setup();
+      await joinRoom(user);
+      await screen.findByRole("log", { name: "General" });
+      await user.click(screen.getByRole("link", { name: "Winkly home" }));
+      await screen.findByRole("region", { name: "Explore rooms" });
+      await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
+      await waitFor(() =>
+        expect(new URLSearchParams(window.location.search).get("sidebar")).toBe(
+          "closed",
+        ),
+      );
+      unmount();
+
+      const reloaded = setup(server);
+      await screen.findByRole("region", { name: "Explore rooms" });
+      expect(path()).toBe("/");
+      expect(
+        screen.getByRole("button", { name: "Show sidebar" }),
+      ).toBeVisible();
+      await reloaded.user.click(
+        screen.getByRole("button", { name: /^Open General/ }),
+      );
+      expect(await screen.findByRole("log", { name: "General" })).toBeVisible();
+      expect(path()).toBe("/rooms/general");
+    });
+
+    it("keeps the room when navigating back and forward to its home overview", async () => {
+      const { user, server } = setup();
+      await joinRoom(user);
+      await screen.findByRole("log", { name: "General" });
+      await user.click(screen.getByRole("link", { name: "Winkly home" }));
+      await screen.findByRole("region", { name: "Explore rooms" });
+
+      act(() => window.history.back());
+      await screen.findByRole("log", { name: "General" });
+      expect(path()).toBe("/rooms/general");
+      act(() => window.history.forward());
+      await screen.findByRole("region", { name: "Explore rooms" });
+      expect(path()).toBe("/");
+      expect(server.latest.emittedEvents("room:leave")).toEqual([]);
+    });
+
     it("goes back to the lobby's address when the guest leaves the room", async () => {
       const { user } = setup();
       await joinRoom(user);
@@ -217,12 +260,12 @@ describe("keeping your place", () => {
 
       act(() => window.history.back());
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       expect(server.latest.emittedEvents("room:leave")).toHaveLength(1);
 
       act(() => window.history.forward());
 
-      await screen.findByRole("heading", { name: "General", level: 2 });
+      await screen.findByRole("log", { name: "General" });
       expect(server.latest.emittedEvents("room:join")).toHaveLength(2);
       expect(path()).toBe("/rooms/general");
     });

@@ -516,7 +516,7 @@ export function useIdentityProfile(person: Partner & { present?: boolean }) {
               actions.onMessage(person);
             }}
           >
-            {t("members.message")}
+            {t("dm.openChat")}
           </Button>
         )}
       </Modal>

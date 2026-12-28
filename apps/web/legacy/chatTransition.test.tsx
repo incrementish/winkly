@@ -46,6 +46,33 @@ it("collapses missing chrome to zero", () => {
   expect(style.getPropertyValue("--chat-new-footer-height")).toBe("0px");
 });
 
+it("updates without taking a snapshot of a hidden chat pane", () => {
+  const column = document.createElement("div");
+  column.dataset.chatView = "";
+  column.style.visibility = "hidden";
+  document.body.append(column);
+  const original = Object.getOwnPropertyDescriptor(
+    document,
+    "startViewTransition",
+  );
+  const start = vi.fn();
+  Object.defineProperty(document, "startViewTransition", {
+    configurable: true,
+    value: start,
+  });
+  try {
+    const update = vi.fn();
+    transitionChat(true, update);
+    expect(update).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+  } finally {
+    column.remove();
+    if (original)
+      Object.defineProperty(document, "startViewTransition", original);
+    else Reflect.deleteProperty(document, "startViewTransition");
+  }
+});
+
 it.each([
   [0, 64],
   [64, 0],
@@ -138,6 +165,7 @@ it.each([
         footer.replaceChildren(input);
       });
       expect(column.style.viewTransitionName).toBe("chat-body");
+      expect(column).toHaveAttribute("data-chat-switching");
       expect(header.style.viewTransitionName).toBe(
         oldHeaderHeight ? "private-chat-header" : "",
       );
@@ -154,6 +182,19 @@ it.each([
       expect(headerAnimations).toHaveLength(
         oldHeaderHeight === 0 && newHeaderHeight > 0 ? 1 : 0,
       );
+      const incomingChrome = animations.find(
+        (animation) =>
+          animation.effect instanceof KeyframeEffect &&
+          animation.effect.target ===
+            (newHeaderHeight === 0
+              ? input
+              : oldHeaderHeight === 0
+                ? header
+                : newProfile),
+      );
+      if (!(incomingChrome?.effect instanceof KeyframeEffect))
+        throw new Error("Missing incoming chrome animation");
+      expect(incomingChrome.effect.getKeyframes()[0].translate).toBe("32px 0");
       expect(
         document.documentElement.hasAttribute("data-chat-header-hiding"),
       ).toBe(oldHeaderHeight > 0 && newHeaderHeight === 0);
@@ -173,6 +214,19 @@ it.each([
       commit?.();
       ready?.();
       await Promise.resolve();
+      const returningChrome = [...animations]
+        .reverse()
+        .find(
+          (animation) =>
+            animation.effect instanceof KeyframeEffect &&
+            animation.effect.target ===
+              (newHeaderHeight === 0 ? header : newProfile),
+        );
+      if (!(returningChrome?.effect instanceof KeyframeEffect))
+        throw new Error("Missing returning chrome animation");
+      expect(returningChrome.effect.getKeyframes()[0].translate).toBe(
+        "-32px 0",
+      );
       expect(document.documentElement).toHaveAttribute("data-chat-transition");
       expect(document.documentElement).not.toHaveAttribute(
         "data-chat-header-hiding",
@@ -187,6 +241,7 @@ it.each([
           "data-chat-transition",
         ),
       );
+      expect(column).not.toHaveAttribute("data-chat-switching");
     } finally {
       finish?.();
       for (const animation of animations) animation.finish();

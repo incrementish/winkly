@@ -88,7 +88,10 @@ type DropHandler = (reason: string) => void;
 
 export type RoomActivityRequest = { slug: string; cursor: string | null };
 export type RoomActivityResult =
-  | { ok: true; rooms: { slug: string; unread: number }[] }
+  | {
+      ok: true;
+      rooms: { slug: string; unread: number; lastActivityAt?: string }[];
+    }
   | { ok: false; error: string };
 
 const MAX_ROOM_EVENTS = 200;
@@ -220,7 +223,11 @@ export function useChat(
             finish({ ok: false, error: "unavailable" });
             return;
           }
-          const parsed: { slug: string; unread: number }[] = [];
+          const parsed: {
+            slug: string;
+            unread: number;
+            lastActivityAt?: string;
+          }[] = [];
           for (const [index, room] of response.rooms.entries()) {
             if (
               !isRecord(room) ||
@@ -229,12 +236,21 @@ export function useChat(
               typeof room.unread !== "number" ||
               !Number.isInteger(room.unread) ||
               room.unread < 0 ||
-              room.unread > SIDEBAR_UNREAD_EXACT_LIMIT + 1
+              room.unread > SIDEBAR_UNREAD_EXACT_LIMIT + 1 ||
+              (room.lastActivityAt !== undefined &&
+                (typeof room.lastActivityAt !== "string" ||
+                  !Number.isFinite(Date.parse(room.lastActivityAt))))
             ) {
               finish({ ok: false, error: "unavailable" });
               return;
             }
-            parsed.push({ slug: room.slug, unread: room.unread });
+            parsed.push({
+              slug: room.slug,
+              unread: room.unread,
+              ...(typeof room.lastActivityAt === "string"
+                ? { lastActivityAt: room.lastActivityAt }
+                : {}),
+            });
           }
           finish({ ok: true, rooms: parsed });
         });
@@ -969,7 +985,10 @@ export function useChat(
   );
 
   const joinRoom = useCallback(
-    async (slug: string): Promise<ActionResult> => {
+    async (
+      slug: string,
+      commit?: (update: () => void) => void,
+    ): Promise<ActionResult> => {
       setError(null);
       queueTargetRef.current = slug;
       queueCancelledRef.current = false;
@@ -1000,7 +1019,9 @@ export function useChat(
         return { ok: true };
       }
 
-      finishJoin(slug, ack.history, ack.activityCursor);
+      const update = () => finishJoin(slug, ack.history, ack.activityCursor);
+      if (commit) commit(update);
+      else update();
       return { ok: true };
     },
     [emitWithAck, finishJoin, rejectDirectRestore, resetQueue],
@@ -1044,8 +1065,10 @@ export function useChat(
 
   // Adds the guest's reaction to a message, or takes it back; the room is told what the reactions are now.
   const react = useCallback(
-    async (messageId: string, emoji: string): Promise<void> => {
-      settle(await emitWithAck("reaction:toggle", { messageId, emoji }));
+    async (messageId: string, emoji: string): Promise<boolean> => {
+      const ack = await emitWithAck("reaction:toggle", { messageId, emoji });
+      settle(ack);
+      return ack.ok;
     },
     [emitWithAck, settle],
   );

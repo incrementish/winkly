@@ -309,6 +309,80 @@ describe("unified people sidebar", () => {
     expect(remove).toHaveBeenCalledOnce();
   });
 
+  it("orders rooms by message activity rather than selection or input order", () => {
+    const rooms = [
+      {
+        slug: "first",
+        name: "First",
+        theme: "casual",
+        selected: true,
+        visitedAt: "2026-01-03T00:00:00.000Z",
+        lastActivityAt: "2026-01-01T00:00:00.000Z",
+        onOpen: () => {},
+        onRemove: () => {},
+      },
+      {
+        slug: "second",
+        name: "Second",
+        theme: "casual",
+        selected: false,
+        visitedAt: "2026-01-01T00:00:00.000Z",
+        lastActivityAt: "2026-01-02T00:00:00.000Z",
+        onOpen: () => {},
+        onRemove: () => {},
+      },
+      {
+        slug: "empty",
+        name: "Empty",
+        theme: "casual",
+        selected: false,
+        visitedAt: "2026-01-05T00:00:00.000Z",
+        lastActivityAt: undefined,
+        onOpen: () => {},
+        onRemove: () => {},
+      },
+    ];
+    const panel = (items: typeof rooms) => (
+      <RoomPanel
+        mode="chats"
+        roomHistory={items}
+        members={[]}
+        selfGuestId="admin"
+        threads={[]}
+        onOpen={() => {}}
+        onSetMuted={() => {}}
+        blockedIds={[]}
+        blockedByIds={[]}
+        onSetBlocked={() => {}}
+        onOpenFavorite={() => {}}
+      />
+    );
+    const { rerender } = render(panel(rooms));
+    const first = () =>
+      screen.getByRole("button", { name: /^Current chatFirst$/ });
+    const second = () => screen.getByRole("button", { name: /^Second/ });
+    const empty = () => screen.getByRole("button", { name: /^Empty/ });
+    expect(
+      second().compareDocumentPosition(first()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      first().compareDocumentPosition(empty()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    rerender(
+      panel([
+        { ...rooms[0]!, lastActivityAt: "2026-01-04T00:00:00.000Z" },
+        rooms[1]!,
+        rooms[2]!,
+      ]),
+    );
+    expect(
+      first().compareDocumentPosition(second()) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("shows bounded room unread counts and excludes muted rooms from the unread filter", async () => {
     const visit = new Date().toISOString();
     render(

@@ -11,6 +11,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as notificationSound from "./notificationSound";
 import { loadNotificationSound } from "./preferences";
 import { NotificationSoundSettings } from "./components/NotificationSoundDialog";
+import { saveSession } from "./session";
+import { makeFakeServer } from "./test/fakeSocket";
 
 import { setup, stubRooms } from "./test/app";
 import {
@@ -36,6 +38,71 @@ beforeEach(() => {
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
 });
 afterEach(() => vi.restoreAllMocks());
+
+it("offers a room back button only when the private chat was opened from the room", async () => {
+  saveSession({ nickname: "Alice" });
+  window.history.replaceState(null, "", "/rooms/general");
+  const server = makeFakeServer({ others: [bob, carol] });
+  const { user } = setup(server);
+  await screen.findByRole("log", { name: "General" });
+  present(server, [bob, carol]);
+  receive(server, dm());
+  receive(
+    server,
+    dm({ fromGuestId: carol.guestId, fromNickname: carol.nickname }),
+  );
+
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  const back = await screen.findByRole("button", { name: "Back to room" });
+  expect(back).toBeVisible();
+  await user.click(back);
+  expect(screen.getByRole("log", { name: "General" })).toBeVisible();
+
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  await screen.findByRole("button", { name: "Back to room" });
+  await user.click(threads().getByRole("button", { name: "Message Carol" }));
+  await screen.findByRole("heading", { name: "Carol", level: 2 });
+  expect(screen.queryByRole("button", { name: "Back to room" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Back to chats" })).toBeNull();
+});
+
+it("does not offer a room back button when opening a chat from the room list", async () => {
+  saveSession({ nickname: "Alice" });
+  window.history.replaceState(null, "", "/rooms/general");
+  const server = makeFakeServer({ others: [bob] });
+  const { user } = setup(server);
+  await screen.findByRole("log", { name: "General" });
+  present(server, [bob]);
+  receive(server, dm());
+  const sidebar = screen.getByRole("complementary", { name: "Chats" });
+  const heading = within(sidebar).getByRole("heading", {
+    name: "Chats",
+  }).parentElement!;
+  await user.click(within(heading).getByRole("button", { name: "Rooms" }));
+  await screen.findByRole("region", { name: "Explore rooms" });
+  await user.click(threads().getByRole("button", { name: "Message Bob" }));
+  await screen.findByRole("heading", { name: "Bob", level: 2 });
+  expect(screen.queryByRole("button", { name: "Back to room" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Back to chats" })).toBeNull();
+});
+
+it("opens the rooms overview at home from a guest conversation", async () => {
+  const { user, server } = await enter();
+  await user.click(people().getByRole("button", { name: "Message Bob" }));
+  await screen.findByRole("log", { name: "Private chat with Bob" });
+
+  await user.click(screen.getByRole("link", { name: "Winkly home" }));
+
+  expect(
+    await screen.findByRole("region", { name: "Explore rooms" }),
+  ).toBeVisible();
+  expect(window.location.pathname).toBe("/");
+  await waitFor(() => expect(document.title).toBe("Winkly"));
+  expect(server.latest.emittedEvents("room:leave")).toEqual([]);
+  await user.click(screen.getByRole("button", { name: /^Open General/ }));
+  expect(await screen.findByRole("log", { name: "General" })).toBeVisible();
+  expect(window.location.pathname).toBe("/rooms/general");
+});
 
 it("slides between the room and a guest conversation without losing the room draft", async () => {
   const { user } = await enter();

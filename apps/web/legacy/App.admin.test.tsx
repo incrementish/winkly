@@ -96,6 +96,69 @@ async function enterTestLab(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe("the admin's rooms", () => {
+  it("opens home from a simulated member chat without leaving the room", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    saveSession({ nickname: "Ada Admin", token: "admin-token" });
+    window.history.replaceState(null, "", "/rooms/admin-lab");
+    const server = makeFakeServer({
+      others: [{ guestId: "fake-ida", nickname: "Ida", role: "member" }],
+    });
+    const { user } = setup(server);
+    await screen.findByRole("log", { name: "Testing room" });
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
+    await user.click(
+      within(
+        screen.getByRole("complementary", { name: "People in this room" }),
+      ).getByRole("button", { name: "Message Ida" }),
+    );
+    await screen.findByRole("log", { name: "Private chat with Ida" });
+
+    await user.click(screen.getByRole("link", { name: "Winkly home" }));
+
+    expect(
+      await screen.findByRole("region", { name: "Explore rooms" }),
+    ).toBeVisible();
+    expect(window.location.pathname).toBe("/");
+    expect(server.latest.emittedEvents("room:leave")).toEqual([]);
+  });
+
+  it("returns from a simulated member chat opened from the room", async () => {
+    stubLogin("admin-token", "Ada Admin");
+    saveSession({ nickname: "Ada Admin", token: "admin-token" });
+    window.history.replaceState(null, "", "/rooms/admin-lab");
+    const server = makeFakeServer({
+      others: [{ guestId: "fake-ida", nickname: "Ida", role: "member" }],
+    });
+    const { user } = setup(server);
+    await screen.findByRole("log", { name: "Testing room" });
+    const showPeople = screen.getByRole("button", {
+      name: "Show room members",
+    });
+    await user.click(showPeople);
+    await user.click(
+      within(
+        screen.getByRole("complementary", { name: "People in this room" }),
+      ).getByRole("button", { name: "Message Ida" }),
+    );
+    await screen.findByRole("log", { name: "Private chat with Ida" });
+    await user.click(screen.getByRole("button", { name: "Back to room" }));
+    expect(screen.getByRole("log", { name: "Testing room" })).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
+    const members = within(
+      screen.getByRole("complementary", { name: "People in this room" }),
+    );
+    await user.click(members.getByRole("button", { name: "Actions for Ida" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "View profile" }),
+    );
+    const profile = await screen.findByRole("dialog", { name: "Ida" });
+    await user.click(
+      within(profile).getByRole("button", { name: "Private chat" }),
+    );
+    await screen.findByRole("log", { name: "Private chat with Ida" });
+    expect(screen.getByRole("button", { name: "Back to room" })).toBeVisible();
+  });
+
   it("renders adjacent test-room messages using their saved moderator styling, including search", async () => {
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer();
@@ -1039,7 +1102,7 @@ describe("the admin's tools", () => {
       name: "Simulation: Member profile",
     });
     expect(
-      await within(profile).findByRole("button", { name: "Message" }),
+      await within(profile).findByRole("button", { name: "Private chat" }),
     ).toBeEnabled();
   });
 
@@ -1077,7 +1140,7 @@ describe("the admin's tools", () => {
       name: "Simulation: Member profile",
     });
     await user.click(
-      within(profile).getByRole("button", { name: "Back to conversation" }),
+      within(profile).getByRole("button", { name: "Back to private chat" }),
     );
     expect(
       await screen.findByRole("textbox", { name: "Your first message" }),
@@ -1095,7 +1158,7 @@ describe("the admin's tools", () => {
       name: "Simulation: Member profile",
     });
     await user.click(
-      within(reopenedProfile).getByRole("button", { name: "Message" }),
+      within(reopenedProfile).getByRole("button", { name: "Private chat" }),
     );
     expect(
       await screen.findByRole("textbox", { name: "Your first message" }),

@@ -1128,6 +1128,7 @@ export function createSocketServer(
 
     const joinedRooms = () =>
       data.roomSlugs ?? (data.roomSlug ? [data.roomSlug] : []);
+    const roomJoinedAt = new Map<string, number>();
 
     // First, so the slot reserved in the middleware is always given back.
     socket.on("disconnect", () => {
@@ -1188,7 +1189,14 @@ export function createSocketServer(
     }
 
     async function rememberDeparture(slug: string): Promise<boolean> {
-      if (data.banned) return false;
+      const joinedAt = roomJoinedAt.get(slug);
+      roomJoinedAt.delete(slug);
+      if (
+        data.banned ||
+        joinedAt === undefined ||
+        Date.now() - joinedAt < 30_000
+      )
+        return false;
       try {
         await rememberRecentVisitor(slug, {
           guestId: data.guestId,
@@ -1351,7 +1359,7 @@ export function createSocketServer(
         const rooms = await Promise.all(
           parsed.data.rooms.map(async ({ slug, cursor }) => ({
             slug,
-            ...(await roomActivitySince(slug, cursor, excluded)),
+            ...(await roomActivitySince(slug, cursor, excluded, data.guestId)),
           })),
         );
         reply({ ok: true, rooms });
@@ -2112,6 +2120,7 @@ export function createSocketServer(
       }
       data.roomSlug = slug;
       await socket.join(roomKey(slug));
+      roomJoinedAt.set(slug, Date.now());
       return "joined" as const;
     }
 

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { withContact } from "../../../legacy/legal";
 import { ScrollArea } from "../ScrollArea/ScrollArea";
 import { Conversation } from "../Conversation/Conversation";
@@ -13,17 +14,20 @@ export function LegalPage({
   updated,
   contactEmail,
   onNavigate,
+  breadcrumb,
 }: {
   document: LegalDocument;
   updated: string;
   contactEmail: string;
   onNavigate: (page: SitePage) => void;
+  breadcrumb?: ReactNode;
 }) {
   return (
     <Conversation flat>
       <section className="legal-page border-0" aria-label={document.title}>
         <ScrollArea className="rooms-overview-scroll min-h-0 flex-1 overflow-y-auto [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col">
           <div className="legal-page-content mx-auto w-site-content-width p-8 chat-mobile:px-4 chat-mobile:pt-5 chat-mobile:pb-7">
+            {breadcrumb && <div className="mb-4">{breadcrumb}</div>}
             <article>
               <h1 className="text-page-title!">{document.title}</h1>
               <p className="legal-version my-3! text-label leading-prose text-text-legal-version wrap-anywhere">

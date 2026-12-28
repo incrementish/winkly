@@ -88,6 +88,32 @@ describe.skipIf(!URL)("history against a real Redis", () => {
 
   afterAll(() => redis().disconnect());
 
+  it("reports visible message activity and freezes it at the unread limit", async () => {
+    const first = message("first");
+    await recordMessage(first);
+    const read = await roomActivitySince(
+      slug,
+      null,
+      ["self", "blocked"],
+      "self",
+    );
+    const own = message("own", { guestId: "self" });
+    await recordMessage(own);
+    await recordMessage(message("blocked", { guestId: "blocked" }));
+    expect(
+      await roomActivitySince(slug, read.cursor, ["self", "blocked"], "self"),
+    ).toMatchObject({ unread: 0, lastActivityAt: own.sentAt });
+    let sixth = "";
+    for (let index = 0; index < 8; index += 1) {
+      const next = message(`incoming-${index}`);
+      await recordMessage(next);
+      if (index === 5) sixth = next.sentAt;
+    }
+    expect(
+      await roomActivitySince(slug, read.cursor, ["self", "blocked"], "self"),
+    ).toMatchObject({ unread: 6, lastActivityAt: sixth });
+  });
+
   it("counts at most six room messages after a read cursor and resets with cleared history", async () => {
     expect(await roomActivitySince(slug, null, ["self"])).toMatchObject({
       unread: 0,
@@ -199,7 +225,7 @@ describe.skipIf(!URL)("history against a real Redis", () => {
       await recordMessage(message("first"));
       const before = await roomActivitySince(slug, null, []);
       await recordMessage({ ...message("other"), roomSlug: other });
-      expect(await roomActivitySince(slug, before.cursor, [])).toEqual({
+      expect(await roomActivitySince(slug, before.cursor, [])).toMatchObject({
         cursor: before.cursor,
         unread: 0,
       });

@@ -30,7 +30,7 @@
     }
   },
   "members": {
-    "backToConversation": "Zurück zum Gespräch",
+    "backToPrivateChat": "Zurück zum privaten Chat",
     "awaitingResponse": "Warte auf eine Antwort von {name}.",
     "introductionSent": "Anfrage gesendet. Warte auf eine Antwort von {name}.",
     "inbox": "Postfach",

@@ -18,6 +18,7 @@ import { useTranslation } from "react-i18next";
 
 import {
   closeOnEscape,
+  DIALOG_CONTROL_CLASS,
   DialogSurface,
 } from "../../components/layout/DialogFrame/DialogFrame";
 import { DialogScrollArea } from "../../components/layout/DialogScrollArea/DialogScrollArea";
@@ -94,7 +95,7 @@ export function PanelHeader({
         {actions}
         <button
           type="button"
-          className="grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-white hover:bg-dialog-control-hover"
+          className={DIALOG_CONTROL_CLASS}
           onClick={onClose}
           aria-label={t("room.closePanel")}
         >
@@ -130,7 +131,7 @@ export function Modal({
         changeView: (update: () => void) => void,
         close: () => void,
       ) => ReactNode);
-  size?: "default" | "wide";
+  size?: "default" | "wide" | "person-profile";
   titleHidden?: boolean;
 }) {
   // Headless UI only fades in what goes from closed to open, so one that is mounted open is opened a moment later.
@@ -214,7 +215,7 @@ export function Modal({
         <DialogScrollArea>
           <DialogSurface
             transition
-            className={`w-full ${size === "wide" ? "max-w-xl" : "max-w-sm"} space-y-4 transition duration-300 data-closed:scale-95 data-closed:opacity-0 motion-reduce:data-closed:scale-100`}
+            className={`${size === "person-profile" ? "w-dialog-person-profile" : `w-full ${size === "wide" ? "max-w-xl" : "max-w-sm"} space-y-4`} transition duration-300 data-closed:scale-95 data-closed:opacity-0 motion-reduce:data-closed:scale-100`}
           >
             {closable ? (
               <PanelHeader

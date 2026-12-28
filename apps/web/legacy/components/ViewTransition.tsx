@@ -14,8 +14,11 @@ import {
   type ReactNode,
 } from "react";
 
+import { slideAndFade } from "./viewTransitionTiming";
+
 // How far a view travels while it fades, in pixels: enough to be seen as a slide, little enough to stay in the page.
 const SLIDE = 32;
+const PAGE_VIEW_TRANSITION = { duration: 0.25, ease: "easeOut" } as const;
 
 // A view on its way out is for the eyes only: nothing in it can be focused, clicked or read out, so that it is not
 // taken for what has replaced it.
@@ -46,15 +49,18 @@ const variants = {
 // as it leaves it is fixed where it was last seen on the screen, and only fades and slides from there.
 function Slide({
   direction,
+  animateOnMount,
   children,
 }: {
   direction: 1 | -1;
+  animateOnMount: boolean;
   children: ReactNode;
 }) {
   const present = useIsPresent();
   const ref = useRef<HTMLDivElement>(null);
   const seen = useRef<DOMRect | null>(null);
   const [leaving, setLeaving] = useState<DOMRect | null>(null);
+  const [entering, setEntering] = useState(animateOnMount);
 
   // Where it is on the screen, for as long as it is the view; it is read again when the page scrolls or is resized.
   useLayoutEffect(() => {
@@ -87,7 +93,9 @@ function Slide({
       initial="enter"
       animate="center"
       exit="exit"
-      transition={{ duration: 0.25, ease: "easeOut" }}
+      transition={slideAndFade(PAGE_VIEW_TRANSITION)}
+      onAnimationComplete={() => setEntering(false)}
+      data-page-transitioning={entering || !present ? "" : undefined}
       className="flex min-h-0 flex-1 flex-col"
       style={
         leaving
@@ -116,6 +124,7 @@ export function ViewTransition({
   depth,
   hold = false,
   resetScroll = true,
+  mode = "sync",
   children,
 }: {
   // What the view is; a new one is a new view.
@@ -123,6 +132,7 @@ export function ViewTransition({
   depth: number;
   hold?: boolean;
   resetScroll?: boolean;
+  mode?: "sync" | "wait";
   children: ReactNode;
 }) {
   const [last, setLast] = useState({
@@ -138,6 +148,10 @@ export function ViewTransition({
   }
 
   const shown = useRef(viewKey);
+  const hasShownView = useRef(false);
+  useLayoutEffect(() => {
+    hasShownView.current = !hold;
+  }, [hold]);
   useLayoutEffect(() => {
     const previous = window.history.scrollRestoration;
     window.history.scrollRestoration = "manual";
@@ -157,8 +171,12 @@ export function ViewTransition({
   return (
     <LazyMotion features={domAnimation}>
       <MotionConfig reducedMotion="user">
-        <AnimatePresence mode="sync" initial={false} custom={direction}>
-          <Slide key={viewKey} direction={direction}>
+        <AnimatePresence mode={mode} initial={false} custom={direction}>
+          <Slide
+            key={viewKey}
+            direction={direction}
+            animateOnMount={hasShownView.current}
+          >
             {children}
           </Slide>
         </AnimatePresence>

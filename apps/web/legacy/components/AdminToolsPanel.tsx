@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 
 import { roomVars } from "../roomThemes";
 import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
+import { HeaderControl } from "../../components/layout/HeaderControl/HeaderControl";
 
 type Position = { x: number; y: number };
 
@@ -137,23 +138,25 @@ export function AdminToolsPanel({
 
   return (
     <>
-      <button
-        ref={trigger}
-        type="button"
-        aria-label={t("admin.open")}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        data-open={open ? "" : undefined}
-        onClick={(event) => {
-          event.stopPropagation();
-          keyboardOpen.current = !open && event.detail === 0;
-          onToggle();
-        }}
-        onKeyDown={(event) => event.stopPropagation()}
-        className="control-icon button-outline size-9"
-      >
-        <FlaskConical aria-hidden="true" className="size-5" />
-      </button>
+      <HeaderControl>
+        <button
+          ref={trigger}
+          type="button"
+          aria-label={t("admin.open")}
+          aria-expanded={open}
+          aria-controls={open ? id : undefined}
+          data-open={open ? "" : undefined}
+          onClick={(event) => {
+            event.stopPropagation();
+            keyboardOpen.current = !open && event.detail === 0;
+            onToggle();
+          }}
+          onKeyDown={(event) => event.stopPropagation()}
+          className={`shrink-0 focus-visible:outline-2 focus-visible:outline-indigo-400 ${open ? "bg-surface-selected!" : "bg-surface-hover!"} hover:bg-surface-active!`}
+        >
+          <FlaskConical aria-hidden="true" className="size-5" />
+        </button>
+      </HeaderControl>
       {open &&
         portal &&
         createPortal(

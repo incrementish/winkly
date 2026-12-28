@@ -107,9 +107,20 @@ export async function returnToRoom(user: UserEvent) {
       { name: "All" },
     ),
   );
-  await user.click(
-    screen.getByRole("button", { name: /^(Current chat)?Casual · General/ }),
-  );
+  const room = screen.queryByRole("button", {
+    name: /^(Current chat)?Casual · General/,
+  });
+  const back = screen.queryByRole("button", { name: "Back to room" });
+  if (room) {
+    await user.click(room);
+  } else if (back) {
+    await user.click(back);
+  } else {
+    await user.click(screen.getByRole("link", { name: "Winkly home" }));
+    await user.click(
+      await screen.findByRole("button", { name: /^Open General/ }),
+    );
+  }
 }
 export async function threadAction(
   user: UserEvent,

@@ -87,7 +87,7 @@ export function useReloadUi(ready = true) {
     if (nextParams.toString() !== currentParams.toString()) {
       navigate(
         { pathname: location.pathname, search, hash: location.hash },
-        { replace: true, preventScrollReset: true },
+        { replace: true, preventScrollReset: true, state: location.state },
       );
     }
   }, [location, navigate, navigationType, deferredState, ready]);
@@ -103,7 +103,7 @@ export function useReloadUi(ready = true) {
       if (search !== location.search)
         navigate(
           { pathname: location.pathname, search, hash: location.hash },
-          { replace, preventScrollReset: true },
+          { replace, preventScrollReset: true, state: location.state },
         );
     },
     setAdminTools: (adminTools: boolean) =>

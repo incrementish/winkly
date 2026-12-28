@@ -7,6 +7,7 @@ export function ProfileHeader({
   presence,
   status,
   badges,
+  hasActions = false,
   children,
 }: {
   avatarSrc?: string;
@@ -14,10 +15,11 @@ export function ProfileHeader({
   presence?: "online" | "inactive" | "offline";
   status?: string;
   badges?: ReactNode;
+  hasActions?: boolean;
   children: ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-4 pr-11 text-left">
+    <div className="flex items-center gap-4 text-left">
       {avatar ??
         (avatarSrc && (
           <span className="profile-avatar relative block size-avatar-large shrink-0 [&_.status-dot]:border-surface-raised">
@@ -30,7 +32,7 @@ export function ProfileHeader({
           </span>
         ))}
       <div className="min-w-0 flex-1">
-        {children}
+        <div className={hasActions ? "pr-24" : "pr-11"}>{children}</div>
         {(status || badges) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-inline-compact">
             {status && <p className="text-label text-text-muted">{status}</p>}

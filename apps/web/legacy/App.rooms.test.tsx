@@ -28,7 +28,6 @@ import {
   receive,
   enter as enterWithPeople,
   people,
-  returnToRoom,
 } from "./test/direct";
 
 beforeEach(() => {
@@ -70,6 +69,86 @@ describe("room request fixtures", () => {
   });
 });
 
+describe("room interactions", () => {
+  it("only adds a room after a successful message, not on joining or failure", async () => {
+    const server = makeFakeServer();
+    server.acks["message:send"] = () => ({ ok: false, error: "unavailable" });
+    const { user } = setup(server);
+    await joinRoom(user);
+    await screen.findByRole("log", { name: "General" });
+    const sidebar = screen.getByRole("complementary", { name: "Chats" });
+    expect(
+      within(sidebar).queryByRole("button", {
+        name: /^(Current chat)?Casual · General/,
+      }),
+    ).toBeNull();
+
+    fillBox(screen.getByRole("textbox", { name: "Message" }), "Hello");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(
+      within(sidebar).queryByRole("button", {
+        name: /^(Current chat)?Casual · General/,
+      }),
+    ).toBeNull();
+
+    server.latest.acks["message:send"] = () => ({ ok: true });
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    expect(
+      await within(sidebar).findByRole("button", {
+        name: /^(Current chat)?Casual · General/,
+      }),
+    ).toBeVisible();
+  });
+
+  it("allows favoriting a room before it appears in the sidebar", async () => {
+    const { user } = setup();
+    await joinRoom(user);
+    await screen.findByRole("log", { name: "General" });
+    const header = document.querySelector<HTMLElement>(
+      "header[data-room-theme]",
+    )!;
+    await user.click(
+      within(header).getByRole("button", { name: /^Actions for / }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "Add favorite" }));
+    const sidebar = screen.getByRole("complementary", { name: "Chats" });
+    expect(
+      await within(sidebar).findByRole("button", {
+        name: /^(Current chat)?Casual · General/,
+      }),
+    ).toBeVisible();
+  });
+
+  it("adds a room only after a reaction succeeds", async () => {
+    const server = makeFakeServer();
+    server.acks["room:join"] = () => ({
+      ok: true,
+      history: [message({ id: "m1", text: "Hello from Bob" })],
+    });
+    server.acks["reaction:toggle"] = () => ({
+      ok: false,
+      error: "message_not_found",
+    });
+    const { user } = setup(server);
+    await joinRoom(user);
+    const row = (await screen.findByText("Hello from Bob")).closest("li")!;
+    const sidebar = screen.getByRole("complementary", { name: "Chats" });
+    const roomRow = () =>
+      within(sidebar).queryByRole("button", {
+        name: /^(Current chat)?Casual · General/,
+      });
+    await user.click(
+      within(row).getByRole("button", { name: "React with 👍" }),
+    );
+    expect(roomRow()).toBeNull();
+    server.latest.acks["reaction:toggle"] = () => ({ ok: true });
+    await user.click(
+      within(row).getByRole("button", { name: "React with 👍" }),
+    );
+    await waitFor(() => expect(roomRow()).toBeVisible());
+  });
+});
+
 describe("room read checkpoints", () => {
   it("shows unread activity for a visited room and clears it when reopened", async () => {
     const epoch = "12345678-1234-1234-1234-123456789abc";
@@ -95,6 +174,15 @@ describe("room read checkpoints", () => {
             : 0,
       })),
     });
+    localStorage.setItem(
+      "chatter.roomHistory",
+      JSON.stringify({
+        rooms: [{ slug: "general", visitedAt: new Date().toISOString() }],
+        removed: [],
+        favorites: [],
+        muted: [],
+      }),
+    );
     const { user } = setup(server);
     await joinRoom(user);
     await screen.findByRole("log", { name: "General" });
@@ -360,7 +448,7 @@ describe("typing indicators", () => {
     expect(
       screen.getByRole("status", { name: "Typing activity" }),
     ).toHaveTextContent(/^Bob is typing$/);
-    await returnToRoom(user);
+    await user.click(screen.getByRole("button", { name: "Back to room" }));
     expect(
       screen.getByRole("status", { name: "Typing activity" }),
     ).toHaveTextContent(/^Bob and Carol are typing$/);
@@ -1125,6 +1213,92 @@ describe("inside a room", () => {
     return result;
   }
 
+  it("uses the site header for sidebar navigation instead of a room back button", async () => {
+    await enterRoom();
+    expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
+    expect(
+      document.querySelector('button[aria-label="Back to chats"]'),
+    ).toBeNull();
+  });
+
+  it("slides home from the left even when the previous transition is interrupted", async () => {
+    const previous = MotionGlobalConfig.skipAnimations;
+    MotionGlobalConfig.skipAnimations = false;
+    try {
+      const { user } = await enterRoom();
+      await user.click(screen.getByRole("link", { name: "Winkly home" }));
+      await user.click(
+        await screen.findByRole("button", { name: /^Open General/ }),
+      );
+      await user.click(screen.getByRole("link", { name: "Winkly home" }));
+
+      const views = [
+        ...document.querySelectorAll<HTMLElement>(".show-chat.sticky"),
+      ];
+      const incoming = views.find(
+        (view) => view.getAttribute("aria-hidden") !== "true",
+      );
+      const position = incoming?.style.transform.match(
+        /translateX\((-?[\d.]+)px\)/,
+      );
+      expect(position).not.toBeNull();
+      expect(Number(position?.[1])).toBeLessThan(0);
+      const outgoing = document.querySelector<HTMLElement>("[data-chat-view]");
+      await waitFor(
+        () => {
+          const offset = outgoing?.style.transform.match(
+            /translateX\((-?[\d.]+)px\)/,
+          );
+          expect(Number(offset?.[1])).toBeGreaterThan(0);
+        },
+        { timeout: 3000 },
+      );
+    } finally {
+      MotionGlobalConfig.skipAnimations = previous;
+    }
+  });
+
+  it("slides into the current room from the right", async () => {
+    const previous = MotionGlobalConfig.skipAnimations;
+    try {
+      MotionGlobalConfig.skipAnimations = true;
+      const { user } = await enterRoom();
+      await user.click(screen.getByRole("link", { name: "Winkly home" }));
+      const button = await screen.findByRole("button", {
+        name: /^Open General/,
+      });
+      await waitFor(() =>
+        expect(document.querySelector("[data-chat-view]")).toHaveStyle({
+          opacity: "0",
+        }),
+      );
+      MotionGlobalConfig.skipAnimations = false;
+      await user.click(button);
+      const incoming = document.querySelector<HTMLElement>("[data-chat-view]");
+      const outgoing = document.querySelector<HTMLElement>(
+        '[data-main-view][aria-hidden="true"]',
+      );
+      await waitFor(() => {
+        const x = (element: HTMLElement | null) =>
+          Number(
+            element?.style.transform.match(/translateX\((-?[\d.]+)px\)/)?.[1],
+          );
+        expect(x(incoming)).toBeGreaterThan(0);
+        expect(x(outgoing)).toBeLessThan(0);
+        expect(incoming).toHaveStyle({ opacity: "0" });
+      });
+      await waitFor(
+        () => {
+          expect(outgoing).not.toBeInTheDocument();
+          expect(Number(incoming?.style.opacity)).toBeGreaterThan(0);
+        },
+        { timeout: 5000 },
+      );
+    } finally {
+      MotionGlobalConfig.skipAnimations = previous;
+    }
+  }, 10_000);
+
   it("shows everyone in the room, the guest included and marked", async () => {
     const { user, server } = await enterRoom();
 
@@ -1378,6 +1552,182 @@ describe("inside a room", () => {
     expect(server.latest.emittedEvents("room:leave")).toEqual([]);
   });
 
+  it("transitions from the overview to a newly joined room", async () => {
+    const originalTransition = Object.getOwnPropertyDescriptor(
+      document,
+      "startViewTransition",
+    );
+    const originalMatchMedia = Object.getOwnPropertyDescriptor(
+      window,
+      "matchMedia",
+    );
+    let captured:
+      { outgoing: string; incoming: string; hidden: boolean } | undefined;
+    const start = vi.fn((options: { update: () => void }) => {
+      const outgoing = document.querySelector<HTMLElement>("[data-main-view]")!;
+      const oldName = outgoing.style.viewTransitionName;
+      options.update();
+      const incoming = document.querySelector<HTMLElement>("[data-chat-view]")!;
+      captured = {
+        outgoing: oldName,
+        incoming: incoming.style.viewTransitionName,
+        hidden: incoming.hasAttribute("data-chat-switching"),
+      };
+      return {
+        ready: Promise.resolve(),
+        finished: Promise.resolve(),
+        skipTransition: vi.fn(),
+      };
+    });
+    Object.defineProperty(document, "startViewTransition", {
+      configurable: true,
+      value: start,
+    });
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: () => ({
+        matches: false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }),
+    });
+    try {
+      const { user } = await enterRoom();
+      await browseRooms(user);
+      await user.click(
+        await screen.findByRole("button", { name: /^Join Music/ }),
+      );
+      await screen.findByRole("log", { name: "Music" });
+      expect(start).toHaveBeenCalledOnce();
+      expect(captured).toEqual({
+        outgoing: "room-entry",
+        incoming: "room-entry",
+        hidden: true,
+      });
+    } finally {
+      if (originalTransition)
+        Object.defineProperty(
+          document,
+          "startViewTransition",
+          originalTransition,
+        );
+      else Reflect.deleteProperty(document, "startViewTransition");
+      if (originalMatchMedia)
+        Object.defineProperty(window, "matchMedia", originalMatchMedia);
+      else Reflect.deleteProperty(window, "matchMedia");
+    }
+  });
+
+  it.each(["room", "overview"])(
+    "transitions to a sidebar room from the %s",
+    async (source) => {
+      localStorage.setItem(
+        "chatter.roomHistory",
+        JSON.stringify({
+          rooms: [{ slug: "music", visitedAt: "2026-01-01T00:00:00.000Z" }],
+          removed: [],
+          favorites: [],
+          muted: [],
+        }),
+      );
+      const originalTransition = Object.getOwnPropertyDescriptor(
+        document,
+        "startViewTransition",
+      );
+      const originalMatchMedia = Object.getOwnPropertyDescriptor(
+        window,
+        "matchMedia",
+      );
+      let captured: { outgoing: string; incoming: string } | undefined;
+      const start = vi.fn((options: { update: () => void }) => {
+        const outgoing = document.querySelector<HTMLElement>(
+          source === "overview" ? "[data-main-view]" : "[data-chat-view]",
+        )!;
+        const oldName = outgoing.style.viewTransitionName;
+        options.update();
+        const incoming =
+          document.querySelector<HTMLElement>("[data-chat-view]")!;
+        captured = {
+          outgoing: oldName,
+          incoming: incoming.style.viewTransitionName,
+        };
+        return {
+          ready: Promise.resolve(),
+          finished: Promise.resolve(),
+          skipTransition: vi.fn(),
+        };
+      });
+      Object.defineProperty(document, "startViewTransition", {
+        configurable: true,
+        value: start,
+      });
+      Object.defineProperty(window, "matchMedia", {
+        configurable: true,
+        value: () => ({
+          matches: false,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }),
+      });
+      try {
+        const { user } = await enterRoom();
+        if (source === "overview") await browseRooms(user);
+        const sidebar = screen.getByRole("complementary", { name: "Chats" });
+        await user.click(
+          within(sidebar).getByRole("button", { name: /Music.*here/ }),
+        );
+        await screen.findByRole("log", { name: "Music" });
+        expect(start).toHaveBeenCalledOnce();
+        expect(captured).toEqual({
+          outgoing: "room-entry",
+          incoming: "room-entry",
+        });
+      } finally {
+        if (originalTransition)
+          Object.defineProperty(
+            document,
+            "startViewTransition",
+            originalTransition,
+          );
+        else Reflect.deleteProperty(document, "startViewTransition");
+        if (originalMatchMedia)
+          Object.defineProperty(window, "matchMedia", originalMatchMedia);
+        else Reflect.deleteProperty(window, "matchMedia");
+      }
+    },
+  );
+
+  it("keeps the room sidebar while navigating site pages and their breadcrumb", async () => {
+    const { user, server } = await enterRoom();
+    await browseRooms(user);
+    const sidebar = screen.getByRole("complementary", { name: "Chats" });
+    await user.click(
+      await screen.findByRole("link", { name: "Privacy policy" }),
+    );
+
+    const breadcrumb = await screen.findByRole("navigation", {
+      name: "You are here",
+    });
+    expect(breadcrumb).toHaveTextContent("Privacy policy");
+    expect(screen.getByRole("complementary", { name: "Chats" })).toBe(sidebar);
+    await user.click(screen.getByRole("link", { name: "How it is built" }));
+    expect(
+      await screen.findByRole("navigation", { name: "You are here" }),
+    ).toHaveTextContent("How Winkly is built");
+    expect(screen.getByRole("complementary", { name: "Chats" })).toBe(sidebar);
+
+    await user.click(
+      within(
+        screen.getByRole("navigation", { name: "You are here" }),
+      ).getByRole("link", { name: "Winkly" }),
+    );
+    expect(
+      await screen.findByRole("region", { name: "Explore rooms" }),
+    ).toBeVisible();
+    expect(screen.getByRole("complementary", { name: "Chats" })).toBe(sidebar);
+    expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);
+  });
+
   it.each(["pointer", "keyboard"])(
     "returns from the rooms overview without leaving after %s opening",
     async (input) => {
@@ -1536,6 +1886,21 @@ describe("inside a room", () => {
         removeEventListener: vi.fn(),
       })),
     );
+    const originalBounds = HTMLElement.prototype.getBoundingClientRect;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        const room = this.closest<HTMLElement>('section[aria-label="General"]');
+        if (room && this.matches("[data-chat-view]"))
+          return DOMRect.fromRect({
+            x: room.dataset.sidebarOpen === "true" ? 160 : 0,
+          });
+        if (room && this.id === "room-sidebar-general")
+          return DOMRect.fromRect({
+            x: room.dataset.sidebarOpen === "true" ? 0 : -320,
+          });
+        return originalBounds.call(this);
+      },
+    );
     const { user } = await enterRoom();
     await waitFor(() =>
       expect(document.querySelector('[role="dialog"]')).toBeNull(),
@@ -1549,19 +1914,7 @@ describe("inside a room", () => {
       throw new Error("Missing chat column");
     const animations: Animation[] = [];
     const elements = [middle, sidebar];
-    const animate = elements.map((element, index) => {
-      vi.spyOn(element, "getBoundingClientRect").mockImplementation(() =>
-        DOMRect.fromRect({
-          x:
-            index === 0
-              ? room.dataset.sidebarOpen === "true"
-                ? 160
-                : 0
-              : room.dataset.sidebarOpen === "true"
-                ? 0
-                : -320,
-        }),
-      );
+    const animate = elements.map((element) => {
       element.animate = vi.fn((keyframes, options) => {
         const animation = new Animation(
           new KeyframeEffect(element, keyframes, options),
@@ -1587,6 +1940,58 @@ describe("inside a room", () => {
     );
     expect(animate[1]).toHaveBeenCalledWith(
       [{ transform: "translateX(320px)" }, { transform: "translateX(0)" }],
+      expect.objectContaining({ duration: 200 }),
+    );
+  });
+
+  it("starts the people panel slide with the center and chats sidebar", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query: string) => ({
+        matches: query === "(min-width: 701px) and (max-width: 950px)",
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    );
+    const { user } = await enterRoom();
+    await waitFor(() =>
+      expect(document.querySelector('[role="dialog"]')).toBeNull(),
+    );
+    const room = screen.getByRole("region", { name: "General" });
+    const middle = room.querySelector<HTMLElement>("[data-chat-view]")!;
+    const sidebar = room.querySelector<HTMLElement>("#room-sidebar-general")!;
+    const members = room.querySelector<HTMLElement>("#room-members-general")!;
+    const animations: Animation[] = [];
+    for (const [index, element] of [middle, sidebar, members].entries()) {
+      vi.spyOn(element, "getBoundingClientRect").mockImplementation(() =>
+        DOMRect.fromRect({
+          x: index === 0 ? (room.dataset.sidebarOpen === "true" ? 320 : 0) : 0,
+          width: index === 2 ? 320 : 500,
+        }),
+      );
+      element.animate = vi.fn((keyframes, options) => {
+        const animation = new Animation(
+          new KeyframeEffect(element, keyframes, options),
+        );
+        vi.spyOn(animation, "play").mockImplementation(() => {});
+        animations.push(animation);
+        return animation;
+      });
+    }
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
+    await waitFor(() => {
+      expect(animations).toHaveLength(3);
+      animations.forEach((animation) =>
+        expect(animation.play).toHaveBeenCalledOnce(),
+      );
+    });
+    expect(animations.map((animation) => animation.startTime)).toEqual([
+      animations[0].startTime,
+      animations[0].startTime,
+      animations[0].startTime,
+    ]);
+    expect(members.animate).toHaveBeenCalledWith(
+      [{ transform: "translateX(320px)" }, { transform: "translateX(0px)" }],
       expect.objectContaining({ duration: 200 }),
     );
   });

@@ -10,14 +10,14 @@ import { useTranslation } from "react-i18next";
 import type { DirectApi } from "../chat/useChat";
 import { Sidebar } from "../../components/layout/Sidebar/Sidebar";
 import { ScrollArea } from "../../components/layout/ScrollArea/ScrollArea";
-import { BackToChatsContext } from "./ChatHeader";
 import { ErrorAlert } from "./ErrorAlert";
 import { useMemberFeatures } from "./MemberFeatures";
 import { RoomPanel, type SidebarRoom } from "./RoomPanel";
+import { ViewTransition } from "./ViewTransition";
 
 export function SignedInShell({
   children,
-  pageOpen,
+  page,
   sidebarOpen,
   mobile,
   onSidebarChange,
@@ -30,7 +30,7 @@ export function SignedInShell({
   selfGuestId,
 }: {
   children: ReactNode;
-  pageOpen: boolean;
+  page: "terms" | "privacy" | "about" | null;
   sidebarOpen: boolean;
   mobile: boolean;
   onSidebarChange: (open: boolean) => void;
@@ -76,6 +76,7 @@ export function SignedInShell({
     if (mobile) onSidebarChange(false);
   };
   const conversation = features?.conversation;
+  const pageOpen = Boolean(page);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden chat-mobile:grid chat-mobile:grid-cols-1 chat-mobile:grid-rows-1">
       <Sidebar>
@@ -119,24 +120,29 @@ export function SignedInShell({
       </Sidebar>
       <div
         data-chat-view=""
-        className={`flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden chat-mobile:col-start-1 chat-mobile:row-start-1 ${mobile && sidebarOpen ? "chat-mobile:hidden" : ""}`}
+        className={`account-content-pane flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden chat-mobile:col-start-1 chat-mobile:row-start-1 ${mobile && sidebarOpen ? "chat-mobile:hidden" : ""}`}
       >
         {error && <ErrorAlert code={error} onDismiss={() => setError(null)} />}
-        {conversation ? (
-          <BackToChatsContext.Provider value={() => onSidebarChange(true)}>
+        <ViewTransition
+          viewKey={page ?? "lobby"}
+          depth={page ? 1 : 0}
+          resetScroll={false}
+          mode="wait"
+        >
+          {conversation ? (
             <div className="m-2.5 flex min-h-0 flex-1 flex-col overflow-hidden rounded-event border border-solid border-border-shell bg-surface-raised px-(--page-gutter) chat-mobile:m-0 chat-mobile:rounded-none chat-mobile:border-0">
               {conversation}
             </div>
-          </BackToChatsContext.Provider>
-        ) : pageOpen ? (
-          <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-(--page-container-width) px-(--page-gutter) py-4">
-              {children}
-            </div>
-          </ScrollArea>
-        ) : (
-          children
-        )}
+          ) : pageOpen ? (
+            <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-(--page-container-width) px-(--page-gutter) py-4">
+                {children}
+              </div>
+            </ScrollArea>
+          ) : (
+            children
+          )}
+        </ViewTransition>
       </div>
     </div>
   );

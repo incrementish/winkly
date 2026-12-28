@@ -151,31 +151,38 @@ return 1
 const ROOM_ACTIVITY_SCRIPT = `
 local epoch = redis.call('GET', KEYS[2])
 local sequence = redis.call('GET', KEYS[3])
-if not epoch or not sequence then return {false, '0', 0} end
+if not epoch or not sequence then return {false, '0', 0, false} end
 local after = ARGV[1] == epoch and tonumber(ARGV[2]) or 0
 local excluded = {}
-for index = 4, #ARGV do excluded[ARGV[index]] = true end
+for index = 5, #ARGV do excluded[ARGV[index]] = true end
 local entries = redis.call('LRANGE', KEYS[1], 0, -1)
 local count = 0
-for index = #entries, 1, -1 do
+local lastActivityAt = false
+for index = 1, #entries do
   local ok, entry = pcall(cjson.decode, entries[index])
   if ok and type(entry) == 'table' and entry.activityEpoch == epoch and
-    type(entry.activitySequence) == 'number' and entry.activitySequence > after and
+    type(entry.activitySequence) == 'number' and
     type(entry.id) == 'string' and type(entry.text) == 'string' and
-    type(entry.guestId) == 'string' and not excluded[entry.guestId] and
+    type(entry.guestId) == 'string' and
     not entry.event and not entry.banned and not entry.hidden then
-    count = count + 1
-    if count == tonumber(ARGV[3]) then break end
+    if not excluded[entry.guestId] or entry.guestId == ARGV[4] then
+      lastActivityAt = entry.sentAt
+    end
+    if entry.activitySequence > after and not excluded[entry.guestId] then
+      count = count + 1
+      if count == tonumber(ARGV[3]) then break end
+    end
   end
 end
-return {epoch, sequence, count}
+return {epoch, sequence, count, lastActivityAt}
 `;
 
 export async function roomActivitySince(
   slug: string,
   cursor: string | null,
   excludedGuestIds: readonly string[],
-): Promise<{ cursor: string | null; unread: number }> {
+  selfGuestId = "",
+): Promise<{ cursor: string | null; unread: number; lastActivityAt?: string }> {
   const parsed = cursor?.match(/^([a-f0-9-]{36}):(\d+)$/);
   if (cursor !== null && (!parsed || !Number.isSafeInteger(Number(parsed[2]))))
     throw new Error("Invalid room activity cursor");
@@ -188,11 +195,12 @@ export async function roomActivitySince(
     parsed?.[1] ?? "",
     parsed?.[2] ?? "0",
     SIDEBAR_UNREAD_EXACT_LIMIT + 1,
+    selfGuestId,
     ...excludedGuestIds,
   );
   if (
     !Array.isArray(result) ||
-    result.length !== 3 ||
+    result.length !== 4 ||
     (result[0] !== null &&
       (typeof result[0] !== "string" || !/^[a-f0-9-]{36}$/.test(result[0]))) ||
     typeof result[1] !== "string" ||
@@ -201,12 +209,14 @@ export async function roomActivitySince(
     Number(result[1]) < 0 ||
     !Number.isSafeInteger(result[2]) ||
     result[2] < 0 ||
-    result[2] > SIDEBAR_UNREAD_EXACT_LIMIT + 1
+    result[2] > SIDEBAR_UNREAD_EXACT_LIMIT + 1 ||
+    (result[3] !== null && !z.iso.datetime().safeParse(result[3]).success)
   )
     throw new Error("Invalid room activity response");
   return {
     cursor: result[0] === null ? null : `${result[0]}:${result[1]}`,
     unread: result[2],
+    ...(result[3] === null ? {} : { lastActivityAt: result[3] }),
   };
 }
 

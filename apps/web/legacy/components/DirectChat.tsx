@@ -17,7 +17,7 @@ import { IdleWarning } from "./IdleWarning";
 import { MessageGroup, StatusRow } from "./MessageRow";
 import { useIdentityNames, useIdentityProfile } from "./Identity";
 import { AvatarIcon } from "./Avatar";
-import { BackToChatsContext } from "./ChatHeader";
+import { BackToRoomContext } from "./ChatHeader";
 import { ThreadActions } from "./ThreadActions";
 import { useMemberFeatures } from "./MemberFeatures";
 import { ConversationHeader } from "../../components/chat/ConversationHeader/ConversationHeader";
@@ -46,7 +46,6 @@ interface DirectChatProps {
   onSetBlocked: (blocked: boolean) => Promise<ActionResult>;
   onViewReport?: () => void;
   onReport: () => void;
-  onClose: () => void;
   onSetMuted: (guestId: string, muted: boolean) => void;
   onRemove?: (guestId: string) => void;
   onHeaderSetBlocked: (blocked: boolean) => void;
@@ -73,7 +72,6 @@ export function DirectChat({
   onSetBlocked,
   onViewReport,
   onReport,
-  onClose,
   onSetMuted,
   onRemove,
   onHeaderSetBlocked,
@@ -89,7 +87,7 @@ export function DirectChat({
   const { t } = useTranslation();
   const features = useMemberFeatures();
   const names = useIdentityNames();
-  const backToChats = useContext(BackToChatsContext);
+  const backToRoom = useContext(BackToRoomContext);
   const partnerName = names.label(partner);
   const { openProfile, dialog } = useIdentityProfile({ ...partner, present });
   const [searchOpen, setSearchOpen] = useState(false);
@@ -212,8 +210,8 @@ export function DirectChat({
           blocked={blocked}
           reported={Boolean(onViewReport)}
           searching={searchOpen}
-          backToRoom={false}
-          onBack={backToChats ?? onClose}
+          backToRoom={Boolean(backToRoom)}
+          onBack={backToRoom ?? undefined}
           avatar={avatarActions()}
           search={
             <MessageSearch

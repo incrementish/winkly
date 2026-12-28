@@ -3,7 +3,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../shared/memberProtocol.mjs";
 import type { RoomActivityRequest, RoomActivityResult } from "./chat/useChat";
 
-type Summary = { cursor: string | null; unread: number };
+type Summary = {
+  cursor: string | null;
+  unread: number;
+  lastActivityAt?: string;
+};
 const STORAGE_PREFIX = "chatter.roomUnread:";
 
 function storageKey(identity: string) {
@@ -216,7 +220,11 @@ export function useRoomUnread(
               (latest.current.roomCheckpoint === current.roomCheckpoint ||
                 latest.current.roomCheckpoint?.roomSlug !== room.slug)
             )
-              next[room.slug] = { cursor: sent.cursor, unread: room.unread };
+              next[room.slug] = {
+                cursor: sent.cursor,
+                unread: room.unread,
+                lastActivityAt: room.lastActivityAt,
+              };
           }
           return { identity, rooms: next, error: null };
         });
@@ -266,15 +274,19 @@ export function useRoomUnread(
   }, [watched, roomCheckpoint, resumeRevision]);
 
   const unread: Record<string, number> = {};
+  const activity: Record<string, string> = {};
   if (connected && state.identity === identity) {
     for (const slug of slugs) {
       const summary = state.rooms[slug];
-      if (summary && summary.cursor === cursors[slug])
+      if (summary && summary.cursor === cursors[slug]) {
         unread[slug] = summary.unread;
+        if (summary.lastActivityAt) activity[slug] = summary.lastActivityAt;
+      }
     }
   }
   return {
     unread,
+    activity,
     error: (state.identity === identity ? state.error : null) ?? storageError,
     resumeRoom,
   };

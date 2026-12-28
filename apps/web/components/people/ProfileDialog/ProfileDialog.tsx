@@ -170,14 +170,15 @@ export function ProfileDialog({
             presence={presence}
             status={status}
             badges={headerBadges}
+            hasActions={Boolean(headerActions)}
           >
-            <div className="flex items-center justify-between gap-2">
-              <DialogTitle className="min-w-0 break-words text-dialog-title">
-                {displayName}
-              </DialogTitle>
-              {headerActions}
-            </div>
+            <DialogTitle className="min-w-0 break-words text-dialog-title">
+              {displayName}
+            </DialogTitle>
           </ProfileHeader>
+          {headerActions && (
+            <div className="absolute top-4 right-15 z-10">{headerActions}</div>
+          )}
           {profile && (
             <ProfileDetails>
               {(onEdit || (gallery && gallery.length > 0)) && (

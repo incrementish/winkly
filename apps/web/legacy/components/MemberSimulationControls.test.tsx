@@ -5,6 +5,7 @@ import { useState } from "react";
 import i18n from "../i18n";
 import { createMemberSimulation } from "../memberSimulation";
 import { MemberFeaturesProvider, useMemberFeatures } from "./MemberFeatures";
+import { BackToRoomContext } from "./ChatHeader";
 import {
   MemberSimulationControls,
   useMemberPresets,
@@ -579,7 +580,11 @@ describe("test controls", () => {
           <button onClick={() => features?.openConversation(stillBlocked)}>
             Open blocked chat
           </button>
-          {features?.conversation}
+          <BackToRoomContext.Provider
+            value={() => features?.closeConversation()}
+          >
+            {features?.conversation}
+          </BackToRoomContext.Provider>
         </>
       );
     }
@@ -603,7 +608,7 @@ describe("test controls", () => {
     expect(reopenedLog).toHaveTextContent("You have unblocked Scenario 18.");
     expect(reopenedLog).toHaveTextContent("Scenario 18 has unblocked you.");
     expect(screen.getByRole("textbox", { name: "Message" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await user.click(screen.getByRole("button", { name: "Back to room" }));
     await user.click(screen.getByRole("button", { name: "Open blocked chat" }));
     const blockedLog = await screen.findByRole("log", {
       name: "Private chat with Scenario 20",

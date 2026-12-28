@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { ConversationHeaderFrame } from "../../components/chat/ConversationHeader/ConversationHeaderFrame";
 import { IconButton } from "../../components/ui/IconButton/IconButton";
 
-export const BackToChatsContext = createContext<(() => void) | null>(null);
+export const BackToRoomContext = createContext<(() => void) | null>(null);
 
 export function ChatBackButton({ onClick }: { onClick: () => void }) {
   const { t } = useTranslation();

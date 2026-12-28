@@ -426,7 +426,10 @@ describe("recent room visitors", () => {
 
     const alice = (await connect({ nickname: "Alice", multiRoom: true }))
       .socket!;
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now - 30_000);
     await emit(alice, "room:join", { slug: "general" });
+    clock.mockRestore();
     await emit(alice, "room:leave", { slug: "general" });
     const bob = await connectGuest("Bob");
     const loaded = waitFor<{ visitors: RecentVisitor[] }>(
@@ -468,7 +471,10 @@ describe("recent room visitors", () => {
     const alice = (await connect({ nickname: "Alice", multiRoom: true }))
       .socket!;
     await emit(bob, "room:join", { slug: "general" });
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now - 30_000);
     await emit(alice, "room:join", { slug: "general" });
+    clock.mockRestore();
     const recent = waitFor<{ visitors: RecentVisitor[] }>(
       bob,
       "room:recent",
@@ -486,6 +492,52 @@ describe("recent room visitors", () => {
       (value) => value.visitors.length === 0,
     );
     expect((await expired).visitors).toEqual([]);
+  });
+
+  it("only remembers stays of at least 30 seconds in each room, resetting on rejoin", async () => {
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    const now = Date.now() - 60_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    await emit(alice, "room:join", { slug: "general" });
+    expect((await roomOccupancy(ioServer)).get("general")).toBe(1);
+    clock.mockReturnValue(now + 10_000);
+    await emit(alice, "room:join", { slug: "random" });
+    clock.mockReturnValue(now + 29_999);
+    await emit(alice, "room:leave", { slug: "general" });
+    expect(rememberRecentVisitor).not.toHaveBeenCalled();
+    await emit(alice, "room:join", { slug: "general" });
+    clock.mockReturnValue(now + 40_000);
+    await emit(alice, "room:leave", { slug: "random" });
+    expect(rememberRecentVisitor).toHaveBeenCalledTimes(1);
+    expect(rememberRecentVisitor).toHaveBeenCalledWith(
+      "random",
+      expect.objectContaining({ nickname: "Alice" }),
+    );
+    clock.mockReturnValue(now + 59_999);
+    await emit(alice, "room:leave", { slug: "general" });
+    expect(rememberRecentVisitor).toHaveBeenCalledTimes(2);
+    expect(rememberRecentVisitor).toHaveBeenLastCalledWith(
+      "general",
+      expect.objectContaining({ nickname: "Alice" }),
+    );
+  });
+
+  it("remembers a qualifying stay on disconnect without resetting an existing join", async () => {
+    const alice = (await connect({ nickname: "Alice", multiRoom: true }))
+      .socket!;
+    const now = Date.now() - 30_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    await emit(alice, "room:join", { slug: "general" });
+    clock.mockReturnValue(now + 29_000);
+    await emit(alice, "room:join", { slug: "general" });
+    clock.mockReturnValue(now + 30_000);
+    alice.disconnect();
+    await waitForNoSockets();
+    expect(rememberRecentVisitor).toHaveBeenCalledWith(
+      "general",
+      expect.objectContaining({ nickname: "Alice" }),
+    );
   });
 });
 
@@ -1070,6 +1122,7 @@ describe("rooms", () => {
     roomActivitySince.mockResolvedValue({
       cursor: "12345678-1234-1234-1234-123456789abc:12",
       unread: 6,
+      lastActivityAt: "2026-01-01T12:00:00.000Z",
     });
 
     expect(
@@ -1084,13 +1137,16 @@ describe("rooms", () => {
           slug: "general",
           cursor: "12345678-1234-1234-1234-123456789abc:12",
           unread: 6,
+          lastActivityAt: "2026-01-01T12:00:00.000Z",
         },
       ],
     });
-    expect(roomActivitySince).toHaveBeenCalledWith("general", cursor, [
+    expect(roomActivitySince).toHaveBeenCalledWith(
+      "general",
+      cursor,
+      [session.guestId, "blocked-person"],
       session.guestId,
-      "blocked-person",
-    ]);
+    );
   });
 
   it("rejects malformed, duplicate, excessive, and inaccessible room activity requests", async () => {
@@ -6079,9 +6135,12 @@ describe("members", () => {
       ok: true,
       rooms: [{ slug: "general", cursor: null, unread: 0 }],
     });
-    expect(roomActivitySince).toHaveBeenCalledWith("general", null, [
+    expect(roomActivitySince).toHaveBeenCalledWith(
+      "general",
+      null,
+      [session.guestId],
       session.guestId,
-    ]);
+    );
   });
 
   it("removes an idle member from the room without signing them out", async () => {

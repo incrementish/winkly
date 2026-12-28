@@ -11,6 +11,23 @@ afterEach(() => {
 });
 
 describe("room unread summaries", () => {
+  it("exposes message activity without polling a saturated room again", async () => {
+    vi.useFakeTimers();
+    const lastActivityAt = "2026-01-01T12:00:00.000Z";
+    const request = vi.fn(async () => ({
+      ok: true as const,
+      rooms: [{ slug: "general", unread: 6, lastActivityAt }],
+    }));
+    const { result } = renderHook(() =>
+      useRoomUnread("alice", true, ["general"], { general: null }, request),
+    );
+    await act(async () => {});
+    expect(result.current.activity.general).toBe(lastActivityAt);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(result.current.activity.general).toBe(lastActivityAt);
+  });
+
   it("requests bounded batches and refreshes the remaining rooms", async () => {
     vi.useFakeTimers();
     const slugs = Array.from({ length: 28 }, (_, index) => `room-${index}`);

@@ -30,7 +30,7 @@
     }
   },
   "members": {
-    "backToConversation": "Tilbage til samtalen",
+    "backToPrivateChat": "Tilbage til privat chat",
     "awaitingResponse": "Afventer svar fra {name}.",
     "introductionSent": "Anmodning sendt. Afventer svar fra {name}.",
     "inbox": "Indbakke",

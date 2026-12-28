@@ -9,6 +9,9 @@ import { X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { DialogScrollArea } from "../DialogScrollArea/DialogScrollArea";
 
+export const DIALOG_CONTROL_CLASS =
+  "grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-white hover:bg-dialog-control-hover";
+
 export function closeOnEscape(event: KeyboardEvent, onClose: () => void) {
   if (
     event.key !== "Escape" ||
@@ -75,7 +78,7 @@ export function DialogClose({
     <CloseButton
       ref={ref}
       data-autofocus={autoFocus || undefined}
-      className="dialog-close absolute top-4 right-4 grid size-9 place-items-center rounded-full border-0 bg-transparent p-0 text-white hover:bg-dialog-control-hover"
+      className={`dialog-close absolute top-4 right-4 ${DIALOG_CONTROL_CLASS}`}
       aria-label={t("close")}
       disabled={disabled}
     >

@@ -89,7 +89,8 @@ export type SidebarRoom = {
   unread?: number;
   visitedAt: string;
   lastWroteAt?: string;
-  onOpen: () => void | Promise<void>;
+  lastActivityAt?: string;
+  onOpen: (commit?: (update: () => void) => void) => void | Promise<void>;
   onRemove: () => void;
   onFavorite?: () => void;
   onToggleNotifications?: () => void;
@@ -318,13 +319,30 @@ export function RoomPanel({
       selection === "room" ||
       selection === "favorites" ||
       selection === "unread")
-      ? availableRooms.filter(
-          (room) =>
-            (selection !== "favorites" || room.favorite) &&
-            (selection !== "unread" ||
-              (!room.muted && (room.unread ?? 0) > 0)) &&
-            room.name.toLowerCase().includes(filter.query.trim().toLowerCase()),
-        )
+      ? availableRooms
+          .filter(
+            (room) =>
+              (selection !== "favorites" || room.favorite) &&
+              (selection !== "unread" ||
+                (!room.muted && (room.unread ?? 0) > 0)) &&
+              room.name
+                .toLowerCase()
+                .includes(filter.query.trim().toLowerCase()),
+          )
+          .sort((a, b) => {
+            const activity = (room: DisplayRoom) =>
+              Math.max(
+                Date.parse(room.lastActivityAt ?? "") || 0,
+                Date.parse(room.lastWroteAt ?? "") || 0,
+              );
+            return (
+              activity(b) - activity(a) ||
+              (activity(a) === 0
+                ? (Date.parse(b.visitedAt ?? "") || 0) -
+                  (Date.parse(a.visitedAt ?? "") || 0)
+                : 0)
+            );
+          })
       : [];
   const sectionFor = (row: SidebarPerson): Section =>
     isBlocked(row)
@@ -524,27 +542,35 @@ export function RoomPanel({
           )
         }
       >
-        <ErrorAlert code={error} />
-        <ErrorAlert code={roomHistoryError} />
-        {(
-          ["chats", "favorites", "blocked", "reports", "staffReports"] as const
-        ).map(
-          (key) =>
-            lists[key].error && (
-              <div key={key}>
-                <ErrorAlert code={lists[key].error} />
-                <button
-                  type="button"
-                  className="text-sm underline"
-                  onClick={lists[key].retry}
-                >
-                  {t(
-                    `peopleFilter.retry.${key === "staffReports" ? "reports" : key}`,
-                  )}
-                </button>
-              </div>
-            ),
-        )}
+        <div className="space-y-2 pb-3 empty:hidden">
+          <ErrorAlert code={error} />
+          <ErrorAlert code={roomHistoryError} />
+          {(
+            [
+              "chats",
+              "favorites",
+              "blocked",
+              "reports",
+              "staffReports",
+            ] as const
+          ).map(
+            (key) =>
+              lists[key].error && (
+                <div key={key}>
+                  <ErrorAlert code={lists[key].error} />
+                  <button
+                    type="button"
+                    className="text-sm underline"
+                    onClick={lists[key].retry}
+                  >
+                    {t(
+                      `peopleFilter.retry.${key === "staffReports" ? "reports" : key}`,
+                    )}
+                  </button>
+                </div>
+              ),
+          )}
+        </div>
         {!visible.length &&
           roomRows.length === 0 &&
           !lists.chats.loading &&
@@ -937,7 +963,7 @@ export function RoomPanel({
                     {room.muted && <MutedTag />}
                   </>
                 }
-                onOpen={room.onOpen}
+                onOpen={() => room.onOpen()}
                 actions={
                   room.onFavorite ? (
                     <RoomActionMenu

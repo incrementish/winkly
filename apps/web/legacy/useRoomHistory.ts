@@ -8,6 +8,7 @@ export type RoomVisit = {
   slug: string;
   visitedAt: string;
   lastWroteAt?: string;
+  lastActivityAt?: string;
 };
 type History = {
   rooms: RoomVisit[];
@@ -53,7 +54,10 @@ function load(): { history: History; error: string | null } {
           Number.isFinite(Date.parse(room.visitedAt)) &&
           (room.lastWroteAt === undefined ||
             (typeof room.lastWroteAt === "string" &&
-              Number.isFinite(Date.parse(room.lastWroteAt)))),
+              Number.isFinite(Date.parse(room.lastWroteAt)))) &&
+          (room.lastActivityAt === undefined ||
+            (typeof room.lastActivityAt === "string" &&
+              Number.isFinite(Date.parse(room.lastActivityAt)))),
       )
     )
       throw new Error("Invalid room history");
@@ -72,7 +76,6 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
   const [error, setError] = useState(initial.error);
   const current = useRef(initial.history);
   const loadFailed = useRef(Boolean(initial.error));
-  const requested = useRef<string | null>(null);
   const update = useCallback((next: History) => {
     current.current = next;
     setHistory(next);
@@ -86,24 +89,6 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
   }, []);
 
   useEffect(() => {
-    if (!roomSlug) return;
-    const explicit = requested.current === roomSlug;
-    if (explicit) requested.current = null;
-    if (current.current.removed.includes(roomSlug) && !explicit) return;
-    const previous = current.current.rooms.find(
-      (room) => room.slug === roomSlug,
-    );
-    update({
-      ...current.current,
-      rooms: [
-        { ...previous, slug: roomSlug, visitedAt: new Date().toISOString() },
-        ...current.current.rooms.filter((room) => room.slug !== roomSlug),
-      ],
-      removed: current.current.removed.filter((slug) => slug !== roomSlug),
-    });
-  }, [roomSlug, update]);
-
-  useEffect(() => {
     if (!roomSlug || !lastWroteAt) return;
     const room = current.current.rooms.find((item) => item.slug === roomSlug);
     if (!room || (room.lastWroteAt && room.lastWroteAt >= lastWroteAt)) return;
@@ -113,7 +98,26 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
         item.slug === roomSlug ? { ...item, lastWroteAt } : item,
       ),
     });
-  }, [roomSlug, lastWroteAt, update]);
+  }, [roomSlug, lastWroteAt, history.rooms, update]);
+
+  const recordActivity = useCallback(
+    (activity: Record<string, string>) => {
+      let changed = false;
+      const rooms = current.current.rooms.map((room) => {
+        const lastActivityAt = activity[room.slug];
+        if (
+          !lastActivityAt ||
+          (room.lastActivityAt &&
+            Date.parse(room.lastActivityAt) >= Date.parse(lastActivityAt))
+        )
+          return room;
+        changed = true;
+        return { ...room, lastActivityAt };
+      });
+      if (changed) update({ ...current.current, rooms });
+    },
+    [update],
+  );
 
   const remove = useCallback(
     (slug: string) =>
@@ -124,14 +128,32 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
       }),
     [update],
   );
-  const prepareVisit = useCallback((slug: string) => {
-    requested.current = slug;
-  }, []);
+  const recordInteraction = useCallback(
+    (slug: string) => {
+      if (current.current.rooms.some((room) => room.slug === slug)) return;
+      update({
+        ...current.current,
+        rooms: [
+          { slug, visitedAt: new Date().toISOString() },
+          ...current.current.rooms,
+        ],
+        removed: current.current.removed.filter((room) => room !== slug),
+      });
+    },
+    [update],
+  );
   const togglePreference = useCallback(
     (key: "favorites" | "muted", slug: string) => {
       const values = current.current[key];
       update({
         ...current.current,
+        rooms: current.current.rooms.some((room) => room.slug === slug)
+          ? current.current.rooms
+          : [
+              { slug, visitedAt: new Date().toISOString() },
+              ...current.current.rooms,
+            ],
+        removed: current.current.removed.filter((room) => room !== slug),
         [key]: values.includes(slug)
           ? values.filter((value) => value !== slug)
           : [...values, slug],
@@ -159,7 +181,8 @@ export function useRoomHistory(roomSlug: string | null, lastWroteAt?: string) {
     muted: history.muted,
     error,
     remove,
-    prepareVisit,
+    recordInteraction,
+    recordActivity,
     toggleFavorite: (slug: string) => togglePreference("favorites", slug),
     toggleMuted: (slug: string) => togglePreference("muted", slug),
   };

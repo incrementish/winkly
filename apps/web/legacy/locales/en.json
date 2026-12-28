@@ -30,7 +30,7 @@
     }
   },
   "members": {
-    "backToConversation": "Back to conversation",
+    "backToPrivateChat": "Back to private chat",
     "inbox": "Inbox",
     "profile": "Member profile",
     "myProfile": "My member profile",
