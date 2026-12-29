@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App, joinRoom, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
+import { chat, person } from "./test/elements";
 
 const ME = { guestId: "guest-me", nickname: "Alice" };
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
@@ -163,7 +164,7 @@ describe("reacting to a message", () => {
   it("does not take R typed anywhere else", async () => {
     const { user } = await enter([message("m1", BOB, "from bob")]);
 
-    await user.type(screen.getByLabelText("Message"), "rrr");
+    await user.type(screen.getByRole(...chat.messageBox()), "rrr");
 
     expect(
       screen.queryByRole("button", { name: "🔥" }),
@@ -372,9 +373,7 @@ describe("on a touch screen", () => {
     await new Promise((resolve) => setTimeout(resolve, 600));
 
     expect(bar).not.toHaveAttribute("data-held");
-    expect(
-      screen.getByRole("textbox", { name: "Message to Bob" }),
-    ).toBeVisible();
+    expect(screen.getByRole(...person.privateMessageBox("Bob"))).toBeVisible();
   });
 
   it("does nothing when the finger moves away, as when scrolling", async () => {

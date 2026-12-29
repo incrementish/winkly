@@ -128,7 +128,7 @@ const openPicker = (user: ReturnType<typeof userEvent.setup>) =>
   user.click(screen.getByRole("button", { name: "Add attachments" }));
 
 const send = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole("button", { name: "Send" }));
+  user.click(screen.getByRole(...chat.send()));
 
 describe("without a GIPHY key", () => {
   it("offers emoji and YouTube without GIFs", async () => {
@@ -150,8 +150,8 @@ describe("attachment controls", () => {
     stubFetch();
     await enter();
     const picker = screen.getByRole("button", { name: "Add attachments" });
-    const editor = screen.getByRole("textbox", { name: "Message" });
-    const sendButton = screen.getByRole("button", { name: "Send" });
+    const editor = screen.getByRole(...chat.messageBox());
+    const sendButton = screen.getByRole(...chat.send());
     expect(
       picker.compareDocumentPosition(editor) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
@@ -202,7 +202,7 @@ describe("emoji", () => {
 
   it("are added to the message at the cursor, not sent", async () => {
     const { user, server } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     await user.type(box, "hello world");
     selectText(box, 5);
 
@@ -227,7 +227,7 @@ describe("emoji", () => {
 
   it("replace the words that are selected", async () => {
     const { user } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     await user.type(box, "abcdef");
     selectText(box, 1, 3);
 
@@ -271,7 +271,7 @@ describe("emoji", () => {
 
   it("adds what was found to the message", async () => {
     const { user } = await enter();
-    const message = screen.getByRole("textbox", { name: "Message" });
+    const message = screen.getByRole(...chat.messageBox());
     await openPicker(user);
     await user.type(
       await screen.findByRole("searchbox", { name: "Search emoji" }),
@@ -325,7 +325,7 @@ describe("emoji", () => {
   });
   it("are not added beyond the length of a message", async () => {
     const { user } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     fillBox(box, "x".repeat(499));
 
     await openPicker(user);
@@ -394,7 +394,7 @@ describe("YouTube attachments", () => {
 
   it("inserts at the cursor without sending and preserves surrounding text when sent", async () => {
     const { user, server } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     fillBox(box, "abovebelow");
     selectText(box, 5);
     await insert(user);
@@ -417,7 +417,7 @@ describe("YouTube attachments", () => {
 
   it("removes the draft video and supports undo and redo", async () => {
     const { user } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     await insert(user);
     await user.click(
       await screen.findByRole("button", { name: "Remove video" }),
@@ -442,7 +442,7 @@ describe("YouTube attachments", () => {
     "removes a draft video as a whole with %s",
     async (key) => {
       const { user } = await enter();
-      const box = screen.getByRole("textbox", { name: "Message" });
+      const box = screen.getByRole(...chat.messageBox());
       await insert(user);
       await screen.findByRole("button", { name: "Remove video" });
       await waitFor(() => expect(box).toHaveFocus());
@@ -461,7 +461,7 @@ describe("YouTube attachments", () => {
 
   it("keeps the attachment within the message length limit", async () => {
     const { user } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     fillBox(box, "x".repeat(499));
     await insert(user);
     const text = plainText(editorOf(box).state.doc);
@@ -471,7 +471,7 @@ describe("YouTube attachments", () => {
 
   it("normalizes imported YouTube iframe URLs to the no-cookie host", async () => {
     await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     act(() => {
       editorOf(box).commands.setContent(
         '<p><iframe data-type="youtube" src="https://www.youtube.com/embed/aqz-KE-bpKQ"></iframe></p>',
@@ -610,7 +610,7 @@ describe("GIFs", () => {
 
   it("sends it after the words that were written, as one message", async () => {
     const { user, server } = await enter();
-    await user.type(screen.getByRole("textbox", { name: "Message" }), "look");
+    await user.type(screen.getByRole(...chat.messageBox()), "look");
     await addDancing(user);
 
     await send(user);
@@ -620,12 +620,12 @@ describe("GIFs", () => {
         { text: `look\n${BARE}` },
       ]),
     );
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveDraft("");
+    expect(screen.getByRole(...chat.messageBox())).toHaveDraft("");
   });
 
   it("inserts into the editor at the cursor and sends text on both sides", async () => {
     const { user, server } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     await user.type(box, "abovebelow");
     selectText(box, 5);
     await addDancing(user);
@@ -642,7 +642,7 @@ describe("GIFs", () => {
 
   it("can be taken out again before sending", async () => {
     const { user, server } = await enter();
-    await user.type(screen.getByRole("textbox", { name: "Message" }), "look");
+    await user.type(screen.getByRole(...chat.messageBox()), "look");
     await addDancing(user);
 
     await user.click(await screen.findByRole("button", { name: "Remove GIF" }));
@@ -657,7 +657,7 @@ describe("GIFs", () => {
 
   it("undoes GIF insertion without removing the existing words and can redo it", async () => {
     const { user } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     await user.type(box, "abovebelow");
     selectText(box, 5);
     await addDancing(user);
@@ -675,7 +675,7 @@ describe("GIFs", () => {
 
   it("deletes the GIF with Backspace and preserves the surrounding words", async () => {
     const { user } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     await user.type(box, "abovebelow");
     selectText(box, 5);
     await addDancing(user);
@@ -687,7 +687,7 @@ describe("GIFs", () => {
 
   it("leaves room for the picture in the message", async () => {
     const { user } = await enter();
-    const box = screen.getByRole("textbox", { name: "Message" });
+    const box = screen.getByRole(...chat.messageBox());
     fillBox(box, "x".repeat(500));
 
     await addDancing(user);

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { App, joinRoom, openMessageMenu, stubRooms } from "./test/app";
-import { chat } from "./test/elements";
+import { chat, person } from "./test/elements";
 import { makeFakeServer } from "./test/fakeSocket";
 
 const ME = { guestId: "guest-me", nickname: "Alice" };
@@ -46,11 +46,11 @@ describe("message person actions", () => {
     say(server, { guestId: "mod", nickname: "Mod" }, "from mod", "moderator");
 
     const row = within(screen.getByText("from bob").closest("li")!);
-    expect(row.getByRole("button", { name: "Actions for Bob" })).toHaveClass(
+    expect(row.getByRole(...person.actions("Bob"))).toHaveClass(
       "text-neutral-300",
     );
     expect(row.queryByRole("button", { name: "Report message" })).toBeNull();
-    expect(row.queryByRole("button", { name: "Message Bob" })).toBeNull();
+    expect(row.queryByRole(...person.message("Bob"))).toBeNull();
     const menu = await openMessageMenu(user, "from bob");
     for (const name of [
       "View profile",
@@ -81,9 +81,7 @@ describe("message person actions", () => {
     const profile = await screen.findByRole("dialog", { name: "Profile: Bob" });
     expect(within(profile).getByText("Bob")).toBeInTheDocument();
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
-    ).toBeNull();
+    expect(screen.queryByRole(...person.privateMessageBox("Bob"))).toBeNull();
   });
 
   it("opens the sender's chat from the message menu", async () => {
@@ -95,7 +93,7 @@ describe("message person actions", () => {
       }),
     );
     expect(
-      await screen.findByRole("textbox", { name: "Message to Bob" }),
+      await screen.findByRole(...person.privateMessageBox("Bob")),
     ).toBeInTheDocument();
   });
 
@@ -105,13 +103,11 @@ describe("message person actions", () => {
     await user.click(
       within(screen.getByRole("log")).getByText("Bob", { selector: "span" }),
     );
-    expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
-    ).toBeNull();
+    expect(screen.queryByRole(...person.privateMessageBox("Bob"))).toBeNull();
     await user.click(within(screen.getByRole("log")).getByText("from bob"));
     expect(screen.queryByRole("menu")).toBeNull();
     expect(
-      screen.getByRole("textbox", { name: "Message to Bob" }),
+      screen.getByRole(...person.privateMessageBox("Bob")),
     ).toBeInTheDocument();
   });
 
@@ -207,9 +203,7 @@ describe("message person actions", () => {
       }),
     );
     expect(
-      within(screen.getByRole("log")).getByRole("button", {
-        name: "Actions for Bob",
-      }),
+      within(screen.getByRole("log")).getByRole(...person.actions("Bob")),
     ).toBeInTheDocument();
   });
 });
@@ -245,7 +239,7 @@ describe("departed message authors", () => {
       if (online) {
         await user.click(log.getByText("from bob"));
         expect(
-          await screen.findByRole("log", { name: "Private chat with Bob" }),
+          await screen.findByRole(...person.privateLog("Bob")),
         ).toBeInTheDocument();
       }
     },
@@ -278,7 +272,7 @@ describe("departed message authors", () => {
     });
     await user.click(screen.getByText("from bob"));
     expect(
-      await screen.findByRole("log", { name: "Private chat with Bob" }),
+      await screen.findByRole(...person.privateLog("Bob")),
     ).toBeInTheDocument();
   });
 });

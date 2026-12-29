@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useComposer } from "./chat/useComposer";
 import { MessageInput } from "./components/chat/MessageInput/MessageInput";
 import { editorOf, fillBox } from "./test/app";
+import { chat } from "./test/elements";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -51,7 +52,7 @@ function setup() {
   return {
     submitted,
     user: userEvent.setup(),
-    box: screen.getByRole("textbox", { name: "Message" }),
+    box: screen.getByRole(...chat.messageBox()),
   };
 }
 
@@ -86,7 +87,7 @@ describe("the Enter key in the message box", () => {
     expect(submitted).not.toHaveBeenCalled();
     expect(box).toHaveDraft("a\nb");
 
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(screen.getByRole(...chat.send()));
     expect(submitted).toHaveBeenCalledTimes(1);
   });
 });
@@ -103,14 +104,11 @@ describe("what the box holds", () => {
     );
     await userEvent
       .setup()
-      .type(
-        await screen.findByRole("textbox", { name: "Message" }),
-        "only for Bob",
-      );
+      .type(await screen.findByRole(...chat.messageBox()), "only for Bob");
     first.unmount();
     render(<Harness onSubmit={submitted} draftKey="test:reply" />);
     await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Message" })).toHaveDraft(""),
+      expect(screen.getByRole(...chat.messageBox())).toHaveDraft(""),
     );
     expect(submitted).not.toHaveBeenCalled();
   });
@@ -122,7 +120,7 @@ describe("what the box holds", () => {
     const first = render(
       <Harness onSubmit={submitted} draftKey="test:public" />,
     );
-    const box = await screen.findByRole("textbox", { name: "Message" });
+    const box = await screen.findByRole(...chat.messageBox());
     await userEvent
       .setup()
       .type(box, "private <words>{Shift>}{Enter}{/Shift}second line");
@@ -131,7 +129,7 @@ describe("what the box holds", () => {
       <Harness onSubmit={submitted} draftKey="test:public" />,
     );
     await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Message" })).toHaveDraft(
+      expect(screen.getByRole(...chat.messageBox())).toHaveDraft(
         "private <words>\nsecond line",
       ),
     );
@@ -139,7 +137,7 @@ describe("what the box holds", () => {
     second.unmount();
     render(<Harness onSubmit={submitted} draftKey="test:private:bob" />);
     await waitFor(() =>
-      expect(screen.getByRole("textbox", { name: "Message" })).toHaveDraft(""),
+      expect(screen.getByRole(...chat.messageBox())).toHaveDraft(""),
     );
   });
 

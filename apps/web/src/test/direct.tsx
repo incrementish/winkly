@@ -2,7 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 
 import { joinRoom, setup } from "./app";
-import { chat, sidebar } from "./elements";
+import { chat, person, sidebar } from "./elements";
 import type { makeFakeServer } from "./fakeSocket";
 
 export const ME = "guest-me";
@@ -128,9 +128,7 @@ export async function threadAction(
   name: string,
   action: string,
 ) {
-  await user.click(
-    threads().getByRole("button", { name: `Actions for ${name}` }),
-  );
+  await user.click(threads().getByRole(...person.actions(name)));
   const label =
     action === `Block ${name}`
       ? "Block"
@@ -146,6 +144,6 @@ export async function threadAction(
 export const receive = (server: Server, message: unknown) =>
   act(() => server.latest.serverEmit("dm:new", message));
 export const pane = (name: string) =>
-  screen.queryByRole("log", { name: `Private chat with ${name}` });
+  screen.queryByRole(...person.privateLog(name));
 export const log = (name: string) =>
-  within(screen.getByRole("log", { name: `Private chat with ${name}` }));
+  within(screen.getByRole(...person.privateLog(name)));

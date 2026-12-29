@@ -29,7 +29,15 @@ import {
   enter as enterWithPeople,
   people,
 } from "./test/direct";
-import { account, chat, dialog, lobby, person } from "./test/elements";
+import {
+  account,
+  chat,
+  dialog,
+  lobby,
+  nickname as nicknameElements,
+  person,
+  sidebar as sidebarElements,
+} from "./test/elements";
 
 const messageBox = () => screen.getByRole(...chat.messageBox());
 const joinButton = (room: string) => screen.getByRole(...lobby.join(room));
@@ -868,9 +876,7 @@ describe("lobby", () => {
       screen.queryByRole("menuitem", { name: "Leave room" }),
     ).not.toBeInTheDocument();
     await leaveRoom(user);
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(1);
   });
 
@@ -881,9 +887,7 @@ describe("lobby", () => {
     await screen.findByRole("log", { name: "General" });
     act(() => server.latest.serverEmit("disconnect", "transport close"));
     await leaveRoom(user);
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
   });
 
   it("fetches the numbers again when back in the lobby from a room", async () => {
@@ -985,7 +989,7 @@ describe("joining a room", () => {
 
     await joinRoom(user, "General", "<b>");
 
-    expect(screen.getByLabelText("Nickname")).toHaveAttribute(
+    expect(screen.getByLabelText(...nicknameElements.field())).toHaveAttribute(
       "aria-invalid",
       "true",
     );
@@ -1217,7 +1221,7 @@ describe("inside a room", () => {
     const panel = within(
       screen.getByRole("complementary", { name: "People in this room" }),
     );
-    expect(panel.getByRole("button", { name: "Message Bob" })).toBeVisible();
+    expect(panel.getByRole(...person.message("Bob"))).toBeVisible();
     expect(panel.getByRole("button", { name: "Profile: Alice" })).toBeVisible();
     await user.click(panel.getByRole("button", { name: "Filters" }));
     expect(screen.getByText("In this room (2 of 100)")).toBeVisible();
@@ -1402,9 +1406,7 @@ describe("inside a room", () => {
     const { user, server } = await enterRoom();
 
     await leaveRoom(user);
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(1);
 
     await user.click(joinButton("Music"));
@@ -1565,9 +1567,7 @@ describe("inside a room", () => {
         screen.getByRole("navigation", { name: "You are here" }),
       ).getByRole("link", { name: "Winkly" }),
     );
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeVisible();
+    expect(await screen.findByRole(...lobby.rooms())).toBeVisible();
     expect(screen.getByRole("complementary", { name: "Chats" })).toBe(sidebar);
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(0);
   });
@@ -1725,7 +1725,7 @@ describe("inside a room", () => {
     await user.click(people);
     expect(people).toHaveAttribute("aria-pressed", "true");
     expect(
-      within(screen.getByRole("list", { name: "People" })).queryAllByRole(
+      within(screen.getByRole(...sidebarElements.people())).queryAllByRole(
         "listitem",
       ),
     ).toHaveLength(0);
@@ -1744,9 +1744,7 @@ describe("inside a room", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You were disconnected for being inactive.",
     );
-    expect(
-      screen.getByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
     // A deliberate disconnect by the server must not be treated as a dropped connection.
     expect(server.createSocket).toHaveBeenCalledTimes(1);
   });
@@ -2372,9 +2370,7 @@ describe("banned authors", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You are banned from this chat.",
     );
-    expect(
-      screen.getByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
     expect(server.createSocket).toHaveBeenCalledTimes(1);
   });
 });

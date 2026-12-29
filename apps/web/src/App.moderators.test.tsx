@@ -15,6 +15,7 @@ import { makeFakeServer } from "./test/fakeSocket";
 import { MainMenu } from "./components/ui/MainMenu/MainMenu";
 import { ADMIN_URL, HEALTH_URL } from "./config";
 import { loadModerator } from "./session";
+import { account, chat, lobby, nickname } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -94,9 +95,7 @@ describe("moderators", () => {
     password?: string,
   ) {
     await signIn(user, email, password);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
   }
 
   describe("staff service links", () => {
@@ -120,9 +119,7 @@ describe("moderators", () => {
             }}
           />,
         );
-        await user.click(
-          screen.getByRole("button", { name: "Account menu: Ada" }),
-        );
+        await user.click(screen.getByRole(...account.menu("Ada")));
         const menu = within(await screen.findByRole("menu"));
         for (const [name, href] of [
           ["API health", HEALTH_URL],
@@ -182,10 +179,8 @@ describe("moderators", () => {
     it("keeps the header sign-in separate from the dialog for joining a room", async () => {
       stubBackend(accepted);
       const { user } = setup();
-      await user.click(
-        await screen.findByRole("button", { name: /^Join General/ }),
-      );
-      await screen.findByLabelText("Nickname");
+      await user.click(await screen.findByRole(...lobby.join("General")));
+      await screen.findByLabelText(...nickname.field());
 
       expect(
         screen.queryByRole("button", { name: "Sign in" }),
@@ -202,7 +197,9 @@ describe("moderators", () => {
         "type",
         "password",
       );
-      expect(screen.queryByLabelText("Nickname")).not.toBeInTheDocument();
+      expect(
+        screen.queryByLabelText(...nickname.field()),
+      ).not.toBeInTheDocument();
     });
 
     it("closes without signing in", async () => {
@@ -357,9 +354,7 @@ describe("moderators", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "You opened the chat in another window",
       );
-      expect(
-        screen.getByRole("region", { name: "Explore rooms" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
       expect(server.createSocket).toHaveBeenCalledTimes(1);
       expect(loadModerator()).toMatchObject({ nickname: "Ada Mod" });
     });
@@ -394,9 +389,7 @@ describe("moderators", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Your session has expired",
       );
-      expect(
-        screen.getByRole("region", { name: "Explore rooms" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
       // Retrying cannot help, so it stops at once.
       expect(server.createSocket).toHaveBeenCalledTimes(2);
     });
@@ -416,9 +409,7 @@ describe("moderators", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Your session has expired",
       );
-      expect(
-        screen.getByRole("region", { name: "Explore rooms" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
       expect(server.createSocket).toHaveBeenCalledTimes(1);
     });
   });
@@ -528,7 +519,7 @@ describe("moderators", () => {
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "That nickname is reserved",
       );
-      expect(screen.getByLabelText("Nickname")).toBeInTheDocument();
+      expect(screen.getByLabelText(...nickname.field())).toBeInTheDocument();
     });
   });
 });
@@ -547,7 +538,7 @@ describe("announcements", () => {
   async function enterAsGuest() {
     const result = setup();
     await joinRoom(result.user);
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...account.menu("Alice"));
     return result;
   }
 
@@ -567,9 +558,7 @@ describe("announcements", () => {
     );
     await result.user.type(screen.getByLabelText("Password"), "correct horse");
     await result.user.click(screen.getByRole("button", { name: "Sign in" }));
-    await result.user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await result.user.click(await screen.findByRole(...lobby.join("General")));
     await screen.findByRole("button", { name: "Account menu: Ada Mod" });
     return result;
   }
@@ -627,7 +616,7 @@ describe("announcements", () => {
       expect(banner()?.closest(".rooms-overview-content")).toBeNull();
       await leaveRoom(user);
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(banner()).toBeInTheDocument();
       expect(banner()?.closest(".rooms-overview-content")).not.toBeNull();
       await user.click(
@@ -712,13 +701,13 @@ describe("announcements", () => {
       const server = makeFakeServer();
       const { user } = setup(server, [60_000, 60_000]);
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       act(() => server.latest.serverEmit("announcement:new", announcement()));
       act(() => server.latest.serverEmit("disconnect", "transport close"));
 
       await leaveRoom(user);
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(banner()).not.toBeInTheDocument();
     });
 
@@ -735,13 +724,13 @@ describe("announcements", () => {
       const server = makeFakeServer();
       const { user } = setup(server, [0]);
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       act(() => server.latest.serverEmit("announcement:new", announcement()));
       await user.click(screen.getByRole("button", { name: "Dismiss" }));
 
       act(() => server.latest.serverEmit("disconnect", "transport close"));
       await waitFor(() => expect(server.createSocket).toHaveBeenCalledTimes(2));
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       act(() => server.latest.serverEmit("announcement:new", announcement()));
       expect(banner()).not.toBeInTheDocument();
 
@@ -787,10 +776,8 @@ describe("announcements", () => {
       expect(
         await screen.findByRole("button", { name: "Choose how to send" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("textbox", { name: "Message" }),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+      expect(screen.getByRole(...chat.messageBox())).toBeInTheDocument();
+      expect(screen.getByRole(...chat.send())).toBeInTheDocument();
     });
 
     it("turns the box and the send button into an announcement's when chosen, and back", async () => {
@@ -802,7 +789,7 @@ describe("announcements", () => {
       expect(
         screen.getByRole("button", { name: "Announce" }),
       ).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+      expect(screen.queryByRole(...chat.send())).toBeNull();
 
       await user.click(
         screen.getByRole("button", { name: "Choose how to send" }),
@@ -811,10 +798,8 @@ describe("announcements", () => {
         await screen.findByRole("menuitem", { name: "Send as a message" }),
       );
 
-      expect(
-        screen.getByRole("textbox", { name: "Message" }),
-      ).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Send" })).toBeInTheDocument();
+      expect(screen.getByRole(...chat.messageBox())).toBeInTheDocument();
+      expect(screen.getByRole(...chat.send())).toBeInTheDocument();
     });
 
     it("sends what the moderator wrote and clears the box, going back to messages", async () => {
@@ -830,9 +815,7 @@ describe("announcements", () => {
         ]),
       );
       await waitFor(() =>
-        expect(
-          screen.getByRole("textbox", { name: "Message" }),
-        ).toHaveTextContent(""),
+        expect(screen.getByRole(...chat.messageBox())).toHaveTextContent(""),
       );
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(server.latest.emittedEvents("message:send")).toEqual([]);

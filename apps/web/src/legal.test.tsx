@@ -7,6 +7,7 @@ import { pageFromPath } from "./place";
 import { loadTermsAccepted, saveTermsAccepted } from "./preferences";
 import { App, renderAt } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
+import { account, lobby, nickname } from "./test/elements";
 
 const ROOMS = [{ id: 1, name: "General", slug: "general", maxMembers: 100 }];
 
@@ -300,10 +301,8 @@ async function openNicknameDialog() {
   server.acks["room:join"] = () => ({ ok: true, history: [] });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(
-    await screen.findByRole("button", { name: /^Join General/ }),
-  );
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
+  await user.click(await screen.findByRole(...lobby.join("General")));
+  await user.type(await screen.findByLabelText(...nickname.field()), "Alice");
 
   return { user, server };
 }
@@ -350,7 +349,7 @@ describe("joining as a guest", () => {
   it("does not let the guest in without it, and says why", async () => {
     const { user, server } = await openNicknameDialog();
 
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole(...nickname.submit()));
 
     expect(
       await screen.findByText(
@@ -366,9 +365,9 @@ describe("joining as a guest", () => {
     const { user } = await openNicknameDialog();
 
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole(...nickname.submit()));
 
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...account.menu("Alice"));
     expect(localStorage.getItem("chatter.terms")).toBe("v1");
     expect(loadTermsAccepted("v1")).toBe(true);
     expect(loadTermsAccepted("v2")).toBe(false);
@@ -379,12 +378,12 @@ describe("joining as a guest", () => {
     const { user, server } = await openNicknameDialog();
 
     expect(screen.getByRole("checkbox")).not.toBeChecked();
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole(...nickname.submit()));
     expect(server.sockets).toHaveLength(0);
 
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await user.click(screen.getByRole(...nickname.submit()));
+    await screen.findByRole(...account.menu("Alice"));
   });
 
   it("does not let that browser in once it unticks the box", async () => {
@@ -393,7 +392,7 @@ describe("joining as a guest", () => {
 
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole(...nickname.submit()));
 
     expect(
       await screen.findByText(

@@ -16,6 +16,7 @@ import { HumanCheck } from "./HumanCheck";
 import { NicknameDialog } from "../NicknameDialog/NicknameDialog";
 import { ModeratorDialog } from "../../moderation/ModeratorDialog/ModeratorDialog";
 import { CreateAccountDialog } from "../AccountSection/AccountSection";
+import { nickname } from "../../../test/elements";
 
 const widget = vi.hoisted(() => ({
   props: undefined as TurnstileProps | undefined,
@@ -136,16 +137,14 @@ describe("human verification forms", () => {
       />,
     );
     await screen.findByTestId("human-widget");
-    await user.type(screen.getByLabelText("Nickname"), "Alice");
+    await user.type(screen.getByLabelText(...nickname.field()), "Alice");
     expect(screen.getByRole("checkbox")).not.toBeChecked();
     await user.click(screen.getByRole("checkbox"));
-    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
+    expect(screen.getByRole(...nickname.submit())).toBeDisabled();
     expect(
       screen.getByRole("link", { name: "Continue with Google" }),
     ).toHaveAttribute("href", expect.stringContaining("/auth/google/start"));
-    fireEvent.submit(
-      screen.getByRole("button", { name: "Continue" }).closest("form")!,
-    );
+    fireEvent.submit(screen.getByRole(...nickname.submit()).closest("form")!);
     expect(submit).not.toHaveBeenCalled();
     expect(widget.props?.options).toMatchObject({
       action: "guest_join",
@@ -153,7 +152,7 @@ describe("human verification forms", () => {
       size: "flexible",
     });
     act(() => widget.props?.onSuccess?.("guest-human-token"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole(...nickname.submit()));
     expect(submit).toHaveBeenCalledWith(
       "Alice",
       "other",
@@ -172,7 +171,7 @@ describe("human verification forms", () => {
           returnPath="/rooms/general"
         />,
       );
-      const button = screen.getByRole("button", { name: "Continue" });
+      const button = screen.getByRole(...nickname.submit());
       expect(button).toBeDisabled();
       expect(button).toHaveAttribute("aria-busy", "true");
     }
@@ -187,9 +186,10 @@ describe("human verification forms", () => {
         returnPath="/rooms/general"
       />,
     );
-    expect(
-      screen.getByRole("button", { name: "Continue" }),
-    ).not.toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole(...nickname.submit())).not.toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
     expect(
       JSON.stringify({ ...sessionStorage, ...localStorage }),
     ).not.toContain("guest-human-token");

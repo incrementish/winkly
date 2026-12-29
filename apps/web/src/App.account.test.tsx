@@ -22,6 +22,7 @@ import { ROOMS, joinRoom, setup } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 import { ageFromBirthDate } from "./profile";
 import { trackInputMode } from "./inputMode";
+import { account as accountElements, lobby, nickname } from "./test/elements";
 const BIRTH_DATE = `${new Date().getUTCFullYear() - 29}-01-01`;
 
 const ACCOUNT = {
@@ -222,9 +223,7 @@ describe("signing in from the lobby", () => {
     });
     setup();
 
-    expect(
-      screen.getByRole("button", { name: "Account menu: Alice" }),
-    ).toBeVisible();
+    expect(screen.getByRole(...accountElements.menu("Alice"))).toBeVisible();
     expect(screen.queryByRole("button", { name: "Settings" })).toBeNull();
   });
 
@@ -252,14 +251,12 @@ describe("signing in from the lobby", () => {
         login: () => ({ body: { ...accountSession(), provider: "password" } }),
       });
       const { user, server } = setup();
-      await user.click(
-        await screen.findByRole("button", { name: /^Join General/ }),
-      );
+      await user.click(await screen.findByRole(...lobby.join("General")));
       const joinElement = await screen.findByRole("dialog", {
         name: "Join the chat",
       });
       const join = within(joinElement);
-      await user.type(join.getByLabelText("Nickname"), "Guest Draft");
+      await user.type(join.getByLabelText(...nickname.field()), "Guest Draft");
       expect(
         join.getByRole("button", { name: "Continue with Local" }),
       ).toHaveAttribute("title", "Local");
@@ -291,11 +288,13 @@ describe("signing in from the lobby", () => {
       expect(
         screen.queryByRole("dialog", { name: "Join the chat" }),
       ).toBeNull();
-      await user.click(screen.getByRole("button", { name: /^Join General/ }));
+      await user.click(screen.getByRole(...lobby.join("General")));
       const restored = within(
         await screen.findByRole("dialog", { name: "Join the chat" }),
       );
-      expect(restored.getByLabelText("Nickname")).toHaveValue("Guest Draft");
+      expect(restored.getByLabelText(...nickname.field())).toHaveValue(
+        "Guest Draft",
+      );
       await user.click(
         restored.getByRole("button", { name: "Continue with Local" }),
       );
@@ -320,9 +319,7 @@ describe("signing in from the lobby", () => {
     stubBackend({ providers: ["google"] });
     const { user } = setup();
     await joinRoom(user);
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
@@ -370,9 +367,7 @@ describe("signing in from the lobby", () => {
     expect(dialog.queryByRole("button", { name: "Back" })).toBeNull();
     await user.click(dialog.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(
-      screen.getByRole("button", { name: "Account menu: Alice" }),
-    ).toBeVisible();
+    expect(screen.getByRole(...accountElements.menu("Alice"))).toBeVisible();
     expect(loadAccount()).toBeNull();
   });
 
@@ -416,9 +411,7 @@ describe("signing in from the lobby", () => {
     await joinRoom(user);
     const header = within(screen.getByRole("banner", { name: "Winkly" }));
     expect(header.queryByRole("button", { name: "Sign in" })).toBeNull();
-    await user.click(
-      header.getByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(header.getByRole(...accountElements.menu("Alice")));
     expect(
       await screen.findByRole("menuitem", { name: "Claim account" }),
     ).toBeVisible();
@@ -437,7 +430,7 @@ describe("signing in from the lobby", () => {
   it("offers sign-in in the header and still permits guest entry", async () => {
     stubBackend({ providers: ["google"] });
     const { user } = setup();
-    await screen.findByRole("button", { name: /^Join General/ });
+    await screen.findByRole(...lobby.join("General"));
 
     expect(
       within(screen.getByRole("banner", { name: "Winkly" })).getByRole(
@@ -448,7 +441,7 @@ describe("signing in from the lobby", () => {
       ),
     ).toBeVisible();
 
-    await user.click(screen.getByRole("button", { name: /^Join General/ }));
+    await user.click(screen.getByRole(...lobby.join("General")));
 
     expect(
       await within(await screen.findByRole("dialog")).findByRole("link", {
@@ -460,9 +453,7 @@ describe("signing in from the lobby", () => {
     stubBackend({ providers: ["google", "discord"] });
     const { user } = setup();
 
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
 
     const dialog = within(await screen.findByRole("dialog"));
     for (const name of ["Google", "Discord"]) {
@@ -480,9 +471,7 @@ describe("signing in from the lobby", () => {
     const { user } = setup();
     await joinRoom(user);
 
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
@@ -501,9 +490,7 @@ describe("signing in from the lobby", () => {
     );
     await user.click(creation.getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await user.click(
-      screen.getByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(screen.getByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
@@ -519,16 +506,12 @@ describe("signing in from the lobby", () => {
     stubBackend({ providers: ["google"] });
     const { user, server } = setup();
     await joinRoom(user);
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "End guest session" }),
     );
 
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
     expect(loadSession()).toBeNull();
     expect(server.latest.disconnected).toBe(true);
     await waitFor(() =>
@@ -572,7 +555,7 @@ describe("password sign-in and claiming", () => {
     );
     await user.click(dialog.getByRole("button", { name: "Sign in" }));
     expect(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
+      await screen.findByRole(...accountElements.menu("Alice")),
     ).toBeVisible();
     expect(login).toHaveBeenCalledWith({
       username: "alice_w",
@@ -586,9 +569,7 @@ describe("password sign-in and claiming", () => {
     stubBackend();
     const { user, server } = setup();
     await joinRoom(user);
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
@@ -634,9 +615,7 @@ describe("password sign-in and claiming", () => {
       ok: true,
       account: { ...accountSession(), provider: "password" },
     });
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Claim account" }),
     );
@@ -686,7 +665,7 @@ describe("somebody signed in", () => {
     setup();
 
     expect(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
+      await screen.findByRole(...accountElements.menu("Alice")),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
   });
@@ -699,9 +678,7 @@ describe("somebody signed in", () => {
       within(sidebar).getByRole("button", { name: "Rooms", current: "page" }),
     );
     await waitFor(() =>
-      expect(
-        screen.getByRole("button", { name: /^Join General/ }),
-      ).toHaveFocus(),
+      expect(screen.getByRole(...lobby.join("General"))).toHaveFocus(),
     );
   });
 
@@ -711,7 +688,7 @@ describe("somebody signed in", () => {
       onTestFinished(trackInputMode());
       stubBackend();
       const { user } = setup();
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       for (const label of [
         "Terms of use",
         "Privacy policy",
@@ -746,9 +723,7 @@ describe("somebody signed in", () => {
     const server = makeFakeServer();
     const { user } = setup(server);
 
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
 
     expect(
       await screen.findByRole("log", { name: "General" }),
@@ -800,8 +775,7 @@ describe("somebody signed in", () => {
       });
       let lobbyShown = false;
       const observer = new MutationObserver(() => {
-        if (screen.queryByRole("region", { name: "Explore rooms" }))
-          lobbyShown = true;
+        if (screen.queryByRole(...lobby.rooms())) lobbyShown = true;
       });
       observer.observe(document.body, { childList: true, subtree: true });
 
@@ -821,10 +795,7 @@ describe("somebody signed in", () => {
         ).toBeInTheDocument();
         expect(
           within(screen.getByRole("banner", { name: "Winkly" })).getByRole(
-            "button",
-            {
-              name: "Account menu: Alice",
-            },
+            ...accountElements.menu("Alice"),
           ),
         ).toBeVisible();
         expect(screen.queryByLabelText(/Nickname/)).toBeNull();
@@ -839,13 +810,9 @@ describe("somebody signed in", () => {
   it("sees the account in their profile, and not the offer to make one", async () => {
     stubBackend({ providers: ["google"] });
     const { user } = setup(makeFakeServer());
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
 
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
@@ -887,12 +854,8 @@ describe("somebody signed in", () => {
     stubBackend();
     const server = makeFakeServer();
     const { user } = setup(server);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
@@ -918,12 +881,8 @@ describe("somebody signed in", () => {
   it("keeps the changes to their profile in the account of this browser too", async () => {
     stubBackend();
     const { user } = setup(makeFakeServer());
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
-    await user.click(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
+    await user.click(await screen.findByRole(...accountElements.menu("Alice")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
@@ -947,7 +906,7 @@ describe("somebody signed in", () => {
       user: ReturnType<typeof userEvent.setup>,
     ) {
       await user.click(
-        await screen.findByRole("button", { name: "Account menu: Alice" }),
+        await screen.findByRole(...accountElements.menu("Alice")),
       );
       await user.click(
         await screen.findByRole("menuitem", { name: "Your profile" }),
@@ -1032,19 +991,15 @@ describe("somebody signed in", () => {
     it("forgets the account and leaves the room, and the lobby offers to sign in again", async () => {
       stubBackend({ providers: ["google"] });
       const { user } = setup(makeFakeServer());
+      await user.click(await screen.findByRole(...lobby.join("General")));
       await user.click(
-        await screen.findByRole("button", { name: /^Join General/ }),
-      );
-      await user.click(
-        await screen.findByRole("button", { name: "Account menu: Alice" }),
+        await screen.findByRole(...accountElements.menu("Alice")),
       );
       await user.click(
         await screen.findByRole("menuitem", { name: "Sign out" }),
       );
 
-      expect(
-        await screen.findByRole("region", { name: "Explore rooms" }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
       expect(loadAccount()).toBeNull();
       expect(loadSession()).toBeNull();
       await waitFor(() =>
@@ -1058,7 +1013,7 @@ describe("somebody signed in", () => {
       stubBackend({ providers: ["google"] });
       const { user } = setup();
       await user.click(
-        await screen.findByRole("button", { name: "Account menu: Alice" }),
+        await screen.findByRole(...accountElements.menu("Alice")),
       );
       await user.click(
         await screen.findByRole("menuitem", { name: "Sign out" }),
@@ -1076,7 +1031,7 @@ describe("somebody signed in", () => {
   describe("deleting the account", () => {
     async function askToDelete(user: ReturnType<typeof userEvent.setup>) {
       await user.click(
-        await screen.findByRole("button", { name: "Account menu: Alice" }),
+        await screen.findByRole(...accountElements.menu("Alice")),
       );
       await user.click(
         await screen.findByRole("menuitem", { name: "Account settings" }),
@@ -1151,9 +1106,7 @@ describe("an account that does not work any more", () => {
     setup();
 
     await waitFor(() => expect(loadAccount()).toBeNull());
-    expect(
-      screen.queryByRole("button", { name: "Account menu: Alice" }),
-    ).toBeNull();
+    expect(screen.queryByRole(...accountElements.menu("Alice"))).toBeNull();
   });
 
   it("is kept when the server cannot be reached, so a bad moment does not sign anybody out", async () => {
@@ -1163,7 +1116,7 @@ describe("an account that does not work any more", () => {
     setup();
 
     expect(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
+      await screen.findByRole(...accountElements.menu("Alice")),
     ).toBeInTheDocument();
     expect(loadAccount()).not.toBeNull();
   });

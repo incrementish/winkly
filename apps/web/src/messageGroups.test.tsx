@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App, joinRoom, stubRooms } from "./test/app";
-import { chat } from "./test/elements";
+import { chat, person, sidebar } from "./test/elements";
 import { makeFakeServer } from "./test/fakeSocket";
 import { saveShowMovements } from "./preferences";
 import { MessageLog } from "./components/chat/MessageLog/MessageLog";
@@ -112,7 +112,7 @@ describe("messages by the same person", () => {
     expect(row.querySelectorAll("[data-message-id]")).toHaveLength(3);
     expect(
       within(row)
-        .getAllByRole("button", { name: "Actions for Bob" })
+        .getAllByRole(...person.actions("Bob"))
         .filter((button) => button.closest("[data-bar]")),
     ).toHaveLength(3);
   });
@@ -143,7 +143,7 @@ describe("messages by the same person", () => {
       const avatar = within(row).getByRole("button", { name: "Profile: Bob" });
       const name = within(row).getByText("Bob");
       const text = within(row).getByText("first");
-      const tool = within(row).getByRole("button", { name: "Actions for Bob" });
+      const tool = within(row).getByRole(...person.actions("Bob"));
       fireEvent.pointerOver(name, { pointerType: "mouse" });
       fireEvent.pointerOut(name, {
         pointerType: "mouse",
@@ -387,7 +387,7 @@ describe("choosing the person to write to", () => {
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(
-        screen.getByRole("textbox", { name: "Message to Bob" }),
+        screen.getByRole(...person.privateMessageBox("Bob")),
       ).toBeInTheDocument(),
     );
   });
@@ -413,7 +413,7 @@ describe("choosing the person to write to", () => {
     await user.keyboard(key);
 
     expect(
-      await screen.findByRole("textbox", { name: "Message to Bob" }),
+      await screen.findByRole(...person.privateMessageBox("Bob")),
     ).toBeInTheDocument();
   });
 
@@ -423,7 +423,7 @@ describe("choosing the person to write to", () => {
     const element = rows()[0];
     const row = within(element);
     const writingTo = () =>
-      screen.queryByRole("textbox", { name: "Message to Bob" });
+      screen.queryByRole(...person.privateMessageBox("Bob"));
 
     expect(row.queryByRole("button", { name: "Bob" })).toBeNull();
     await user.click(row.getByText("Bob"));
@@ -464,7 +464,7 @@ describe("choosing the person to write to", () => {
     await user.click(within(rows()[0]).getByText("bye"));
 
     expect(
-      await screen.findByRole("textbox", { name: "Message to Bob" }),
+      await screen.findByRole(...person.privateMessageBox("Bob")),
     ).toBeInTheDocument();
   });
 });
@@ -498,25 +498,21 @@ describe("in a private conversation", () => {
     ).toHaveLength(1);
 
     await user.click(
-      within(screen.getByRole("list", { name: "People" })).getByRole("button", {
-        name: "Message Bob",
-      }),
+      within(screen.getByRole(...sidebar.people())).getByRole(
+        ...person.message("Bob"),
+      ),
     );
-    const log = within(
-      await screen.findByRole("log", { name: "Private chat with Bob" }),
-    );
+    const log = within(await screen.findByRole(...person.privateLog("Bob")));
 
     expect(
-      await screen.findByRole("textbox", { name: "Message to Bob" }),
+      await screen.findByRole(...person.privateMessageBox("Bob")),
     ).toBeInTheDocument();
     expect(log.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Bob" })).toBeVisible();
     expect(log.queryByRole("button", { name: "Bob" })).toBeNull();
     await user.click(screen.getByRole("heading", { name: "Bob" }));
     await user.click(log.getByText("psst"));
-    expect(
-      screen.getByRole("log", { name: "Private chat with Bob" }),
-    ).toBeVisible();
+    expect(screen.getByRole(...person.privateLog("Bob"))).toBeVisible();
   });
 
   it("keeps private messages clickable for somebody online outside the room", async () => {
@@ -542,7 +538,7 @@ describe("in a private conversation", () => {
 
     await user.click(within(rows()[0]).getByText("psst"));
     expect(
-      await screen.findByRole("textbox", { name: "Message to Bob" }),
+      await screen.findByRole(...person.privateMessageBox("Bob")),
     ).toBeInTheDocument();
   });
 });

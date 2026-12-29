@@ -20,6 +20,7 @@ import {
   pane,
   log,
 } from "./test/direct";
+import { person as personElements, sidebar } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -30,7 +31,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const row = (name: string) =>
   threads()
-    .getByRole("button", { name: `Message ${name}` })
+    .getByRole(...personElements.message(name))
     .closest("li")!;
 const unread = (name: string) =>
   within(row(name))
@@ -45,26 +46,24 @@ describe("direct messages", () => {
       await threadAction(user, "Bob", "Remove from list");
       await waitFor(() =>
         expect(
-          threads().queryByRole("button", { name: "Message Bob" }),
+          threads().queryByRole(...personElements.message("Bob")),
         ).toBeNull(),
       );
-      await user.click(people().getByRole("button", { name: "Message Bob" }));
+      await user.click(people().getByRole(...personElements.message("Bob")));
       expect(log("Bob").getByText("First message")).toBeVisible();
       expect(
-        threads().queryByRole("button", { name: "Message Bob" }),
+        threads().queryByRole(...personElements.message("Bob")),
       ).toBeNull();
       receive(server, dm({ text: "New message" }));
       expect(
-        threads().getByRole("button", { name: "Message Bob" }),
+        threads().getByRole(...personElements.message("Bob")),
       ).toBeVisible();
       expect(log("Bob").getByText("First message")).toBeVisible();
     });
     it("opens a public profile with the keyboard and restores focus when closed", async () => {
       const { user, server } = await enter();
       receive(server, dm());
-      const avatar = threads().getByRole("button", {
-        name: "Actions for Bob",
-      });
+      const avatar = threads().getByRole(...personElements.actions("Bob"));
       avatar.focus();
       await user.keyboard("{Enter}");
       await user.keyboard("{Enter}");
@@ -123,13 +122,11 @@ describe("direct messages", () => {
       await user.click(
         screen.getByRole("button", { name: "Blocked & reported" }),
       );
-      const blocked = within(screen.getByRole("list", { name: "People" }));
+      const blocked = within(screen.getByRole(...sidebar.people()));
       await waitFor(() =>
         expect(blocked.getByRole("img", { name: "Blocked" })).toBeVisible(),
       );
-      await user.click(
-        blocked.getByRole("button", { name: "Actions for Bob" }),
-      );
+      await user.click(blocked.getByRole(...personElements.actions("Bob")));
       await user.click(
         await screen.findByRole("menuitem", { name: "Unblock" }),
       );
@@ -183,7 +180,7 @@ describe("direct messages", () => {
       threads();
       const chatList = within(
         screen.getByRole("complementary", { name: "Chats" }),
-      ).getByRole("list", { name: "People" });
+      ).getByRole(...sidebar.people());
       const chatRows = Array.from(
         chatList.querySelectorAll<HTMLButtonElement>(".chat-row"),
       );
@@ -211,7 +208,7 @@ describe("direct messages", () => {
       people();
       const memberList = within(
         screen.getByRole("complementary", { name: "People in this room" }),
-      ).getByRole("list", { name: "People" });
+      ).getByRole(...sidebar.people());
       const memberRows = Array.from(
         memberList.querySelectorAll<HTMLButtonElement>(".chat-row"),
       );
@@ -229,10 +226,10 @@ describe("direct messages", () => {
     it("focuses the private message box after choosing a chat", async () => {
       const { user, server } = await enter();
       receive(server, dm());
-      await user.click(threads().getByRole("button", { name: "Message Bob" }));
+      await user.click(threads().getByRole(...personElements.message("Bob")));
       await waitFor(() =>
         expect(
-          screen.getByRole("textbox", { name: "Message to Bob" }),
+          screen.getByRole(...personElements.privateMessageBox("Bob")),
         ).toHaveFocus(),
       );
     });
@@ -255,9 +252,8 @@ describe("direct messages", () => {
       )!;
       const sheet = within(mobileSidebar);
       await user.click(
-        within(sheet.getByRole("list", { name: "People" })).getByRole(
-          "button",
-          { name: "Message Bob" },
+        within(sheet.getByRole(...sidebar.people())).getByRole(
+          ...personElements.message("Bob"),
         ),
       );
 
@@ -269,14 +265,14 @@ describe("direct messages", () => {
       await enter();
 
       expect(
-        people().getByRole("button", { name: "Message Bob" }),
+        people().getByRole(...personElements.message("Bob")),
       ).toBeInTheDocument();
       expect(
         people().getByRole("button", { name: "Message Ada Mod" }),
       ).toBeInTheDocument();
       expect(people().getByText("(you)")).toBeInTheDocument();
       expect(
-        people().queryByRole("button", { name: "Message Alice" }),
+        people().queryByRole(...personElements.message("Alice")),
       ).toBeNull();
       expect(threads().queryAllByRole("listitem")).toHaveLength(0);
     });
@@ -284,7 +280,7 @@ describe("direct messages", () => {
     it("opens the private chat from a person without adding a conversation until something is said", async () => {
       const { user, server } = await enter();
 
-      await user.click(people().getByRole("button", { name: "Message Bob" }));
+      await user.click(people().getByRole(...personElements.message("Bob")));
 
       expect(pane("Bob")).toBeInTheDocument();
       expect(threads().queryAllByRole("listitem")).toHaveLength(0);
@@ -294,13 +290,13 @@ describe("direct messages", () => {
       receive(server, fromMe(carol));
 
       expect(
-        threads().getByRole("button", { name: "Message Bob" }),
+        threads().getByRole(...personElements.message("Bob")),
       ).toBeInTheDocument();
       expect(
-        threads().getByRole("button", { name: "Message Carol" }),
+        threads().getByRole(...personElements.message("Carol")),
       ).toBeInTheDocument();
       expect(
-        people().getByRole("button", { name: "Message Bob" }),
+        people().getByRole(...personElements.message("Bob")),
       ).toBeInTheDocument();
     });
 
@@ -372,14 +368,14 @@ describe("direct messages", () => {
           receive(server, dm({ text: `Message ${index}` }));
 
         const bobRow = within(
-          screen.getByRole("button", { name: "Message Bob" }).closest("li")!,
+          screen.getByRole(...personElements.message("Bob")).closest("li")!,
         );
         expect(bobRow.getByText("5+")).toBeVisible();
         expect(bobRow.getByText("Message 5")).toBeVisible();
         expect(bobRow.queryByText("Message 6")).toBeNull();
         expect(document.title).toBe("(5+ messages) General \u2013 Winkly");
 
-        await user.click(screen.getByRole("button", { name: "Message Bob" }));
+        await user.click(screen.getByRole(...personElements.message("Bob")));
         expect(await log("Bob").findByText("Message 6")).toBeVisible();
         await waitFor(() => {
           const saved = JSON.parse(sessionStorage.getItem("chatter.direct")!);
@@ -410,20 +406,20 @@ describe("direct messages", () => {
       expect(unread("Bob")).toBe("2 unread messages");
       const personRow = within(row("Bob")).getByTestId("person-row");
       expect(
-        within(personRow).getByRole("button", { name: "Message Bob" }),
+        within(personRow).getByRole(...personElements.message("Bob")),
       ).toHaveClass("unread");
       expect(personRow).not.toHaveClass("unread");
       expect(
-        within(personRow).getByRole("button", { name: "Actions for Bob" }),
+        within(personRow).getByRole(...personElements.actions("Bob")),
       ).not.toHaveClass("unread");
       expect(document.title).toBe("(2 messages) General \u2013 Winkly");
 
-      await user.click(threads().getByRole("button", { name: "Message Bob" }));
+      await user.click(threads().getByRole(...personElements.message("Bob")));
       await returnToRoom(user);
 
       expect(unread("Bob")).toBeNull();
       expect(
-        threads().getByRole("button", { name: "Message Bob" }),
+        threads().getByRole(...personElements.message("Bob")),
       ).not.toHaveClass("unread");
       expect(document.title).toBe("General \u2013 Winkly");
     });
@@ -483,7 +479,7 @@ describe("direct messages", () => {
 
     it("is not triggered by the conversation that is open, but is by another", async () => {
       const { user, server } = await enter();
-      await user.click(people().getByRole("button", { name: "Message Bob" }));
+      await user.click(people().getByRole(...personElements.message("Bob")));
 
       receive(server, dm({ text: "right here" }));
       receive(
@@ -526,10 +522,10 @@ describe("direct messages", () => {
       );
 
       expect(
-        threads().getByRole("button", { name: "Message Bob" }),
+        threads().getByRole(...personElements.message("Bob")),
       ).toBeInTheDocument();
       expect(
-        threads().queryByRole("button", { name: "Message Carol" }),
+        threads().queryByRole(...personElements.message("Carol")),
       ).toBeNull();
 
       await user.type(

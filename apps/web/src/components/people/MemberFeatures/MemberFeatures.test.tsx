@@ -22,6 +22,7 @@ import type {
   MemberCommand,
   MemberProfile,
 } from "../../../../../../shared/memberProtocol.mjs";
+import { account, person, sidebar } from "../../../test/elements";
 
 const api = vi.hoisted(() => vi.fn());
 // Replies go through the schema as in the real client, which fills in what an older reply leaves out.
@@ -210,7 +211,7 @@ describe("member overlays", () => {
       await user.click(
         screen.getByRole("button", { name: "Open conversation" }),
       );
-      await screen.findByRole("log", { name: "Private chat with Ada" });
+      await screen.findByRole(...person.privateLog("Ada"));
       expect(onOpen).toHaveBeenCalledOnce();
       const back = screen.queryByRole("button", { name: "Back to room" });
       if (fromRoom) {
@@ -258,7 +259,7 @@ describe("member overlays", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Open Ada chat" }));
-    await screen.findByRole("log", { name: "Private chat with Ada" });
+    await screen.findByRole(...person.privateLog("Ada"));
     await user.click(screen.getByRole("button", { name: "Open Bob profile" }));
     const profileDialog = await screen.findByRole("dialog", { name: "Bob" });
     expect(
@@ -269,7 +270,7 @@ describe("member overlays", () => {
     await user.click(
       within(profileDialog).getByRole("button", { name: "View private chat" }),
     );
-    await screen.findByRole("log", { name: "Private chat with Bob" });
+    await screen.findByRole(...person.privateLog("Bob"));
     await user.click(screen.getByRole("button", { name: "Open Bob profile" }));
     const sameProfile = await screen.findByRole("dialog", { name: "Bob" });
     expect(
@@ -278,9 +279,7 @@ describe("member overlays", () => {
     await user.click(
       within(sameProfile).getByRole("button", { name: "Back to private chat" }),
     );
-    expect(
-      screen.getByRole("log", { name: "Private chat with Bob" }),
-    ).toBeVisible();
+    expect(screen.getByRole(...person.privateLog("Bob"))).toBeVisible();
   });
 
   it("loads a staff profile without enabling member chat features", async () => {
@@ -844,14 +843,12 @@ describe("member overlays", () => {
     await user.click(
       await screen.findByRole("button", { name: "Retry loading favorites" }),
     );
-    expect(
-      await screen.findByRole("button", { name: "Message Ada" }),
-    ).toBeVisible();
+    expect(await screen.findByRole(...person.message("Ada"))).toBeVisible();
     rerender(
       <MemberFeaturesProvider token="second">{panel}</MemberFeaturesProvider>,
     );
     expect(await screen.findByText("Nobody matches.")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Message Ada" })).toBeNull();
+    expect(screen.queryByRole(...person.message("Ada"))).toBeNull();
   });
 
   it("adds members to the sidebar favorites and opens their conversation", async () => {
@@ -897,38 +894,26 @@ describe("member overlays", () => {
     await user.click(screen.getByRole("button", { name: "Favorites" }));
     expect(await screen.findByText("Nobody matches.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Open Ada" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(await screen.findByRole(...person.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "Add favorite" }));
     await user.click(screen.getByRole("button", { name: "Close" }));
-    const favoriteProfile = await screen.findByRole("button", {
-      name: "Message Ada",
-    });
+    const favoriteProfile = await screen.findByRole(...person.message("Ada"));
 
     expect(favoriteProfile.querySelector("[data-avatar]")).not.toBeNull();
     expect(
       within(favoriteProfile.closest("li")!).getAllByRole("button"),
     ).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "Message Ada" }));
-    const conversation = await screen.findByRole("log", {
-      name: "Private chat with Ada",
-    });
+    await user.click(screen.getByRole(...person.message("Ada")));
+    const conversation = await screen.findByRole(...person.privateLog("Ada"));
     expect(conversation).toBeVisible();
     const draft = screen.getByRole("textbox", { name: "Your first message" });
     await user.type(draft, "Keep this private draft");
-    const roomPeople = screen.getByRole("list", {
-      name: "People",
-    });
-    const rowProfile = within(roomPeople).getByRole("button", {
-      name: "Message Ada",
-    });
+    const roomPeople = screen.getByRole(...sidebar.people());
+    const rowProfile = within(roomPeople).getByRole(...person.message("Ada"));
     expect(rowProfile.querySelector("[data-avatar]")).not.toBeNull();
     expect(within(roomPeople).getAllByRole("button")).toHaveLength(2);
     for (const dismiss of ["button", "escape"] as const) {
-      await user.click(
-        within(roomPeople).getByRole("button", { name: "Actions for Ada" }),
-      );
+      await user.click(within(roomPeople).getByRole(...person.actions("Ada")));
       await user.click(screen.getByRole("menuitem", { name: "View profile" }));
       const modal = await screen.findByRole("dialog", {
         name: "Ada",
@@ -943,9 +928,7 @@ describe("member overlays", () => {
       expect(conversation).toBeVisible();
       expect(draft).toHaveTextContent("Keep this private draft");
     }
-    await user.click(
-      within(roomPeople).getByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(within(roomPeople).getByRole(...person.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const favoriteModal = await screen.findByRole("dialog", {
       name: "Ada",
@@ -956,15 +939,11 @@ describe("member overlays", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(conversation).toBeVisible();
-    await user.click(
-      within(roomPeople).getByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(within(roomPeople).getByRole(...person.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "Remove favorite" }));
     expect(await screen.findByText("Nobody matches.")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Open guest" }));
-    await user.click(
-      await screen.findByRole("button", { name: "Actions for Guest" }),
-    );
+    await user.click(await screen.findByRole(...person.actions("Guest")));
     expect(
       screen.getByRole("menuitem", { name: "Add favorite" }),
     ).toBeVisible();
@@ -1019,30 +998,22 @@ describe("member overlays", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Chats" }));
-    const list = await screen.findByRole("list", {
-      name: "People",
-    });
+    const list = await screen.findByRole(...sidebar.people());
     expect(await within(list).findByText("Requests you sent")).toBeVisible();
-    await user.click(
-      within(list).getByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(within(list).getByRole(...person.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "Remove" }));
     await waitFor(() =>
-      expect(
-        within(list).queryByRole("button", { name: "Message Ada" }),
-      ).toBeNull(),
+      expect(within(list).queryByRole(...person.message("Ada"))).toBeNull(),
     );
     await user.click(screen.getByRole("button", { name: "Reopen Ada" }));
     expect(await screen.findByText("Hello Ada")).toBeVisible();
-    expect(
-      within(list).queryByRole("button", { name: "Message Ada" }),
-    ).toBeNull();
+    expect(within(list).queryByRole(...person.message("Ada"))).toBeNull();
     act(() => {
       simulation.trigger("accept", target, "");
       simulation.trigger("receive-message", target, "A reply");
     });
     expect(
-      await within(list).findByRole("button", { name: "Message Ada" }),
+      await within(list).findByRole(...person.message("Ada")),
     ).toBeVisible();
     expect(await screen.findByText("A reply")).toBeVisible();
   });
@@ -1083,15 +1054,13 @@ describe("member overlays", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Chats" }));
-    const list = await screen.findByRole("list", {
-      name: "People",
-    });
+    const list = await screen.findByRole(...sidebar.people());
     expect(await within(list).findByText("Requests from others")).toBeVisible();
     const row = within(list).getByTestId("person-row");
-    const message = within(row).getByRole("button", { name: "Message Ada" });
+    const message = within(row).getByRole(...person.message("Ada"));
     expect(message).toHaveClass("unread");
     expect(within(row).getByText("1 unread message")).toBeInTheDocument();
-    await user.click(within(list).getByRole("button", { name: "Message Ada" }));
+    await user.click(within(list).getByRole(...person.message("Ada")));
     const request = (await screen.findByText("Hello from Ada")).closest("li")!;
     await waitFor(() => expect(message).not.toHaveClass("unread"));
     expect(
@@ -1394,9 +1363,7 @@ describe("member overlays", () => {
       expect.stringContaining("Expires:"),
     );
     expect(
-      within(receivedRow).getAllByRole("button", {
-        name: "Actions for Ada",
-      })[0],
+      within(receivedRow).getAllByRole(...person.actions("Ada"))[0],
     ).toBeInTheDocument();
     expect(
       within(receivedRow).getByRole("button", { name: "React with 👍" }),
@@ -1416,9 +1383,7 @@ describe("member overlays", () => {
     const history = screen.getByRole("log");
     history.scrollTop = 42;
     for (const dismiss of ["button", "escape", "back"] as const) {
-      await user.click(
-        screen.getAllByRole("button", { name: "Actions for Ada" })[0],
-      );
+      await user.click(screen.getAllByRole(...person.actions("Ada"))[0]);
       await user.click(screen.getByRole("menuitem", { name: "View profile" }));
       const dialog = await screen.findByRole("dialog", {
         name: "Ada",
@@ -1522,7 +1487,7 @@ describe("member overlays", () => {
       await user.click(
         within(dialog).getByRole("button", { name: "Private chat" }),
       );
-      await screen.findByRole("log", { name: "Private chat with Ada" });
+      await screen.findByRole(...person.privateLog("Ada"));
       expect(screen.queryByText("You declined the request")).toBeNull();
       expect(screen.queryByText(/You cannot message Ada/)).toBeNull();
       await user.click(await screen.findByRole("button", { name: "Accept" }));
@@ -1554,9 +1519,7 @@ describe("member overlays", () => {
     );
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Open profile" }));
-    const actions = await screen.findByRole("button", {
-      name: "Actions for Ada",
-    });
+    const actions = await screen.findByRole(...person.actions("Ada"));
     await user.click(actions);
     await user.click(await screen.findByRole("menuitem", { name: "Block" }));
     await waitFor(() =>
@@ -1733,9 +1696,7 @@ describe("member overlays", () => {
       });
       await user.click(within(inbox).getByRole("button", { name: "Close" }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-      await user.click(
-        screen.getByRole("button", { name: "Account menu: Me" }),
-      );
+      await user.click(screen.getByRole(...account.menu("Me")));
       await user.click(
         await screen.findByRole("menuitem", { name: "Blocked people" }),
       );
@@ -1794,9 +1755,7 @@ describe("member overlays", () => {
       setup();
       const user = userEvent.setup();
       await user.click(screen.getByText("Open member"));
-      await user.click(
-        await screen.findByRole("button", { name: "Actions for Ada" }),
-      );
+      await user.click(await screen.findByRole(...person.actions("Ada")));
       await user.click(
         await screen.findByRole("menuitem", { name: "View report" }),
       );
@@ -2236,9 +2195,7 @@ describe("member overlays", () => {
     expect(
       screen.queryByRole("button", { name: /^(follow|unfollow)$/i }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: "Actions for Ada" }),
-    ).toBeVisible();
+    expect(screen.getByRole(...person.actions("Ada"))).toBeVisible();
     expect(screen.queryByRole("button", { name: "Block" })).toBeNull();
     expect(screen.getByRole("button", { name: "Private chat" })).toBeVisible();
   });
@@ -2248,9 +2205,7 @@ describe("member overlays", () => {
     setup();
     await user.click(screen.getByText("Open member"));
     let dialog = await screen.findByRole("dialog", { name: "Ada" });
-    const actions = await within(dialog).findByRole("button", {
-      name: "Actions for Ada",
-    });
+    const actions = await within(dialog).findByRole(...person.actions("Ada"));
     expect(
       within(dialog).queryByRole("img", { name: "Notifications off" }),
     ).toBeNull();
@@ -2268,9 +2223,7 @@ describe("member overlays", () => {
     expect(
       await within(dialog).findByRole("img", { name: "Notifications off" }),
     ).toBeVisible();
-    await user.click(
-      within(dialog).getByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(within(dialog).getByRole(...person.actions("Ada")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Turn on notifications" }),
     );
@@ -2311,9 +2264,7 @@ describe("member overlays", () => {
     });
     setup();
     await user.click(screen.getByText("Open member"));
-    const actions = await screen.findByRole("button", {
-      name: "Actions for Ada",
-    });
+    const actions = await screen.findByRole(...person.actions("Ada"));
     expect(
       screen.queryByRole("textbox", { name: "Your first message" }),
     ).toBeNull();

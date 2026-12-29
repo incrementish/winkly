@@ -16,6 +16,7 @@ import {
 } from "./test/direct";
 import { makeFakeServer } from "./test/fakeSocket";
 import type { Server } from "./test/direct";
+import { account, chat, person, sidebar } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -46,12 +47,12 @@ describe("blocking in private messages", () => {
     await user.click(
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
-    const blocked = within(screen.getByRole("list", { name: "People" }));
+    const blocked = within(screen.getByRole(...sidebar.people()));
     expect(blocked.getByRole("img", { name: "Blocked" })).toBeVisible();
 
-    await user.click(blocked.getByRole("button", { name: "Message Bob" }));
+    await user.click(blocked.getByRole(...person.message("Bob")));
     expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
+      screen.queryByRole(...person.privateMessageBox("Bob")),
     ).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Unblock Bob" }));
 
@@ -61,7 +62,7 @@ describe("blocking in private messages", () => {
       ]),
     );
     expect(
-      screen.getByRole("textbox", { name: "Message to Bob" }),
+      screen.getByRole(...person.privateMessageBox("Bob")),
     ).not.toBeLocked();
   });
 
@@ -73,9 +74,9 @@ describe("blocking in private messages", () => {
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
     await user.click(
-      within(screen.getByRole("list", { name: "People" })).getByRole("button", {
-        name: "Message Bob",
-      }),
+      within(screen.getByRole(...sidebar.people())).getByRole(
+        ...person.message("Bob"),
+      ),
     );
 
     present(server, [carol, ada]);
@@ -93,7 +94,7 @@ describe("blocking in private messages", () => {
     const server = makeFakeServer();
     const { user } = setup(server, [0]);
     await joinRoom(user);
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...account.menu("Alice"));
     present(server, [bob]);
     receive(server, dm());
     await threadAction(user, "Bob", "Block Bob");
@@ -144,19 +145,19 @@ describe("being blocked in private messages", () => {
     expect(screen.getByRole("log").textContent).toContain(
       "Bob has blocked you. Your messages no longer reach them.",
     );
-    expect(people().getByRole("button", { name: "Message Bob" })).toBeEnabled();
-    await user.click(threads().getByRole("button", { name: "Message Bob" }));
+    expect(people().getByRole(...person.message("Bob"))).toBeEnabled();
+    await user.click(threads().getByRole(...person.message("Bob")));
     expect(screen.getByRole("alert")).toHaveTextContent(
       "You have been blocked by Bob.",
     );
     expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
+      screen.queryByRole(...person.privateMessageBox("Bob")),
     ).not.toBeInTheDocument();
 
     blockedBy(server, "dm:unblocked");
 
     expect(
-      screen.getByRole("textbox", { name: "Message to Bob" }),
+      screen.getByRole(...person.privateMessageBox("Bob")),
     ).not.toBeLocked();
   });
 
@@ -167,13 +168,13 @@ describe("being blocked in private messages", () => {
       ok: false,
       error: "blocked_by_recipient",
     });
-    await user.click(threads().getByRole("button", { name: "Message Bob" }));
+    await user.click(threads().getByRole(...person.message("Bob")));
 
     await user.type(
-      screen.getByRole("textbox", { name: "Message to Bob" }),
+      screen.getByRole(...person.privateMessageBox("Bob")),
       "hello",
     );
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(screen.getByRole(...chat.send()));
 
     expect(
       await screen.findByText(
@@ -182,7 +183,7 @@ describe("being blocked in private messages", () => {
     ).toBeVisible();
     await waitFor(() =>
       expect(
-        screen.queryByRole("textbox", { name: "Message to Bob" }),
+        screen.queryByRole(...person.privateMessageBox("Bob")),
       ).not.toBeInTheDocument(),
     );
   });

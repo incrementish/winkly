@@ -13,6 +13,7 @@ import {
   anyPicture,
 } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
+import { account, chat, lobby } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -49,8 +50,8 @@ describe("losing the connection", () => {
       expect(screen.getByRole("status")).toHaveTextContent(
         "Connection lost. Reconnecting…",
       );
-      expect(screen.getByLabelText("Message")).toBeLocked();
-      expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+      expect(screen.getByRole(...chat.messageBox())).toBeLocked();
+      expect(screen.getByRole(...chat.send())).toBeDisabled();
       expect(screen.getByText("before the drop")).toBeInTheDocument();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(150);
@@ -76,7 +77,7 @@ describe("losing the connection", () => {
     expect(server.latest.emittedEvents("room:join")).toEqual([
       { slug: "general", includeActivity: true },
     ]);
-    expect(screen.getByLabelText("Message")).not.toBeLocked();
+    expect(screen.getByRole(...chat.messageBox())).not.toBeLocked();
     expect(screen.getByText("before the drop")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show room members" }));
     await user.click(screen.getByRole("button", { name: "Filters" }));
@@ -135,10 +136,10 @@ describe("losing the connection", () => {
 
     dropConnection(server);
     await waitFor(() =>
-      expect(screen.getByLabelText("Message")).not.toBeLocked(),
+      expect(screen.getByRole(...chat.messageBox())).not.toBeLocked(),
     );
-    await user.type(screen.getByLabelText("Message"), "back again");
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(screen.getByRole(...chat.messageBox()), "back again");
+    await user.click(screen.getByRole(...chat.send()));
 
     await waitFor(() =>
       expect(server.latest.emittedEvents("message:send")).toEqual([
@@ -157,7 +158,7 @@ describe("losing the connection", () => {
     await waitFor(() =>
       expect(screen.queryByRole("status")).not.toBeInTheDocument(),
     );
-    expect(screen.getByLabelText("Message")).not.toBeLocked();
+    expect(screen.getByRole(...chat.messageBox())).not.toBeLocked();
   });
 
   it("keeps trying when the old connection still counts against the network's limit", async () => {
@@ -171,7 +172,7 @@ describe("losing the connection", () => {
     await waitFor(() =>
       expect(screen.queryByRole("status")).not.toBeInTheDocument(),
     );
-    expect(screen.getByLabelText("Message")).not.toBeLocked();
+    expect(screen.getByRole(...chat.messageBox())).not.toBeLocked();
   });
 
   it("gives up after the last attempt and returns to the lobby", async () => {
@@ -183,9 +184,7 @@ describe("losing the connection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The connection was lost and could not be restored.",
     );
-    expect(
-      screen.getByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
     // The original connection plus exactly three attempts.
     expect(server.createSocket).toHaveBeenCalledTimes(4);
   });
@@ -199,9 +198,7 @@ describe("losing the connection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You are banned from this chat.",
     );
-    expect(
-      screen.getByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
     expect(server.createSocket).toHaveBeenCalledTimes(2);
   });
 
@@ -217,9 +214,7 @@ describe("losing the connection", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "This room is full.",
     );
-    expect(
-      screen.getByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
     // The connection itself was restored, so another room can be joined without a new nickname.
     await waitFor(() => expect(server.createSocket).toHaveBeenCalledTimes(2));
   });
@@ -231,9 +226,7 @@ describe("losing the connection", () => {
       const { user } = await enterRoom(server, [60_000, 60_000]);
       dropConnection(server);
       await leaveRoom(user);
-      expect(
-        await screen.findByRole("region", { name: "Explore rooms" }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(60_000));
       expect(server.createSocket).toHaveBeenCalledTimes(1);
     } finally {
@@ -255,7 +248,7 @@ describe("losing the connection", () => {
   it("does not try to reconnect a guest who was only in the lobby", async () => {
     const { user, server } = await enterRoom();
     await leaveRoom(user);
-    await screen.findByRole("region", { name: "Explore rooms" });
+    await screen.findByRole(...lobby.rooms());
 
     dropConnection(server);
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -408,7 +401,7 @@ describe("a connection that keeps failing", () => {
     const server = makeFakeServer();
     const { user } = setup(server, [60_000]);
     await joinRoom(user);
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...account.menu("Alice"));
 
     act(() => server.latest.serverEmit("disconnect", "transport close"));
     await screen.findByRole("status");
@@ -419,14 +412,14 @@ describe("a connection that keeps failing", () => {
     });
 
     await waitFor(() => expect(server.createSocket).toHaveBeenCalledTimes(2));
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...account.menu("Alice"));
   });
 
   it("tries again at once when the guest comes back to the tab", async () => {
     const server = makeFakeServer();
     const { user } = setup(server, [60_000]);
     await joinRoom(user);
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...account.menu("Alice"));
 
     act(() => server.latest.serverEmit("disconnect", "transport close"));
     await screen.findByRole("status");

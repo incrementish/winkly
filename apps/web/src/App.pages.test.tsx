@@ -2,6 +2,7 @@ import { act, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ROOMS, setup } from "./test/app";
+import { lobby } from "./test/elements";
 
 // The rooms, one sign-in provider, and no terms (they are not what these tests are about).
 beforeEach(() => {
@@ -22,7 +23,7 @@ const header = () => within(screen.getByRole("banner"));
 describe("the pages of the site", () => {
   it("shows six same-sized room icons around the site mark", async () => {
     setup();
-    await screen.findByRole("region", { name: "Explore rooms" });
+    await screen.findByRole(...lobby.rooms());
     expect(screen.getAllByRole("banner")).toHaveLength(1);
 
     const hero = document.querySelector(".rooms-hero");
@@ -75,9 +76,7 @@ describe("the pages of the site", () => {
 
     act(() => window.history.back());
 
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
   });
 
@@ -94,9 +93,7 @@ describe("the pages of the site", () => {
 
     await user.click(header().getByRole("link", { name: "Winkly" }));
 
-    expect(
-      await screen.findByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
   });
 

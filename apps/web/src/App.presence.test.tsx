@@ -12,6 +12,7 @@ import {
   anyPicture,
 } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
+import { account, chat, lobby, nickname, sidebar } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -346,7 +347,7 @@ describe("who comes and goes", () => {
         "You will be disconnected from the room unless you write something.",
       );
       expect(shown).toHaveTextContent("Time left 2:00");
-      expect(screen.getByRole("textbox", { name: "Message" })).toBeEnabled();
+      expect(screen.getByRole(...chat.messageBox())).toBeEnabled();
     });
 
     it("counts down to zero and stays there", async () => {
@@ -542,9 +543,9 @@ describe("who comes and goes", () => {
     came(server, CAROL);
 
     await leaveRoom(user);
-    await screen.findByRole("region", { name: "Explore rooms" });
-    await user.click(screen.getByRole("button", { name: /^Join Music/ }));
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...lobby.rooms());
+    await user.click(screen.getByRole(...lobby.join("Music")));
+    await screen.findByRole(...account.menu("Alice"));
 
     expect(screen.queryByText("Carol joined the room.")).toBeNull();
   });
@@ -554,18 +555,16 @@ describe("avatars", () => {
   const SAVED = "chatter.session";
 
   async function openDialog(user: ReturnType<typeof userEvent.setup>) {
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
-    await screen.findByLabelText("Nickname");
+    await user.click(await screen.findByRole(...lobby.join("General")));
+    await screen.findByLabelText(...nickname.field());
   }
 
   async function submitAs(user: ReturnType<typeof userEvent.setup>) {
     await openDialog(user);
-    await user.type(screen.getByLabelText("Nickname"), "Alice");
+    await user.type(screen.getByLabelText(...nickname.field()), "Alice");
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await user.click(screen.getByRole(...nickname.submit()));
+    await screen.findByRole(...account.menu("Alice"));
   }
 
   describe("choosing a picture", () => {
@@ -575,12 +574,10 @@ describe("avatars", () => {
 
       expect(screen.queryAllByRole("radio")).toHaveLength(0);
 
-      await user.type(screen.getByLabelText("Nickname"), "Alice");
+      await user.type(screen.getByLabelText(...nickname.field()), "Alice");
       await user.click(screen.getByRole("checkbox"));
-      await user.click(screen.getByRole("button", { name: "Continue" }));
-      const profile = await screen.findByRole("button", {
-        name: "Account menu: Alice",
-      });
+      await user.click(screen.getByRole(...nickname.submit()));
+      const profile = await screen.findByRole(...account.menu("Alice"));
       const chosen = server.createSocket.mock.calls[0]?.[5] as string;
 
       expect(typeof chosen).toBe("string");
@@ -596,9 +593,7 @@ describe("avatars", () => {
       const { user, server } = setup();
       await submitAs(user);
 
-      await user.click(
-        screen.getByRole("button", { name: "Account menu: Alice" }),
-      );
+      await user.click(screen.getByRole(...account.menu("Alice")));
       await user.click(
         await screen.findByRole("menuitem", { name: "Your profile" }),
       );
@@ -626,10 +621,10 @@ describe("avatars", () => {
 
       expect(screen.queryByLabelText("Gender")).not.toBeInTheDocument();
 
-      await user.type(screen.getByLabelText("Nickname"), "Alice");
+      await user.type(screen.getByLabelText(...nickname.field()), "Alice");
       await user.click(screen.getByRole("checkbox"));
-      await user.click(screen.getByRole("button", { name: "Continue" }));
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await user.click(screen.getByRole(...nickname.submit()));
+      await screen.findByRole(...account.menu("Alice"));
 
       expect(server.createSocket).toHaveBeenCalledWith(
         "Alice",
@@ -644,9 +639,7 @@ describe("avatars", () => {
     it("is chosen in the profile, and kept for a reload along with the nickname", async () => {
       const first = setup();
       await submitAs(first.user);
-      await first.user.click(
-        screen.getByRole("button", { name: "Account menu: Alice" }),
-      );
+      await first.user.click(screen.getByRole(...account.menu("Alice")));
       await first.user.click(
         await screen.findByRole("menuitem", { name: "Your profile" }),
       );
@@ -692,7 +685,7 @@ describe("avatars", () => {
       window.history.replaceState(null, "", "/rooms/general");
       const { server } = setup();
 
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       expect(server.createSocket).toHaveBeenCalledWith("Alice");
     });
@@ -816,7 +809,7 @@ describe("avatars", () => {
       );
       const people = within(
         screen.getByRole("complementary", { name: "People in this room" }),
-      ).getByRole("list", { name: "People" });
+      ).getByRole(...sidebar.people());
 
       expect(
         people.querySelector("[data-picture='critters:zz99zz99']"),
@@ -856,7 +849,7 @@ describe("avatars", () => {
       const people = within(
         within(
           screen.getByRole("complementary", { name: "People in this room" }),
-        ).getByRole("list", { name: "People" }),
+        ).getByRole(...sidebar.people()),
       );
       expect(people.getByTitle("Female")).toBeInTheDocument();
       expect(people.getByTitle("Transgender")).toBeInTheDocument();
@@ -879,7 +872,7 @@ describe("avatars", () => {
       };
       const { user } = setup(server);
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       expect(side("theirs")).toBe("left");
       expect(side("mine")).toBe("right");

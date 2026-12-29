@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { editorOf, joinRoom, selectText, setup, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 import { publicIdentityTag } from "./identity";
+import { chat } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -20,7 +21,7 @@ describe("mentioning somebody with @", () => {
     await joinRoom(result.user);
     await screen.findByRole("log", { name: "General" });
 
-    const box = await screen.findByRole("textbox", { name: "Message" });
+    const box = await screen.findByRole(...chat.messageBox());
     await waitFor(() => expect(editorOf(box).isInitialized).toBe(true));
     return { ...result, box };
   }

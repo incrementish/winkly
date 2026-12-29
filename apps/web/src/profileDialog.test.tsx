@@ -10,7 +10,14 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App, anyPicture, joinRoom, stubRooms } from "./test/app";
-import { chat } from "./test/elements";
+import {
+  account as accountElements,
+  chat,
+  lobby,
+  nickname,
+  person,
+  sidebar,
+} from "./test/elements";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import { MainMenu } from "./components/ui/MainMenu/MainMenu";
 import {
@@ -36,7 +43,7 @@ it("opens account settings separately from the profile", async () => {
       }}
     />,
   );
-  await user.click(screen.getByRole("button", { name: "Account menu: Alice" }));
+  await user.click(screen.getByRole(...accountElements.menu("Alice")));
   await user.click(screen.getByRole("menuitem", { name: "Account settings" }));
   expect(onAccountSettings).toHaveBeenCalledOnce();
 });
@@ -473,7 +480,7 @@ describe("the profile button", () => {
   it("is the guest's picture, without a tooltip that names it", async () => {
     await enter();
 
-    const button = screen.getByRole("button", { name: "Account menu: Alice" });
+    const button = screen.getByRole(...accountElements.menu("Alice"));
 
     expect(button.querySelector("[data-picture]")).not.toBeNull();
     expect(button.querySelector("[data-picture]")).not.toHaveAttribute("title");
@@ -486,11 +493,11 @@ describe("the profile button", () => {
 
     expect(dialog.getByText("Alice")).toBeInTheDocument();
     expect(dialog.getByText("Not specified")).toBeInTheDocument();
-    expect(dialog.queryByLabelText("Nickname")).toBeNull();
+    expect(dialog.queryByLabelText(...nickname.field())).toBeNull();
 
     await user.click(dialog.getByRole("button", { name: "Edit profile" }));
 
-    expect(dialog.getByLabelText("Nickname")).toHaveValue("Alice");
+    expect(dialog.getByLabelText(...nickname.field())).toHaveValue("Alice");
     expect(dialog.getByRole("radio", { name: "Not specified" })).toBeChecked();
     expect(dialog.getByLabelText("Day")).toHaveValue("");
     expect(dialog.getByLabelText("Month")).toHaveTextContent("Month");
@@ -509,8 +516,8 @@ describe("the profile button", () => {
     const { user, server } = await enter();
     const dialog = await openProfile(user);
 
-    await user.clear(dialog.getByLabelText("Nickname"));
-    await user.type(dialog.getByLabelText("Nickname"), "Alicia");
+    await user.clear(dialog.getByLabelText(...nickname.field()));
+    await user.type(dialog.getByLabelText(...nickname.field()), "Alicia");
     await user.click(dialog.getByRole("radio", { name: "Female" }));
     await fillBirthDate(dialog, user, 29);
     await user.click(dialog.getByRole("button", { name: "Save" }));
@@ -581,14 +588,14 @@ describe("the profile button", () => {
     const { user, server } = await enter();
     const dialog = await openProfile(user);
 
-    await user.clear(dialog.getByLabelText("Nickname"));
-    await user.type(dialog.getByLabelText("Nickname"), "A");
+    await user.clear(dialog.getByLabelText(...nickname.field()));
+    await user.type(dialog.getByLabelText(...nickname.field()), "A");
     await fillBirthDate(dialog, user, 5);
     fireEvent.submit(
       dialog.getByRole("button", { name: "Save" }).closest("form")!,
     );
 
-    expect(dialog.getByLabelText("Nickname")).toHaveAttribute(
+    expect(dialog.getByLabelText(...nickname.field())).toHaveAttribute(
       "aria-invalid",
       "true",
     );
@@ -606,8 +613,8 @@ describe("the profile button", () => {
     });
     const dialog = await openProfile(user);
 
-    await user.clear(dialog.getByLabelText("Nickname"));
-    await user.type(dialog.getByLabelText("Nickname"), "Ada Mod");
+    await user.clear(dialog.getByLabelText(...nickname.field()));
+    await user.type(dialog.getByLabelText(...nickname.field()), "Ada Mod");
     await user.click(dialog.getByRole("button", { name: "Save" }));
 
     expect(await dialog.findByRole("alert")).toHaveTextContent(
@@ -662,13 +669,11 @@ describe("others' ages", () => {
     const people = within(
       within(
         screen.getByRole("complementary", { name: "People in this room" }),
-      ).getByRole("list", { name: "People" }),
+      ).getByRole(...sidebar.people()),
     );
 
     expect(people.getByText("41")).toBeInTheDocument();
-    expect(
-      people.getByRole("button", { name: "Message Carol" }),
-    ).toBeInTheDocument();
+    expect(people.getByRole(...person.message("Carol"))).toBeInTheDocument();
   });
 
   it("follow a guest who changes their name: the conversation carries the new one", async () => {
@@ -680,12 +685,10 @@ describe("others' ages", () => {
     await user.click(
       within(
         screen.getByRole("complementary", { name: "People in this room" }),
-      ).getByRole("button", {
-        name: "Message Bob",
-      }),
+      ).getByRole(...person.message("Bob")),
     );
     expect(
-      await screen.findByRole("log", { name: "Private chat with Bob" }),
+      await screen.findByRole(...person.privateLog("Bob")),
     ).toBeInTheDocument();
 
     act(() =>
@@ -699,9 +702,7 @@ describe("others' ages", () => {
     );
 
     expect(
-      await screen.findByRole("log", {
-        name: "Private chat with Robert",
-      }),
+      await screen.findByRole(...person.privateLog("Robert")),
     ).toBeInTheDocument();
   });
 });
@@ -1251,7 +1252,7 @@ describe("a moderator's profile", () => {
         dialog.queryByRole("button", { name: "Delete my account" }),
       ).toBeNull();
       expect(dialog.queryByRole("button", { name: "Save" })).toBeNull();
-      expect(dialog.queryByLabelText("Nickname")).toBeNull();
+      expect(dialog.queryByLabelText(...nickname.field())).toBeNull();
       await userEvent
         .setup()
         .click(dialog.getByRole("button", { name: "Edit profile" }));
@@ -1278,24 +1279,22 @@ describe("a nickname somebody in the room already has", () => {
     server.acks["room:join"] = () => ({ ok: false, error: "nickname_taken" });
     const user = userEvent.setup();
     render(<App createSocket={server.createSocket} />);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
-    await user.type(await screen.findByLabelText("Nickname"), "Alice");
+    await user.click(await screen.findByRole(...lobby.join("General")));
+    await user.type(await screen.findByLabelText(...nickname.field()), "Alice");
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole(...nickname.submit()));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(TAKEN);
-    expect(screen.getByLabelText("Nickname")).toBeInTheDocument();
+    expect(screen.getByLabelText(...nickname.field())).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Account menu:/ })).toBeNull();
 
     server.acks["room:join"] = () => ({ ok: true });
-    await user.clear(screen.getByLabelText("Nickname"));
-    await user.type(screen.getByLabelText("Nickname"), "Alicia");
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.clear(screen.getByLabelText(...nickname.field()));
+    await user.type(screen.getByLabelText(...nickname.field()), "Alicia");
+    await user.click(screen.getByRole(...nickname.submit()));
 
     expect(
-      await screen.findByRole("button", { name: "Account menu: Alicia" }),
+      await screen.findByRole(...accountElements.menu("Alicia")),
     ).toBeInTheDocument();
   });
 
@@ -1310,7 +1309,9 @@ describe("a nickname somebody in the room already has", () => {
 
     render(<App createSocket={server.createSocket} />);
 
-    expect(await screen.findByLabelText("Nickname")).toBeInTheDocument();
+    expect(
+      await screen.findByLabelText(...nickname.field()),
+    ).toBeInTheDocument();
     expect(await screen.findByRole("alert")).toHaveTextContent(TAKEN);
     expect(window.location.pathname).toBe("/rooms/general");
   });
@@ -1323,8 +1324,8 @@ describe("a nickname somebody in the room already has", () => {
     });
     const dialog = await openProfile(user);
 
-    await user.clear(dialog.getByLabelText("Nickname"));
-    await user.type(dialog.getByLabelText("Nickname"), "Bob");
+    await user.clear(dialog.getByLabelText(...nickname.field()));
+    await user.type(dialog.getByLabelText(...nickname.field()), "Bob");
     await user.click(dialog.getByRole("button", { name: "Save" }));
 
     expect(await dialog.findByRole("alert")).toHaveTextContent(TAKEN);

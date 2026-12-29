@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { joinRoom, setup, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
+import { chat, person } from "./test/elements";
 
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
 const ME = { guestId: "guest-me", nickname: "Alice" };
@@ -167,9 +168,9 @@ describe("the keyboard in the messages", () => {
     stopOf("from bob").focus();
 
     await user.keyboard("{ArrowRight>7}{ArrowRight}");
-    const options = within(screen.getByRole("log")).getByRole("button", {
-      name: "Actions for Bob",
-    });
+    const options = within(screen.getByRole("log")).getByRole(
+      ...person.actions("Bob"),
+    );
     expect(options).toHaveFocus();
     await user.keyboard(" ");
     expect(await screen.findByRole("menu")).toBeInTheDocument();
@@ -204,7 +205,7 @@ describe("the keyboard in the messages", () => {
     const { user, server } = await enter();
     say(server, BOB, "from bob");
 
-    await user.click(screen.getByRole("textbox", { name: "Message" }));
+    await user.click(screen.getByRole(...chat.messageBox()));
     await user.keyboard("{Escape}");
 
     expect(stopOf("from bob")).toHaveFocus();

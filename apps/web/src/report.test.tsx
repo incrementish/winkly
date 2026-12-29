@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App, joinRoom, openMessageMenu, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 import { bob, dm, people, present, receive } from "./test/direct";
+import {
+  person as personElements,
+  sidebar as sidebarElements,
+} from "./test/elements";
 
 const ME = { guestId: "guest-me", nickname: "Alice" };
 const BOB = { guestId: "guest-bob", nickname: "Bob" };
@@ -363,16 +367,15 @@ describe("reporting a message", () => {
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(
-      within(screen.getByRole("list", { name: "People" })).queryByRole(
-        "button",
-        { name: "Message Bob" },
+      within(screen.getByRole(...sidebarElements.people())).queryByRole(
+        ...personElements.message("Bob"),
       ),
     ).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
     const person = (
-      await screen.findByRole("button", { name: "Message Bob" })
+      await screen.findByRole(...personElements.message("Bob"))
     ).closest("li")!;
     expect(within(person).getByTitle("Blocked")).toBeVisible();
     expect(
@@ -467,13 +470,13 @@ describe("reporting a message", () => {
       ],
     });
     expect(screen.getByRole("log")).toHaveTextContent("First unwanted message");
-    const sidebar = screen.getByRole("list", { name: "People" });
+    const sidebar = screen.getByRole(...sidebarElements.people());
     expect(within(sidebar).queryByTitle("Reported and blocked")).toBeNull();
     await user.click(
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
     expect(
-      within(screen.getByRole("list", { name: "People" })).getByTitle(
+      within(screen.getByRole(...sidebarElements.people())).getByTitle(
         "Reported and blocked",
       ),
     ).toBeVisible();
@@ -528,7 +531,7 @@ describe("reporting a message", () => {
 
   it("can report the whole person from their sidebar menu without submitting a message", async () => {
     const { user, server } = await enter([message("m1", BOB, "From Bob")]);
-    await user.click(people().getByRole("button", { name: "Actions for Bob" }));
+    await user.click(people().getByRole(...personElements.actions("Bob")));
     await user.click(
       await screen.findByRole("menuitem", { name: "Report person" }),
     );
@@ -591,13 +594,13 @@ describe("reporting a message", () => {
       screen.getByRole("button", { name: "Blocked & reported" }),
     );
     await user.click(
-      within(screen.getByRole("list", { name: "People" })).getByRole("button", {
-        name: "Message Bob",
-      }),
+      within(screen.getByRole(...sidebarElements.people())).getByRole(
+        ...personElements.message("Bob"),
+      ),
     );
-    const privateLog = await screen.findByRole("log", {
-      name: "Private chat with Bob",
-    });
+    const privateLog = await screen.findByRole(
+      ...personElements.privateLog("Bob"),
+    );
     expect(privateLog).toBeVisible();
     const header = screen
       .getByRole("heading", { name: "Bob", level: 2 })

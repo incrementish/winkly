@@ -14,6 +14,7 @@ import {
   receive,
   pane,
 } from "./test/direct";
+import { chat, person } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -183,17 +184,13 @@ describe("direct messages", () => {
       await user.click(screen.getByRole("checkbox", { name: "All" }));
       const female = screen.getByRole("checkbox", { name: "Female" });
       await user.click(female);
-      expect(
-        panel.getByRole("button", { name: "Message Carol" }),
-      ).toBeVisible();
+      expect(panel.getByRole(...person.message("Carol"))).toBeVisible();
       present(server, [bob]);
       expect(female).toBeChecked();
-      expect(panel.queryByRole("button", { name: "Message Bob" })).toBeNull();
-      expect(panel.queryByRole("button", { name: "Message Carol" })).toBeNull();
+      expect(panel.queryByRole(...person.message("Bob"))).toBeNull();
+      expect(panel.queryByRole(...person.message("Carol"))).toBeNull();
       present(server, [carol]);
-      expect(
-        panel.getByRole("button", { name: "Message Carol" }),
-      ).toBeVisible();
+      expect(panel.getByRole(...person.message("Carol"))).toBeVisible();
     });
 
     it("does not carry pending editor focus into a new page", async () => {
@@ -215,7 +212,7 @@ describe("direct messages", () => {
 
       const { server } = setup();
       await screen.findByRole("log", { name: "General" });
-      await screen.findByRole("textbox", { name: "Message" });
+      await screen.findByRole(...chat.messageBox());
       act(() =>
         server.latest.serverEmit("message:new", message({ text: "new page" })),
       );

@@ -14,6 +14,7 @@ import {
   receive,
   type Server,
 } from "./test/direct";
+import { person } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -75,7 +76,7 @@ describe("reacting to a private message", () => {
     receive(server, dm({ text: "hi Alice" }));
 
     expect(
-      row("hi Alice").getByRole("button", { name: "Actions for Bob" }),
+      row("hi Alice").getByRole(...person.actions("Bob")),
     ).toBeInTheDocument();
   });
 
@@ -132,7 +133,7 @@ describe("reacting to a private message", () => {
     receive(server, dm({ id: "d1", text: "hi Alice" }));
     reaction(server, "d1", ALICE, bob);
 
-    await user.click(people().getByRole("button", { name: "Message Bob" }));
+    await user.click(people().getByRole(...person.message("Bob")));
 
     expect(
       within(

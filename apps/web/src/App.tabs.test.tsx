@@ -11,6 +11,7 @@ import {
 } from "./session";
 import { App, joinRoom, leaveRoom, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
+import { lobby, nickname as nicknameElements } from "./test/elements";
 
 // Another tab of the browser, as far as this one can tell.
 function otherTabs(inRoom: boolean) {
@@ -92,16 +93,14 @@ describe("one room for the whole browser", () => {
     const { coordinator } = otherTabs(true);
     const { user, server } = open(coordinator);
 
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
 
     expect(
       await screen.findByRole("heading", {
         name: "You are already in a chat room",
       }),
     ).toBeInTheDocument();
-    expect(screen.queryByLabelText("Nickname")).toBeNull();
+    expect(screen.queryByLabelText(...nicknameElements.field())).toBeNull();
     expect(server.createSocket).not.toHaveBeenCalled();
   });
 
@@ -109,15 +108,13 @@ describe("one room for the whole browser", () => {
     const { coordinator } = otherTabs(true);
     const { user, server } = open(coordinator);
 
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
     await user.click(
       await screen.findByRole("button", { name: "Use this tab" }),
     );
 
     expect(coordinator.claim).toHaveBeenCalledTimes(1);
-    const nickname = await screen.findByLabelText("Nickname");
+    const nickname = await screen.findByLabelText(...nicknameElements.field());
     expect(
       screen.queryByText("You are already in a chat room"),
     ).not.toBeInTheDocument();
@@ -126,7 +123,7 @@ describe("one room for the whole browser", () => {
     expect(nickname).toHaveValue("Alice");
     expect(nickname).toHaveFocus();
     await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await user.click(screen.getByRole(...nicknameElements.submit()));
 
     expect(
       await screen.findByRole("region", { name: "General" }),
@@ -140,9 +137,7 @@ describe("one room for the whole browser", () => {
     const { coordinator } = otherTabs(true);
     const { user } = open(coordinator);
 
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
+    await user.click(await screen.findByRole(...lobby.join("General")));
     await user.click(await screen.findByRole("button", { name: "Close" }));
 
     await waitFor(() =>
@@ -153,7 +148,7 @@ describe("one room for the whole browser", () => {
       ).toBeNull(),
     );
     expect(coordinator.claim).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: /^Join General/ })).toBeVisible();
+    expect(screen.getByRole(...lobby.join("General"))).toBeVisible();
   });
 
   it("says when it is in a room, and when it is not", async () => {
@@ -243,7 +238,7 @@ describe("one room for the whole browser", () => {
       screen.getByRole("button", { name: "Account menu: Ada Mod" }),
     ).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: /^Join General/ }));
+    await user.click(screen.getByRole(...lobby.join("General")));
     await user.click(
       await screen.findByRole("button", { name: "Use this tab" }),
     );
@@ -308,11 +303,13 @@ describe("one room for the whole browser", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
     expect(loadModerator()).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: /^Join General/ }));
+    await user.click(screen.getByRole(...lobby.join("General")));
     await user.click(
       await screen.findByRole("button", { name: "Use this tab" }),
     );
-    expect(await screen.findByLabelText("Nickname")).toBeVisible();
+    expect(
+      await screen.findByLabelText(...nicknameElements.field()),
+    ).toBeVisible();
     expect(server.createSocket).not.toHaveBeenCalled();
   });
 });

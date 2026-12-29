@@ -6,6 +6,7 @@ import { createMemberSimulation } from "../../../memberSimulation";
 import { MemberFeaturesProvider } from "../../people/MemberFeatures/MemberFeatures";
 import { RoomPanel } from "./RoomPanel";
 import { PersonListRow } from "../../chat/DirectLists/DirectLists";
+import { person as personElements, sidebar } from "../../../test/elements";
 
 const blockedFilter = () =>
   within(screen.getByRole("group", { name: "People categories" })).getByRole(
@@ -35,7 +36,7 @@ describe("unified people sidebar", () => {
       />,
     );
 
-    const row = screen.getByRole("button", { name: "Message Ada" });
+    const row = screen.getByRole(...personElements.message("Ada"));
     if (label) expect(within(row).getByText(label)).toBeVisible();
     else expect(within(row).queryByText("1")).toBeNull();
     expect(row).toHaveClass("unread");
@@ -57,7 +58,7 @@ describe("unified people sidebar", () => {
         onMessage={onMessage}
       />,
     );
-    const row = screen.getByRole("button", { name: "Message Ada" });
+    const row = screen.getByRole(...personElements.message("Ada"));
     expect(row).not.toHaveClass("unread");
     expect(row).not.toHaveAccessibleDescription();
     expect(within(row).queryByText("5+")).toBeNull();
@@ -84,7 +85,7 @@ describe("unified people sidebar", () => {
         onOpenFavorite={() => {}}
       />,
     );
-    const list = screen.getByRole("list", { name: "People" });
+    const list = screen.getByRole(...sidebar.people());
     expect(
       within(list)
         .getAllByTestId("person-message")
@@ -186,7 +187,7 @@ describe("unified people sidebar", () => {
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Blocked & reported" }));
-    const row = await screen.findByRole("button", { name: "Message Ada" });
+    const row = await screen.findByRole(...personElements.message("Ada"));
     expect(await within(row).findByText("You have blocked Ada.")).toBeVisible();
     expect(within(row).getByRole("time")).toBeInTheDocument();
 
@@ -302,9 +303,7 @@ describe("unified people sidebar", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: /General.*3 here/ }));
     expect(open).toHaveBeenCalledOnce();
-    await user.click(
-      screen.getByRole("button", { name: "Actions for General" }),
-    );
+    await user.click(screen.getByRole(...personElements.actions("General")));
     await user.click(screen.getByRole("menuitem", { name: "Remove" }));
     expect(remove).toHaveBeenCalledOnce();
   });
@@ -616,7 +615,7 @@ describe("unified people sidebar", () => {
     for (const name of ["All", "In room", "Favorites"]) {
       await user.click(screen.getByRole("button", { name }));
       const row = (
-        await screen.findByRole("button", { name: "Message Ada" })
+        await screen.findByRole(...personElements.message("Ada"))
       ).closest("li")!;
       const star = await within(row).findByTitle("Favorite");
       expect(star.querySelector("svg")).toHaveClass(
@@ -661,14 +660,12 @@ describe("unified people sidebar", () => {
       );
       const user = userEvent.setup();
       await user.click(blockedFilter());
-      const message = await screen.findByRole("button", {
-        name: "Message Ada",
-      });
+      const message = await screen.findByRole(...personElements.message("Ada"));
       expect(message).toBeEnabled();
       await user.click(message);
       expect(open).toHaveBeenCalledWith(expect.objectContaining(ada));
       await user.click(
-        await screen.findByRole("button", { name: "Actions for Ada" }),
+        await screen.findByRole(...personElements.actions("Ada")),
       );
       expect(
         screen.queryByRole("menuitem", { name: "Add favorite" }),
@@ -692,7 +689,7 @@ describe("unified people sidebar", () => {
         }),
       ).toBeEnabled();
       await user.click(
-        await within(profile).findByRole("button", { name: "Actions for Ada" }),
+        await within(profile).findByRole(...personElements.actions("Ada")),
       );
       expect(
         screen.queryByRole("menuitem", { name: "Add favorite" }),
@@ -710,7 +707,7 @@ describe("unified people sidebar", () => {
         within(profile).getByRole("button", { name: "View private chat" }),
       );
       expect(
-        await screen.findByRole("log", { name: "Private chat with Ada" }),
+        await screen.findByRole(...personElements.privateLog("Ada")),
       ).toBeVisible();
       expect(
         Array.from(
@@ -748,15 +745,13 @@ describe("unified people sidebar", () => {
       </MemberFeaturesProvider>,
     );
     const user = userEvent.setup();
-    await user.click(
-      await screen.findByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(await screen.findByRole(...personElements.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", {
       name: "Ada",
     });
     await user.click(
-      await within(profile).findByRole("button", { name: "Actions for Ada" }),
+      await within(profile).findByRole(...personElements.actions("Ada")),
     );
     await user.click(
       await screen.findByRole("menuitem", { name: "Report person" }),
@@ -813,7 +808,7 @@ describe("unified people sidebar", () => {
         .parentElement,
     );
     await user.click(
-      within(profile).getByRole("button", { name: "Actions for Ada" }),
+      within(profile).getByRole(...personElements.actions("Ada")),
     );
     expect(screen.queryByRole("menuitem", { name: "Add favorite" })).toBeNull();
     expect(screen.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
@@ -898,7 +893,7 @@ describe("unified people sidebar", () => {
     );
     const user = userEvent.setup();
     await user.click(blockedFilter());
-    await user.click(screen.getByRole("button", { name: "Actions for Ada" }));
+    await user.click(screen.getByRole(...personElements.actions("Ada")));
     await user.click(
       await screen.findByRole("menuitem", { name: "View report" }),
     );
@@ -942,7 +937,7 @@ describe("unified people sidebar", () => {
     );
     const user = userEvent.setup();
     await user.click(blockedFilter());
-    await user.click(screen.getByRole("button", { name: "Message Ada" }));
+    await user.click(screen.getByRole(...personElements.message("Ada")));
     expect(open).toHaveBeenCalledWith(expect.objectContaining(person));
   });
 
@@ -980,14 +975,12 @@ describe("unified people sidebar", () => {
     const user = userEvent.setup();
     await user.click(blockedFilter());
     expect(
-      await screen.findByRole("button", { name: "Actions for Ada" }),
+      await screen.findByRole(...personElements.actions("Ada")),
     ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "All" }));
-    expect(screen.queryByRole("button", { name: "Message Ada" })).toBeNull();
+    expect(screen.queryByRole(...personElements.message("Ada"))).toBeNull();
     await user.click(blockedFilter());
-    await user.click(
-      await screen.findByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(await screen.findByRole(...personElements.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "View report" }));
     expect(screen.getByText("Details")).toBeVisible();
     expect(screen.getByTitle("Blocked")).toBeVisible();
@@ -1025,7 +1018,7 @@ describe("unified people sidebar", () => {
         />
       </MemberFeaturesProvider>,
     );
-    const list = screen.getByRole("list", { name: "People" });
+    const list = screen.getByRole(...sidebar.people());
     await waitFor(() =>
       expect(
         within(list).getByRole("heading", { name: "Favorites" }),
@@ -1036,11 +1029,11 @@ describe("unified people sidebar", () => {
     ).toHaveClass("pt-4");
     const user = userEvent.setup();
     expect(
-      within(list).queryByRole("button", { name: "Message Blocked" }),
+      within(list).queryByRole(...personElements.message("Blocked")),
     ).toBeNull();
     expect(within(list).getAllByTestId("person-row")).toHaveLength(2);
     const favoriteRow = within(list)
-      .getByRole("button", { name: "Message Favorite" })
+      .getByRole(...personElements.message("Favorite"))
       .closest("li");
     expect(favoriteRow?.querySelector("p")).toBeNull();
     expect(
@@ -1055,7 +1048,7 @@ describe("unified people sidebar", () => {
     for (const name of ["In room", "Chats", "Favorites"]) {
       await user.click(screen.getByRole("button", { name }));
       expect(
-        within(list).queryByRole("button", { name: "Message Blocked" }),
+        within(list).queryByRole(...personElements.message("Blocked")),
       ).toBeNull();
       expect(
         within(list).queryByRole("heading", { name: "Blocked & reported" }),
@@ -1064,10 +1057,10 @@ describe("unified people sidebar", () => {
     await user.click(blockedFilter());
     expect(within(list).getAllByTestId("person-row")).toHaveLength(1);
     expect(
-      within(list).getByRole("button", { name: "Message Blocked" }),
+      within(list).getByRole(...personElements.message("Blocked")),
     ).toBeVisible();
     await user.click(
-      within(list).getByRole("button", { name: "Actions for Blocked" }),
+      within(list).getByRole(...personElements.actions("Blocked")),
     );
     expect(
       screen.queryByRole("menuitem", { name: "Remove favorite" }),
@@ -1084,7 +1077,7 @@ describe("unified people sidebar", () => {
     await user.click(screen.getByRole("button", { name: "Favorites" }));
     expect(within(list).getAllByTestId("person-row")).toHaveLength(1);
     expect(
-      within(list).queryByRole("button", { name: "Message Blocked" }),
+      within(list).queryByRole(...personElements.message("Blocked")),
     ).toBeNull();
   });
 
@@ -1159,7 +1152,7 @@ describe("unified people sidebar", () => {
         />
       </MemberFeaturesProvider>,
     );
-    const list = screen.getByRole("list", { name: "People" });
+    const list = screen.getByRole(...sidebar.people());
     const headingRow = (heading: string) =>
       within(list).getByRole("heading", { name: heading }).closest("li")!;
     await waitFor(() =>
@@ -1176,14 +1169,14 @@ describe("unified people sidebar", () => {
       ["Favorites", "Favorite"],
     ]) {
       expect(
-        within(headingRow(heading)).getByRole("button", {
-          name: `Message ${person}`,
-        }),
+        within(headingRow(heading)).getByRole(
+          ...personElements.message(person),
+        ),
       ).toBeVisible();
     }
     expect(within(list).getAllByTestId("person-row")).toHaveLength(6);
     const offline = within(list)
-      .getByRole("button", { name: "Message Offline" })
+      .getByRole(...personElements.message("Offline"))
       .closest("li")!;
     expect(within(offline).queryByText("Not in this room")).toBeNull();
     expect(within(list).queryByText(/Not in this room/)).toBeNull();
@@ -1200,9 +1193,9 @@ describe("unified people sidebar", () => {
       ).toBeNull(),
     );
     expect(
-      within(headingRow("Accepted chats")).getByRole("button", {
-        name: "Message Incoming",
-      }),
+      within(headingRow("Accepted chats")).getByRole(
+        ...personElements.message("Incoming"),
+      ),
     ).toBeVisible();
     act(() => simulation.trigger("accept", target("waiting"), ""));
     await waitFor(() =>
@@ -1211,31 +1204,31 @@ describe("unified people sidebar", () => {
       ).toBeNull(),
     );
     const waiting = within(list)
-      .getByRole("button", { name: "Message Waiting" })
+      .getByRole(...personElements.message("Waiting"))
       .closest("li")!;
     expect(waiting.previousElementSibling).toBe(headingRow("Accepted chats"));
     expect(within(list).getAllByTestId("person-row")).toHaveLength(6);
     await user.click(screen.getByRole("button", { name: "Chats" }));
     expect(within(list).getAllByTestId("person-row")).toHaveLength(4);
     expect(
-      within(list).queryByRole("button", { name: "Message Blocked" }),
+      within(list).queryByRole(...personElements.message("Blocked")),
     ).toBeNull();
     await user.click(screen.getByRole("button", { name: "Favorites" }));
     expect(within(list).getAllByTestId("person-row")).toHaveLength(2);
     expect(
-      within(headingRow("Accepted chats")).getByRole("button", {
-        name: "Message Incoming",
-      }),
+      within(headingRow("Accepted chats")).getByRole(
+        ...personElements.message("Incoming"),
+      ),
     ).toBeVisible();
     expect(
-      within(list).queryByRole("button", { name: "Message Blocked" }),
+      within(list).queryByRole(...personElements.message("Blocked")),
     ).toBeNull();
     await user.click(blockedFilter());
     expect(within(list).getAllByTestId("person-row")).toHaveLength(1);
     expect(
-      within(headingRow("Blocked & reported")).getByRole("button", {
-        name: "Message Blocked",
-      }),
+      within(headingRow("Blocked & reported")).getByRole(
+        ...personElements.message("Blocked"),
+      ),
     ).toBeVisible();
   });
 
@@ -1263,10 +1256,8 @@ describe("unified people sidebar", () => {
     );
     const user = userEvent.setup();
     await user.click(blockedFilter());
-    const list = screen.getByRole("list", { name: "People" });
-    await user.click(
-      within(list).getByRole("button", { name: "Actions for Ada" }),
-    );
+    const list = screen.getByRole(...sidebar.people());
+    await user.click(within(list).getByRole(...personElements.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "Unblock" }));
     await waitFor(() =>
       expect(setBlocked).toHaveBeenCalledWith("guest-ada", false),
@@ -1301,7 +1292,7 @@ describe("unified people sidebar", () => {
         />
       </MemberFeaturesProvider>,
     );
-    const list = screen.getByRole("list", { name: "People" });
+    const list = screen.getByRole(...sidebar.people());
     await waitFor(() =>
       expect(within(list).getByText("Requests you sent")).toBeVisible(),
     );
@@ -1368,16 +1359,14 @@ describe("unified people sidebar", () => {
       </MemberFeaturesProvider>,
     );
     const user = userEvent.setup();
-    const list = screen.getByRole("list", { name: "People" });
+    const list = screen.getByRole(...sidebar.people());
     const moderator = within(list)
-      .getByRole("button", { name: "Message Moderator" })
+      .getByRole(...personElements.message("Moderator"))
       .closest("li")!;
     expect(
       within(moderator).queryByRole("button", { name: /Actions/ }),
     ).toBeVisible();
-    await user.click(
-      within(list).getByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(within(list).getByRole(...personElements.actions("Ada")));
     await user.click(screen.getByRole("menuitem", { name: "Report person" }));
     const dialog = screen.getByRole("dialog", { name: "Report about Ada" });
     expect(
@@ -1411,14 +1400,12 @@ describe("unified people sidebar", () => {
     await user.click(blockedFilter());
     await waitFor(() =>
       expect(
-        within(list).getByRole("button", { name: "Message Ada" }),
+        within(list).getByRole(...personElements.message("Ada")),
       ).toBeVisible(),
     );
     expect(screen.queryByText(/Report submitted/)).toBeNull();
     expect(within(list).getByTitle("Blocked")).toBeInTheDocument();
-    await user.click(
-      within(list).getByRole("button", { name: "Actions for Ada" }),
-    );
+    await user.click(within(list).getByRole(...personElements.actions("Ada")));
     const reportAction = await screen.findByRole("menuitem", {
       name: "View report",
     });

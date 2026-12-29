@@ -12,6 +12,7 @@ import {
   anyPicture,
 } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
+import { account, lobby, nickname } from "./test/elements";
 
 beforeEach(() => {
   stubRooms();
@@ -164,7 +165,7 @@ describe("keeping your place", () => {
     it("clears an inbox address when no identity can open it", async () => {
       goTo("/?inbox=open");
       setup();
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       await waitFor(() => expect(window.location.search).toBe(""));
       expect(screen.queryByRole("dialog", { name: "Inbox" })).toBeNull();
     });
@@ -173,7 +174,7 @@ describe("keeping your place", () => {
       const { user } = setup();
 
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       expect(path()).toBe("/rooms/general");
     });
@@ -183,7 +184,7 @@ describe("keeping your place", () => {
       await joinRoom(user);
       await screen.findByRole("log", { name: "General" });
       await user.click(screen.getByRole("link", { name: "Winkly home" }));
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
       await waitFor(() =>
         expect(new URLSearchParams(window.location.search).get("sidebar")).toBe(
@@ -193,7 +194,7 @@ describe("keeping your place", () => {
       unmount();
 
       const reloaded = setup(server);
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(path()).toBe("/");
       expect(
         screen.getByRole("button", { name: "Show sidebar" }),
@@ -210,13 +211,13 @@ describe("keeping your place", () => {
       await joinRoom(user);
       await screen.findByRole("log", { name: "General" });
       await user.click(screen.getByRole("link", { name: "Winkly home" }));
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
 
       act(() => window.history.back());
       await screen.findByRole("log", { name: "General" });
       expect(path()).toBe("/rooms/general");
       act(() => window.history.forward());
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(path()).toBe("/");
       expect(server.latest.emittedEvents("room:leave")).toEqual([]);
     });
@@ -224,23 +225,21 @@ describe("keeping your place", () => {
     it("goes back to the lobby's address when the guest leaves the room", async () => {
       const { user } = setup();
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       await leaveRoom(user);
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(path()).toBe("/");
     });
 
     it("follows the guest to another room", async () => {
       const { user } = setup();
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       await leaveRoom(user);
 
-      await user.click(
-        await screen.findByRole("button", { name: /^Join Music/ }),
-      );
+      await user.click(await screen.findByRole(...lobby.join("Music")));
 
       await waitFor(() => expect(path()).toBe("/rooms/music"));
     });
@@ -248,10 +247,8 @@ describe("keeping your place", () => {
     it("does not change the address while the guest is only choosing a nickname", async () => {
       const { user } = setup();
 
-      await user.click(
-        await screen.findByRole("button", { name: /^Join General/ }),
-      );
-      await screen.findByLabelText("Nickname");
+      await user.click(await screen.findByRole(...lobby.join("General")));
+      await screen.findByLabelText(...nickname.field());
 
       expect(path()).toBe("/");
     });
@@ -264,7 +261,7 @@ describe("keeping your place", () => {
 
       act(() => window.history.back());
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(server.latest.emittedEvents("room:leave")).toHaveLength(1);
 
       act(() => window.history.forward());
@@ -279,27 +276,23 @@ describe("keeping your place", () => {
     it("still shows who the guest is in the header after they leave a room, and no login", async () => {
       const { user } = setup();
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       await leaveRoom(user);
 
-      await screen.findByRole("region", { name: "Explore rooms" });
-      expect(
-        screen.getByRole("button", { name: "Account menu: Alice" }),
-      ).toBeInTheDocument();
+      await screen.findByRole(...lobby.rooms());
+      expect(screen.getByRole(...account.menu("Alice"))).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Login" })).toBeNull();
     });
 
     it("opens the profile of the guest from there", async () => {
       const { user } = setup();
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       await leaveRoom(user);
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
 
-      await user.click(
-        screen.getByRole("button", { name: "Account menu: Alice" }),
-      );
+      await user.click(screen.getByRole(...account.menu("Alice")));
       await user.click(
         await screen.findByRole("menuitem", { name: "Your profile" }),
       );
@@ -317,31 +310,27 @@ describe("keeping your place", () => {
       save({ nickname: "Alice", guestIds: ["guest-me"] });
       const { server } = setup();
 
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       expect(server.createSocket).toHaveBeenCalledTimes(1);
       expect(server.latest.emittedEvents("room:join")).toEqual([]);
       expect(path()).toBe("/");
-      expect(
-        await screen.findByRole("region", { name: "Explore rooms" }),
-      ).toBeInTheDocument();
+      expect(await screen.findByRole(...lobby.rooms())).toBeInTheDocument();
     });
 
     it("joins a room afterwards without asking who they are", async () => {
       save({ nickname: "Alice", guestIds: ["guest-me"] });
       const { user, server } = setup();
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
-      await user.click(
-        await screen.findByRole("button", { name: /^Join Music/ }),
-      );
+      await user.click(await screen.findByRole(...lobby.join("Music")));
 
       await waitFor(() =>
         expect(server.latest.emittedEvents("room:join")).toEqual([
           { slug: "music", includeActivity: true },
         ]),
       );
-      expect(screen.queryByLabelText("Nickname")).toBeNull();
+      expect(screen.queryByLabelText(...nickname.field())).toBeNull();
       expect(server.createSocket).toHaveBeenCalledTimes(1);
     });
 
@@ -359,14 +348,14 @@ describe("keeping your place", () => {
       expect(server.createSocket).not.toHaveBeenCalled();
       release();
 
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       expect(server.createSocket).toHaveBeenCalledTimes(1);
     });
 
     it("is a plain lobby when nothing was saved", async () => {
       const { server } = setup();
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
 
       expect(server.createSocket).not.toHaveBeenCalled();
       expect(
@@ -380,7 +369,9 @@ describe("keeping your place", () => {
       goTo("/rooms/music");
       setup();
 
-      expect(await screen.findByLabelText("Nickname")).toBeInTheDocument();
+      expect(
+        await screen.findByLabelText(...nickname.field()),
+      ).toBeInTheDocument();
       expect(path()).toBe("/rooms/music");
     });
 
@@ -389,7 +380,7 @@ describe("keeping your place", () => {
       goTo("/rooms/music");
       const { server } = setup();
 
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       expect(server.createSocket).toHaveBeenCalledWith("Alice");
       expect(server.latest.emittedEvents("room:join")).toEqual([
@@ -420,7 +411,7 @@ describe("keeping your place", () => {
         goTo("/rooms/general");
         const { server } = setup();
 
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         expect(server.createSocket).toHaveBeenCalledWith(
           "Alice",
@@ -437,7 +428,7 @@ describe("keeping your place", () => {
         goTo("/rooms/general");
         setup();
 
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         expect(saved().resume).toEqual({
           guestId: "guest-old",
@@ -450,7 +441,7 @@ describe("keeping your place", () => {
         goTo("/rooms/general");
         setup();
 
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         expect(saved().guestIds).toEqual(["guest-old"]);
       });
@@ -460,7 +451,7 @@ describe("keeping your place", () => {
         goTo("/rooms/general");
         const server = makeFakeServer({ withoutSecret: true });
         setup(server, [5]);
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         act(() => server.latest.serverEmit("disconnect", "transport close"));
         await waitFor(() =>
@@ -475,7 +466,7 @@ describe("keeping your place", () => {
         goTo("/rooms/general");
         setup(makeFakeServer({ refuseResume: true }));
 
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         expect(saved().resume).toEqual({
           guestId: "guest-me",
@@ -509,7 +500,7 @@ describe("keeping your place", () => {
         goTo("/rooms/general");
         const { server } = setup();
 
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         expect(server.createSocket).toHaveBeenCalledWith("Alice");
       });
@@ -518,10 +509,8 @@ describe("keeping your place", () => {
         save({ nickname: "Alice", resume });
         const { user, server } = setup();
 
-        await screen.findByRole("button", { name: "Account menu: Alice" });
-        await user.click(
-          await screen.findByRole("button", { name: /^Join General/ }),
-        );
+        await screen.findByRole(...account.menu("Alice"));
+        await user.click(await screen.findByRole(...lobby.join("General")));
         await screen.findByRole("log", { name: "General" });
 
         expect(server.createSocket).toHaveBeenCalledTimes(1);
@@ -533,11 +522,11 @@ describe("keeping your place", () => {
         goTo("/rooms/general");
         const server = makeFakeServer();
         const { user } = setup(server, [60_000]);
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         act(() => server.latest.serverEmit("disconnect", "transport close"));
         await leaveRoom(user);
-        await screen.findByRole("region", { name: "Explore rooms" });
+        await screen.findByRole(...lobby.rooms());
 
         expect(sessionStorage.getItem(SAVED)).toBeNull();
       });
@@ -582,7 +571,7 @@ describe("keeping your place", () => {
         const { user } = setup();
 
         await joinRoom(user);
-        await screen.findByRole("button", { name: "Account menu: Alice" });
+        await screen.findByRole(...account.menu("Alice"));
 
         expect(savedIds()).toEqual(["guest-me"]);
       });
@@ -622,12 +611,12 @@ describe("keeping your place", () => {
     it("carries on after a reload, as if nothing happened", async () => {
       const first = setup();
       await joinRoom(first.user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       first.unmount();
 
       const { server } = setup();
 
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
       expect(path()).toBe("/rooms/general");
       expect(server.latest.emittedEvents("room:join")).toEqual([
         { slug: "general", includeActivity: true },
@@ -661,7 +650,7 @@ describe("keeping your place", () => {
       goTo("/rooms/nowhere");
       setup();
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
 
       await waitFor(() => expect(path()).toBe("/"));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -682,7 +671,7 @@ describe("keeping your place", () => {
       expect(server.createSocket).not.toHaveBeenCalled();
       release();
 
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
     });
   });
 
@@ -740,14 +729,14 @@ describe("keeping your place", () => {
     it("forgets it when the guest is banned out of the chat", async () => {
       const { user, server } = setup();
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       act(() => {
         server.latest.serverEmit("kicked", { reason: "banned" });
         server.latest.serverEmit("disconnect", "io server disconnect");
       });
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(sessionStorage.getItem(SAVED)).toBeNull();
     });
 
@@ -755,12 +744,12 @@ describe("keeping your place", () => {
       const server = makeFakeServer();
       const { user } = setup(server, [5_000, 5_000]);
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       act(() => server.latest.serverEmit("disconnect", "transport close"));
       await leaveRoom(user);
 
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
       expect(sessionStorage.getItem(SAVED)).toBeNull();
       expect(path()).toBe("/");
     });
@@ -768,10 +757,10 @@ describe("keeping your place", () => {
     it("keeps it while the guest is only out of the room", async () => {
       const { user } = setup();
       await joinRoom(user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole(...account.menu("Alice"));
 
       await leaveRoom(user);
-      await screen.findByRole("region", { name: "Explore rooms" });
+      await screen.findByRole(...lobby.rooms());
 
       expect(JSON.parse(sessionStorage.getItem(SAVED) ?? "null")).toEqual({
         nickname: "Alice",
@@ -786,7 +775,9 @@ describe("keeping your place", () => {
       goTo("/rooms/general");
       const { server } = setup();
 
-      expect(await screen.findByLabelText("Nickname")).toBeInTheDocument();
+      expect(
+        await screen.findByLabelText(...nickname.field()),
+      ).toBeInTheDocument();
       expect(server.createSocket).not.toHaveBeenCalled();
     });
   });
@@ -795,7 +786,7 @@ describe("keeping your place", () => {
 describe("language", () => {
   it("switches the interface language and remembers the choice", async () => {
     const { user } = setup();
-    await screen.findByRole("region", { name: "Explore rooms" });
+    await screen.findByRole(...lobby.rooms());
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
     await user.click(await screen.findByRole("radio", { name: /Dansk/ }));
