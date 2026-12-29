@@ -1057,7 +1057,7 @@ export function OwnProfileEditor({
                 />
                 <button
                   type="button"
-                  className="pointer-events-none absolute top-1 right-1 grid size-8 place-items-center rounded-full border-0 bg-surface-selected p-0 text-white opacity-0 shadow-sidebar-action hover:bg-surface-dismiss-hover group-hover/gallery:pointer-events-auto group-hover/gallery:opacity-100 group-has-[:focus-visible]/gallery:pointer-events-auto group-has-[:focus-visible]/gallery:opacity-100 touch-or-chat:pointer-events-auto touch-or-chat:opacity-100 disabled:opacity-50"
+                  className="pointer-events-none absolute top-1 right-1 grid size-8 place-items-center rounded-full border-0 bg-surface-selected p-0 text-white opacity-0 shadow-sidebar-action hover:bg-surface-dismiss-hover group-hover/gallery:pointer-events-auto group-hover/gallery:opacity-100 group-has-[:focus-visible]/gallery:pointer-events-auto group-has-[:focus-visible]/gallery:opacity-100 pointer-coarse:pointer-events-auto pointer-coarse:opacity-100 disabled:opacity-50"
                   aria-label={t("removeGalleryImage", { number: index + 1 })}
                   title={t("removeGalleryImage", { number: index + 1 })}
                   disabled={busy || !galleryOriginal}
