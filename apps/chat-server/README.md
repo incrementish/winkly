@@ -300,7 +300,7 @@ Several instances can share one Redis and one Payload: the Socket.IO adapter car
 
 ## Message history
 
-Every message is also appended to a Redis list for its room, so a guest who joins, or reconnects after a drop, receives what they missed in the `room:join` acknowledgement. The list keeps the newest `ROOM_HISTORY_SIZE` messages (default 50, at most 200) and is deleted `ROOM_HISTORY_TTL_SECONDS` after the room's last message (default one hour, at most seven days). Redis is shared by all server nodes, so every node serves the same history.
+Every message is also appended to a Redis list for its room. A guest who joins, or reconnects after a drop, receives the latest 50 messages in the `room:join` acknowledgement (with `older`, how many more there are), and asks for the 50 before the oldest it has with `history:older`. A message sent with `replyTo` (the id of one in the list) stores and delivers a copy of that message as its quote; banning its author or hiding it removes the quote. The list keeps the newest `ROOM_HISTORY_SIZE` entries, messages and who came and went (default and at most 500), and is deleted `ROOM_HISTORY_TTL_SECONDS` after the room's last message (default one hour, at most seven days). Redis is shared by all server nodes, so every node serves the same history.
 
 - Anyone who can join a public room can read its recent history, including messages sent before they arrived. Nothing is stored beyond the limits above, and nothing is stored in Payload.
 - The stored copy of a message also holds a hash of the sender's IP (the one bans use), so a ban can find it. That hash is never sent to any client.

@@ -30,8 +30,11 @@ import { env } from "./env.js";
 import { verifyHuman } from "./turnstile.js";
 import {
   clearHistory,
+  findQuote,
   getHistory,
+  historyPage,
   markAway,
+  publicQuote,
   recordMessage,
   recordMovement,
   roomActivitySince,
@@ -2148,10 +2151,12 @@ export function createSocketServer(
         log.error("Failed to read room history", error);
         return undefined;
       });
+      const page = historyPage(history ?? []);
       return {
         ok: true as const,
         roomSlug: slug,
-        history: history ?? [],
+        history: page.history,
+        ...(page.older ? { older: page.older } : {}),
         ...(history && activity ? { activityCursor: activity.cursor } : {}),
       };
     }
@@ -2735,6 +2740,15 @@ export function createSocketServer(
         log.error("Failed to resolve message mentions", error);
         return reply({ ok: false, error: "unavailable" });
       }
+      const quotedId = stringField(payload, "replyTo");
+      // A quote that is gone by now is left out; the message itself still goes out.
+      const quote =
+        quotedId && quotedId.length <= 64
+          ? await findQuote(slug, quotedId).catch((error) => {
+              log.error("Failed to read the quoted message", error);
+              return undefined;
+            })
+          : undefined;
       if (!joinedRooms().includes(slug))
         return reply({ ok: false, error: "not_in_room" });
 
@@ -2788,6 +2802,7 @@ export function createSocketServer(
       try {
         activityCursor = await recordMessage({
           ...message,
+          ...(quote ? { replyTo: quote } : {}),
           ipHash: storedIpHash,
         });
       } catch (error) {
@@ -2805,11 +2820,43 @@ export function createSocketServer(
 
       io.to(roomKey(message.roomSlug)).emit("message:new", {
         ...message,
+        ...(quote ? { replyTo: publicQuote(quote) } : {}),
         ...(activityCursor ? { activityCursor } : {}),
       });
       crowd.heard(message.roomSlug, message);
 
       reply({ ok: true });
+    });
+
+    let readingHistory = false;
+    socket.on("history:older", async (payload: unknown, ack?: Ack) => {
+      const reply = ackOf(ack);
+      const slug = data.roomSlugs
+        ? stringField(payload, "roomSlug")
+        : data.roomSlug;
+      const before = stringField(payload, "before");
+
+      if (!slug || !joinedRooms().includes(slug)) {
+        return reply({ ok: false, error: "not_in_room" });
+      }
+      if (!before || before.length > 64) {
+        return reply({ ok: false, error: "invalid_message" });
+      }
+      // One at a time: each reads the whole of the room's history.
+      if (readingHistory) return reply({ ok: false, error: "unavailable" });
+
+      readingHistory = true;
+      try {
+        const history = await getHistory(slug, data.guestId);
+        if (!joinedRooms().includes(slug))
+          return reply({ ok: false, error: "not_in_room" });
+        reply({ ok: true, ...historyPage(history, before) });
+      } catch (error) {
+        log.error("Failed to read older room history", error);
+        reply({ ok: false, error: "unavailable" });
+      } finally {
+        readingHistory = false;
+      }
     });
 
     // Adds the guest's reaction to a message in their room, or removes it if they had already made it.

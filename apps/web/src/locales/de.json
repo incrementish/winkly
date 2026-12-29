@@ -736,6 +736,8 @@
   },
   "room": {
     "leave": "Raum verlassen",
+    "reply": "Antworten",
+    "cancelReply": "Antwort abbrechen",
     "actions": "Raumaktionen",
     "groupOpen": "Offener Chat",
     "groupTopics": "Themen",

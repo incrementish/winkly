@@ -1,0 +1,6 @@
+{
+  "replyTo": "Antwort an {name}",
+  "roomHistoryLimit": "Räume behalten nur die neuesten Nachrichten.",
+  "historyBeginning": "Du hast den Anfang des verfügbaren Verlaufs erreicht.",
+  "loadOlder": "{count, plural, one {# ältere Nachricht laden} other {# ältere Nachrichten laden}}"
+}

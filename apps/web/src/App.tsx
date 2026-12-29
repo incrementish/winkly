@@ -1977,12 +1977,14 @@ export function App({
                   onRoomObserved={markRoomObserved}
                   events={chat.roomEvents}
                   showMovements={showMovements}
+                  messageHistory={chat.messageHistory}
+                  onLoadOlder={() => void chat.loadOlder()}
                   error={chat.error}
                   retryAfterSeconds={chat.retryAfterSeconds}
                   onClearError={chat.clearError}
-                  onSend={async (text) => {
+                  onSend={async (text, replyTo) => {
                     const slug = chat.roomSlug;
-                    const sent = await chat.sendMessage(text);
+                    const sent = await chat.sendMessage(text, replyTo);
                     if (sent && slug) roomHistory.recordInteraction(slug);
                     return sent;
                   }}

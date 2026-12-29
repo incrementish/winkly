@@ -33,6 +33,7 @@ const {
   recordMovement,
   markAway,
   takeAway,
+  findQuote,
   getHistory,
   roomActivitySince,
   redactMessagesFrom,
@@ -71,6 +72,7 @@ const {
   markAway: vi.fn(),
   takeAway: vi.fn(),
   getHistory: vi.fn(),
+  findQuote: vi.fn(),
   roomActivitySince: vi.fn(),
   redactMessagesFrom: vi.fn(),
   toggleReaction: vi.fn(),
@@ -169,7 +171,10 @@ vi.mock("./names.js", async (importOriginal) => ({
   getModerators,
   rememberModerator,
 }));
-vi.mock("./history.js", () => ({
+vi.mock("./history.js", async (importOriginal) => ({
+  // The paging and quote trimming are pure; only what reaches Redis is replaced.
+  ...(await importOriginal<typeof import("./history.js")>()),
+  findQuote,
   clearHistory,
   recordMessage,
   recordMovement,
@@ -2432,6 +2437,45 @@ describe("history", () => {
       history: stored,
     });
     expect(getHistory).toHaveBeenCalledWith("general", expect.any(String));
+  });
+
+  it("joins with the latest page and hands out the ones before on request", async () => {
+    getHistory.mockResolvedValue(
+      Array.from({ length: 60 }, (_, index) => ({
+        ...stored[0],
+        id: `old-${index}`,
+      })),
+    );
+    const alice = await connectGuest("Alice");
+
+    const joined = await emit(alice, "room:join", { slug: "general" });
+    expect(joined).toMatchObject({ older: 10 });
+    expect(joined).toHaveProperty("history.0.id", "old-10");
+    const older = await emit(alice, "history:older", { before: "old-10" });
+    expect(older).toMatchObject({ ok: true, older: 0 });
+    expect(older).toHaveProperty("history.length", 10);
+  });
+
+  it("delivers and stores a reply with its quote, without the quoted address", async () => {
+    const quote = {
+      id: "old-1",
+      guestId: "guest-x",
+      nickname: "Zed",
+      text: "earlier",
+    };
+    findQuote.mockResolvedValue({ ...quote, ipHash: "secret" });
+    const alice = await connectGuest("Alice");
+    await emit(alice, "room:join", { slug: "general" });
+    const received = new Promise((resolve) =>
+      alice.once("message:new", resolve),
+    );
+
+    await emit(alice, "message:send", { text: "yes", replyTo: "old-1" });
+
+    expect((await received) as object).toHaveProperty("replyTo", quote);
+    expect(recordMessage).toHaveBeenCalledWith(
+      expect.objectContaining({ replyTo: { ...quote, ipHash: "secret" } }),
+    );
   });
 
   it("takes an opted-in read checkpoint before reading room history", async () => {

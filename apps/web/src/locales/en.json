@@ -727,6 +727,8 @@
   },
   "room": {
     "leave": "Leave room",
+    "reply": "Reply",
+    "cancelReply": "Cancel reply",
     "actions": "Room actions",
     "groupOpen": "Open chat",
     "groupTopics": "Topics",

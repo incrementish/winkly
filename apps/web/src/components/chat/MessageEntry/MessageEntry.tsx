@@ -1,5 +1,5 @@
 import { Popover, PopoverButton, PopoverPanel } from "@headlessui/react";
-import { Flag, SmilePlus } from "lucide-react";
+import { Flag, Reply, SmilePlus } from "lucide-react";
 import {
   useEffect,
   useRef,
@@ -120,6 +120,7 @@ export function MessageEntry({
   reactions,
   reacted,
   onReport,
+  onReply,
   reported = false,
   actions,
   children,
@@ -134,6 +135,8 @@ export function MessageEntry({
   reacted: Reaction[];
   // Absent where messages cannot be reported.
   onReport?: () => void;
+  // Absent where messages cannot be replied to.
+  onReply?: () => void;
   reported?: boolean;
   actions?: ReactNode;
   // The bubble and whatever makes it clickable or focusable.
@@ -371,7 +374,7 @@ export function MessageEntry({
               }
               label={prototypeT("messageReactionsActions")}
             >
-              {(canReact || onReport || actions) && (
+              {(canReact || onReply || onReport || actions) && (
                 <>
                   {canReact && (
                     <>
@@ -398,6 +401,21 @@ export function MessageEntry({
                         className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
                       />
                     </>
+                  )}
+                  {onReply && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      title={t("room.reply")}
+                      aria-label={t("room.reply")}
+                      onClick={() => {
+                        setBarHeld(false);
+                        onReply();
+                      }}
+                      className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
+                    >
+                      <Reply aria-hidden="true" size={18} />
+                    </button>
                   )}
                   {onReport && (
                     <button

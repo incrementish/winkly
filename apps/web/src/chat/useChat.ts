@@ -31,6 +31,7 @@ import {
   mergeHistory,
   parseActivityCursor,
   parseAnnouncement,
+  placePage,
   strings,
 } from "./messages";
 import { parseReactions, type Reaction } from "./reactions";
@@ -97,6 +98,7 @@ export type RoomActivityResult =
 const MAX_ROOM_EVENTS = 200;
 // How long reactions that arrive close together wait to be drawn together.
 const REACTION_BATCH_MS = 400;
+const NO_HISTORY = { older: 0, paged: false };
 
 export function useChat(
   createSocket: CreateSocket = defaultCreateSocket,
@@ -137,6 +139,14 @@ export function useChat(
   const [roomSlug, setRoomSlug] = useState<string | null>(null);
   const [members, setMembers] = useState<Member[]>([]);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const messagesRef = useRef(messages);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+  // What the server still remembers from before the messages here, and whether any of it has been fetched.
+  const [messageHistory, setMessageHistory] = useState(NO_HISTORY);
+  // The connection older messages are being fetched over; an answer lost with it must not block the next one.
+  const loadingOlderRef = useRef<object | null>(null);
   const [roomCheckpoint, setRoomCheckpoint] = useState<{
     roomSlug: string;
     cursor: string | null;
@@ -377,6 +387,8 @@ export function useChat(
     setRoomSlug(null);
     setMembers([]);
     setMessages([]);
+    setMessageHistory(NO_HISTORY);
+    loadingOlderRef.current = null;
     setRoomCheckpoint(null);
     setAnnouncements([]);
     setRoomEvents([]);
@@ -388,8 +400,33 @@ export function useChat(
     setQueue(null);
   }, []);
 
+  // Adds the latest page of the room's history, which arrives on joining and again after reconnecting.
+  const receiveLatest = useCallback(
+    (slug: string, history: unknown, older: unknown) => {
+      const here = messagesRef.current.filter(
+        (message) => message.roomSlug === slug,
+      );
+      const page = placePage(here, history, older);
+      addRoomEvents(eventsFromHistory(history, slug));
+      setMessages((existing) =>
+        mergeHistory(
+          page.keep
+            ? existing.filter((message) => message.roomSlug === slug)
+            : [],
+          history,
+          slug,
+        ),
+      );
+      setMessageHistory((previous) => ({
+        older: page.older,
+        paged: page.keep && here.length > 0 && previous.paged,
+      }));
+    },
+    [addRoomEvents],
+  );
+
   const finishJoin = useCallback(
-    (slug: string, history: unknown, cursor: unknown) => {
+    (slug: string, history: unknown, cursor: unknown, older: unknown) => {
       roomRef.current = slug;
       resetQueue();
       setRoomEvents((existing) =>
@@ -398,21 +435,14 @@ export function useChat(
       setAnnouncements((existing) =>
         existing.filter((item) => item.roomSlug === slug),
       );
-      addRoomEvents(eventsFromHistory(history, slug));
-      setMessages((existing) =>
-        mergeHistory(
-          existing.filter((message) => message.roomSlug === slug),
-          history,
-          slug,
-        ),
-      );
+      receiveLatest(slug, history, older);
       const parsed = cursor === null ? null : parseActivityCursor(cursor);
       setRoomCheckpoint(
         parsed === undefined ? null : { roomSlug: slug, cursor: parsed },
       );
       setRoomSlug(slug);
     },
-    [addRoomEvents, resetQueue],
+    [receiveLatest, resetQueue],
   );
 
   const cancelReconnect = useCallback(() => {
@@ -556,7 +586,12 @@ export function useChat(
             value.roomSlug !== joiningRoomRef.current
           )
             return;
-          finishJoin(value.roomSlug, value.history, value.activityCursor);
+          finishJoin(
+            value.roomSlug,
+            value.history,
+            value.activityCursor,
+            value.older,
+          );
         });
 
         socket.on("room:queue:error", (value: unknown) => {
@@ -605,6 +640,7 @@ export function useChat(
             return;
           knownRoomEventIds.current.clear();
           setMessages([]);
+          setMessageHistory(NO_HISTORY);
           setRoomCheckpoint({ roomSlug: value.roomSlug, cursor: null });
           setRoomEvents([]);
         });
@@ -896,10 +932,7 @@ export function useChat(
             resetRoom();
             setError(ack.error);
           } else {
-            setMessages((existing) =>
-              mergeHistory(existing, ack.history, slug),
-            );
-            addRoomEvents(eventsFromHistory(ack.history, slug));
+            receiveLatest(slug, ack.history, ack.older);
             const parsed =
               ack.activityCursor === null
                 ? null
@@ -917,10 +950,10 @@ export function useChat(
       giveUp("connection_lost");
     },
     [
-      addRoomEvents,
       cancelReconnect,
       emitWithAck,
       openSocket,
+      receiveLatest,
       resetConnection,
       resetRoom,
     ],
@@ -1019,7 +1052,8 @@ export function useChat(
         return { ok: true };
       }
 
-      const update = () => finishJoin(slug, ack.history, ack.activityCursor);
+      const update = () =>
+        finishJoin(slug, ack.history, ack.activityCursor, ack.older);
       if (commit) commit(update);
       else update();
       return { ok: true };
@@ -1054,14 +1088,39 @@ export function useChat(
   }, [cancelReconnect, disconnect, emitWithAck, resetRoom]);
 
   const sendMessage = useCallback(
-    async (text: string): Promise<boolean> => {
-      const ack = await emitWithAck("message:send", { text });
+    async (text: string, replyTo?: string): Promise<boolean> => {
+      const ack = await emitWithAck("message:send", {
+        text,
+        ...(replyTo ? { replyTo } : {}),
+      });
 
       settle(ack);
       return ack.ok;
     },
     [emitWithAck, settle],
   );
+
+  // Fetches the messages from before the oldest one here.
+  const loadOlder = useCallback(async (): Promise<void> => {
+    const slug = roomRef.current;
+    const socket = socketRef.current;
+    const before = messagesRef.current[0]?.id;
+    if (!slug || !socket || !before || loadingOlderRef.current === socket)
+      return;
+
+    loadingOlderRef.current = socket;
+    const ack = await emitWithAck("history:older", { before });
+    if (loadingOlderRef.current === socket) loadingOlderRef.current = null;
+    if (roomRef.current !== slug || socketRef.current !== socket) return;
+    if (!ack.ok) return settle(ack);
+
+    addRoomEvents(eventsFromHistory(ack.history, slug));
+    setMessages((existing) => mergeHistory(existing, ack.history, slug));
+    setMessageHistory({
+      older: typeof ack.older === "number" ? ack.older : 0,
+      paged: true,
+    });
+  }, [addRoomEvents, emitWithAck, settle]);
 
   // Adds the guest's reaction to a message, or takes it back; the room is told what the reactions are now.
   const react = useCallback(
@@ -1188,6 +1247,8 @@ export function useChat(
     cancelQueue,
     leaveRoom,
     sendMessage,
+    messageHistory,
+    loadOlder,
     react,
     reportMessage,
     clearMessageReports: (guestId: string) =>

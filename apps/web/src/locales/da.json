@@ -727,6 +727,8 @@
   },
   "room": {
     "leave": "Forlad rum",
+    "reply": "Svar",
+    "cancelReply": "Annuller svar",
     "actions": "Rumhandlinger",
     "groupOpen": "Åben snak",
     "groupTopics": "Emner",

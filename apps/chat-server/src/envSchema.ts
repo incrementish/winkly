@@ -88,7 +88,7 @@ export const envSchema = z
     // For rooms whose slow mode is left empty in Payload. There is no way to switch it off.
     DEFAULT_SLOW_MODE_SECONDS: setting(positive(defaultOf(10)).default(10)),
     ROOM_HISTORY_SIZE: setting(
-      wholeNumber("from 1 to 200", 1, 200, defaultOf(50)).default(50),
+      wholeNumber("from 1 to 500", 1, 500, defaultOf(500)).default(500),
     ),
     ROOM_HISTORY_TTL_SECONDS: setting(
       wholeNumber("from 1 to 604800", 1, 604_800, defaultOf(3600)).default(

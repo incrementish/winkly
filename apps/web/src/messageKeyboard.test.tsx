@@ -81,26 +81,27 @@ describe("the keyboard in the messages", () => {
     stopOf("from bob").focus();
 
     const seen: (string | null)[] = [];
-    for (let i = 0; i < 9; i++) {
+    for (let i = 0; i < 10; i++) {
       await user.keyboard("{ArrowRight}");
       const here = document.activeElement as HTMLElement;
       seen.push(here.getAttribute("aria-label"));
     }
 
-    expect(seen.slice(0, 7)).toEqual([
+    expect(seen.slice(0, 8)).toEqual([
       "React with 👍",
       "React with ❤️",
       "React with 😆",
       "React with 😮",
       "Add reaction",
+      "Reply",
       "Report",
       "Actions for Bob",
     ]);
     // Then the reactions under the message, and no further.
-    expect(seen[7]).toContain("🔥");
-    expect(seen[8]).toBe(seen[7]);
+    expect(seen[8]).toContain("🔥");
+    expect(seen[9]).toBe(seen[8]);
 
-    for (let i = 0; i < 8; i++) await user.keyboard("{ArrowLeft}");
+    for (let i = 0; i < 9; i++) await user.keyboard("{ArrowLeft}");
     expect(stopOf("from bob")).toHaveFocus();
   });
 
@@ -150,14 +151,14 @@ describe("the keyboard in the messages", () => {
     expect(stopOf("from bob")).toHaveFocus();
   });
 
-  it("has nothing to go into on a message without actions, such as the guest's own", async () => {
+  it("has only Reply to go into on the guest's own message", async () => {
     const { user, server } = await enter();
     say(server, ME, "from me");
     stopOf("from me").focus();
 
-    await user.keyboard("{ArrowRight}");
+    await user.keyboard("{ArrowRight}{ArrowRight}");
 
-    expect(stopOf("from me")).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Reply" })).toHaveFocus();
   });
 
   it("opens an action with Space as with Enter, and Escape closes it and returns to its button, then to the message", async () => {
@@ -165,7 +166,7 @@ describe("the keyboard in the messages", () => {
     say(server, BOB, "from bob");
     stopOf("from bob").focus();
 
-    await user.keyboard("{ArrowRight>6}{ArrowRight}");
+    await user.keyboard("{ArrowRight>7}{ArrowRight}");
     const options = within(screen.getByRole("log")).getByRole("button", {
       name: "Actions for Bob",
     });
@@ -175,7 +176,7 @@ describe("the keyboard in the messages", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(options).toHaveFocus());
 
-    await user.keyboard("{ArrowLeft}{ArrowLeft}");
+    await user.keyboard("{ArrowLeft}{ArrowLeft}{ArrowLeft}");
     const add = screen.getByRole("button", { name: "Add reaction" });
     expect(add).toHaveFocus();
     await user.keyboard(" ");

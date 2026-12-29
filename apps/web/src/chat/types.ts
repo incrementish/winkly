@@ -41,6 +41,15 @@ export interface Member {
   age?: number;
 }
 
+export interface Quote {
+  id: string;
+  guestId: string;
+  nickname: string;
+  text: string;
+  avatar?: Avatar;
+  picture?: string;
+}
+
 export interface ChatMessage {
   id: string;
   roomSlug: string;
@@ -57,6 +66,8 @@ export interface ChatMessage {
   picture?: string;
   // People resolved when this message was sent, including those who have since left.
   mentions?: Member[];
+  // The message this one answers, as it was then.
+  replyTo?: Quote;
   // Who reacted with what; absent while nobody has.
   reactions?: Reaction[];
   // The guest's place in what arrived live (see roomEvents.ts); not sent by the server.
@@ -127,6 +138,7 @@ export type Ack =
   | {
       ok: true;
       history?: unknown;
+      older?: unknown;
       activityCursor?: unknown;
       profile?: unknown;
       account?: unknown;

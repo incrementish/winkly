@@ -12,6 +12,7 @@ export function actionsOf(message: HTMLElement): HTMLElement[] {
 
   return [
     ...present("[data-bar] button"),
+    ...present("[data-quote]"),
     ...present("[data-gif-toggle]"),
     ...present("[data-chip]"),
   ];

@@ -295,8 +295,12 @@ export function MessageLog({
     selectionAnchor.current = null;
   }, [selecting, viewport]);
   useEffect(() => {
+    // Older messages that were fetched come before what was already there, and are not read out.
+    const known = liveEntries.findIndex((message) =>
+      announced.current.has(message.id),
+    );
     const fresh = liveEntries.filter(
-      (message) => !announced.current.has(message.id),
+      (message, index) => index > known && !announced.current.has(message.id),
     );
     announced.current = new Set(liveEntries.map((entry) => entry.id));
     effects.remember([...byId.keys()]);

@@ -6,7 +6,7 @@ import { parseAge } from "../profile";
 import type { Announcement, ChatMessage } from "./types";
 import { messageReportSchema } from "../../../../shared/reportDetails.mjs";
 
-export const MAX_MESSAGES = 200;
+export const MAX_MESSAGES = 500;
 
 export function parseActivityCursor(value: unknown): string | undefined {
   if (
@@ -36,6 +36,27 @@ function placeholderFor(
     text: "",
     banned: true,
     ...(hidden ? { hidden: true } : {}),
+  };
+}
+
+// The quote a reply carries; anything incomplete is no quote.
+function parseQuote(value: unknown): ChatMessage["replyTo"] {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== "string" ||
+    typeof value.guestId !== "string" ||
+    typeof value.nickname !== "string" ||
+    typeof value.text !== "string"
+  )
+    return undefined;
+  const picture = parsePicture(value.picture);
+  return {
+    id: value.id,
+    guestId: value.guestId,
+    nickname: value.nickname,
+    text: value.text,
+    avatar: parseAvatar(value.avatar),
+    ...(picture === undefined ? {} : { picture }),
   };
 }
 
@@ -69,6 +90,7 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
   }
 
   const reactions = parseReactions(value.reactions);
+  const replyTo = parseQuote(value.replyTo);
   const report = messageReportSchema.safeParse(value.report);
   const activityCursor = parseActivityCursor(value.activityCursor);
   const mentions = Array.isArray(value.mentions)
@@ -120,6 +142,7 @@ export function parseMessage(value: unknown): ChatMessage | undefined {
       : { picture: parsePicture(value.picture) }),
     ...(reactions.length > 0 ? { reactions } : {}),
     ...(mentions ? { mentions } : {}),
+    ...(replyTo ? { replyTo } : {}),
     ...(report.success ? { report: report.data } : {}),
   };
 }
@@ -169,6 +192,7 @@ export function mergeHistory(
       !current.banned &&
       !message.banned &&
       (!sameReactions(current.reactions, message.reactions) ||
+        (current.replyTo && !message.replyTo) ||
         (message.activityCursor &&
           message.activityCursor !== current.activityCursor) ||
         (message.report &&
@@ -181,6 +205,7 @@ export function mergeHistory(
           ? { activityCursor: message.activityCursor }
           : {}),
         reactions: message.reactions,
+        replyTo: message.replyTo,
         report: message.report ?? current.report,
       });
       changed = true;
@@ -190,6 +215,34 @@ export function mergeHistory(
   if (!changed) return existing;
 
   return [...byId.values()].sort(byTime).slice(-MAX_MESSAGES);
+}
+
+// Where the latest page of a room's history leaves what is shown: whether it can be added to it (not when more was
+// missed than a page holds, which would leave a hole), and how many remembered messages are older than all of it.
+export function placePage(
+  existing: ChatMessage[],
+  history: unknown,
+  older: unknown,
+): { keep: boolean; older: number } {
+  const count = typeof older === "number" && older > 0 ? older : 0;
+  const page = Array.isArray(history)
+    ? history.flatMap((entry) => parseMessage(entry) ?? [])
+    : [];
+  const ids = new Set(page.map((message) => message.id));
+  if (
+    count === 0 ||
+    existing.length === 0 ||
+    !existing.some((message) => ids.has(message.id))
+  )
+    return { keep: count === 0, older: count };
+  const oldest = page[0]!.sentAt;
+  return {
+    keep: true,
+    older: Math.max(
+      0,
+      count - existing.filter((message) => message.sentAt < oldest).length,
+    ),
+  };
 }
 
 export function strings(value: unknown): Set<string> {
@@ -214,30 +267,39 @@ export function applyRedaction(
 
   if (ids.size === 0 && guestIds.size === 0) return existing;
 
-  return existing.map((message) =>
-    !message.banned &&
-    message.roomSlug === roomSlug &&
-    (ids.has(message.id) || guestIds.has(message.guestId))
-      ? placeholderFor(message)
-      : message,
-  );
+  return existing.map((message) => {
+    if (message.banned || message.roomSlug !== roomSlug) return message;
+    if (ids.has(message.id) || guestIds.has(message.guestId))
+      return placeholderFor(message);
+    const quote = message.replyTo;
+    return quote && (ids.has(quote.id) || guestIds.has(quote.guestId))
+      ? { ...message, replyTo: undefined }
+      : message;
+  });
 }
 
-// The server hid a message after enough reports: it turns into a placeholder.
+// The server hid a message after enough reports: it turns into a placeholder, and replies no longer quote it.
 export function hideMessage(
   existing: ChatMessage[],
   id: string,
   roomSlug: string | null,
 ): ChatMessage[] {
-  if (!existing.some((message) => message.id === id && !message.banned)) {
+  if (
+    !existing.some(
+      (message) =>
+        (message.id === id && !message.banned) || message.replyTo?.id === id,
+    )
+  ) {
     return existing;
   }
 
-  return existing.map((message) =>
-    message.id === id && !message.banned && message.roomSlug === roomSlug
-      ? placeholderFor(message, true)
-      : message,
-  );
+  return existing.map((message) => {
+    if (message.banned || message.roomSlug !== roomSlug) return message;
+    if (message.id === id) return placeholderFor(message, true);
+    return message.replyTo?.id === id
+      ? { ...message, replyTo: undefined }
+      : message;
+  });
 }
 
 // The server hid a message that was reported enough times.

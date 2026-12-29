@@ -1,19 +1,23 @@
 import clsx from "clsx";
 import {
+  Fragment,
   memo,
   useContext,
   useEffect,
   useId,
   useRef,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
 
-import type { Avatar } from "../../../chat/avatar";
+import { parseAvatar, type Avatar } from "../../../chat/avatar";
 import { messageParts } from "../../../chat/gifs";
 import type { Reaction } from "../../../chat/reactions";
+import type { Quote } from "../../../chat/types";
 import type { Member, Role } from "../../../chat/useChat";
 import type { MessageReport } from "../../../../../../shared/reportDetails.mjs";
+import { revealMessage } from "../../../messageNavigation";
 import { NAV_STOP_CLASS, navStop } from "../../../rowNavigation";
 import { AvatarIcon, GenderMark } from "../../people/Avatar/Avatar";
 import { PersonStatusTags } from "../DirectLists/DirectLists";
@@ -32,6 +36,7 @@ import {
 import { MessageEffectsContext } from "../../messageEffects";
 import { MESSAGE_BUBBLE_TEXT_CLASS } from "../../../../components/chat/MessageBubble/MessageBubble";
 import { MessageRow as PrototypeMessageRow } from "../../../../components/chat/MessageRow/MessageRow";
+import { MessageQuote } from "../../../../components/chat/MessageQuote/MessageQuote";
 import {
   IdentityName,
   IdentityProfile,
@@ -48,6 +53,34 @@ export interface GroupMessage {
   reactions?: Reaction[];
   mentions?: Member[];
   report?: MessageReport;
+  replyTo?: Quote;
+}
+
+// The message a reply answers, in short: media is named rather than shown.
+export function QuotedMessage({
+  quote,
+}: {
+  quote: Pick<Quote, "nickname" | "text" | "avatar" | "picture">;
+}) {
+  return (
+    <MessageQuote
+      author={quote.nickname}
+      avatar={
+        <AvatarIcon
+          avatar={parseAvatar(quote.avatar)}
+          picture={quote.picture}
+          titled={false}
+          fill
+        />
+      }
+    >
+      {messageParts(quote.text).map((part, index) => (
+        <Fragment key={index}>
+          {part.gif ? "GIF " : part.youtube ? "YouTube " : part.text}
+        </Fragment>
+      ))}
+    </MessageQuote>
+  );
 }
 
 // What somebody wrote in a row, in a room or between two people: their name once, the time of the last message, and
@@ -74,6 +107,7 @@ function MessageGroupView({
   nav,
   reactions,
   onReport,
+  onReply,
   virtualIndex,
   virtualCount,
   virtualMeasure,
@@ -107,6 +141,8 @@ function MessageGroupView({
   reactions?: ReactionOptions;
   // Reports one of the messages from its hover bar. Absent where they cannot be reported.
   onReport?: (message: GroupMessage) => void;
+  // Starts a reply to one of the messages. Absent where they cannot be replied to.
+  onReply?: (message: GroupMessage) => void;
   virtualIndex?: number;
   virtualCount?: number;
   virtualMeasure?: (element: HTMLLIElement | null) => void;
@@ -155,6 +191,25 @@ function MessageGroupView({
 
   const bubbleStyle = appearance.bubble;
 
+  // What a reply answers, above its own words; a click goes to the original if it is still in the log.
+  const quoted = ({ replyTo }: GroupMessage) =>
+    replyTo && (
+      <button
+        type="button"
+        data-quote
+        tabIndex={-1}
+        className="block max-w-full cursor-pointer rounded-lg border-0 bg-transparent p-0 text-inherit focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-indigo-400"
+        onClick={() =>
+          revealMessage(document, replyTo.id, (element) => {
+            element.scrollIntoView({ block: "center" });
+            element.focus();
+          })
+        }
+      >
+        <QuotedMessage quote={replyTo} />
+      </button>
+    );
+
   const words = (message: GroupMessage, banned?: boolean) => (
     /* Rendered as text, never as HTML. */
     <p
@@ -169,14 +224,28 @@ function MessageGroupView({
       {banned ? (
         t("room.bannedMessage")
       ) : (
-        <MentionedText
-          text={message.text}
-          onDark={mine}
-          people={message.mentions}
-        />
+        <>
+          {quoted(message)}
+          <MentionedText
+            text={message.text}
+            onDark={mine}
+            people={message.mentions}
+          />
+        </>
       )}
     </p>
   );
+
+  // Media that stands without a bubble of its own has the quote above it.
+  const withQuote = (message: GroupMessage, media: ReactNode) =>
+    message.replyTo ? (
+      <div className="flex max-w-full flex-col items-start">
+        {quoted(message)}
+        {media}
+      </div>
+    ) : (
+      media
+    );
 
   const bubble = (message: GroupMessage) => {
     if (message.banned) return words(message, true);
@@ -185,9 +254,10 @@ function MessageGroupView({
 
     if (!parts.some((part) => part.gif || part.youtube)) return words(message);
     const single = parts.length === 1 ? parts[0] : undefined;
-    if (single?.gif) return gifBubble(single.gif);
+    if (single?.gif) return withQuote(message, gifBubble(single.gif));
     if (single?.youtube)
-      return (
+      return withQuote(
+        message,
         <div
           className={clsx(
             "w-80 max-w-full rounded-md",
@@ -195,7 +265,7 @@ function MessageGroupView({
           )}
         >
           <YouTubeEmbed url={single.youtube} />
-        </div>
+        </div>,
       );
 
     return (
@@ -205,6 +275,7 @@ function MessageGroupView({
           bubbleStyle,
         )}
       >
+        {quoted(message)}
         {parts.map((part, index) =>
           part.gif ? (
             <GifImage key={index} url={part.gif} />
@@ -365,6 +436,9 @@ function MessageGroupView({
               reactions={reactable ? reactions : undefined}
               reacted={message.reactions ?? []}
               onReport={onReport && !mine ? () => onReport(message) : undefined}
+              onReply={
+                onReply && !message.banned ? () => onReply(message) : undefined
+              }
               reported={!!message.report}
               actions={
                 hasPersonActions && person ? (

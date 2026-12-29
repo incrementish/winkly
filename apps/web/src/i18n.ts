@@ -6,6 +6,7 @@ import da from "./locales/da.json";
 import de from "./locales/de.json";
 import en from "./locales/en.json";
 import prototypeDa from "./locales/shared/da.json";
+import prototypeDe from "./locales/shared/de.json";
 import prototypeEn from "./locales/shared/en.json";
 
 export const LANGUAGES = [
@@ -40,7 +41,7 @@ void i18n
     resources: {
       en: { translation: en, prototype: prototypeEn },
       da: { translation: da, prototype: prototypeDa },
-      de: { translation: de },
+      de: { translation: de, prototype: prototypeDe },
     },
     lng: initialLanguage(),
     fallbackLng: "en",

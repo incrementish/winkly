@@ -31,6 +31,19 @@ const messageFields = {
   sentAt: z.iso.datetime(),
 };
 
+// The message a reply answers, as it was when the reply was written. The hash lets a ban remove the quote too.
+const quoteSchema = z.object({
+  id: z.string(),
+  guestId: z.string(),
+  nickname: z.string(),
+  avatar: avatarSchema.catch("other"),
+  picture: pictureSchema.optional().catch(undefined),
+  text: z.string(),
+  ipHash: z.string(),
+});
+
+export type Quote = z.infer<typeof quoteSchema>;
+
 // What is kept: the message plus who sent it (a hash of the IP, the same one bans use). Only the server sees the hash.
 const storedSchema = z.object({
   ...messageFields,
@@ -55,6 +68,7 @@ const storedSchema = z.object({
       }),
     )
     .optional(),
+  replyTo: quoteSchema.optional().catch(undefined),
   // Absent until somebody reacts.
   reactions: reactionsSchema.optional(),
   // Hashes of the addresses that reported the message, so that one person counts once. Absent until it is reported.
@@ -88,7 +102,8 @@ export type StoredMessage = z.infer<typeof storedSchema>;
 export type StoredMovement = z.infer<typeof movementSchema>;
 export type PublicMovement = Omit<StoredMovement, "ipHash">;
 export type PublicMessage =
-  | (Omit<StoredMessage, "ipHash" | "reporters" | "reports"> & {
+  | (Omit<StoredMessage, "ipHash" | "reporters" | "reports" | "replyTo"> & {
+      replyTo?: Omit<Quote, "ipHash">;
       report?: NonNullable<StoredMessage["reports"]>[string];
       activityCursor?: string;
     })
@@ -289,6 +304,54 @@ async function append(
   return null;
 }
 
+export function publicQuote({ ipHash: _ipHash, ...quote }: Quote) {
+  return quote;
+}
+
+// The message a new reply can quote, or nothing when it is gone or no longer shown.
+export async function findQuote(
+  slug: string,
+  messageId: string,
+): Promise<Quote | undefined> {
+  for (const raw of await redis.lrange(historyKey(slug), 0, -1)) {
+    let entry: unknown;
+    try {
+      entry = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    const stored = storedSchema.safeParse(entry);
+    if (stored.success && stored.data.id === messageId) {
+      return quoteSchema.parse(stored.data);
+    }
+  }
+  return undefined;
+}
+
+export const HISTORY_PAGE_SIZE = 50;
+
+// The newest messages before `before` (or of all), with who came and went between them, and how many messages are
+// older still.
+export function historyPage(
+  history: (PublicMessage | PublicMovement)[],
+  before?: string,
+): { history: (PublicMessage | PublicMovement)[]; older: number } {
+  const end = Math.max(
+    before === undefined
+      ? history.length
+      : history.findIndex((entry) => entry.id === before),
+    0,
+  );
+  let start = end;
+  for (let count = 0; start > 0 && count < HISTORY_PAGE_SIZE;) {
+    if (!("event" in history[--start]!)) count++;
+  }
+  const older = history
+    .slice(0, start)
+    .filter((entry) => !("event" in entry)).length;
+  return { history: history.slice(older === 0 ? 0 : start, end), older };
+}
+
 function toPublic(
   entry: unknown,
   reporterId?: string,
@@ -312,12 +375,14 @@ function toPublic(
     ipHash: _ipHash,
     reporters: _reporters,
     reports,
+    replyTo,
     ...message
   } = stored.data;
   const report = reporterId ? reports?.[reporterId] : undefined;
   const activity = activityFieldsSchema.safeParse(entry);
   return {
     ...message,
+    ...(replyTo ? { replyTo: publicQuote(replyTo) } : {}),
     ...(report ? { report } : {}),
     ...(activity.success
       ? {
@@ -357,6 +422,10 @@ local ids = {}
 local entries = redis.call('LRANGE', KEYS[1], 0, -1)
 for index, raw in ipairs(entries) do
   local ok, message = pcall(cjson.decode, raw)
+  if ok and type(message) == 'table' and type(message.replyTo) == 'table' and banned[message.replyTo.ipHash] then
+    message.replyTo = nil
+    redis.call('LSET', KEYS[1], index - 1, cjson.encode(message))
+  end
   if ok and type(message) == 'table' and type(message.ipHash) == 'string' and banned[message.ipHash] then
     if message.event then
       -- Who came and went is dropped, not announced: the client has no placeholder for it.
@@ -475,12 +544,25 @@ export async function toggleReaction(
   return { ok: true, reactions: reactionsSchema.parse(parsed) };
 }
 
+// A hidden message must not live on in the replies that quote it.
+const UNQUOTE_FUNCTION = `
+local function unquote(hiddenIds)
+  for index, raw in ipairs(redis.call('LRANGE', KEYS[1], 0, -1)) do
+    local ok, message = pcall(cjson.decode, raw)
+    if ok and type(message) == 'table' and type(message.replyTo) == 'table' and hiddenIds[message.replyTo.id] then
+      message.replyTo = nil
+      redis.call('LSET', KEYS[1], index - 1, cjson.encode(message))
+    end
+  end
+end
+`;
+
 // Adds a report to a message, and replaces the message with a hidden placeholder once enough different addresses have
 // reported it (or at once, when ARGV[5] is 1). Runs inside Redis so it cannot interleave with other changes to the list.
 // Returns nothing when the message is not (or no longer) a message that can be reported, 'own' for the sender's own
 // message, and otherwise JSON: how many addresses have reported it, whether it is now hidden, whether this report was
 // a new one, and what a moderator needs to judge it.
-const REPORT_SCRIPT = `
+const REPORT_SCRIPT = `${UNQUOTE_FUNCTION}
 local entries = redis.call('LRANGE', KEYS[1], 0, -1)
 for index, raw in ipairs(entries) do
   local ok, message = pcall(cjson.decode, raw)
@@ -501,6 +583,7 @@ for index, raw in ipairs(entries) do
       redis.call('LSET', KEYS[1], index - 1, cjson.encode({
         id = message.id, roomSlug = message.roomSlug, sentAt = message.sentAt, hidden = true
       }))
+      unquote({ [message.id] = true })
     else
       message.reporters = reporters
       if ARGV[6] ~= '' then
@@ -589,7 +672,7 @@ const reportBatchSchema = z.object({
 const reportBatchKey = (slug: string, actor: string, key: string) =>
   `chatter:report-batch:${slug}:${actor}:${key}`;
 
-const REPORT_BATCH_SCRIPT = `
+const REPORT_BATCH_SCRIPT = `${UNQUOTE_FUNCTION}
 local receipt = redis.call('GET', KEYS[2])
 if receipt then
   local saved = cjson.decode(receipt)
@@ -615,6 +698,7 @@ end
 for _, id in ipairs(ids) do if not found[id] then return nil end end
 local details = cjson.decode(ARGV[6])
 local reports = {}
+local hiddenIds = {}
 for _, id in ipairs(ids) do
   local entry = found[id]
   local message = entry.message
@@ -630,6 +714,7 @@ for _, id in ipairs(ids) do
     count = #reporters, hidden = hidden, added = not known, report = details
   })
   if hidden then
+    hiddenIds[message.id] = true
     redis.call('LSET', KEYS[1], entry.index, cjson.encode({
       id = message.id, roomSlug = message.roomSlug, sentAt = message.sentAt, hidden = true
     }))
@@ -640,6 +725,7 @@ for _, id in ipairs(ids) do
     redis.call('LSET', KEYS[1], entry.index, cjson.encode(message))
   end
 end
+unquote(hiddenIds)
 local result = cjson.encode({ signature = ARGV[7], reports = reports })
 redis.call('SET', KEYS[2], result, 'EX', ARGV[8])
 return result

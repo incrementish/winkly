@@ -13,7 +13,13 @@ import {
   type RefObject,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { Megaphone, LogOut, PanelRightClose, UsersRound } from "lucide-react";
+import {
+  Megaphone,
+  LogOut,
+  PanelRightClose,
+  UsersRound,
+  X,
+} from "lucide-react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router";
@@ -53,6 +59,7 @@ import { memberAction, type MemberRequest } from "../../../memberApi";
 import {
   MESSAGE_READING_EVENT,
   REACTION_FOLLOW_EVENT,
+  revealMessage,
 } from "../../../messageNavigation";
 import { dropHeldScroll } from "../../../scrollHold";
 import { useReloadUiContext } from "../../../reloadUi";
@@ -68,7 +75,12 @@ import { ComposerBar } from "../ComposerBar/ComposerBar";
 import { Timestamp } from "../../ui/Timestamp/Timestamp";
 import { hasModeratorStyle } from "../../messagePresentation";
 import { ErrorAlert } from "../../ui/ErrorAlert/ErrorAlert";
-import { MessageGroup, StatusRow } from "../MessageRow/MessageRow";
+import {
+  MessageGroup,
+  QuotedMessage,
+  StatusRow,
+} from "../MessageRow/MessageRow";
+import { HistoryControls } from "../../../../components/chat/HistoryControls/HistoryControls";
 import { MessageLog } from "../MessageLog/MessageLog";
 import {
   ChatScrollContext,
@@ -225,11 +237,14 @@ interface ChatRoomProps {
   events: RoomEvent[];
   // Whether the room's log also tells who came and went.
   showMovements: boolean;
+  // How many remembered messages are older than those here, and whether any such have been fetched.
+  messageHistory?: { older: number; paged: boolean };
+  onLoadOlder?: () => void;
   error: string | null;
   retryAfterSeconds: number | null;
   // Removes the room's error, when the guest closes its message.
   onClearError: () => void;
-  onSend: (text: string) => Promise<boolean>;
+  onSend: (text: string, replyTo?: string) => Promise<boolean>;
   onReact: (messageId: string, emoji: string) => void;
   onReport: (
     messageId: string,
@@ -305,6 +320,8 @@ function ChatRoomContent({
   announcements,
   events,
   showMovements,
+  messageHistory,
+  onLoadOlder,
   error,
   retryAfterSeconds,
   onClearError,
@@ -422,6 +439,10 @@ function ChatRoomContent({
     announceFailure?.error === "rate_limited" &&
     announceFailure.retryAfterSeconds;
   const canWrite = connected;
+  const [replyId, setReplyId] = useState<string | null>(null);
+  const replyTarget = messages.find(
+    (message) => message.id === replyId && !message.banned,
+  );
   const [blockFailure, setBlockFailure] = useState<
     ActionResult & { ok: false }
   >();
@@ -1072,10 +1093,13 @@ function ChatRoomContent({
   useLayoutEffect(() => {
     if (!hover.current) return;
     let added = 0;
-    for (const id of latestMessageIds.current) {
+    // Older messages that were fetched come before what was here already, and are not new.
+    const ids = latestMessageIds.current;
+    const known = ids.findIndex((id) => hover.current?.seen.has(id));
+    for (const [index, id] of ids.entries()) {
       if (!hover.current.seen.has(id)) {
         hover.current.seen.add(id);
-        added++;
+        if (index > known) added++;
       }
     }
     if (added) setNewMessageCount((count) => count + added);
@@ -1087,6 +1111,28 @@ function ChatRoomContent({
   useLayoutEffect(() => {
     if (atBottom.current) scrollToEnd();
   }, [messages, events, showMovements, direct.threads, scrollToEnd]);
+
+  // Fetched older messages go above, so the message that was first is kept where it was on screen. The log measures its
+  // rows over the next few frames, and the older messages may join that message's row, so it is held until then.
+  const olderPlace = useRef<{ id: string; top: number } | null>(null);
+  useEffect(() => {
+    const place = olderPlace.current;
+    const page = scrollRef.current;
+    if (!place || !page || messages[0]?.id === place.id) return;
+    olderPlace.current = null;
+    revealMessage(page, place.id, () => {
+      let frames = 10;
+      const hold = () => {
+        const message = page.querySelector(
+          `[data-nav-id="${CSS.escape(place.id)}"]`,
+        );
+        if (message)
+          page.scrollTop += message.getBoundingClientRect().top - place.top;
+        if (--frames) requestAnimationFrame(hold);
+      };
+      requestAnimationFrame(hold);
+    });
+  }, [messages, scrollRef]);
 
   const previousConversation = useRef(memberConversationTarget ?? openGuestId);
   useLayoutEffect(() => {
@@ -1130,8 +1176,11 @@ function ChatRoomContent({
     const value = composer.message;
     if (!value || !canWrite) return;
     atBottom.current = true;
-    if ((await onSend(value)) && currentDraft.current === value)
-      composer.clear();
+    const answered = replyTarget?.id;
+    if (await onSend(value, answered)) {
+      if (currentDraft.current === value) composer.clear();
+      setReplyId((current) => (current === answered ? null : current));
+    }
   }
 
   function chooseSendMode(active: boolean) {
@@ -1807,6 +1856,34 @@ function ChatRoomContent({
                         description={t("room.intro")}
                       />
                     </li>
+                    {messageHistory && messageHistory.older > 0 ? (
+                      <li key="history">
+                        <HistoryControls
+                          direction="older"
+                          remaining={messageHistory.older}
+                          onLoad={() => {
+                            const id = messages[0]?.id;
+                            const first =
+                              id &&
+                              scrollRef.current?.querySelector(
+                                `[data-nav-id="${CSS.escape(id)}"]`,
+                              );
+                            if (id && first)
+                              olderPlace.current = {
+                                id,
+                                top: first.getBoundingClientRect().top,
+                              };
+                            onLoadOlder?.();
+                          }}
+                        />
+                      </li>
+                    ) : (
+                      messageHistory?.paged && (
+                        <li key="history">
+                          <HistoryControls direction="beginning" />
+                        </li>
+                      )
+                    )}
                     {runs(items, runAuthor).map((run) => {
                       const first = run[0];
 
@@ -1985,7 +2062,17 @@ function ChatRoomContent({
                             reactions: message.reactions,
                             mentions: message.mentions,
                             report: message.report,
+                            replyTo: message.replyTo,
                           }))}
+                          onReply={
+                            canWrite
+                              ? (message) => {
+                                  setReplyId(message.id);
+                                  setAnnounce(false);
+                                  focusMessageBox();
+                                }
+                              : undefined
+                          }
                           onSeen={
                             !mine &&
                             direct.threads.some(
@@ -2078,28 +2165,50 @@ function ChatRoomContent({
                         : undefined
                     }
                     above={
-                      <div className="flex min-h-8 min-w-0 items-center gap-2">
-                        <div className="min-w-0 flex-1">
-                          <TypingIndicator
-                            writers={connected ? typing.writers : []}
-                            roomSlug={roomSlug}
-                            blockedIds={[
-                              ...direct.blockedIds,
-                              ...direct.blockedByIds,
-                            ]}
-                          />
-                        </div>
-                        {!privateOpen && newMessageCount > 0 && (
-                          <p
-                            role="status"
-                            className="shrink-0 text-sm text-neutral-400"
-                          >
-                            {t("room.newMessages", {
-                              count: newMessageCount,
-                            })}
-                          </p>
+                      <>
+                        {replyTarget && !announce && (
+                          <div className="flex min-w-0 items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                              <QuotedMessage quote={replyTarget} />
+                            </div>
+                            <IconButton>
+                              <button
+                                type="button"
+                                aria-label={t("room.cancelReply")}
+                                title={t("room.cancelReply")}
+                                onClick={() => {
+                                  setReplyId(null);
+                                  focusMessageBox();
+                                }}
+                              >
+                                <X aria-hidden="true" size={18} />
+                              </button>
+                            </IconButton>
+                          </div>
                         )}
-                      </div>
+                        <div className="flex min-h-8 min-w-0 items-center gap-2">
+                          <div className="min-w-0 flex-1">
+                            <TypingIndicator
+                              writers={connected ? typing.writers : []}
+                              roomSlug={roomSlug}
+                              blockedIds={[
+                                ...direct.blockedIds,
+                                ...direct.blockedByIds,
+                              ]}
+                            />
+                          </div>
+                          {!privateOpen && newMessageCount > 0 && (
+                            <p
+                              role="status"
+                              className="shrink-0 text-sm text-neutral-400"
+                            >
+                              {t("room.newMessages", {
+                                count: newMessageCount,
+                              })}
+                            </p>
+                          )}
+                        </div>
+                      </>
                     }
                   />
                 </div>

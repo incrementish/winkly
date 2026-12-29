@@ -128,7 +128,7 @@ describe("parseEnv defaults", () => {
       DEFAULT_SLOW_MODE_SECONDS: 10,
       ROOMS_RATE_LIMIT_PER_MINUTE: 60,
       SOCKET_ADAPTER_KEY: "socket.io",
-      ROOM_HISTORY_SIZE: 50,
+      ROOM_HISTORY_SIZE: 500,
       ROOM_HISTORY_TTL_SECONDS: 3600,
       REPORT_HIDE_THRESHOLD: 3,
       REPORT_RETENTION_DAYS: 90,
@@ -210,10 +210,10 @@ describe("parseEnv numbers", () => {
     ["INACTIVITY_TIMEOUT_MS", "15m", /1 or more/],
     ["INACTIVITY_TIMEOUT_MS", "never", /1 or more/],
     ["SYNC_INTERVAL_MS", "0", /1 or more.*default of 30000/],
-    ["ROOM_HISTORY_SIZE", "0", /from 1 to 200.*default of 50/],
-    ["ROOM_HISTORY_SIZE", "fifty", /from 1 to 200/],
-    // The web client keeps at most 200 messages, so a longer history would only waste Redis memory.
-    ["ROOM_HISTORY_SIZE", "201", /from 1 to 200/],
+    ["ROOM_HISTORY_SIZE", "0", /from 1 to 500.*default of 500/],
+    ["ROOM_HISTORY_SIZE", "fifty", /from 1 to 500/],
+    // The web client keeps at most 500 messages, so a longer history would only waste Redis memory.
+    ["ROOM_HISTORY_SIZE", "501", /from 1 to 500/],
     ["ROOM_HISTORY_TTL_SECONDS", "0", /from 1 to 604800.*default of 3600/],
     ["ROOM_HISTORY_TTL_SECONDS", "1h", /from 1 to 604800/],
     ["ROOM_HISTORY_TTL_SECONDS", "604801", /from 1 to 604800/],
