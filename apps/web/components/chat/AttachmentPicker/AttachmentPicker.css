@@ -30,10 +30,12 @@
 }
 
 .attachment-panel .emoji-pane [role="tablist"] {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, var(--epr-emoji-fullsize));
-  justify-content: space-between;
-  justify-items: center;
-  gap: 4px 0;
-  padding-right: 12px;
+  display: flex;
+  padding-right: 0;
+}
+
+/* One row, so the sections leave the height to the emoji. */
+.attachment-panel .emoji-pane [data-epr-part="category-tab"] {
+  flex: 1;
+  min-width: 0;
 }

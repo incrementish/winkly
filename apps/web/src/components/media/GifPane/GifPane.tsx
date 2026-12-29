@@ -1,6 +1,7 @@
-import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+
+import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
 
 import { fetchGifs, type Gif } from "../../../gifApi";
 import { useGridNavigation } from "../../../gridNavigation";
@@ -82,74 +83,81 @@ export function GifPane({ onPick }: { onPick: (url: string) => void }) {
   }
 
   return (
-    <div className={clsx(pickerPane, "gap-2")}>
-      <SearchBox
-        ref={searchBox}
-        value={query}
-        onChange={setQuery}
-        label={t("gif.search")}
-        onArrowDown={gridKeys.focus}
-      />
+    <ScrollArea
+      scrollSelector=".picker-list"
+      className={`${pickerPane} scroll-inset relative [--scroll-inset:1.25rem]`}
+    >
+      <div className="scroll-body flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-3">
+        <SearchBox
+          ref={searchBox}
+          value={query}
+          onChange={setQuery}
+          label={t("gif.search")}
+          onArrowDown={gridKeys.focus}
+        />
 
-      <div
-        ref={gridKeys.ref}
-        onFocus={gridKeys.onFocus}
-        onKeyDown={gridKeys.onKeyDown}
-        className="picker-list"
-      >
-        {status === "error" && (
-          <p role="alert" className="text-sm text-red-300">
-            {t("gif.error")}
-          </p>
-        )}
-        {status === "ready" && gifs.length === 0 && (
-          <MutedText role="status">{t("gif.none")}</MutedText>
-        )}
-        {status === "loading" && (
-          <MutedText role="status">{t("gif.loading")}</MutedText>
-        )}
+        <div
+          ref={gridKeys.ref}
+          onFocus={gridKeys.onFocus}
+          onKeyDown={gridKeys.onKeyDown}
+          className="picker-list"
+        >
+          {status === "error" && (
+            <p role="alert" className="text-sm text-red-300">
+              {t("gif.error")}
+            </p>
+          )}
+          {status === "ready" && gifs.length === 0 && (
+            <MutedText role="status">{t("gif.none")}</MutedText>
+          )}
+          {status === "loading" && (
+            <MutedText role="status">{t("gif.loading")}</MutedText>
+          )}
 
-        <ul className="columns-2 gap-2">
-          {gifs.map((gif) => (
-            <li key={gif.id} className="mb-2 break-inside-avoid">
-              <button
-                type="button"
-                data-grid-item
-                onClick={() => onPick(gif.url)}
-                aria-label={
-                  gif.title ? t("gif.pick", { title: gif.title }) : t("gif.alt")
-                }
-                className="block w-full overflow-hidden rounded-md bg-neutral-800 outline-none hover:opacity-90 focus-visible:outline-2 focus-visible:outline-indigo-400"
-              >
-                <img
-                  src={gif.previewUrl}
-                  alt=""
-                  loading="lazy"
-                  referrerPolicy="no-referrer"
-                  width={gif.width}
-                  height={gif.height}
-                  className="h-auto w-full"
-                />
-              </button>
-            </li>
-          ))}
-        </ul>
+          <ul className="columns-2 gap-2">
+            {gifs.map((gif) => (
+              <li key={gif.id} className="mb-2 break-inside-avoid">
+                <button
+                  type="button"
+                  data-grid-item
+                  onClick={() => onPick(gif.url)}
+                  aria-label={
+                    gif.title
+                      ? t("gif.pick", { title: gif.title })
+                      : t("gif.alt")
+                  }
+                  className="block w-full overflow-hidden rounded-md bg-neutral-800 outline-none hover:opacity-90 focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-indigo-400"
+                >
+                  <img
+                    src={gif.previewUrl}
+                    alt=""
+                    loading="lazy"
+                    referrerPolicy="no-referrer"
+                    width={gif.width}
+                    height={gif.height}
+                    className="block h-auto w-full"
+                  />
+                </button>
+              </li>
+            ))}
+          </ul>
 
-        {next !== null && status !== "loading" && (
-          <button
-            type="button"
-            data-grid-item
-            onClick={() => void loadMore()}
-            className="mx-auto mt-2 block rounded-md border border-neutral-700 px-3 py-1.5 text-sm hover:bg-neutral-800"
-          >
-            {t("gif.more")}
-          </button>
-        )}
+          {next !== null && status !== "loading" && (
+            <button
+              type="button"
+              data-grid-item
+              onClick={() => void loadMore()}
+              className="mx-auto mt-2 block rounded-md border border-neutral-700 px-3 py-1.5 text-sm hover:bg-neutral-800"
+            >
+              {t("gif.more")}
+            </button>
+          )}
+        </div>
+
+        <p className="shrink-0 text-center text-xs text-neutral-500">
+          {t("gif.powered")}
+        </p>
       </div>
-
-      <p className="shrink-0 text-center text-xs text-neutral-500">
-        {t("gif.powered")}
-      </p>
-    </div>
+    </ScrollArea>
   );
 }

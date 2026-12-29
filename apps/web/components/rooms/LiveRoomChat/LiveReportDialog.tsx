@@ -357,7 +357,7 @@ function ReportForm({
                   count: REPORT_MESSAGE_LIMIT,
                 })}
               </legend>
-              <ScrollArea className="max-h-52 overflow-y-auto">
+              <ScrollArea className="scroll-inset max-h-52 overflow-y-auto">
                 {selection.candidates.map((message) => {
                   const alreadyReported = reported.has(
                     reportReferenceKey(message),

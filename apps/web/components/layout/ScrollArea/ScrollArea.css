@@ -1,0 +1,5 @@
+/* The bar is drawn over the content, so make room for it only while there is something to scroll. */
+.scroll-inset:has(> .os-scrollbar-vertical:not(.os-scrollbar-unusable))
+  :is(.scroll-content, .scroll-body) {
+  padding-right: var(--scroll-inset, 0.75rem);
+}

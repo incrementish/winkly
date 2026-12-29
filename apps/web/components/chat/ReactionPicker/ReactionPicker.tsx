@@ -35,7 +35,7 @@ export function ReactionPicker({
           aria-label={t("chooseReaction")}
         >
           {({ close }) => (
-            <ScrollArea className="min-h-0 overflow-y-auto [&>.scroll-content]:grid [&>.scroll-content]:grid-cols-reactions [&>.scroll-content]:gap-0.5 [&>.scroll-content]:p-1.5">
+            <ScrollArea className="scroll-inset min-h-0 overflow-y-auto [--scroll-inset:1.125rem] [&>.scroll-content]:grid [&>.scroll-content]:grid-cols-reactions [&>.scroll-content]:gap-0.5 [&>.scroll-content]:p-1.5">
               {emojiOptions.map(([emoji, name]) => (
                 <button
                   key={name}

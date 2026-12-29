@@ -72,7 +72,7 @@ function AddReaction({
         aria-label={t("reactions.add")}
         anchor={{ to: "top start", gap: 6, padding: 16 }}
         focus={!isTouchScreen()}
-        className={`picker z-40 flex ${PANEL_HEIGHT} w-[min(22rem,calc(100vw-2rem))] flex-col p-3 ${PANEL_SURFACE}`}
+        className={`picker z-40 flex ${PANEL_HEIGHT} w-[min(22rem,calc(100vw-2rem))] flex-col ${PANEL_SURFACE}`}
       >
         {({ close }) => (
           <>

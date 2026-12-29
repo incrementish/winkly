@@ -11,11 +11,14 @@ export function HumanCheck({
   onToken,
   busy,
   active = true,
+  quiet = false,
 }: {
   action: "guest_join" | "password_login" | "account_claim";
   onToken: (token: string | null) => void;
   busy: boolean;
   active?: boolean;
+  /** Takes no space unless Cloudflare needs the visitor to do something. */
+  quiet?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const widget = useRef<TurnstileInstance>(null);
@@ -24,6 +27,8 @@ export function HumanCheck({
   const [siteKey, setSiteKey] = useState<string | null>();
   const [failed, setFailed] = useState(false);
   const [readySize, setReadySize] = useState<string>();
+  const [interactive, setInteractive] = useState(false);
+  const hidden = quiet && !interactive;
   const compact = width !== undefined && width < 300;
   const size = compact ? "compact" : "flexible";
   const ready = readySize === size;
@@ -82,7 +87,7 @@ export function HumanCheck({
     onToken(active && siteKey === null ? "" : null);
   }, [compact, active, siteKey, onToken]);
 
-  if (!active || (siteKey === null && !preview)) return null;
+  if (!active || (siteKey === null && (!preview || quiet))) return null;
 
   function fail() {
     onToken(null);
@@ -123,10 +128,14 @@ export function HumanCheck({
       className="min-w-0 space-y-2"
     >
       <div
-        className="relative max-w-full"
-        style={{ width: compact ? 150 : width, height: compact ? 140 : 65 }}
+        className={hidden ? "h-0 overflow-hidden" : "relative max-w-full"}
+        style={
+          hidden
+            ? undefined
+            : { width: compact ? 150 : width, height: compact ? 140 : 65 }
+        }
       >
-        {!ready && (
+        {!ready && !hidden && (
           <div
             role={loading ? "status" : undefined}
             aria-label={loading ? t("humanCheck.label") : undefined}
@@ -159,9 +168,13 @@ export function HumanCheck({
               size,
               language: i18n.language,
               responseField: false,
+              appearance: quiet ? "interaction-only" : "always",
             }}
             onWidgetLoad={() => setReadySize(undefined)}
-            onBeforeInteractive={() => setReadySize(size)}
+            onBeforeInteractive={() => {
+              setReadySize(size);
+              setInteractive(true);
+            }}
             onSuccess={(token) => {
               setReadySize(size);
               setFailed(false);

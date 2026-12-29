@@ -49,7 +49,7 @@ export function NotificationPopover({
         <PopoverPanel
           as={ScrollArea}
           anchor="bottom end"
-          className="w-notification-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-notification p-1.5 shadow-attachment"
+          className="scroll-inset w-notification-panel overflow-auto rounded-xl border border-solid border-border-default bg-surface-notification p-1.5 shadow-attachment"
         >
           {({ close }) => (
             <>

@@ -77,6 +77,10 @@ input.profile-option-search[data-keyboard-focus="true"]:focus {
   outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
+/* No focus ring after a click or tap; see inputMode.ts. */
+html[data-pointer] :focus-visible {
+  outline: none;
+}
 .sr-only {
   position: absolute;
   width: 1px;

@@ -27,7 +27,7 @@ export function MenuPanel({
         modal={modal}
         portal={portal}
         style={style}
-        className="z-50 min-w-menu-min-width overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
+        className="scroll-inset z-50 min-w-menu-min-width overflow-auto rounded-xl border border-solid border-border-default bg-surface-raised p-1.5 shadow-menu"
       >
         {children}
       </MenuItems>

@@ -198,7 +198,7 @@ export function SettingsDialog({
                           modal={false}
                           className="z-30 w-(--button-width) rounded-lg border border-solid border-border-default bg-surface-canvas p-1 shadow-xl"
                         >
-                          <ScrollArea className="max-h-52 overflow-y-auto">
+                          <ScrollArea className="scroll-inset max-h-52 overflow-y-auto">
                             {NOTIFICATION_SOUNDS.map((sound) => (
                               <ListboxOption
                                 key={sound}

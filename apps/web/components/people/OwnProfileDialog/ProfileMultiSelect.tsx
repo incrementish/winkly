@@ -101,7 +101,7 @@ function Options({
           }}
         />
       </div>
-      <ScrollArea className="min-h-0 max-h-52 overflow-y-auto px-1">
+      <ScrollArea className="scroll-inset min-h-0 max-h-52 overflow-y-auto px-1">
         <ComboboxOptions static modal={false}>
           {visible.map((option) => {
             const checked = selected.has(fold(option.value));

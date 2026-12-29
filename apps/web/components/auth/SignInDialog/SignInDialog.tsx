@@ -535,18 +535,22 @@ export function SignInDialog({
                 </label>
               </>
             )}
-            {view === "signup" && (
+            <div>
+              {/* Signing up also connects as a guest, which has its own check. */}
+              {view === "signup" && (
+                <HumanCheck
+                  quiet
+                  action="guest_join"
+                  onToken={setGuestHumanToken}
+                  busy={busy}
+                />
+              )}
               <HumanCheck
-                action="guest_join"
-                onToken={setGuestHumanToken}
+                action={view === "signup" ? "account_claim" : "password_login"}
+                onToken={setHumanToken}
                 busy={busy}
               />
-            )}
-            <HumanCheck
-              action={view === "signup" ? "account_claim" : "password_login"}
-              onToken={setHumanToken}
-              busy={busy}
-            />
+            </div>
             {error && (
               <p className="text-label text-dialog-error" role="alert">
                 {i18n.exists(error, { ns: "prototype" })

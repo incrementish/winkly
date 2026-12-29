@@ -25,7 +25,7 @@ export function YouTubeEmbed({
         alt={t("youtube.video")}
         title={t("youtube.video")}
         referrerPolicy="no-referrer"
-        className="aspect-video w-full rounded-md bg-neutral-950 object-cover"
+        className="block aspect-video w-full rounded-md bg-neutral-950 object-cover"
       />
     );
   }

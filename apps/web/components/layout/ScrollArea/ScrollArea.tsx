@@ -7,6 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { OverlayScrollbars } from "overlayscrollbars";
+import "./ScrollArea.css";
 
 export const ScrollArea = forwardRef<
   HTMLDivElement,
@@ -14,9 +15,18 @@ export const ScrollArea = forwardRef<
     viewportRef?: RefObject<HTMLElement | null>;
     onViewportChange?: (viewport: HTMLElement | null) => void;
     enabled?: boolean;
+    /** A descendant that does the scrolling, while the bar runs along the whole of this element. */
+    scrollSelector?: string;
   }
 >(function ScrollArea(
-  { viewportRef, onViewportChange, enabled = true, children, ...props },
+  {
+    viewportRef,
+    onViewportChange,
+    enabled = true,
+    scrollSelector,
+    children,
+    ...props
+  },
   forwardedRef,
 ) {
   const ref = useRef<HTMLDivElement>(null);
@@ -31,15 +41,28 @@ export const ScrollArea = forwardRef<
 
   useLayoutEffect(() => {
     if (!enabled || !ref.current) return;
-    const scrollbars = OverlayScrollbars(ref.current, {
-      overflow: { x: "hidden", y: "scroll" },
-      scrollbars: {
-        theme: "os-theme-winkly",
-        autoHide: "never",
-        clickScroll: "instant",
-        pointers: ["mouse", "pen"],
+    const target = ref.current;
+    const inner = scrollSelector
+      ? target.querySelector<HTMLElement>(scrollSelector)
+      : null;
+    const scrollbars = OverlayScrollbars(
+      inner
+        ? {
+            target: inner,
+            elements: { viewport: inner, content: false, padding: false },
+            scrollbars: { slot: target },
+          }
+        : target,
+      {
+        overflow: { x: "hidden", y: "scroll" },
+        scrollbars: {
+          theme: "os-theme-winkly",
+          autoHide: "never",
+          clickScroll: "instant",
+          pointers: ["mouse", "pen"],
+        },
       },
-    });
+    );
     const viewport = scrollbars.elements().viewport;
     if (viewportRef) viewportRef.current = viewport;
     onViewportChange?.(viewport);
@@ -48,11 +71,15 @@ export const ScrollArea = forwardRef<
       onViewportChange?.(null);
       scrollbars.destroy();
     };
-  }, [enabled, viewportRef, onViewportChange]);
+  }, [enabled, scrollSelector, viewportRef, onViewportChange]);
 
   return (
     <div ref={setRef} {...props}>
-      <div className="scroll-content">{children}</div>
+      {scrollSelector ? (
+        children
+      ) : (
+        <div className="scroll-content">{children}</div>
+      )}
     </div>
   );
 });

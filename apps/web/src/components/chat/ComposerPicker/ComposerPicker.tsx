@@ -14,7 +14,6 @@ import {
   size,
   useFloating,
 } from "@floating-ui/react";
-import clsx from "clsx";
 import { Plus } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
@@ -140,7 +139,7 @@ export function ComposerPicker({
                 )}
                 <Tab className={TAB_CLASS}>YouTube</Tab>
               </TabList>
-              <TabPanels className={clsx(pickerPane, "p-3")}>
+              <TabPanels className={pickerPane}>
                 {!touch && (
                   <TabPanel tabIndex={-1} className={pickerPane}>
                     <EmojiPane

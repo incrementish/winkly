@@ -9,6 +9,7 @@ import {
 import { useTranslation } from "react-i18next";
 import * as Picker from "emoji-picker-react/primitives";
 
+import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
 import { pickerPane } from "../../composerControls";
 
 // The emoji of each language the page speaks, which also name the sections; a language without its own has English.
@@ -161,7 +162,13 @@ function SearchField({ onKeyDown, ...props }: ComponentProps<"input">) {
 // The Emoji tab, laid out as the GIFs tab is: the search box, and under it what is to be chosen from, with the sections
 // as tabs along the bottom and the ones used most often first. Its look is set by the variables under `.emoji-pane` in
 // index.css; the arrow keys between the emoji are the library's own.
-export function EmojiPane({ onPick }: { onPick: (emoji: string) => void }) {
+export function EmojiPane({
+  onPick,
+  autoFocusSearch = true,
+}: {
+  onPick: (emoji: string) => void;
+  autoFocusSearch?: boolean;
+}) {
   const { t, i18n } = useTranslation();
   const language = i18n.resolvedLanguage ?? "en";
 
@@ -171,36 +178,54 @@ export function EmojiPane({ onPick }: { onPick: (emoji: string) => void }) {
   }, []);
 
   return (
-    <div className={pickerPane}>
-      <Picker.Root
-        key={language}
-        appearance="default"
-        colorScheme="dark"
-        emojiData={DATA[language] ?? DATA.en}
-        components={COMPONENTS}
-        className={clsx(pickerPane, "emoji-pane gap-2")}
-        onEmojiClick={(data) => onPick(data.emoji)}
-        labels={
-          t("picker.labels", {
-            returnObjects: true,
-          }) as unknown as Partial<Picker.PickerLabels>
-        }
+    <ScrollArea
+      key={language}
+      scrollSelector='[data-epr-part="viewport"]'
+      className={clsx(
+        pickerPane,
+        "scroll-inset relative [--scroll-inset:1.25rem]",
+      )}
+    >
+      {/* The picker focuses the emoji under the mouse, which the browser rings as it would for the keyboard. */}
+      <div
+        className="scroll-body flex min-h-0 min-w-0 flex-1 flex-col p-3 data-pointer:[&_button:focus-visible]:outline-none!"
+        onPointerMove={(event) => {
+          event.currentTarget.dataset.pointer = "";
+        }}
+        onKeyDownCapture={(event) => {
+          delete event.currentTarget.dataset.pointer;
+        }}
       >
-        <div className="relative shrink-0">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-neutral-400"
-          />
-          <Picker.SearchInput as={SearchField} />
-        </div>
-        <Picker.Viewport>
-          <Picker.List />
-          <Picker.Empty />
-          <Picker.Loading />
-          <Picker.LoadError />
-        </Picker.Viewport>
-        <Picker.CategoryNav />
-      </Picker.Root>
-    </div>
+        <Picker.Root
+          appearance="default"
+          colorScheme="dark"
+          emojiData={DATA[language] ?? DATA.en}
+          components={COMPONENTS}
+          autoFocusSearch={autoFocusSearch}
+          className={clsx(pickerPane, "emoji-pane gap-2")}
+          onEmojiClick={(data) => onPick(data.emoji)}
+          labels={
+            t("picker.labels", {
+              returnObjects: true,
+            }) as unknown as Partial<Picker.PickerLabels>
+          }
+        >
+          <div className="relative shrink-0">
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-neutral-400"
+            />
+            <Picker.SearchInput as={SearchField} />
+          </div>
+          <Picker.Viewport>
+            <Picker.List />
+            <Picker.Empty />
+            <Picker.Loading />
+            <Picker.LoadError />
+          </Picker.Viewport>
+          <Picker.CategoryNav />
+        </Picker.Root>
+      </div>
+    </ScrollArea>
   );
 }
