@@ -15,9 +15,21 @@ export function personRow(list: Locator, nickname: string) {
 
 export function privateChatButton(page: Page, nickname: string) {
   return personRow(
-    page.getByRole("list", { name: "People", exact: true }),
+    page
+      .getByRole("complementary", { name: "People in this room" })
+      .getByRole("list", { name: "People", exact: true }),
     nickname,
   ).getByTestId("person-message");
+}
+
+export async function showPeople(page: Page) {
+  const toggle = page.getByRole("button", { name: "Show room members" });
+  if (await toggle.isVisible()) await toggle.click();
+  const panel = page.getByRole("complementary", {
+    name: "People in this room",
+  });
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
 async function credentials(page: Page) {
@@ -64,17 +76,32 @@ export async function establishContact(sender: Page, recipient: Page) {
 }
 
 export async function openPrivateConversation(page: Page, nickname: string) {
-  const sidebar = page.getByRole("button", { name: /^(Show|Hide) sidebar/ });
-  await expect(sidebar).toBeVisible();
-  if ((await sidebar.getAttribute("aria-expanded")) !== "true")
-    await sidebar.click();
+  const conversation = page.getByRole("log", {
+    name: `Private chat with ${nickname}`,
+    exact: true,
+  });
+  if (await conversation.isVisible()) return;
+  const toggle = page.getByRole("button", { name: /^Show sidebar/ });
+  if (await toggle.isVisible()) await toggle.click();
+  const chat = personRow(
+    page.getByRole("complementary", { name: "Chats" }),
+    nickname,
+  ).getByTestId("person-message");
+  if (await chat.isVisible()) {
+    await chat.click();
+    await expect(conversation).toBeVisible();
+    return;
+  }
+  const hideSidebar = page.getByRole("button", { name: /^Hide sidebar/ });
+  if (
+    (await page.viewportSize())?.width &&
+    page.viewportSize()!.width < 701 &&
+    (await hideSidebar.isVisible())
+  )
+    await hideSidebar.click();
+  await showPeople(page);
   await privateChatButton(page, nickname).click();
-  await expect(
-    page.getByRole("log", {
-      name: `Private chat with ${nickname}`,
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(conversation).toBeVisible();
 }
 
 export async function editProfile(dialog: Locator) {

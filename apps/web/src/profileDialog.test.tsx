@@ -208,6 +208,7 @@ describe("account password changes", () => {
     render(
       <ProfileDialog
         open
+        accountSettings
         onClose={() => {}}
         onSave={async () => ({ ok: true })}
         account={{ ...account, provider: "google", hasPassword: true }}
@@ -402,11 +403,13 @@ beforeEach(() => {
 async function enter(server = makeFakeServer()) {
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
+  await user.click(
+    await screen.findByRole("button", { name: /^Join General/ }),
+  );
   await user.type(await screen.findByLabelText("Nickname"), "Alice");
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("button", { name: "Account menu: Alice" });
+  await screen.findByRole("log", { name: "General" });
 
   return { user, server };
 }
@@ -528,7 +531,7 @@ describe("the profile button", () => {
       }),
     ).toBeInTheDocument();
     // Back to the profile, which now says who they are.
-    expect(await dialog.findByText("29 years old")).toBeInTheDocument();
+    expect(await dialog.findByText("29")).toBeInTheDocument();
     expect(dialog.getByText("Female")).toBeInTheDocument();
     expect(dialog.getByRole("button", { name: "Edit profile" })).toBeVisible();
     expect(
@@ -657,11 +660,16 @@ describe("others' ages", () => {
         { guestId: "guest-carol", nickname: "Carol" },
       ],
     });
-    await enter(server);
+    const { user } = await enter(server);
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
 
-    const people = within(screen.getByRole("list", { name: "People" }));
+    const people = within(
+      within(
+        screen.getByRole("complementary", { name: "People in this room" }),
+      ).getByRole("list", { name: "People" }),
+    );
 
-    expect(people.getByText("41 years old")).toBeInTheDocument();
+    expect(people.getByText("41")).toBeInTheDocument();
     expect(
       people.getByRole("button", { name: "Message Carol" }),
     ).toBeInTheDocument();
@@ -672,8 +680,11 @@ describe("others' ages", () => {
       others: [{ guestId: "guest-bob", nickname: "Bob" }],
     });
     const { user } = await enter(server);
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
     await user.click(
-      within(screen.getByRole("list", { name: "People" })).getByRole("button", {
+      within(
+        screen.getByRole("complementary", { name: "People in this room" }),
+      ).getByRole("button", {
         name: "Message Bob",
       }),
     );
@@ -841,6 +852,7 @@ describe("account provider controls", () => {
     render(
       <ProfileDialog
         open
+        accountSettings
         onClose={() => {}}
         onSave={async () => ({ ok: true })}
         onDelete={async () => {}}
@@ -883,7 +895,9 @@ describe("account provider controls", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Edit profile" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Change password" }),
+    ).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Disconnect Google" }));
     await user.click(screen.getByRole("button", { name: "Disconnect Google" }));
     await waitFor(() =>
@@ -954,7 +968,9 @@ describe("account provider controls", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(screen.getByRole("button", { name: "Edit profile" })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: "Change password" }),
+    ).toBeVisible();
   });
 });
 
@@ -981,6 +997,7 @@ describe("a moderator's profile", () => {
     render(
       <ProfileDialog
         open
+        accountSettings
         onClose={() => {}}
         onSave={async () => ({ ok: true })}
         account={null}
@@ -1023,6 +1040,7 @@ describe("a moderator's profile", () => {
     render(
       <ProfileDialog
         open
+        accountSettings
         onClose={() => {}}
         onSave={async () => ({ ok: true })}
         account={null}
@@ -1056,9 +1074,10 @@ describe("a moderator's profile", () => {
         ),
       );
       vi.stubGlobal("fetch", request);
-      render(
+      const subject = (accountSettings = false) => (
         <ProfileDialog
           open
+          accountSettings={accountSettings}
           onClose={() => {}}
           onSave={onSave}
           onDelete={onDelete}
@@ -1071,11 +1090,13 @@ describe("a moderator's profile", () => {
             avatar: "male",
             picture: anyPicture,
           }}
-        />,
+        />
       );
+      const { rerender } = render(subject());
       const edit = screen.getByRole("button", { name: "Edit profile" });
-      const password = screen.getByRole("button", { name: "Change password" });
-      expect(edit.parentElement).toBe(password.parentElement);
+      expect(
+        screen.queryByRole("button", { name: "Change password" }),
+      ).toBeNull();
       expect(screen.queryByRole("button", { name: /delete/i })).toBeNull();
       await user.click(edit);
       await user.clear(screen.getByLabelText("Display name"));
@@ -1085,7 +1106,10 @@ describe("a moderator's profile", () => {
       expect(onSave).toHaveBeenCalledWith(
         expect.objectContaining({ nickname: "Ada Updated", avatar: "female" }),
       );
-      await user.click(screen.getByRole("button", { name: "Change password" }));
+      rerender(subject(true));
+      await user.click(
+        await screen.findByRole("button", { name: "Change password" }),
+      );
       const username = screen.getByLabelText("Username or email");
       expect(username).toHaveValue("ada@chatter.test");
       expect(username).toHaveAttribute("readonly");
@@ -1122,14 +1146,14 @@ describe("a moderator's profile", () => {
     },
   );
 
-  it("uses the staff shield in the account menu and its button, even with a saved picture", async () => {
+  it("shows the staff member's saved picture and offers staff links in the account menu", async () => {
     const user = userEvent.setup();
     render(
       <MainMenu
         profile={{
           nickname: "Frederik Nielsen",
           avatar: "male",
-          picture: "lorelei:staff",
+          picture: "lorelei:zz99zz99",
           moderator: true,
           onProfile: () => {},
           onSignOut: () => {},
@@ -1140,14 +1164,17 @@ describe("a moderator's profile", () => {
     const button = screen.getByRole("button", {
       name: "Account menu: Frederik Nielsen",
     });
-    expect(button.querySelector('[data-avatar="moderator"]')).toHaveClass(
-      "lucide-shield-check",
-      "text-green-300",
-    );
+    expect(
+      button.querySelector('[data-picture="lorelei:zz99zz99"]'),
+    ).toBeInTheDocument();
     await user.click(button);
     expect(
-      screen.getByRole("menu").querySelector('[data-avatar="moderator"]'),
-    ).toHaveClass("lucide-shield-check", "h-14", "w-14");
+      screen.getByRole("menuitem", { name: "API health" }),
+    ).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("menuitem", { name: "Admin" })).toHaveAttribute(
+      "target",
+      "_blank",
+    );
   });
 
   it("shows connected providers and offers other enabled providers to staff", async () => {
@@ -1165,6 +1192,7 @@ describe("a moderator's profile", () => {
     render(
       <ProfileDialog
         open
+        accountSettings
         onClose={() => {}}
         onSave={async () => ({ ok: true })}
         account={null}
@@ -1255,7 +1283,7 @@ describe("a nickname somebody in the room already has", () => {
     const user = userEvent.setup();
     render(<App createSocket={server.createSocket} />);
     await user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     );
     await user.type(await screen.findByLabelText("Nickname"), "Alice");
     await user.click(screen.getByRole("checkbox"));

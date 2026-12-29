@@ -20,7 +20,11 @@ beforeEach(() => {
 });
 
 const row = (text: string) =>
-  within(screen.getByText(text).closest("li") as HTMLElement);
+  within(
+    within(screen.getByRole("log", { name: "General" }))
+      .getByText(text)
+      .closest("li") as HTMLElement,
+  );
 
 const reaction = (
   server: Server,

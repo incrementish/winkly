@@ -34,7 +34,7 @@ describe("losing the connection", () => {
 
   it("keeps the room on screen, pauses sending, then reconnects and rejoins", async () => {
     // A long first delay keeps the disconnected state on screen long enough to inspect it.
-    const { server } = await enterRoom(makeFakeServer(), [150]);
+    const { server, user } = await enterRoom(makeFakeServer(), [150]);
     act(() =>
       server.latest.serverEmit(
         "message:new",
@@ -74,13 +74,13 @@ describe("losing the connection", () => {
       anyPicture,
     );
     expect(server.latest.emittedEvents("room:join")).toEqual([
-      { slug: "general" },
+      { slug: "general", includeActivity: true },
     ]);
     expect(screen.getByLabelText("Message")).not.toBeLocked();
     expect(screen.getByText("before the drop")).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { name: "In this room (1 of 100)" }),
-    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByText("In this room (1 of 100)")).toBeInTheDocument();
   });
 
   it("keeps recognising the guest's own earlier messages when the server gives a new guest id", async () => {
@@ -184,7 +184,7 @@ describe("losing the connection", () => {
       "The connection was lost and could not be restored.",
     );
     expect(
-      screen.getByRole("heading", { name: "Public rooms" }),
+      screen.getByRole("region", { name: "Explore rooms" }),
     ).toBeInTheDocument();
     // The original connection plus exactly three attempts.
     expect(server.createSocket).toHaveBeenCalledTimes(4);
@@ -200,7 +200,7 @@ describe("losing the connection", () => {
       "You are banned from this chat.",
     );
     expect(
-      screen.getByRole("heading", { name: "Public rooms" }),
+      screen.getByRole("region", { name: "Explore rooms" }),
     ).toBeInTheDocument();
     expect(server.createSocket).toHaveBeenCalledTimes(2);
   });
@@ -218,7 +218,7 @@ describe("losing the connection", () => {
       "This room is full.",
     );
     expect(
-      screen.getByRole("heading", { name: "Public rooms" }),
+      screen.getByRole("region", { name: "Explore rooms" }),
     ).toBeInTheDocument();
     // The connection itself was restored, so another room can be joined without a new nickname.
     await waitFor(() => expect(server.createSocket).toHaveBeenCalledTimes(2));
@@ -232,7 +232,7 @@ describe("losing the connection", () => {
       dropConnection(server);
       await leaveRoom(user);
       expect(
-        await screen.findByRole("heading", { name: "Public rooms" }),
+        await screen.findByRole("region", { name: "Explore rooms" }),
       ).toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(60_000));
       expect(server.createSocket).toHaveBeenCalledTimes(1);
@@ -255,7 +255,7 @@ describe("losing the connection", () => {
   it("does not try to reconnect a guest who was only in the lobby", async () => {
     const { user, server } = await enterRoom();
     await leaveRoom(user);
-    await screen.findByRole("heading", { name: "Public rooms" });
+    await screen.findByRole("region", { name: "Explore rooms" });
 
     dropConnection(server);
     await new Promise((resolve) => setTimeout(resolve, 100));
@@ -346,7 +346,7 @@ describe("a connection that keeps failing", () => {
       });
       expect(server.createSocket).toHaveBeenCalledTimes(2);
       expect(server.latest.emittedEvents("room:join")).toEqual([
-        { slug: "general" },
+        { slug: "general", includeActivity: true },
       ]);
       expect(server.createSocket).toHaveBeenLastCalledWith(
         "Alice",
@@ -388,7 +388,7 @@ describe("a connection that keeps failing", () => {
       });
       expect(server.createSocket).toHaveBeenCalledTimes(2);
       expect(server.latest.emittedEvents("room:join")).toEqual([
-        { slug: "general" },
+        { slug: "general", includeActivity: true },
       ]);
       expect(server.createSocket).toHaveBeenLastCalledWith(
         "Alice",

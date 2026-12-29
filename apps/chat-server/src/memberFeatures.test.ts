@@ -444,15 +444,19 @@ describe("member HTTP identity and privacy", () => {
       ),
     ).toHaveLength(1);
   });
-  it("rejects anonymous, staff and numeric profile targets", async () => {
+  it("rejects anonymous, staff peer and numeric profile targets", async () => {
     const fetch = vi.spyOn(globalThis, "fetch");
     expect((await request({ action: "profile", target: "self" })).status).toBe(
       401,
     );
     expect(
-      (await request({ action: "profile", target: "self" }, token("moderator")))
-        .status,
-    ).toBe(401);
+      (
+        await request(
+          { action: "profile", target: memberGuestId(8) },
+          token("moderator"),
+        )
+      ).status,
+    ).toBe(403);
     expect(
       (await request({ action: "profile", target: 8 }, token())).status,
     ).toBe(400);

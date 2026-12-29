@@ -60,9 +60,7 @@ describe("keeping your place", () => {
       );
       expect(screen.queryByRole("alert")).toBeNull();
       expect(screen.queryByRole("dialog", { name: /Inbox/ })).toBeNull();
-      expect(
-        screen.queryByRole("button", { name: "Back to the room" }),
-      ).toBeNull();
+      expect(screen.queryByRole("button", { name: "Back to room" })).toBeNull();
     });
 
     it("reopens a consent conversation from its address after reload", async () => {
@@ -122,7 +120,13 @@ describe("keeping your place", () => {
         "closed",
       );
       await reloaded.user.click(
-        screen.getByRole("button", { name: "Back to the room" }),
+        screen.getByRole("button", { name: "Show sidebar" }),
+      );
+      await reloaded.user.click(
+        screen.getAllByRole("button", { name: "Rooms" })[0],
+      );
+      await reloaded.user.click(
+        await screen.findByRole("button", { name: /^Open General/ }),
       );
       await waitFor(() =>
         expect(new URLSearchParams(window.location.search).has("chat")).toBe(
@@ -160,7 +164,7 @@ describe("keeping your place", () => {
     it("clears an inbox address when no identity can open it", async () => {
       goTo("/?inbox=open");
       setup();
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       await waitFor(() => expect(window.location.search).toBe(""));
       expect(screen.queryByRole("dialog", { name: "Inbox" })).toBeNull();
     });
@@ -224,7 +228,7 @@ describe("keeping your place", () => {
 
       await leaveRoom(user);
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       expect(path()).toBe("/");
     });
 
@@ -235,7 +239,7 @@ describe("keeping your place", () => {
       await leaveRoom(user);
 
       await user.click(
-        await screen.findByRole("button", { name: "Join Music" }),
+        await screen.findByRole("button", { name: /^Join Music/ }),
       );
 
       await waitFor(() => expect(path()).toBe("/rooms/music"));
@@ -245,7 +249,7 @@ describe("keeping your place", () => {
       const { user } = setup();
 
       await user.click(
-        await screen.findByRole("button", { name: "Join General" }),
+        await screen.findByRole("button", { name: /^Join General/ }),
       );
       await screen.findByLabelText("Nickname");
 
@@ -279,7 +283,7 @@ describe("keeping your place", () => {
 
       await leaveRoom(user);
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       expect(
         screen.getByRole("button", { name: "Account menu: Alice" }),
       ).toBeInTheDocument();
@@ -291,7 +295,7 @@ describe("keeping your place", () => {
       await joinRoom(user);
       await screen.findByRole("button", { name: "Account menu: Alice" });
       await leaveRoom(user);
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
 
       await user.click(
         screen.getByRole("button", { name: "Account menu: Alice" }),
@@ -319,7 +323,7 @@ describe("keeping your place", () => {
       expect(server.latest.emittedEvents("room:join")).toEqual([]);
       expect(path()).toBe("/");
       expect(
-        await screen.findByRole("heading", { name: "Public rooms" }),
+        await screen.findByRole("region", { name: "Explore rooms" }),
       ).toBeInTheDocument();
     });
 
@@ -329,12 +333,12 @@ describe("keeping your place", () => {
       await screen.findByRole("button", { name: "Account menu: Alice" });
 
       await user.click(
-        await screen.findByRole("button", { name: "Join Music" }),
+        await screen.findByRole("button", { name: /^Join Music/ }),
       );
 
       await waitFor(() =>
         expect(server.latest.emittedEvents("room:join")).toEqual([
-          { slug: "music" },
+          { slug: "music", includeActivity: true },
         ]),
       );
       expect(screen.queryByLabelText("Nickname")).toBeNull();
@@ -362,7 +366,7 @@ describe("keeping your place", () => {
     it("is a plain lobby when nothing was saved", async () => {
       const { server } = setup();
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
 
       expect(server.createSocket).not.toHaveBeenCalled();
       expect(
@@ -389,7 +393,7 @@ describe("keeping your place", () => {
 
       expect(server.createSocket).toHaveBeenCalledWith("Alice");
       expect(server.latest.emittedEvents("room:join")).toEqual([
-        { slug: "music" },
+        { slug: "music", includeActivity: true },
       ]);
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     });
@@ -516,9 +520,9 @@ describe("keeping your place", () => {
 
         await screen.findByRole("button", { name: "Account menu: Alice" });
         await user.click(
-          await screen.findByRole("button", { name: "Join General" }),
+          await screen.findByRole("button", { name: /^Join General/ }),
         );
-        await screen.findByRole("heading", { name: "General", level: 2 });
+        await screen.findByRole("log", { name: "General" });
 
         expect(server.createSocket).toHaveBeenCalledTimes(1);
         expect(server.createSocket.mock.calls[0]).toContainEqual(resume);
@@ -533,7 +537,7 @@ describe("keeping your place", () => {
 
         act(() => server.latest.serverEmit("disconnect", "transport close"));
         await leaveRoom(user);
-        await screen.findByRole("heading", { name: "Public rooms" });
+        await screen.findByRole("region", { name: "Explore rooms" });
 
         expect(sessionStorage.getItem(SAVED)).toBeNull();
       });
@@ -626,7 +630,7 @@ describe("keeping your place", () => {
       await screen.findByRole("button", { name: "Account menu: Alice" });
       expect(path()).toBe("/rooms/general");
       expect(server.latest.emittedEvents("room:join")).toEqual([
-        { slug: "general" },
+        { slug: "general", includeActivity: true },
       ]);
     });
 
@@ -657,7 +661,7 @@ describe("keeping your place", () => {
       goTo("/rooms/nowhere");
       setup();
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
 
       await waitFor(() => expect(path()).toBe("/"));
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -696,11 +700,18 @@ describe("keeping your place", () => {
       vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string) =>
-          url.endsWith("/moderator/login")
+          url.endsWith("/moderator/login") ||
+          url.endsWith("/api/session/start") ||
+          url.endsWith("/api/session/renew")
             ? {
                 ok: true,
                 status: 200,
-                json: async () => ({ token: "signed-token", name: "Ada Mod" }),
+                json: async () => ({
+                  kind: "moderator",
+                  token: "signed-token",
+                  name: "Ada Mod",
+                  expiresAt: Date.now() + 3_600_000,
+                }),
               }
             : { ok: true, json: async () => ROOMS },
         ),
@@ -736,7 +747,7 @@ describe("keeping your place", () => {
         server.latest.serverEmit("disconnect", "io server disconnect");
       });
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       expect(sessionStorage.getItem(SAVED)).toBeNull();
     });
 
@@ -749,7 +760,7 @@ describe("keeping your place", () => {
       act(() => server.latest.serverEmit("disconnect", "transport close"));
       await leaveRoom(user);
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       expect(sessionStorage.getItem(SAVED)).toBeNull();
       expect(path()).toBe("/");
     });
@@ -760,7 +771,7 @@ describe("keeping your place", () => {
       await screen.findByRole("button", { name: "Account menu: Alice" });
 
       await leaveRoom(user);
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
 
       expect(JSON.parse(sessionStorage.getItem(SAVED) ?? "null")).toEqual({
         nickname: "Alice",
@@ -784,14 +795,14 @@ describe("keeping your place", () => {
 describe("language", () => {
   it("switches the interface language and remembers the choice", async () => {
     const { user } = setup();
-    await screen.findByRole("heading", { name: "Public rooms" });
+    await screen.findByRole("region", { name: "Explore rooms" });
 
     await user.click(screen.getByRole("button", { name: "Settings" }));
     await user.click(await screen.findByRole("radio", { name: /Dansk/ }));
     await user.keyboard("{Escape}");
 
     expect(
-      await screen.findByRole("heading", { name: "Offentlige rum" }),
+      await screen.findByRole("region", { name: "Udforsk rum" }),
     ).toBeInTheDocument();
     expect(localStorage.getItem("chatter.language")).toBe("da");
     expect(document.documentElement.lang).toBe("da");

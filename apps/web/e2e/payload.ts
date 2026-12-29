@@ -9,11 +9,14 @@ const LOOPBACK_ADDRESSES = ["::1", "127.0.0.1", "::ffff:127.0.0.1"];
 
 function adminCredentials() {
   const file = new URL("../../admin/.env", import.meta.url);
-  const env = parseEnv(fs.readFileSync(file, "utf8"));
+  const env =
+    process.env.SEED_ADMIN_EMAIL || process.env.SEED_ADMIN_PASSWORD
+      ? process.env
+      : parseEnv(fs.readFileSync(file, "utf8"));
 
   if (!env.SEED_ADMIN_EMAIL || !env.SEED_ADMIN_PASSWORD) {
     throw new Error(
-      "apps/admin/.env needs SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD",
+      "Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in the environment or apps/admin/.env",
     );
   }
 
@@ -151,13 +154,14 @@ export class PayloadApi {
     displayName: string,
     password: string,
   ) {
-    const environment = parseEnv(
-      fs.readFileSync(
-        new URL("../../chat-server/.env", import.meta.url),
-        "utf8",
-      ),
-    );
-    const key = environment.PAYLOAD_SERVICE_API_KEY;
+    const key =
+      process.env.PAYLOAD_SERVICE_API_KEY ??
+      parseEnv(
+        fs.readFileSync(
+          new URL("../../chat-server/.env", import.meta.url),
+          "utf8",
+        ),
+      ).PAYLOAD_SERVICE_API_KEY;
     if (!key)
       throw new Error("The E2E account fixture needs PAYLOAD_SERVICE_API_KEY");
     const { hashPassword } = await import("../../chat-server/src/passwords");

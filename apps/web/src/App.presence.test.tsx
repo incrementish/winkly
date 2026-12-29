@@ -103,11 +103,12 @@ describe("who comes and goes", () => {
   const lines = () =>
     roomLog()
       .getAllByRole("listitem")
+      .filter((item) => !item.querySelector(".conversation-intro"))
       .map((item) => item.textContent ?? "")
       .filter(
         (text) =>
-          !text.startsWith("You joined the room.") &&
-          !text.startsWith("No messages yet."),
+          !text.includes("You joined the room.") &&
+          !text.includes("No messages yet."),
       );
 
   it("tells the guest, with the time, that they came into the room", async () => {
@@ -260,6 +261,7 @@ describe("who comes and goes", () => {
       expect(
         roomLog()
           .getAllByRole("listitem")
+          .filter((item) => !item.querySelector(".conversation-intro"))
           .map((item) => item.textContent),
       ).toEqual([
         expect.stringContaining("Carol joined the room."),
@@ -540,8 +542,8 @@ describe("who comes and goes", () => {
     came(server, CAROL);
 
     await leaveRoom(user);
-    await screen.findByRole("heading", { name: "Public rooms" });
-    await user.click(screen.getByRole("button", { name: "Join Music" }));
+    await screen.findByRole("region", { name: "Explore rooms" });
+    await user.click(screen.getByRole("button", { name: /^Join Music/ }));
     await screen.findByRole("button", { name: "Account menu: Alice" });
 
     expect(screen.queryByText("Carol joined the room.")).toBeNull();
@@ -553,7 +555,7 @@ describe("avatars", () => {
 
   async function openDialog(user: ReturnType<typeof userEvent.setup>) {
     await user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     );
     await screen.findByLabelText("Nickname");
   }
@@ -707,7 +709,7 @@ describe("avatars", () => {
       };
       const result = setup(server);
       await joinRoom(result.user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole("log", { name: "General" });
       return result;
     }
 
@@ -792,7 +794,7 @@ describe("avatars", () => {
     });
 
     it("shows the picture of everybody who has one in the list of people", async () => {
-      const { server } = await enterWith([]);
+      const { server, user } = await enterWith([]);
 
       act(() =>
         server.latest.serverEmit("room:presence", {
@@ -809,7 +811,12 @@ describe("avatars", () => {
         }),
       );
 
-      const people = screen.getByRole("list", { name: "People" });
+      await user.click(
+        screen.getByRole("button", { name: "Show room members" }),
+      );
+      const people = within(
+        screen.getByRole("complementary", { name: "People in this room" }),
+      ).getByRole("list", { name: "People" });
 
       expect(
         people.querySelector("[data-picture='critters:zz99zz99']"),
@@ -831,7 +838,7 @@ describe("avatars", () => {
     });
 
     it("shows everybody's avatar in the list of people, the guest's own included", async () => {
-      const { server } = await enterWith([]);
+      const { server, user } = await enterWith([]);
 
       act(() =>
         server.latest.serverEmit("room:presence", {
@@ -843,7 +850,14 @@ describe("avatars", () => {
         }),
       );
 
-      const people = within(screen.getByRole("list", { name: "People" }));
+      await user.click(
+        screen.getByRole("button", { name: "Show room members" }),
+      );
+      const people = within(
+        within(
+          screen.getByRole("complementary", { name: "People in this room" }),
+        ).getByRole("list", { name: "People" }),
+      );
       expect(people.getByTitle("Female")).toBeInTheDocument();
       expect(people.getByTitle("Transgender")).toBeInTheDocument();
     });

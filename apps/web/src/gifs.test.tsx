@@ -106,7 +106,9 @@ async function enter() {
   const user = userEvent.setup();
   const server = makeFakeServer();
   render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
+  await user.click(
+    await screen.findByRole("button", { name: /^Join General/ }),
+  );
   await user.type(await screen.findByLabelText("Nickname"), "Alice");
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -810,7 +812,7 @@ describe("GIFs", () => {
     const log = within(screen.getByRole("log"));
     const image = log.getByRole("img", { name: "GIF" });
     const bubble = log.getByText("above").parentElement!;
-    expect(bubble).toHaveClass("rounded-2xl", "bg-neutral-800");
+    expect(bubble).toHaveClass("rounded-2xl", "bg-surface-hover");
     expect(log.getByText("below").parentElement).toBe(bubble);
     expect(bubble).toContainElement(image);
     expect(log.getByText("above")).not.toHaveClass("rounded-2xl");
@@ -832,7 +834,7 @@ it.each([
     mine: true,
     direct: false,
     moderator: false,
-    style: "bg-sent",
+    style: "bg-message-own",
   },
   {
     name: "private",
@@ -908,7 +910,7 @@ describe("a GIF in a message", () => {
     });
     render(<App createSocket={server.createSocket} />);
     await user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     );
     await user.type(await screen.findByLabelText("Nickname"), "Alice");
     await user.click(screen.getByRole("checkbox"));

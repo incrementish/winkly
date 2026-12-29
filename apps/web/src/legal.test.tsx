@@ -300,7 +300,9 @@ async function openNicknameDialog() {
   server.acks["room:join"] = () => ({ ok: true, history: [] });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
+  await user.click(
+    await screen.findByRole("button", { name: /^Join General/ }),
+  );
   await user.type(await screen.findByLabelText("Nickname"), "Alice");
 
   return { user, server };
@@ -427,7 +429,7 @@ describe("joining as a guest", () => {
     const user = userEvent.setup();
     render(<App createSocket={server.createSocket} />);
     await user.click(
-      await screen.findByRole("button", { name: "Deltag i General" }),
+      await screen.findByRole("button", { name: /^Deltag i General/ }),
     );
 
     expect(

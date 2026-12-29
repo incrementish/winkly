@@ -529,6 +529,7 @@ describe("unified people sidebar", () => {
       vi.setSystemTime(Date.now() + 1_000);
       act(() => simulation.trigger("accept", simulation.people[0].id, ""));
       expect(await screen.findByText("Ada accepted the request")).toBeVisible();
+      vi.setSystemTime(Date.now() + 1_000);
       act(() =>
         simulation.trigger(
           "receive-message",

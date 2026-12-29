@@ -28,6 +28,8 @@ for (const name of ["localStorage", "sessionStorage"] as const) {
 }
 
 window.scrollTo = vi.fn();
+HTMLElement.prototype.scrollTo = vi.fn();
+HTMLElement.prototype.scrollBy = vi.fn();
 HTMLMediaElement.prototype.play = vi.fn(async () => {});
 HTMLMediaElement.prototype.pause = vi.fn();
 
@@ -54,6 +56,35 @@ Range.prototype.getBoundingClientRect ??= () => noRect as DOMRect;
 Range.prototype.getClientRects ??= () =>
   ({ length: 0, item: () => null }) as unknown as DOMRectList;
 document.elementFromPoint ??= () => null;
+
+// Virtual message lists need a viewport size, which jsdom cannot measure.
+for (const [property, size] of [
+  ["clientWidth", 1280],
+  ["clientHeight", 900],
+] as const) {
+  const original = Object.getOwnPropertyDescriptor(
+    Element.prototype,
+    property,
+  )!.get!;
+  Object.defineProperty(HTMLElement.prototype, property, {
+    configurable: true,
+    get() {
+      return this.hasAttribute("data-overlayscrollbars-viewport")
+        ? size
+        : original.call(this);
+    },
+  });
+}
+const offsetHeight = Object.getOwnPropertyDescriptor(
+  HTMLElement.prototype,
+  "offsetHeight",
+)!.get!;
+Object.defineProperty(HTMLElement.prototype, "offsetHeight", {
+  configurable: true,
+  get() {
+    return this.matches("li[data-index]") ? 112 : offsetHeight.call(this);
+  },
+});
 
 // The message box is an editor, not a field with a value: what is in it is read from what it shows (a line break as one,
 // a mention as its name), and whether it can be written in from what it says about itself.

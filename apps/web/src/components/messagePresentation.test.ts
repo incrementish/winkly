@@ -3,8 +3,8 @@ import { messagePresentation } from "./messagePresentation";
 
 describe("message presentation", () => {
   it.each([
-    [false, false, false, "received", "bg-neutral-800", ""],
-    [true, false, false, "sent", "bg-sent", ""],
+    [false, false, false, "received", "bg-surface-hover", ""],
+    [true, false, false, "sent", "bg-message-own", ""],
     [false, true, false, "moderator", "bg-green-900/30", "text-green-400"],
     [true, true, false, "moderator", "bg-green-900/30", "text-green-400"],
     [false, false, true, "private", "bg-amber-400/10", "text-amber-300"],

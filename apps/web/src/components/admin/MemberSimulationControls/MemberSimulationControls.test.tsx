@@ -504,14 +504,15 @@ describe("test controls", () => {
         return;
       }
       if (index === 7) {
-        expect(log.children[3]).toHaveTextContent(
-          "You have blocked Scenario 8.",
-        );
-        expect(log.children[4]).toHaveTextContent(
+        const blocked = within(log)
+          .getByText("You have blocked Scenario 8.")
+          .closest("li")!;
+        expect(blocked.nextElementSibling).toHaveTextContent(
           "You have unblocked Scenario 8.",
         );
-        expect(log.children[5]).toHaveTextContent("A chat reply");
-        expect(log.children[6]).toHaveTextContent("A chat reply");
+        expect(
+          blocked.nextElementSibling?.nextElementSibling,
+        ).toHaveTextContent("A chat reply");
         expect(log.lastElementChild).toHaveTextContent(
           "You have reported and blocked Scenario 8.",
         );
@@ -546,9 +547,9 @@ describe("test controls", () => {
           await screen.findByRole("textbox", { name: "Message" }),
         ).toBeVisible();
       else {
-        await screen.findByText(
-          `You cannot message Scenario ${index + 1} unless they allow it.`,
-        );
+        expect(
+          await screen.findByRole("button", { name: "Accept" }),
+        ).toBeVisible();
         expect(screen.queryByRole("textbox", { name: "Message" })).toBeNull();
       }
     },
@@ -667,7 +668,7 @@ describe("test controls", () => {
       expect(screen.getByText("Scenario ready.")).toBeVisible(),
     );
     expect(await simulation.request({ action: "unread" })).toMatchObject({
-      count: 4,
+      count: 9,
     });
   });
 

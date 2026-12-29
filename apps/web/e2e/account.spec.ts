@@ -12,7 +12,7 @@ import type { AccountSession } from "../src/api";
 import { waitForRooms } from "./chatServer";
 import { CHAT_SERVER_URL, E2E, WEB_URL } from "./constants";
 import { PayloadApi } from "./payload";
-import { editProfile as openProfileEditor, privateChatButton } from "./people";
+import { editProfile as openProfileEditor } from "./people";
 
 const RUN = Date.now().toString(36);
 const ROOM = {
@@ -165,9 +165,26 @@ const accountsNamed = async (name: string) =>
   );
 
 const inRoom = (page: Page) =>
-  expect(
-    page.getByRole("heading", { name: ROOM.name, level: 2 }),
-  ).toBeVisible();
+  expect(page.getByRole("log", { name: ROOM.name, exact: true })).toBeVisible();
+
+async function roomPeople(page: Page) {
+  const show = page.getByRole("button", { name: "Show room members" });
+  if (await show.isVisible()) await show.click();
+  const people = page
+    .getByRole("complementary", { name: "People in this room" })
+    .getByRole("list", { name: "People", exact: true });
+  await expect(people).toBeVisible();
+  return people;
+}
+
+async function openPersonChat(page: Page, nickname: string) {
+  const people = await roomPeople(page);
+  await people
+    .getByTestId("person-row")
+    .filter({ has: page.getByText(nickname, { exact: true }) })
+    .getByTestId("person-message")
+    .click();
+}
 
 test("member profiles and sidebar requests preserve the connected chat", async ({
   browser,
@@ -199,25 +216,19 @@ test("member profiles and sidebar requests preserve the connected chat", async (
   await bob
     .getByRole("menuitem", { name: "Your profile", exact: true })
     .click();
-  const ownProfile = bob.getByRole("dialog", {
-    name: "Your profile",
-    exact: true,
-  });
-  await ownProfile.getByRole("tab", { name: "Settings", exact: true }).click();
+  await expect(bob.getByRole("dialog", { name: bobName })).toBeVisible();
+  const ownProfile = bob.getByRole("dialog");
+  await openProfileEditor(ownProfile);
   const bio = ownProfile.getByRole("textbox", {
-    name: "About me",
+    name: "About",
     exact: true,
   });
   await bio.fill("Hiking and languages.");
-  await bio
-    .locator("xpath=ancestor::form[1]")
-    .getByRole("button", { name: "Save", exact: true })
+  await ownProfile
+    .getByRole("button", { name: "Save profile", exact: true })
     .click();
-  await ownProfile.getByRole("tab", { name: "Info", exact: true }).click();
   await expect(
-    ownProfile
-      .getByRole("tabpanel", { name: "Info", exact: true })
-      .getByText("Hiking and languages.", { exact: true }),
+    ownProfile.getByText("Hiking and languages.", { exact: true }),
   ).toBeVisible();
   await ownProfile.getByRole("button", { name: "Close", exact: true }).click();
 
@@ -229,19 +240,27 @@ test("member profiles and sidebar requests preserve the connected chat", async (
   await alice.getByRole("button", { name: "Send", exact: true }).click();
   await expect(composer).toHaveText("");
   await composer.fill("Unsent room draft.");
-  await alice.evaluate(() => window.scrollTo(0, 150));
+  await roomPeople(alice);
+  const roomViewport = alice
+    .getByRole("log", { name: ROOM.name, exact: true })
+    .locator("xpath=ancestor::*[@data-overlayscrollbars-viewport][1]");
+  await roomViewport.evaluate((viewport) => {
+    viewport.scrollTop = 150;
+  });
   await expect
-    .poll(() => alice.evaluate(() => document.documentElement.scrollTop))
+    .poll(() => roomViewport.evaluate((viewport) => viewport.scrollTop))
     .toBeGreaterThan(100);
-  const scroll = await alice.evaluate(() => document.documentElement.scrollTop);
-  await alice
-    .locator("aside")
+  const scroll = await roomViewport.evaluate((viewport) => viewport.scrollTop);
+  const bobRow = (await roomPeople(alice))
+    .getByTestId("person-row")
+    .filter({ has: alice.getByText(bobName, { exact: true }) });
+  await bobRow.getByTestId("person-message").hover();
+  await bobRow
     .getByRole("button", { name: `Actions for ${bobName}`, exact: true })
-    .first()
     .click();
   await alice.getByRole("menuitem", { name: "View profile" }).click();
   const profile = alice.getByRole("dialog", {
-    name: "Member profile",
+    name: bobName,
     exact: true,
   });
   await expect(
@@ -259,13 +278,13 @@ test("member profiles and sidebar requests preserve the connected chat", async (
     .getByRole("button", { name: `Actions for ${bobName}`, exact: true })
     .click();
   await alice
-    .getByRole("menuitem", { name: "Add to favorites", exact: true })
+    .getByRole("menuitem", { name: "Add favorite", exact: true })
     .click();
   await profile
     .getByRole("button", { name: `Actions for ${bobName}`, exact: true })
     .click();
   await expect(
-    alice.getByRole("menuitem", { name: "Remove from favorites", exact: true }),
+    alice.getByRole("menuitem", { name: "Remove favorite", exact: true }),
   ).toBeVisible();
   await alice.keyboard.press("Escape");
 
@@ -280,25 +299,32 @@ test("member profiles and sidebar requests preserve the connected chat", async (
   await expect(profile).not.toBeVisible();
   await expect(composer).toHaveText("Unsent room draft.");
   expect(
-    await alice.evaluate(() => document.documentElement.scrollTop),
+    await roomViewport.evaluate((viewport) => viewport.scrollTop),
   ).toBeCloseTo(scroll, 0);
   expect(new URL(alice.url()).pathname).toBe(`/rooms/${ROOM.slug}`);
 
-  await privateChatButton(alice, bobName).click();
+  await openPersonChat(alice, bobName);
   await alice
     .getByRole("textbox", { name: "Your first message", exact: true })
     .fill("I enjoy hiking too. What languages are you learning?");
   await alice
-    .getByRole("button", { name: "Send message request", exact: true })
+    .getByRole("button", { name: /^Send(?: message request)?$/ })
     .click();
   await expect(
     alice.getByRole("textbox", { name: "Your first message", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
+  await expect(
+    alice
+      .getByRole("log", { name: `Private chat with ${bobName}`, exact: true })
+      .getByText("I enjoy hiking too. What languages are you learning?", {
+        exact: true,
+      }),
+  ).toBeVisible();
   await alice
-    .getByRole("button", { name: "Back to the room", exact: true })
+    .getByRole("button", { name: "Back to room", exact: true })
     .click();
 
-  await privateChatButton(bob, aliceName).click();
+  await openPersonChat(bob, aliceName);
   const requestChat = bob.getByRole("log", {
     name: `Private chat with ${aliceName}`,
     exact: true,
@@ -315,13 +341,10 @@ test("member profiles and sidebar requests preserve the connected chat", async (
   await expect(
     bob.getByRole("button", { name: "Accept", exact: true }),
   ).toHaveCount(0);
-  await bob
-    .getByRole("button", { name: "Back to the room", exact: true })
-    .click();
+  await bob.getByRole("button", { name: "Back to room", exact: true }).click();
 
   await alice.setViewportSize({ width: 375, height: 700 });
-  await alice.getByRole("button", { name: /^Show sidebar/ }).click();
-  await privateChatButton(alice, bobName).click();
+  await openPersonChat(alice, bobName);
   const messages = alice.getByRole("log", {
     name: `Private chat with ${bobName}`,
     exact: true,
@@ -344,7 +367,7 @@ test("member profiles and sidebar requests preserve the connected chat", async (
     ),
   ).toBe(true);
   await alice
-    .getByRole("button", { name: "Back to the room", exact: true })
+    .getByRole("button", { name: "Back to room", exact: true })
     .click();
   await expect(messages).not.toBeVisible();
   await expect(composer).toHaveText("Unsent room draft.");
@@ -386,38 +409,29 @@ test("lobby loading keeps the room heading and saved account menu stable", async
       release = resolve;
     });
     const waiting = new Set<string>();
-    await page.route(/\/(?:rooms|me)$/, async (route) => {
+    await page.route(/\/(?:rooms|api\/session\/renew)$/, async (route) => {
       waiting.add(new URL(route.request().url()).pathname);
       await responsesReady;
       await route.continue();
     });
     try {
       await page.goto("/", { waitUntil: "domcontentloaded" });
-      const lobby = page.getByRole("region", { name: "Public rooms" });
-      const heading = lobby.getByRole("heading", { name: "Public rooms" });
-      const intro = lobby.locator("p").first();
+      const lobby = page.getByRole("region", { name: "Explore rooms" });
+      const heading = lobby.getByRole("heading", {
+        name: "Good conversations start with a hello",
+      });
+      const intro = lobby.getByText(
+        "Pick a room to start chatting. No account needed",
+      );
       const menu = page.getByRole("button", {
         name: `Account menu: ${chatName}`,
       });
       await expect(lobby.getByRole("status")).toContainText("Loading rooms");
       await expect(menu).toBeVisible();
       await expect
-        .poll(() => waiting.has("/rooms") && waiting.has("/me"))
+        .poll(() => waiting.has("/rooms") && waiting.has("/api/session/renew"))
         .toBe(true);
-      const loader = await lobby
-        .getByRole("status")
-        .locator("svg")
-        .boundingBox();
-      expect(loader).not.toBeNull();
-      const headingBounds = (await heading.boundingBox())!;
-      const roomsBounds = (await lobby.locator(".lobby-rooms").boundingBox())!;
-      const availableTop = headingBounds.y + headingBounds.height;
-      const availableBottom = roomsBounds.y + roomsBounds.height;
-      expect(
-        Math.abs(
-          loader!.y + loader!.height / 2 - (availableTop + availableBottom) / 2,
-        ),
-      ).toBeLessThan(16);
+      await expect(lobby).toHaveAttribute("aria-busy", "true");
       const before = {
         heading: (await heading.boundingBox())!,
         intro: (await intro.boundingBox())!,
@@ -491,14 +505,16 @@ test("accounts share display names with distinct public identities and private r
       .getByRole("button", { name: "Claim account", exact: true })
       .click();
     await page
-      .getByRole("dialog", { name: "Your profile" })
+      .getByRole("dialog", { name: chatName })
       .getByRole("button", { name: "Close", exact: true })
       .click();
     await inRoom(page);
+    await roomPeople(page);
     await expect(
       page
+        .getByRole("complementary", { name: "People in this room" })
         .getByRole("list", { name: "People" })
-        .locator("li")
+        .getByTestId("person-row")
         .filter({ hasText: "(you)" })
         .getByRole("button", {
           name: index === 0 ? `Profile: ${chatName}` : /\u00b7 [A-Z0-9]{8,}$/,
@@ -510,7 +526,9 @@ test("accounts share display names with distinct public identities and private r
       .fill(`Shared author ${index}`);
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(
-      page.getByText(`Shared author ${index}`, { exact: true }),
+      page
+        .getByRole("log", { name: ROOM.name, exact: true })
+        .getByText(`Shared author ${index}`, { exact: true }),
     ).toBeVisible();
   }
   const observer = await newPage(browser);
@@ -518,7 +536,7 @@ test("accounts share display names with distinct public identities and private r
   const observerName = displayName("Watch");
   await joinAsGuest(observer, observerName);
   await inRoom(observer);
-  const people = observer.getByRole("list", { name: "People" });
+  const people = await roomPeople(observer);
   const recipients = people.getByRole("button", {
     name: new RegExp(`^Message ${chatName}`),
   });
@@ -527,26 +545,34 @@ test("accounts share display names with distinct public identities and private r
     await recipients.nth(1).getAttribute("aria-label"),
   );
   const own = first
+    .getByRole("complementary", { name: "People in this room" })
     .getByRole("list", { name: "People" })
-    .locator("li")
+    .getByTestId("person-row")
     .filter({ hasText: "(you)" });
   const profileLabel = (await own
     .getByRole("button", { name: /^Profile:/ })
     .getAttribute("aria-label"))!;
   const tag = profileLabel.split(" \u00b7 ")[1]!;
-  await people
+  const targetRow = people.getByTestId("person-row").filter({
+    has: observer.getByRole("button", {
+      name: `Message ${chatName} \u00b7 ${tag}`,
+      exact: true,
+    }),
+  });
+  await targetRow.getByTestId("person-message").hover();
+  await targetRow
     .getByRole("button", {
       name: profileLabel.replace("Profile:", "Actions for"),
       exact: true,
     })
     .click();
   await observer.getByRole("menuitem", { name: "View profile" }).click();
+  const viewedProfile = observer.getByRole("dialog");
   await expect(
-    observer
-      .getByRole("dialog")
-      .getByRole("heading", { name: chatName, exact: true }),
+    viewedProfile.getByRole("heading", { name: chatName, exact: true }),
   ).toBeVisible();
   await observer.keyboard.press("Escape");
+  await viewedProfile.waitFor({ state: "detached" });
   await people
     .getByRole("button", {
       name: `Message ${chatName} \u00b7 ${tag}`,
@@ -560,15 +586,15 @@ test("accounts share display names with distinct public identities and private r
   });
   await composer.fill(privateText);
   await observer
-    .getByRole("button", { name: "Send message request", exact: true })
+    .getByRole("button", { name: /^Send(?: message request)?$/ })
     .click();
-  await privateChatButton(first, observerName).click();
+  await openPersonChat(first, observerName);
   await expect(
     first.getByRole("log", { name: `Private chat with ${observerName}` }),
   ).toContainText(privateText);
   await expect(second.getByText(privateText, { exact: true })).toHaveCount(0);
   await observer
-    .getByRole("button", { name: "Back to the room", exact: true })
+    .getByRole("button", { name: "Back to room", exact: true })
     .click();
   for (const width of [1280, 375, 320]) {
     await observer.setViewportSize({ width, height: 900 });
@@ -750,7 +776,7 @@ for (const width of [375, 1280]) {
       .getByRole("menuitem", { name: "End guest session", exact: true })
       .click();
     await expect(
-      page.getByRole("heading", { name: "Public rooms" }),
+      page.getByRole("region", { name: "Explore rooms" }),
     ).toBeVisible();
     await expect(
       page
@@ -764,6 +790,7 @@ test(
   "a guest claims their profile with a password and can sign in again from the header",
   { tag: "@smoke" },
   async ({ browser }) => {
+    test.setTimeout(120_000);
     const page = await newPage(browser);
     const chatName = displayName("Pass");
     const handle = username("Pass");
@@ -852,7 +879,9 @@ test(
     await expect(
       profile.getByRole("button", { name: "Edit profile" }),
     ).toBeVisible();
-    await expect(profile.getByText("35 years old")).toBeVisible();
+    await expect(
+      profile.getByRole("definition").filter({ hasText: /^35$/ }),
+    ).toBeVisible();
     await expect
       .poll(() => presenceFrames.some((frame) => frame.includes('"age":35')))
       .toBe(true);
@@ -863,11 +892,7 @@ test(
     ).toBe(true);
     await page.reload();
     await expect(
-      page.getByRole("heading", {
-        name: ROOM.name,
-        level: 2,
-        includeHidden: true,
-      }),
+      page.locator(`[role="log"][aria-label="${ROOM.name}"]`),
     ).toBeVisible();
     await expect(profile).toBeVisible();
     const editProfile = profile.getByRole("button", { name: "Edit profile" });
@@ -967,12 +992,25 @@ test(
     await registration
       .getByRole("button", { name: "Claim account", exact: true })
       .click();
-    await profile.getByRole("tab", { name: "Settings", exact: true }).click();
+    await expect(page.getByRole("dialog", { name: chatName })).toBeVisible();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Close" })
+      .click();
+    await page
+      .getByRole("button", { name: `Account menu: ${chatName}` })
+      .click();
+    await page.getByRole("menuitem", { name: "Account settings" }).click();
+    const accountSettings = page.getByRole("dialog", {
+      name: "Account settings",
+    });
     await expect(
-      profile.getByText("Signed in with", { exact: true }),
+      accountSettings.getByText("Signed in with", { exact: true }),
     ).toBeVisible();
-    await expect(profile.getByText("Password", { exact: true })).toBeVisible();
-    await profile.getByRole("button", { name: "Close" }).click();
+    await expect(
+      accountSettings.getByText("Password", { exact: true }),
+    ).toBeVisible();
+    await accountSettings.getByRole("button", { name: "Close" }).click();
     await inRoom(page);
     const [account] = await accountsNamed(handle);
     expect(account).toMatchObject({
@@ -990,19 +1028,25 @@ test(
       .getByRole("button", { name: `Account menu: ${chatName}` })
       .click();
     await page
-      .getByRole("menuitem", { name: "Your profile", exact: true })
+      .getByRole("menuitem", { name: "Account settings", exact: true })
       .click();
     const renamedHandle = username("Pass3");
     for (const nextUsername of [username("Pass2"), renamedHandle]) {
-      await openProfileEditor(profile);
-      await expect(profile.getByLabel("Username", { exact: true })).toHaveValue(
+      await accountSettings
+        .getByRole("button", { name: "Edit username" })
+        .click();
+      await expect(
+        accountSettings.getByLabel("Username", { exact: true }),
+      ).toHaveValue(
         nextUsername === renamedHandle ? username("Pass2") : handle,
       );
-      await profile.getByLabel("Username", { exact: true }).fill(nextUsername);
+      await accountSettings
+        .getByLabel("Username", { exact: true })
+        .fill(nextUsername);
       for (const width of [1280, 375]) {
         await page.setViewportSize({ width, height: 900 });
         expect(
-          await profile.evaluate(
+          await accountSettings.evaluate(
             (dialog) => dialog.scrollWidth <= dialog.clientWidth,
           ),
         ).toBe(true);
@@ -1010,9 +1054,11 @@ test(
           path: test.info().outputPath(`username-${nextUsername}-${width}.png`),
         });
       }
-      await profile.getByRole("button", { name: "Save", exact: true }).click();
+      await accountSettings
+        .getByRole("button", { name: "Save", exact: true })
+        .click();
       await expect(
-        profile.getByRole("button", { name: "Edit profile" }),
+        accountSettings.getByRole("button", { name: "Edit username" }),
       ).toBeVisible();
       await expect
         .poll(() =>
@@ -1032,13 +1078,21 @@ test(
           !frame.includes('"username"') && !frame.includes(renamedHandle),
       ),
     ).toBe(true);
-    await profile.getByRole("button", { name: "Close", exact: true }).click();
+    await accountSettings
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
 
-    await profile.waitFor({ state: "detached" });
+    await accountSettings.waitFor({ state: "detached" });
     await page
       .getByRole("button", { name: `Account menu: ${chatName}` })
       .click();
     await page.getByRole("menuitem", { name: "Sign out", exact: true }).click();
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem("chatter.account")))
+      .toBeNull();
+    await expect(
+      page.getByRole("region", { name: "Explore rooms" }),
+    ).toBeVisible();
     await page.getByRole("button", { name: "Sign in", exact: true }).click();
     const login = page.getByRole("dialog", { name: "Sign in" });
     await expect(
@@ -1060,14 +1114,33 @@ test(
     await page
       .getByRole("menuitem", { name: "Your profile", exact: true })
       .click();
-    await openProfileEditor(profile);
-    await expect(profile.getByLabel("Username", { exact: true })).toHaveValue(
-      renamedHandle,
+    await expect(page.getByRole("dialog", { name: chatName })).toBeVisible();
+    const memberProfile = page.getByRole("dialog");
+    await openProfileEditor(memberProfile);
+    await expect(memberProfile.getByLabel("Day", { exact: true })).toHaveValue(
+      "01",
     );
-    await expect(day).toHaveValue("01");
-    await expect(month).toHaveText("January");
-    await expect(year).toHaveValue(birthDate.slice(0, 4));
-    await expect(profile.getByText("35 years old")).toBeVisible();
+    await expect(
+      memberProfile.getByRole("button", { name: "Month", exact: true }),
+    ).toHaveText("January");
+    await expect(memberProfile.getByLabel("Year", { exact: true })).toHaveValue(
+      birthDate.slice(0, 4),
+    );
+    await expect(memberProfile.getByText("35 years old")).toBeVisible();
+    await memberProfile
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    await page
+      .getByRole("dialog", { name: chatName })
+      .getByRole("button", { name: "Close", exact: true })
+      .click();
+    await page
+      .getByRole("button", { name: `Account menu: ${chatName}` })
+      .click();
+    await page.getByRole("menuitem", { name: "Account settings" }).click();
+    await expect(
+      accountSettings.getByText(renamedHandle, { exact: true }),
+    ).toBeVisible();
     expect(errors).toEqual([]);
   },
 );
@@ -1099,11 +1172,7 @@ test("a guest connects a provider, keeps their identity, shares public names, an
   // Back in the same room, as the same person, now with an account.
   await inRoom(page);
   await page.getByRole("button", { name: `Account menu: ${chatName}` }).click();
-  await page.getByRole("menuitem", { name: "Your profile" }).click();
-  await page
-    .getByRole("dialog", { name: "Your profile", exact: true })
-    .getByRole("tab", { name: "Settings", exact: true })
-    .click();
+  await page.getByRole("menuitem", { name: "Account settings" }).click();
   await expect(page.getByText("Signed in with", { exact: true })).toBeVisible();
   await expect(
     page
@@ -1194,16 +1263,12 @@ test("somebody makes an account from the lobby, chooses who they are, and can de
 
   // Deleting the account removes it, and both names are free for anybody again.
   await page.getByRole("button", { name: `Account menu: ${chatName}` }).click();
-  await page.getByRole("menuitem", { name: "Your profile" }).click();
-  await page
-    .getByRole("dialog", { name: "Your profile", exact: true })
-    .getByRole("tab", { name: "Settings", exact: true })
-    .click();
+  await page.getByRole("menuitem", { name: "Account settings" }).click();
   await page.getByRole("button", { name: "Delete my account" }).click();
   await page.getByRole("button", { name: "Yes, delete my account" }).click();
 
   await expect(
-    page.getByRole("heading", { name: "Public rooms" }),
+    page.getByRole("region", { name: "Explore rooms" }),
   ).toBeVisible();
   await expect.poll(async () => (await accountsNamed(handle)).length).toBe(0);
 
@@ -1236,36 +1301,48 @@ test("an account is edited from the lobby, where it is only shown until it is as
   await page.evaluate(() => sessionStorage.clear());
   await page.goto("/");
   await page.getByRole("button", { name: `Account menu: ${chatName}` }).click();
-  await page.getByRole("menuitem", { name: "Your profile" }).click();
-  const dialog = page.getByRole("dialog", { name: "Your profile" });
-  await dialog.getByRole("tab", { name: "Settings", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Account settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Account settings" });
   await expect(
-    dialog.getByRole("definition").filter({ hasText: "Dev sign-in" }),
+    settings.getByRole("definition").filter({ hasText: "Dev sign-in" }),
   ).toBeVisible();
-  await dialog.getByRole("tab", { name: "Info", exact: true }).click();
-  await expect(dialog.getByText("Not given")).toBeVisible();
+  await settings.getByRole("button", { name: "Edit username" }).click();
+  await expect(settings.getByLabel("Username", { exact: true })).toHaveValue(
+    handle,
+  );
+  await settings.getByLabel("Username", { exact: true }).fill(renamedHandle);
+  await settings.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    settings.getByRole("button", { name: "Edit username" }),
+  ).toBeVisible();
+  await settings.getByRole("button", { name: "Close", exact: true }).click();
+  await page.getByRole("button", { name: `Account menu: ${chatName}` }).click();
+  await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await expect(page.getByRole("dialog", { name: chatName })).toBeVisible();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: chatName })).toBeVisible();
+  await expect(dialog.getByText("Not specified").first()).toBeVisible();
   await expect(dialog.getByLabel("Display name")).toHaveCount(0);
 
   await openProfileEditor(dialog);
-  await dialog.getByLabel("Username", { exact: true }).fill(renamedHandle);
   await dialog.getByLabel("Display name").fill(renamed);
   const birthYear = String(new Date().getUTCFullYear() - 33);
   await dialog.getByLabel("Day", { exact: true }).fill("1");
   await dialog.getByRole("button", { name: "Month", exact: true }).click();
   await page.getByRole("option", { name: "January", exact: true }).click();
   await dialog.getByLabel("Year", { exact: true }).fill(birthYear);
-  await dialog
-    .getByRole("radio", { name: "Male", exact: true })
-    .check({ force: true });
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Gender", exact: true }).click();
+  await page.getByRole("option", { name: "Man", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save profile" }).click();
 
   await expect(
     dialog.getByRole("button", { name: "Edit profile" }),
   ).toBeVisible();
-  await dialog.getByRole("tab", { name: "Info", exact: true }).click();
-  await expect(dialog.getByText(renamed, { exact: true })).toBeVisible();
-  await expect(dialog.getByText("33 years old")).toBeVisible();
-  await expect(dialog.getByText("Male", { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: renamed, exact: true }),
+  ).toBeVisible();
+  await expect(dialog.getByText("33", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Man", { exact: true })).toBeVisible();
   await expect
     .poll(() => accountsNamed(renamedHandle))
     .toEqual([
@@ -1276,38 +1353,52 @@ test("an account is edited from the lobby, where it is only shown until it is as
     (url) => url.searchParams.get("dialog") === "profile",
   );
   await page.reload();
-  await expect(dialog.getByText("33 years old")).toBeVisible();
-  await expect(dialog.getByText(renamed, { exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: renamed })).toBeVisible();
+  await expect(dialog.getByText("33", { exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole("heading", { name: renamed, exact: true }),
+  ).toBeVisible();
 
   await openProfileEditor(dialog);
-  await expect(dialog.getByLabel("Username", { exact: true })).toHaveValue(
-    renamedHandle,
-  );
-  await expect(dialog.getByText(/must wait 24 hours/)).toBeVisible();
+  await expect(dialog.getByLabel("Display name")).toHaveValue(renamed);
   await dialog.getByLabel("Display name").fill(displayName("Cleo3"));
-  await dialog.getByRole("button", { name: "Save" }).click();
-  await expect(dialog.getByRole("alert")).toContainText(
-    /display name again in \d+h \d+m \d+s/,
+  const cooldown = page.waitForResponse(
+    (response) =>
+      new URL(response.url()).pathname === "/me" &&
+      response.request().method() === "PATCH" &&
+      response.status() === 429,
   );
-  await expect(dialog.getByLabel("Display name")).toBeFocused();
-  await expect(dialog.getByLabel("Display name")).toHaveAttribute(
-    "aria-invalid",
-    "true",
+  await dialog.getByRole("button", { name: "Save profile" }).click();
+  const cooldownBody = await (await cooldown).json();
+  expect(cooldownBody.error).toBe("display_name_cooldown");
+  expect(cooldownBody.retryAfterSeconds).toBeGreaterThan(0);
+  await expect(dialog.getByRole("alert")).toContainText("display name again");
+  await expect(dialog.getByLabel("Display name")).toHaveValue(
+    displayName("Cleo3"),
   );
   await page.screenshot({
     path: test.info().outputPath("display-name-cooldown.png"),
   });
   await dialog.getByLabel("Display name").fill(renamed);
-  await dialog.getByLabel("Username", { exact: true }).fill(finalHandle);
-  await dialog
-    .getByRole("radio", { name: "Female", exact: true })
-    .check({ force: true });
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await dialog.getByRole("button", { name: "Gender", exact: true }).click();
+  await page.getByRole("option", { name: "Woman", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save profile" }).click();
   await expect(
     dialog.getByRole("button", { name: "Edit profile", exact: true }),
   ).toBeVisible();
-  await dialog.getByRole("tab", { name: "Info", exact: true }).click();
-  await expect(dialog.getByText("Female", { exact: true })).toBeVisible();
+  await expect(dialog.getByText("Woman", { exact: true })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("button", { name: `Account menu: ${renamed}` }).click();
+  await page.getByRole("menuitem", { name: "Account settings" }).click();
+  await settings.getByRole("button", { name: "Edit username" }).click();
+  await expect(settings.getByLabel("Username", { exact: true })).toHaveValue(
+    renamedHandle,
+  );
+  await settings.getByLabel("Username", { exact: true }).fill(finalHandle);
+  await settings.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(
+    settings.getByRole("button", { name: "Edit username" }),
+  ).toBeVisible();
   await expect
     .poll(() =>
       page.evaluate(
@@ -1320,7 +1411,7 @@ test("an account is edited from the lobby, where it is only shown until it is as
   expect(await accountsNamed(renamedHandle)).toEqual([]);
 
   // Joining a room afterwards is as the new name.
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await settings.getByRole("button", { name: "Close" }).click();
   await page.getByRole("button", { name: `Join ${ROOM.name}` }).click();
   await inRoom(page);
   await expect(

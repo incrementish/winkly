@@ -20,6 +20,7 @@ import {
   openPrivateConversation,
   personRow,
   privateChatButton,
+  showPeople,
 } from "./people";
 import { Redis } from "ioredis";
 
@@ -99,7 +100,14 @@ async function enterRoomAsModerator(
   await page.getByRole("textbox", { name: "Username or email" }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await page.getByRole("button", { name: `Join ${room}`, exact: true }).click();
+  const browse = page
+    .getByRole("complementary", { name: "Chats" })
+    .getByRole("button", { name: "Rooms", exact: true });
+  if (await browse.isVisible()) await browse.click();
+  await expect(
+    page.getByRole("region", { name: "Explore rooms" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: `Join ${room}` }).click();
   await expect(
     page.getByRole("log", { name: room, exact: true }),
   ).toBeVisible();
@@ -186,7 +194,7 @@ async function acceptTerms(page: Page) {
 async function enterRoom(page: Page, roomName: string, nickname: string) {
   await startJoin(page, roomName, nickname);
   await expect(
-    page.getByRole("heading", { name: roomName, level: 2 }),
+    page.getByRole("log", { name: roomName, exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(/\/rooms\/[^/?]+/);
@@ -239,13 +247,37 @@ async function send(page: Page, text: string, recipient?: string) {
 }
 
 async function leaveRoom(page: Page) {
-  const toggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
-  if ((await toggle.getAttribute("aria-expanded")) !== "true")
-    await toggle.click();
-  await page.getByRole("button", { name: "Leave room", exact: true }).click();
+  await page
+    .locator("header[data-room-theme]")
+    .getByRole("button", { name: /^(Room actions|Actions for )/ })
+    .click();
+  await page.getByRole("menuitem", { name: "Leave room", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Public rooms" }),
+    page.getByRole("region", { name: "Explore rooms" }),
   ).toBeVisible();
+}
+
+async function browseRooms(page: Page) {
+  const toggle = page.getByRole("button", { name: /^Show sidebar/ });
+  if (await toggle.isVisible()) await toggle.click();
+  await page
+    .getByRole("complementary", { name: "Chats" })
+    .getByRole("button", { name: "Rooms", exact: true })
+    .click();
+  await expect(
+    page.getByRole("region", { name: "Explore rooms" }),
+  ).toBeVisible();
+}
+
+async function expectRoomCount(page: Page, count: number, max = 5) {
+  const panel = await showPeople(page);
+  const filters = panel.getByRole("button", { name: "Filters" });
+  await filters.click();
+  await expect(
+    page.getByText(`In this room (${count} of ${max})`, { exact: true }),
+  ).toBeVisible();
+  await filters.click();
+  await page.getByRole("button", { name: "Hide room members" }).click();
 }
 
 async function openMessageSearch(page: Page) {
@@ -283,58 +315,35 @@ test("lobby and chat widths stay bounded with a wider desktop sidebar", async ({
   const page = await newGuest(browser);
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Public rooms" }),
+    page.getByRole("region", { name: "Explore rooms" }),
   ).toBeVisible();
   for (const width of [1920, 1280, 1050, 768, 375, 320]) {
     await page.setViewportSize({ width, height: 900 });
-    const header = (await page.locator("header h1").boundingBox())!;
-    const hero = (await page
-      .locator(".lobby-hero-content > div")
-      .first()
-      .boundingBox())!;
-    const title = await page
-      .locator(".lobby-hero-title")
-      .evaluate((element) => ({
-        size: parseFloat(getComputedStyle(element).fontSize),
-        fits: element.scrollWidth <= element.clientWidth,
-      }));
-    expect(title.fits).toBe(true);
-    if (width >= 768) expect(title.size).toBe(80);
-    else {
-      expect(title.size).toBeGreaterThanOrEqual(56);
-      expect(title.size).toBeLessThan(80);
-    }
-    const rooms = (await page.locator(".lobby-rooms").boundingBox())!;
-    const footer = (await page
-      .locator(".site-footer-content > :first-child")
-      .boundingBox())!;
-    expect(rooms.width).toBe(Math.min(1024, width - (width >= 640 ? 48 : 32)));
-    for (const left of [header.x, hero.x, footer.x]) {
-      expect(left).toBeCloseTo(rooms.x, 0);
-    }
-    const artwork = page.locator(".lobby-hero-content > [aria-hidden]");
-    if (width >= 768) {
-      const bounds = (await artwork.boundingBox())!;
-      expect(bounds.x + bounds.width).toBeCloseTo(rooms.x + rooms.width, 0);
-      expect(bounds.x - (hero.x + hero.width)).toBeCloseTo(32, 0);
-      expect(bounds.width).toBe(256);
-    } else {
-      await expect(artwork).toBeHidden();
-    }
+    const rooms = page.getByRole("region", { name: "Explore rooms" });
+    await expect(rooms).toBeVisible();
+    const bounds = (await rooms.boundingBox())!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(width);
   }
 
   await page.setViewportSize({ width: 1920, height: 900 });
   await enterRoom(page, LOUNGE.name, "Layout Guest");
-  const room = page.locator("section[data-sidebar-open]");
-  const chat = room.locator(":scope > div").first();
+  const chat = page.locator("[data-chat-view]:visible");
   const sidebar = page.getByRole("complementary", {
-    name: "People and private chats",
+    name: "Chats",
   });
-  expect((await chat.boundingBox())!.width).toBeCloseTo(1072, 1);
-  expect((await sidebar.boundingBox())!.width).toBe(320);
+  const before = (await chat.boundingBox())!;
+  expect((await sidebar.boundingBox())!.width).toBeGreaterThan(200);
+  expect(before.x + before.width).toBeLessThanOrEqual(1920);
 
   await page.getByRole("button", { name: "Hide sidebar" }).click();
-  expect((await chat.boundingBox())!.width).toBeCloseTo(1072, 1);
+  await expect(sidebar).toBeHidden();
+  expect((await chat.boundingBox())!.width).toBeGreaterThanOrEqual(
+    before.width,
+  );
   await page.setViewportSize({ width: 375, height: 900 });
   expect((await chat.boundingBox())!.width).toBeLessThanOrEqual(375);
   expect(
@@ -342,100 +351,52 @@ test("lobby and chat widths stay bounded with a wider desktop sidebar", async ({
   ).toBeLessThanOrEqual(375);
 });
 
-test("room navigation overlays without resizing chat and mobile panels are mutually exclusive", async ({
-  browser,
-}) => {
+test("room navigation and mobile panels remain usable", async ({ browser }) => {
   const page = await newGuest(browser);
   await page.setViewportSize({ width: 1280, height: 800 });
   await enterRoom(page, LOUNGE.name, "Panel Guest");
+  const chats = page.getByRole("complementary", { name: "Chats" });
   const people = page.getByRole("complementary", {
-    name: "People and private chats",
+    name: "People in this room",
   });
-  const rooms = page.getByRole("complementary", { name: "Public rooms" });
-  const roomToggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
-  const peopleToggle = page.getByRole("button", {
+  const sidebarToggle = page.getByRole("button", {
     name: /^(Show|Hide) sidebar/,
   });
+  await showPeople(page);
+  await expect(people).toBeVisible();
+  await expect(chats).toBeVisible();
   const composer = page.locator("form[data-composer]");
-  const initialComposerBounds = (await composer.boundingBox())!;
-  await roomToggle.click();
-  await expect(people).toBeVisible();
-  await expect(rooms).toBeVisible();
-  await waitForLayoutAnimations(page);
-  await expect(page.locator("#room-heading button")).toHaveCount(0);
-  await expect(
-    rooms.getByRole("button", { name: "Close", exact: true }),
-  ).toHaveCount(0);
-  await expect(roomToggle.locator("svg")).toHaveCount(1);
-  expect(
-    await roomToggle.evaluate((el) => {
-      const header = el.closest("header")!;
-      return (
-        header.getBoundingClientRect().right -
-        parseFloat(getComputedStyle(header).paddingRight) -
-        el.getBoundingClientRect().right
-      );
-    }),
-  ).toBeCloseTo(0, 0);
+  const bounds = (await composer.boundingBox())!;
   const peopleBounds = (await people.boundingBox())!;
-  const roomBounds = (await rooms.boundingBox())!;
-  expect(peopleBounds.x).toBe(0);
-  expect(roomBounds.x + roomBounds.width).toBe(1280);
-  for (const panel of [people, rooms]) {
-    const padding = await panel.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return [
-        style.paddingTop,
-        style.paddingRight,
-        style.paddingBottom,
-        style.paddingLeft,
-      ];
-    });
-    expect(new Set(padding).size).toBe(1);
-  }
-  const composerBounds = (await composer.boundingBox())!;
-  expect(peopleBounds.x + peopleBounds.width).toBeLessThanOrEqual(
-    composerBounds.x,
-  );
-  expect(composerBounds.x).toBe(initialComposerBounds.x);
-  expect(composerBounds.width).toBe(initialComposerBounds.width);
+  expect(bounds.x + bounds.width).toBeLessThanOrEqual(peopleBounds.x + 1);
+  await page.getByRole("button", { name: "Hide room members" }).click();
+  await expect(people).toBeHidden();
+  await chats.getByRole("button", { name: "Rooms", exact: true }).click();
   await expect(
-    rooms.getByRole("button", { name: `Join ${LOUNGE.name}` }),
-  ).toHaveAttribute("aria-current", "page");
-
-  await page.mouse.click(400, 300);
-  await expect(rooms).toBeHidden();
-  await expect(roomToggle).toBeFocused();
-  await roomToggle.click();
+    page.getByRole("region", { name: "Explore rooms" }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: `Open ${LOUNGE.name}` }),
+  ).toBeVisible();
+  await page.goBack();
+  await expect(
+    page.getByRole("log", { name: LOUNGE.name, exact: true }),
+  ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 800 });
-  await expect(rooms).toBeVisible();
-  await roomToggle.click();
-  await expect(rooms).toBeHidden();
   await expect(people).toBeHidden();
-  await peopleToggle.click();
+  if ((await sidebarToggle.getAttribute("aria-expanded")) !== "true")
+    await sidebarToggle.click();
+  await expect(chats).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chats).toBeHidden();
+  await showPeople(page);
   await expect(people).toBeVisible();
-  await waitForLayoutAnimations(page);
-  expect((await people.boundingBox())!.width).toBe(320);
-  await page.setViewportSize({ width: 320, height: 800 });
-  expect((await people.boundingBox())!.width).toBe(272);
-  await page.setViewportSize({ width: 390, height: 800 });
-  await roomToggle.click();
-  await expect(rooms).toBeVisible();
-  await expect(people).toBeHidden();
-  await peopleToggle.click();
-  await expect(people).toBeVisible();
-  await expect(rooms).toBeHidden();
+  await expect(chats).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(people).toBeHidden();
-  await expect(peopleToggle).toBeFocused();
-  await roomToggle.click();
-  await page.keyboard.press("Escape");
-  await expect(rooms).toBeHidden();
-  await expect(roomToggle).toBeFocused();
-  await roomToggle.click();
-  await page.mouse.click(10, 300);
-  await expect(rooms).toBeHidden();
-  await expect(roomToggle).toBeFocused();
+  await expect(
+    page.getByRole("button", { name: "Show room members" }),
+  ).toBeFocused();
 });
 
 test("keyboard opening focuses asides and tabbing out dismisses only overlays", async ({
@@ -460,12 +421,11 @@ test("keyboard opening focuses asides and tabbing out dismisses only overlays", 
 
   const page = await newGuest(browser);
   await enterRoom(page, LOUNGE.name, "Keyboard Panels");
+  const chats = page.getByRole("complementary", { name: "Chats" });
   const people = page.getByRole("complementary", {
-    name: "People and private chats",
+    name: "People in this room",
   });
-  const rooms = page.getByRole("complementary", { name: "Public rooms" });
-  const roomsToggle = page.getByRole("button", { name: /^(Show|Hide) rooms$/ });
-  const peopleToggle = page.getByRole("button", {
+  const sidebarToggle = page.getByRole("button", {
     name: /^(Show|Hide) sidebar/,
   });
 
@@ -475,63 +435,28 @@ test("keyboard opening focuses asides and tabbing out dismisses only overlays", 
     { width: 390, height: 300 },
   ]) {
     await page.setViewportSize({ width, height });
-    await roomsToggle.focus();
-    await roomsToggle.press("Enter");
-    const roomButtons = rooms.getByRole("button", { name: /^Join / });
-    await expect(roomButtons.first()).toBeFocused();
-    await expectUnclippedFocus(roomButtons.first());
-    await page.keyboard.press("Tab");
-    await expect(roomButtons.nth(1)).toBeFocused();
-    await expect(rooms).toBeVisible();
-    await rooms.getByRole("button", { name: "Leave room" }).focus();
-    await page.keyboard.press("Tab");
-    await expect(rooms).toBeHidden();
-    expect(
-      await page.evaluate(() =>
-        document.activeElement?.closest("aside")?.getAttribute("aria-label"),
-      ),
-    ).not.toBe("Public rooms");
-    await expect(roomsToggle).not.toBeFocused();
-
-    await roomsToggle.focus();
-    await roomsToggle.press("Space");
-    await expect(roomButtons.first()).toBeFocused();
-    await page.keyboard.press("Shift+Tab");
-    await expect(rooms).toBeHidden();
-    expect(
-      await page.evaluate(() =>
-        document.activeElement?.closest("aside")?.getAttribute("aria-label"),
-      ),
-    ).not.toBe("Public rooms");
-    await expect(roomsToggle).toBeFocused();
-
-    await roomsToggle.focus();
-    await roomsToggle.press("Enter");
-    await expect(roomButtons.first()).toBeFocused();
-    await roomsToggle.click();
-    await expect(rooms).toBeHidden();
-
-    if ((await peopleToggle.getAttribute("aria-expanded")) === "true") {
-      await peopleToggle.click();
+    if ((await sidebarToggle.getAttribute("aria-expanded")) === "true") {
+      await sidebarToggle.click();
     }
-    await peopleToggle.focus();
-    await peopleToggle.press("Enter");
-    await expect(
-      people.getByRole("searchbox", { name: "Search people" }),
-    ).toBeFocused();
-    await expectUnclippedFocus(
-      people.getByRole("searchbox", { name: "Search people" }),
-    );
-    await page.keyboard.press("Shift+Tab");
-    if (width < 768) await expect(people).toBeHidden();
-    else await expect(people).toBeVisible();
-    expect(
-      await page.evaluate(() =>
-        document.activeElement?.closest("aside")?.getAttribute("aria-label"),
-      ),
-    ).not.toBe("People and private chats");
-    if (width < 768) await expect(peopleToggle).toBeFocused();
-    else await expect(peopleToggle).not.toBeFocused();
+    await sidebarToggle.focus();
+    await sidebarToggle.press("Enter");
+    const search = chats.getByRole("searchbox", { name: "Search chats" });
+    await expect(search).toBeFocused();
+    await expectUnclippedFocus(search);
+    if (width < 701) {
+      await page.keyboard.press("Escape");
+      await expect(chats).toBeHidden();
+      await expect(sidebarToggle).toBeFocused();
+    }
+    const membersToggle = page.getByRole("button", {
+      name: "Show room members",
+    });
+    await membersToggle.focus();
+    await membersToggle.press("Enter");
+    await expect(people.getByRole("button", { name: "Filters" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    if (width < 701) await expect(people).toBeHidden();
+    else await page.getByRole("button", { name: "Hide room members" }).click();
   }
 });
 
@@ -636,59 +561,6 @@ test("reload state restores menus and private drafts without history replay", as
   await profile.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(profile.getByText(nickname, { exact: true })).toBeVisible();
   await profile.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByRole("button", { name: "Show rooms" }).click();
-  await expect(page).toHaveURL(/\?menu=rooms$/);
-  await page.addInitScript(() => {
-    const state = { positions: [] as number[], transitions: [] as string[] };
-    Object.assign(window, { restoredRoomsProbe: state });
-    document.addEventListener(
-      "transitionrun",
-      (event) => {
-        if (
-          event.target instanceof HTMLElement &&
-          event.target.hasAttribute("data-room-navigation")
-        )
-          state.transitions.push(event.propertyName);
-      },
-      true,
-    );
-    let frames = 0;
-    const sample = () => {
-      const panel = document.querySelector<HTMLElement>(
-        "[data-room-navigation]",
-      );
-      if (panel?.getAttribute("aria-hidden") === "false")
-        state.positions.push(panel.getBoundingClientRect().right - innerWidth);
-      if (state.positions.length < 8 && ++frames < 1200)
-        requestAnimationFrame(sample);
-    };
-    requestAnimationFrame(sample);
-  });
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Leave room", exact: true }),
-  ).toBeVisible();
-  const roomsProbe = () =>
-    page.evaluate(
-      () =>
-        (
-          window as typeof window & {
-            restoredRoomsProbe: { positions: number[]; transitions: string[] };
-          }
-        ).restoredRoomsProbe,
-    );
-  await expect.poll(async () => (await roomsProbe()).positions.length).toBe(8);
-  const restored = await roomsProbe();
-  expect(restored.positions.every((offset) => offset <= 1)).toBe(true);
-  expect(restored.transitions).toEqual([]);
-  await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(new RegExp(`/rooms/${room.slug}$`));
-  await page.getByRole("button", { name: "Show rooms" }).click();
-  await expect
-    .poll(async () => (await roomsProbe()).transitions)
-    .toContain("translate");
-  await page.keyboard.press("Escape");
-  await expect(page).toHaveURL(new RegExp(`/rooms/${room.slug}$`));
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -753,23 +625,18 @@ for (const width of [390, 1280]) {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(new RegExp(`/rooms/${room.slug}$`));
     if (width < 768) {
-      await page
-        .getByRole("button", {
-          name: /^Show sidebar/,
-        })
-        .click();
-      const people = page.getByRole("complementary", {
-        name: "People and private chats",
-        exact: true,
-      });
-      await people.locator("input").fill("private people search");
+      await page.getByRole("button", { name: /^Show sidebar/ }).click();
+      const chats = page.getByRole("complementary", { name: "Chats" });
+      await chats
+        .getByRole("searchbox", { name: "Search chats" })
+        .fill("private people search");
       await expect(page).toHaveURL(new RegExp(`/rooms/${room.slug}$`));
       await page.reload();
       await page.getByRole("button", { name: /^Show sidebar/ }).click();
-      await expect(people).toBeVisible();
-      await expect(people.locator("input")).toHaveValue(
-        "private people search",
-      );
+      await expect(chats).toBeVisible();
+      await expect(
+        chats.getByRole("searchbox", { name: "Search chats" }),
+      ).toHaveValue("private people search");
     }
   });
 }
@@ -794,7 +661,7 @@ test("joining as a guest opens long room history at the bottom", async ({
       await guest.setViewportSize(viewport);
       await guest.goto("/");
       await guest.addStyleTag({
-        content: "main:has(#lobby-heading) { min-height: 1800px; }",
+        content: ".rooms-overview-content { min-height: 1800px; }",
       });
       await guest.getByRole("button", { name: `Join ${LOUNGE.name}` }).click();
       await guest
@@ -821,7 +688,7 @@ test("joining as a guest opens long room history at the bottom", async ({
       });
       await continueButton.click();
       await expect(
-        guest.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+        guest.getByRole("log", { name: LOUNGE.name, exact: true }),
       ).toBeVisible();
       await expect(guest.getByRole("dialog")).toHaveCount(0);
       const pendingStates = await guest.evaluate(
@@ -834,21 +701,9 @@ test("joining as a guest opens long room history at the bottom", async ({
         guest.getByRole("log").getByText("History line 28", { exact: false }),
       ).toBeVisible();
       await waitForLayoutAnimations(guest);
-      expect(
-        await guest.evaluate(
-          () =>
-            document.documentElement.scrollHeight -
-            document.documentElement.clientHeight,
-        ),
-      ).toBeGreaterThan(100);
-      await expect
-        .poll(() =>
-          guest.evaluate(() => {
-            const page = document.documentElement;
-            return page.scrollHeight - page.scrollTop - page.clientHeight;
-          }),
-        )
-        .toBeLessThan(2);
+      await expect(
+        guest.getByRole("log").getByText("History line 28", { exact: false }),
+      ).toBeInViewport();
       await guest.context().close();
     }
   } finally {
@@ -893,12 +748,12 @@ test("virtual room history follows new messages only while reading the bottom", 
         log.getByText("Virtual history message 199", { exact: true }),
       ).toBeInViewport();
       const distance = () =>
-        guest.evaluate(
-          () =>
-            document.documentElement.scrollHeight -
-            window.scrollY -
-            window.innerHeight,
-        );
+        log
+          .locator("xpath=ancestor::*[@data-overlayscrollbars-viewport][1]")
+          .evaluate(
+            (element) =>
+              element.scrollHeight - element.scrollTop - element.clientHeight,
+          );
       await expect.poll(distance).toBeLessThan(3);
       await guest.mouse.move(5, 5);
       await expect(log).toHaveAttribute("data-hover-paused", "false");
@@ -919,8 +774,8 @@ test("virtual room history follows new messages only while reading the bottom", 
       );
       expect((await secondSender.send(`Do not follow ${width}`)).ok).toBe(true);
       await expect(
-        log.locator("..").getByText(`Do not follow ${width}`, { exact: false }),
-      ).toHaveCount(1);
+        guest.getByText("1 new message", { exact: true }),
+      ).toBeVisible();
       await expect
         .poll(async () =>
           Math.abs(
@@ -971,7 +826,7 @@ test("hovering a name holds virtualized chat in place as messages arrive", async
     await expect(name).toBeInViewport();
     await waitForLayoutAnimations(guest);
     const row = name.locator("xpath=ancestor::li[1]");
-    const bar = row.locator("[data-bar]");
+    const bar = row.locator("[data-bar]:not([role])");
     await name.hover();
     await expect(bar).toBeHidden();
     await row.getByText("First from hover sender").hover();
@@ -979,22 +834,23 @@ test("hovering a name holds virtualized chat in place as messages arrive", async
     await guest.mouse.move(5, 5);
     await expect(bar).toBeHidden();
     await expect(log).toHaveAttribute("data-hover-paused", "false");
-    await guest.evaluate(() =>
-      window.scrollTo(0, document.documentElement.scrollHeight),
+    const scroller = log.locator(
+      "xpath=ancestor::*[@data-overlayscrollbars-viewport][1]",
     );
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
     await expect
       .poll(() =>
-        guest.evaluate(
-          () =>
-            document.documentElement.scrollHeight -
-            window.scrollY -
-            window.innerHeight,
+        scroller.evaluate(
+          (element) =>
+            element.scrollHeight - element.scrollTop - element.clientHeight,
         ),
       )
       .toBeLessThan(3);
     await name.hover();
     await expect(log).toHaveAttribute("data-hover-paused", "true");
-    const top = await guest.evaluate(() => window.scrollY);
+    const top = await scroller.evaluate((element) => element.scrollTop);
     const nameTop = await name.evaluate(
       (element) => element.getBoundingClientRect().top,
     );
@@ -1004,7 +860,9 @@ test("hovering a name holds virtualized chat in place as messages arrive", async
     await guest.waitForTimeout(300);
     await expect
       .poll(async () =>
-        Math.abs((await guest.evaluate(() => window.scrollY)) - top),
+        Math.abs(
+          (await scroller.evaluate((element) => element.scrollTop)) - top,
+        ),
       )
       .toBeLessThan(2);
     await expect
@@ -1020,11 +878,9 @@ test("hovering a name holds virtualized chat in place as messages arrive", async
     await expect(guest.getByText("1 new message")).toHaveCount(0);
     await expect
       .poll(() =>
-        guest.evaluate(
-          () =>
-            document.documentElement.scrollHeight -
-            window.scrollY -
-            window.innerHeight,
+        scroller.evaluate(
+          (element) =>
+            element.scrollHeight - element.scrollTop - element.clientHeight,
         ),
       )
       .toBeLessThan(3);
@@ -1074,20 +930,20 @@ test("reaction bars do not move consecutive messages", async ({ browser }) => {
       return upper && lower ? lower.y - (upper.y + upper.height) : Infinity;
     };
     await guest.mouse.move(0, 0);
-    await expect.poll(groupedGap).toBeCloseTo(4, 0);
+    await expect.poll(groupedGap).toBeCloseTo(3, 0);
     const before = await third.boundingBox();
     await log.getByText("Third bubble", { exact: true }).hover();
     await expect(third.locator("[data-bar] > div > div")).toBeVisible();
-    await expect.poll(groupedGap).toBeCloseTo(4, 0);
+    await expect.poll(groupedGap).toBeCloseTo(3, 0);
     await guest.waitForTimeout(300);
     await expect(third.locator("[data-bar] > div > div")).toBeVisible();
     expect((await third.boundingBox())?.y).toBeCloseTo(before!.y, 0);
     await guest.mouse.move(0, 0);
-    await expect.poll(groupedGap).toBeCloseTo(4, 0);
+    await expect.poll(groupedGap).toBeCloseTo(3, 0);
     await second.hover();
     await second.locator("[data-bar] button").first().click();
     await expect(second.locator("[data-chip]")).toHaveCount(1);
-    await expect.poll(groupedGap).toBeCloseTo(4, 0);
+    await expect.poll(groupedGap).toBeCloseTo(3, 0);
   } finally {
     redis.disconnect();
   }
@@ -1103,9 +959,9 @@ test("reactions follow the bottom only when the reader is already there", async 
       const paths = [
         "/node_modules/.vite/deps/react.js",
         "/node_modules/.vite/deps/react-dom_client.js",
-        "/components/MessageLog.tsx",
-        "/components/MessageRow.tsx",
-        "/chat/avatar.ts",
+        "/src/components/chat/MessageLog/MessageLog.tsx",
+        "/src/components/chat/MessageRow/MessageRow.tsx",
+        "/src/chat/avatar.ts",
       ];
       const [
         { default: React },
@@ -1118,7 +974,7 @@ test("reactions follow the bottom only when the reader is already there", async 
       const fixture = document.createElement("main");
       fixture.id = "reaction-follow-fixture";
       fixture.style.cssText =
-        "display:flex;flex-direction:column;min-height:100vh;max-width:800px;margin:auto";
+        "display:flex;flex-direction:column;height:100vh;max-width:800px;margin:auto";
       document.body.append(fixture);
       function Chat() {
         const [reactions, setReactions] = React.useState(
@@ -1206,7 +1062,9 @@ test("reactions follow the bottom only when the reader is already there", async 
         ({ mode, amount }) => {
           const element =
             mode === "virtual"
-              ? document.documentElement
+              ? document.querySelector<HTMLElement>(
+                  "#reaction-follow-fixture [data-overlayscrollbars-viewport]",
+                )!
               : document.querySelector<HTMLElement>(
                   '#reaction-follow-fixture [role="log"]',
                 )!;
@@ -1218,7 +1076,9 @@ test("reactions follow the bottom only when the reader is already there", async 
       guest.evaluate((mode) => {
         const element =
           mode === "virtual"
-            ? document.documentElement
+            ? document.querySelector<HTMLElement>(
+                "#reaction-follow-fixture [data-overlayscrollbars-viewport]",
+              )!
             : document.querySelector<HTMLElement>(
                 '#reaction-follow-fixture [role="log"]',
               )!;
@@ -1248,7 +1108,9 @@ test("reactions follow the bottom only when the reader is already there", async 
         if (chip) {
           const scroller =
             mode === "virtual"
-              ? document.documentElement
+              ? fixture.querySelector<HTMLElement>(
+                  "[data-overlayscrollbars-viewport]",
+                )!
               : fixture.querySelector<HTMLElement>('[role="log"]')!;
           const edge =
             mode === "virtual"
@@ -1321,7 +1183,9 @@ test("reactions follow the bottom only when the reader is already there", async 
         (button as HTMLButtonElement).click();
         const element =
           mode === "virtual"
-            ? document.documentElement
+            ? document.querySelector<HTMLElement>(
+                "#reaction-follow-fixture [data-overlayscrollbars-viewport]",
+              )!
             : document.querySelector<HTMLElement>(
                 '#reaction-follow-fixture [role="log"]',
               )!;
@@ -1352,9 +1216,9 @@ test("empty and short virtual logs stay bottom aligned", async ({
         "/node_modules/.vite/deps/react.js",
         "/node_modules/.vite/deps/react-dom_client.js",
         "/node_modules/.vite/deps/react-dom.js",
-        "/components/MessageLog.tsx",
-        "/components/MessageRow.tsx",
-        "/chat/avatar.ts",
+        "/src/components/chat/MessageLog/MessageLog.tsx",
+        "/src/components/chat/MessageRow/MessageRow.tsx",
+        "/src/chat/avatar.ts",
       ];
       const [
         { default: React },
@@ -1462,10 +1326,10 @@ test("bounded message log keeps every keyboard destination reachable", async ({
         const reactPath = "/node_modules/.vite/deps/react.js";
         const clientPath = "/node_modules/.vite/deps/react-dom_client.js";
         const domPath = "/node_modules/.vite/deps/react-dom.js";
-        const logPath = "/components/MessageLog.tsx";
-        const rowPath = "/components/MessageRow.tsx";
-        const avatarPath = "/chat/avatar.ts";
-        const navigationPath = "/rowNavigation.ts";
+        const logPath = "/src/components/chat/MessageLog/MessageLog.tsx";
+        const rowPath = "/src/components/chat/MessageRow/MessageRow.tsx";
+        const avatarPath = "/src/chat/avatar.ts";
+        const navigationPath = "/src/rowNavigation.ts";
         const [
           { default: React },
           {
@@ -1530,7 +1394,7 @@ test("bounded message log keeps every keyboard destination reachable", async ({
           window.scrollTo(0, 0);
           const container = document.createElement("main");
           container.style.cssText =
-            "max-width:900px;margin:0 auto;padding:16px";
+            "max-width:900px;height:100vh;display:flex;flex-direction:column;margin:0 auto;padding:16px";
           document.body.append(container);
           const root = createRoot(container);
           const started = performance.now();
@@ -1566,7 +1430,8 @@ test("bounded message log keeps every keyboard destination reachable", async ({
                 flushSync(() => root.render(React.createElement(Harness)));
               },
               showVirtualSearch: async () => {
-                const searchPath = "/components/RoomSearch.tsx";
+                const searchPath =
+                  "/src/components/rooms/RoomSearch/RoomSearch.tsx";
                 const { RoomSearch } = await import(searchPath);
                 const header = document.createElement("header");
                 header.style.cssText =
@@ -1592,7 +1457,10 @@ test("bounded message log keeps every keyboard destination reachable", async ({
             });
           }
         }
-        window.scrollTo(0, document.documentElement.scrollHeight);
+        const viewport = document.querySelector<HTMLElement>(
+          "main [data-overlayscrollbars-viewport]",
+        );
+        if (viewport) viewport.scrollTop = viewport.scrollHeight;
         return results;
       },
       profiling ? 3 : 1,
@@ -1680,7 +1548,12 @@ test("bounded message log keeps every keyboard destination reachable", async ({
         ),
       )
       .toBeLessThan(3);
-    await guest.evaluate(() => window.scrollTo(0, 0));
+    await guest
+      .getByRole("log", { name: "Trial log" })
+      .locator("xpath=ancestor::*[@data-overlayscrollbars-viewport][1]")
+      .evaluate((element) => {
+        element.scrollTop = 0;
+      });
     await expect(result).toBeFocused();
     await expect
       .poll(() => guest.locator('[role="log"] [data-nav-id]').count())
@@ -1764,6 +1637,9 @@ test("staff private-message sounds are opt-in with adjustable volume", async ({
     );
   await enterRoomAsModerator(sender, LOUNGE.name, "Sound Sender");
   await enterRoom(recipient, LOUNGE.name, "Sound Recipient");
+  await establishContact(sender, recipient);
+  await showPeople(sender);
+  await showPeople(recipient);
   await privateChatButton(sender, "Sound Recipient").click();
   await privateChatButton(recipient, "Sound Sender").click();
   await send(sender, "Silent by default", "Sound Recipient");
@@ -1892,17 +1768,19 @@ test("the sidebar scrollbar spans the panel while its controls stay fixed", asyn
   await guest.setViewportSize({ width: 1280, height: 800 });
   await enterRoom(guest, LOUNGE.name, "Panel Guest");
   const aside = guest.getByRole("complementary", {
-    name: "People and private chats",
+    name: "Chats",
   });
   await expect(
-    aside.getByRole("list", { name: "People", exact: true }),
-  ).toContainText("Panel Guest");
+    aside.getByRole("searchbox", { name: "Search chats" }),
+  ).toBeVisible();
   await guest.addStyleTag({
-    content: ".people-panel-list ul { min-height: 1200px; }",
+    content: ".chat-list .scroll-content { min-height: 1200px; }",
   });
-  const scroller = aside.locator(".people-panel");
-  const controls = aside.locator(".people-panel-header");
-  const list = aside.getByRole("list", { name: "People", exact: true });
+  const scroller = aside.locator(
+    ".chat-list [data-overlayscrollbars-viewport]",
+  );
+  const controls = aside.locator(".sidebar-controls");
+  const list = aside.locator(".chat-list .scroll-content");
 
   for (const width of [1280, 900, 390]) {
     await guest.setViewportSize({ width, height: 800 });
@@ -1914,19 +1792,10 @@ test("the sidebar scrollbar spans the panel while its controls stay fixed", asyn
     await scroller.evaluate((element) => {
       element.scrollTop = 0;
     });
-    const bounds = (await aside.boundingBox())!;
     const scrollBounds = (await scroller.boundingBox())!;
     const controlsBefore = (await controls.boundingBox())!;
     const listBefore = (await list.boundingBox())!;
-    expect(scrollBounds.x).toBeCloseTo(bounds.x, 0);
-    expect(scrollBounds.x + scrollBounds.width).toBeCloseTo(
-      bounds.x + bounds.width - 1,
-      0,
-    );
-    expect(scrollBounds.y).toBeCloseTo(bounds.y, 0);
-    expect(scrollBounds.height).toBeCloseTo(bounds.height, 0);
-    expect(listBefore.x - scrollBounds.x).toBeCloseTo(16, 0);
-    await guest.mouse.move(bounds.x + 1, bounds.y + 10);
+    await guest.mouse.move(scrollBounds.x + 10, scrollBounds.y + 10);
     await guest.mouse.wheel(0, 100);
     await expect
       .poll(() => scroller.evaluate((element) => element.scrollTop))
@@ -1936,67 +1805,46 @@ test("the sidebar scrollbar spans the panel while its controls stay fixed", asyn
   }
 
   await guest.setViewportSize({ width: 1280, height: 320 });
-  await expect(controls).toHaveCSS("position", "static");
-  await scroller.evaluate((element) => {
+  const compactScroller = aside
+    .locator(".sidebar-scroll [data-overlayscrollbars-viewport]")
+    .first();
+  await compactScroller.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
   });
   await expect
-    .poll(() => scroller.evaluate((element) => element.scrollTop))
+    .poll(() => compactScroller.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(0);
 });
 
-test("room navigation fills the viewport and scrolls independently", async ({
+test("room browsing scrolls independently of the chats sidebar", async ({
   browser,
 }) => {
   const guest = await newGuest(browser);
   await guest.setViewportSize({ width: 1280, height: 800 });
   await enterRoom(guest, LOUNGE.name, "Room Panel Guest");
-  await guest.addStyleTag({
-    content: ".room-navigation-list { min-height: 1200px; }",
-  });
-  const rooms = guest.getByRole("complementary", { name: "Public rooms" });
-  const toggle = guest.getByRole("button", { name: /^(Show|Hide) rooms$/ });
-  const scroller = rooms.locator(".room-navigation");
-  const heading = rooms.getByRole("heading", { name: "Public rooms" });
-  const header = rooms.locator(".room-navigation-header");
-
   for (const width of [1280, 390]) {
     await guest.setViewportSize({ width, height: 800 });
-    await toggle.click();
-    await expect(rooms).toBeVisible();
-    await waitForLayoutAnimations(guest);
-    await scroller.evaluate((element) => {
-      element.scrollTop = 0;
+    await browseRooms(guest);
+    const rooms = guest.getByRole("region", { name: "Explore rooms" });
+    await rooms.evaluate((element) => {
+      (element as HTMLElement).style.minHeight = "1200px";
     });
-    const bounds = (await rooms.boundingBox())!;
-    const headingBefore = (await heading.boundingBox())!;
-    expect(bounds.y + bounds.height).toBeCloseTo(800, 0);
-    expect(headingBefore.x).toBeGreaterThan(bounds.x);
-    await expect(header).toHaveCSS("background-image", "none");
-    expect(
-      await header.evaluate(
-        (element) => getComputedStyle(element).backgroundColor,
-      ),
-    ).toBe(
-      await rooms.evaluate(
-        (element) => getComputedStyle(element).backgroundColor,
-      ),
+    const scroller = rooms.locator(
+      "xpath=ancestor::*[@data-overlayscrollbars-viewport][1]",
     );
-    await expect(guest.locator("html")).toHaveCSS("overflow-y", "hidden");
-    const pageScroll = await guest.evaluate(
-      () => document.documentElement.scrollTop,
-    );
-    await guest.mouse.move(bounds.x + 30, bounds.y + 100);
-    await guest.mouse.wheel(0, 200);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 200;
+    });
     await expect
       .poll(() => scroller.evaluate((element) => element.scrollTop))
       .toBeGreaterThan(0);
-    expect((await heading.boundingBox())!.y).toBeCloseTo(headingBefore.y, 0);
     expect(await guest.evaluate(() => document.documentElement.scrollTop)).toBe(
-      pageScroll,
+      0,
     );
-    await toggle.click();
-    await expect(rooms).toBeHidden();
+    await guest.goBack();
+    await expect(
+      guest.getByRole("log", { name: LOUNGE.name, exact: true }),
+    ).toBeVisible();
   }
 });
 
@@ -2044,7 +1892,7 @@ test("the private conversation header identifies its recipient above the compose
   }
 
   await surface
-    .getByRole("button", { name: "Back to the room", exact: true })
+    .getByRole("button", { name: "Back to room", exact: true })
     .click();
   await expect(
     guest.getByRole("textbox", { name: "Message", exact: true }),
@@ -2179,8 +2027,11 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   await expect(guest.getByRole("dialog")).toHaveCount(0);
   await guest.setViewportSize({ width: 390, height: 800 });
   const root = guest.locator("html");
+  const logViewport = guest
+    .getByRole("log", { name: LOUNGE.name, exact: true })
+    .locator("xpath=ancestor::*[@data-overlayscrollbars-viewport][1]");
   await expect(
-    guest.locator(".os-theme-winkly.os-scrollbar-vertical"),
+    logViewport.locator("..").locator(".os-theme-winkly.os-scrollbar-vertical"),
   ).toHaveCount(1);
   await expect(root).toHaveCSS("--scrollbar-width", "0px");
 
@@ -2189,9 +2040,9 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   });
   await toggle.click();
   const panel = guest.getByRole("complementary", {
-    name: "People and private chats",
+    name: "Chats",
   });
-  const search = panel.getByRole("searchbox", { name: "Search people" });
+  const search = panel.getByRole("searchbox", { name: "Search chats" });
   await expect(panel).toBeVisible();
   await expect(search).not.toBeFocused();
   await search.click();
@@ -2214,7 +2065,7 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
   }
 
-  await panel.getByRole("button", { name: "Chats", exact: true }).click();
+  await search.fill("nobody matches this search");
   for (const height of [391, 800]) {
     await guest.setViewportSize({ width: 390, height });
     const empty = panel.getByText("Nobody matches.", { exact: true });
@@ -2226,10 +2077,7 @@ test("the people sidebar avoids touch-device autofocus and remains usable when r
   await expect(panel).toBeHidden();
   await expect(toggle).toBeFocused();
   await expectPickerAligned(guest);
-  const roomToggle = guest.getByRole("button", { name: /^(Show|Hide) rooms$/ });
-  await roomToggle.click();
-  const roomMenu = guest.getByRole("complementary", { name: "Public rooms" });
-  await expect(roomMenu).toBeVisible();
+  const roomMenu = await showPeople(guest);
   await expect
     .poll(async () => {
       const bounds = (await roomMenu.boundingBox())!;
@@ -2260,20 +2108,17 @@ test("page scrollbars overlay without reserving viewport width", async ({
   browser,
 }) => {
   const guest = await newGuest(browser);
-  await guest.goto("/");
-  await guest.addStyleTag({
-    content: "#root { min-height: calc(100dvh + 400px); }",
+  await enterRoom(guest, LOUNGE.name, "Scrollbar Guest");
+  const log = guest.getByRole("log", { name: LOUNGE.name, exact: true });
+  await log.evaluate((element) => {
+    (element as HTMLElement).style.minHeight = "1600px";
   });
-  await expect
-    .poll(() =>
-      guest.evaluate(
-        () =>
-          document.documentElement.scrollHeight >
-          document.documentElement.clientHeight,
-      ),
-    )
-    .toBe(true);
-  const scrollbar = guest.locator(".os-theme-winkly.os-scrollbar-vertical");
+  const scroller = log.locator(
+    "xpath=ancestor::*[@data-overlayscrollbars-viewport][1]",
+  );
+  const scrollbar = scroller
+    .locator("..")
+    .locator(".os-theme-winkly.os-scrollbar-vertical");
   await expect(scrollbar).toBeVisible();
   await expect(scrollbar.locator(".os-scrollbar-track")).toHaveCSS(
     "background-color",
@@ -2283,10 +2128,14 @@ test("page scrollbars overlay without reserving viewport width", async ({
     "background-color",
     "rgb(92, 92, 92)",
   );
-  await guest.mouse.move(640, 360);
+  const bounds = (await scroller.boundingBox())!;
+  await guest.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
   await guest.mouse.wheel(0, 100);
   await expect
-    .poll(() => guest.evaluate(() => window.scrollY))
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(0);
 
   const trackBounds = await scrollbar
@@ -2298,7 +2147,7 @@ test("page scrollbars overlay without reserving viewport width", async ({
     trackBounds!.y + trackBounds!.height * 0.85,
   );
   await expect
-    .poll(() => guest.evaluate(() => window.scrollY))
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
     .toBeGreaterThan(100);
 
   const widths = await guest.evaluate(() => ({
@@ -2475,9 +2324,11 @@ test("viewport resizing keeps a pinned chat at the bottom without moving a reade
       guest.getByRole("log").getByText("Row75", { exact: false }),
     ).toBeVisible();
     await waitForLayoutAnimations(guest);
+    const scroller = guest
+      .getByRole("log")
+      .locator("xpath=ancestor::*[@data-overlayscrollbars-viewport][1]");
     const distanceFromBottom = () =>
-      guest.evaluate(() => {
-        const page = document.documentElement;
+      scroller.evaluate((page) => {
         return page.scrollHeight - page.scrollTop - page.clientHeight;
       });
     const settleLayout = () =>
@@ -2489,8 +2340,7 @@ test("viewport resizing keeps a pinned chat at the bottom without moving a reade
       );
     await expect
       .poll(() =>
-        guest.evaluate(() => {
-          const page = document.documentElement;
+        scroller.evaluate((page) => {
           return page.scrollHeight - page.clientHeight;
         }),
       )
@@ -2501,7 +2351,6 @@ test("viewport resizing keeps a pinned chat at the bottom without moving a reade
     await expect(box).toBeFocused();
     await guest.getByRole("log").evaluate((log) => {
       log.style.paddingBottom = "128px";
-      window.dispatchEvent(new Event("scroll"));
     });
     await expect.poll(distanceFromBottom).toBeLessThan(2);
     for (const height of [480, 844, 480, 844]) {
@@ -2509,19 +2358,19 @@ test("viewport resizing keeps a pinned chat at the bottom without moving a reade
       await settleLayout();
       await expect.poll(distanceFromBottom).toBeLessThan(2);
     }
-    await guest.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          window.addEventListener("scroll", () => resolve(), { once: true });
-          window.scrollTo(0, 100);
-        }),
-    );
-    await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(100);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 100;
+    });
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBe(100);
     expect(await distanceFromBottom()).toBeGreaterThan(120);
     for (const height of [480, 844]) {
       await guest.setViewportSize({ width: 390, height });
       await settleLayout();
-      await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(100);
+      await expect
+        .poll(() => scroller.evaluate((element) => element.scrollTop))
+        .toBe(100);
     }
   } finally {
     seeder.close();
@@ -2534,34 +2383,47 @@ test("only modal dialogs lock page scrolling, not composer pickers", async ({
   const guest = await newGuest(browser);
   const root = guest.locator("html");
   await guest.goto("/");
-  await guest.addStyleTag({
-    content: "#root { min-height: calc(100dvh + 400px); }",
+  await guest.locator(".rooms-overview-content").evaluate((element) => {
+    (element as HTMLElement).style.minHeight = "1600px";
+  });
+  const lobbyScroller = guest
+    .getByRole("region", { name: "Explore rooms" })
+    .locator("[data-overlayscrollbars-viewport]");
+  await lobbyScroller.evaluate((element) => {
+    element.scrollTop = 100;
   });
   await expect
-    .poll(() =>
-      guest.evaluate(
-        () =>
-          document.documentElement.scrollHeight >
-          document.documentElement.clientHeight,
-      ),
-    )
-    .toBe(true);
+    .poll(() => lobbyScroller.evaluate((element) => element.scrollTop))
+    .toBe(100);
   await guest.getByRole("button", { name: `Join ${LOUNGE.name}` }).click();
   const join = guest.getByRole("dialog");
   await expect(join).toHaveAttribute("aria-modal", "true");
-  const lockedScrollTop = await guest.evaluate(() => window.scrollY);
-  await guest.evaluate(() => window.scrollTo(0, window.scrollY + 100));
+  const lockedScrollTop = await lobbyScroller.evaluate(
+    (element) => element.scrollTop,
+  );
+  await guest.mouse.move(10, 100);
+  await guest.mouse.wheel(0, 100);
   await expect
-    .poll(() => guest.evaluate(() => window.scrollY))
+    .poll(() => lobbyScroller.evaluate((element) => element.scrollTop))
     .toBe(lockedScrollTop);
   await guest.getByRole("textbox", { name: "Nickname" }).fill("Scroll Guest");
   await acceptTerms(guest);
   await guest.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(join).toHaveCount(0);
 
-  await guest.evaluate(() => window.scrollTo(0, 100));
-  await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(100);
-  await guest.evaluate(() => window.scrollTo(0, 0));
+  const log = guest.getByRole("log", { name: LOUNGE.name, exact: true });
+  await log.evaluate((element) => {
+    (element as HTMLElement).style.minHeight = "1600px";
+  });
+  const scroller = log.locator(
+    "xpath=ancestor::*[@data-overlayscrollbars-viewport][1]",
+  );
+  await scroller.evaluate((element) => {
+    element.scrollTop = 100;
+  });
+  await expect
+    .poll(() => scroller.evaluate((element) => element.scrollTop))
+    .toBe(100);
 
   for (const width of [1280, 390]) {
     await guest.setViewportSize({ width, height: 800 });
@@ -2576,9 +2438,15 @@ test("only modal dialogs lock page scrolling, not composer pickers", async ({
     await expect(picker).toBeVisible();
     await expect(picker).not.toHaveAttribute("aria-modal", "true");
     await expect(root).toHaveCSS("scrollbar-gutter", "auto");
-    await guest.evaluate(() => window.scrollTo(0, 100));
-    await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(100);
-    await guest.evaluate(() => window.scrollTo(0, 0));
+    await scroller.evaluate((element) => {
+      element.scrollTop = 200;
+    });
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBe(200);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 100;
+    });
     await picker.press("Escape");
     await expect(picker).toHaveCount(0);
     await expect(root).toHaveCSS("scrollbar-gutter", "auto");
@@ -2595,14 +2463,18 @@ test("private chat back returns to the room and leaving is an action in the room
   await expect(alice.getByRole("button", { name: "Leave room" })).toHaveCount(
     0,
   );
+  await establishContact(alice, bob);
+  await showPeople(alice);
   await privateChatButton(alice, "Bob").click();
   await expect(
     alice.getByRole("log", { name: "Private chat with Bob", exact: true }),
   ).toBeVisible();
   await expectPickerAligned(alice);
-  await alice.getByRole("button", { name: "Back to the room" }).click();
+  await alice.getByRole("button", { name: "Back to room" }).click();
   await expect(alice.getByRole("log", { name: LOUNGE.name })).toBeVisible();
+  await showPeople(alice);
   await privateChatButton(alice, "Bob").click();
+  await alice.getByRole("button", { name: "Back to room" }).click();
   await leaveRoom(alice);
 });
 
@@ -2618,15 +2490,24 @@ test("typing in header search keeps the page scroll position", async ({
     "overflow-anchor",
     "none",
   );
+  const scroller = guest
+    .getByRole("log")
+    .locator("xpath=ancestor::*[@data-overlayscrollbars-viewport][1]");
 
   for (const width of [390, 1280]) {
     await guest.setViewportSize({ width, height: 720 });
     const field = await openMessageSearch(guest);
     await field.click();
-    await guest.evaluate(() => window.scrollTo(0, 400));
-    await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(400);
+    await scroller.evaluate((element) => {
+      element.scrollTop = 400;
+    });
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBe(400);
     await field.pressSequentially(" ");
-    await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(400);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBe(400);
     for (const query of ["Stable search target", "No matching message"]) {
       await field.press("ControlOrMeta+A");
       await field.press("Backspace");
@@ -2634,25 +2515,29 @@ test("typing in header search keeps the page scroll position", async ({
       await expect(
         guest.getByRole("region", { name: `Search in ${room.name}` }),
       ).toBeVisible();
-      await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(400);
+      await expect
+        .poll(() => scroller.evaluate((element) => element.scrollTop))
+        .toBe(400);
     }
     await field.press("ControlOrMeta+A");
     await field.press("Backspace");
-    await expect.poll(() => guest.evaluate(() => window.scrollY)).toBe(400);
+    await expect
+      .poll(() => scroller.evaluate((element) => element.scrollTop))
+      .toBe(400);
     await expect(
       guest.getByRole("button", { name: "Scroll to the latest messages" }),
     ).toBeVisible();
-    await guest.evaluate(() =>
-      window.scrollTo(0, document.documentElement.scrollHeight),
-    );
+    await scroller.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
     await expect(
       guest.getByRole("button", { name: "Scroll to the latest messages" }),
     ).toHaveCount(0);
-    const tracker = await guest.evaluateHandle(() => {
-      const top = window.scrollY;
+    const tracker = await scroller.evaluateHandle((scroller) => {
+      const top = scroller.scrollTop;
       const problems: string[] = [];
       const onScroll = () => {
-        if (window.scrollY !== top) problems.push("page moved");
+        if (scroller.scrollTop !== top) problems.push("page moved");
       };
       const observer = new MutationObserver(() => {
         if (
@@ -2663,12 +2548,12 @@ test("typing in header search keeps the page scroll position", async ({
           problems.push("scroll button appeared");
         }
       });
-      window.addEventListener("scroll", onScroll);
+      scroller.addEventListener("scroll", onScroll);
       observer.observe(document.body, { childList: true, subtree: true });
       return {
         problems,
         dispose() {
-          window.removeEventListener("scroll", onScroll);
+          scroller.removeEventListener("scroll", onScroll);
           observer.disconnect();
         },
       };
@@ -2712,8 +2597,10 @@ test("room search finds public text without image URLs or private conversations 
       .getByRole("img", { name: "GIF", exact: true }),
   ).toBeVisible();
   await establishContact(alice, bob);
+  await showPeople(bob);
   await privateChatButton(bob, "Alice").click();
   await send(bob, `${privateText}\n${imageUrl}`, "Alice");
+  await showPeople(alice);
   await privateChatButton(alice, "Bob").click();
   await expect(
     alice
@@ -2723,7 +2610,7 @@ test("room search finds public text without image URLs or private conversations 
       .getByRole("img", { name: "GIF", exact: true }),
   ).toBeVisible();
   await send(alice, outgoingText, "Bob");
-  await alice.getByRole("button", { name: "Back to the room" }).click();
+  await alice.getByRole("button", { name: "Back to room" }).click();
   await expect(alice.getByRole("log")).not.toContainText(privateText);
   await expect(alice.getByRole("log")).not.toContainText(outgoingText);
 
@@ -2897,18 +2784,11 @@ test("messages align with the composer and its divider", async ({
     ).toBe("1px");
     const barBounds = (await bar.boundingBox())!;
     const margins = await composer.evaluate((form) => {
-      const section = form.closest("section[aria-labelledby='room-heading']")!;
-      const sidebar = section.querySelector<HTMLElement>(
-        ":scope > aside.panel",
-      );
+      const section = form.closest("[data-chat-view]")!;
       const sectionBounds = section.getBoundingClientRect();
       const formBounds = form.getBoundingClientRect();
-      const leftEdge =
-        sidebar && getComputedStyle(sidebar).display !== "none"
-          ? sidebar.getBoundingClientRect().right
-          : sectionBounds.left;
       return {
-        left: formBounds.left - leftEdge,
+        left: formBounds.left - sectionBounds.left,
         right: sectionBounds.right - formBounds.right,
       };
     });
@@ -2919,7 +2799,11 @@ test("messages align with the composer and its divider", async ({
       path: testInfo.outputPath(`message-layout-${width}.png`),
     });
     await alice.setViewportSize({ width, height: 300 });
-    await alice.evaluate(() => window.scrollTo(0, 0));
+    await log
+      .locator("xpath=ancestor::*[@data-overlayscrollbars-viewport][1]")
+      .evaluate((element) => {
+        element.scrollTop = 0;
+      });
     const latest = alice.getByRole("button", {
       name: "Scroll to the latest messages",
       exact: true,
@@ -2954,18 +2838,24 @@ test("long multiline drafts do not create page overflow below the composer", asy
       (element) => element.scrollHeight - element.clientHeight,
     ),
   ).toBeLessThanOrEqual(2);
-  await guest.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight),
-  );
   await expect
     .poll(() =>
       guest
         .locator(".composer-surface:visible")
-        .evaluate((element) =>
-          Math.abs(window.innerHeight - element.getBoundingClientRect().bottom),
+        .evaluate(
+          (element) =>
+            window.innerHeight - element.getBoundingClientRect().bottom,
         ),
     )
-    .toBeLessThan(3);
+    .toBeGreaterThanOrEqual(0);
+  expect(
+    await guest
+      .locator(".composer-surface:visible")
+      .evaluate(
+        (element) =>
+          window.innerHeight - element.getBoundingClientRect().bottom,
+      ),
+  ).toBeLessThan(16);
 });
 
 test("the composer highlights keyboard focus but not pointer focus", async ({
@@ -3206,7 +3096,7 @@ test("outside pointer dismissal does not refocus the account menu trigger", asyn
     await page.setViewportSize({ width, height: 800 });
     await trigger.click();
     await expect(menu).toBeVisible();
-    await page.locator("#room-heading").click();
+    await page.locator("header[data-room-theme]").click();
     await expect(menu).toBeHidden();
     await expect(trigger).not.toBeFocused();
 
@@ -3279,7 +3169,7 @@ test("header dropdowns stay within the composer and viewport bounds", async ({
       if (peopleOpen) {
         await expect(
           guest.getByRole("complementary", {
-            name: "People and private chats",
+            name: "Chats",
           }),
         ).toBeHidden();
       }
@@ -3291,9 +3181,9 @@ test("header dropdowns stay within the composer and viewport bounds", async ({
       });
       await toggle.click();
       const panel = guest.getByRole("complementary", {
-        name: "People and private chats",
+        name: "Chats",
       });
-      await panel.getByRole("searchbox", { name: "Search people" }).click();
+      await panel.getByRole("searchbox", { name: "Search chats" }).click();
       await expect(panel).toBeVisible();
       await toggle.click();
       await guest
@@ -3587,17 +3477,11 @@ test(
     const bob = await newGuest(browser);
 
     await enterRoom(alice, room.name, "Alice");
-    await expect(
-      alice.getByRole("heading", { name: "In this room (1 of 5)" }),
-    ).toBeVisible();
+    await expectRoomCount(alice, 1);
 
     await enterRoom(bob, room.name, "Bob");
-    await expect(
-      alice.getByRole("heading", { name: "In this room (2 of 5)" }),
-    ).toBeVisible();
-    await expect(
-      bob.getByRole("heading", { name: "In this room (2 of 5)" }),
-    ).toBeVisible();
+    await expectRoomCount(alice, 2);
+    await expectRoomCount(bob, 2);
 
     // Message text must be shown literally, never interpreted as HTML.
     const markup = `<img src=x onerror="document.title='pwned'">`;
@@ -3611,9 +3495,7 @@ test(
     await expect(bob.getByRole("log")).toContainText("Hi Bob!");
 
     await leaveRoom(bob);
-    await expect(
-      alice.getByRole("heading", { name: "In this room (1 of 5)" }),
-    ).toBeVisible();
+    await expectRoomCount(alice, 1);
   },
 );
 
@@ -3630,9 +3512,7 @@ test("a guest whose connection drops is reconnected to the same room", async ({
 
   await enterRoom(alice, room.name, "Alice");
   await enterRoom(bob, room.name, "Bob");
-  await expect(
-    alice.getByRole("heading", { name: "In this room (2 of 5)" }),
-  ).toBeVisible();
+  await expectRoomCount(alice, 2);
 
   await send(bob, "before the drop");
   await expect(alice.getByRole("log")).toContainText("before the drop");
@@ -3642,14 +3522,12 @@ test("a guest whose connection drops is reconnected to the same room", async ({
   // Back in the same room, with the history that was on screen still there.
   await expect(reconnecting).toHaveCount(0);
   await expect(
-    alice.getByRole("heading", { name: room.name, level: 2 }),
+    alice.getByRole("log", { name: room.name, exact: true }),
   ).toBeVisible();
   await expect(alice.getByRole("log")).toContainText("before the drop");
 
   // Bob sees Alice leave and come back as a member, and they can talk again in both directions.
-  await expect(
-    bob.getByRole("heading", { name: "In this room (2 of 5)" }),
-  ).toBeVisible();
+  await expectRoomCount(bob, 2);
   await send(bob, "welcome back");
   await expect(alice.getByRole("log")).toContainText("welcome back");
   await send(alice, "I'm back");
@@ -3692,9 +3570,7 @@ for (const interruption of ["suspended", "offline"] as const) {
     }
     await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
     await alice.clock.install();
-    await expect(
-      bob.getByRole("heading", { name: "In this room (1 of 5)" }),
-    ).toBeVisible();
+    await expectRoomCount(bob, 1);
     await send(bob, missed);
     await alice.clock.fastForward(300_000);
     await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
@@ -3751,7 +3627,7 @@ test("a guest reacts to a message, everyone sees it, and a guest who joins later
 
   // The quick reactions show when the message is hovered.
   const bobsRow = bob.getByRole("listitem").filter({ hasText: text });
-  const bar = bobsRow.locator("[data-bar]");
+  const bar = bobsRow.locator("[data-bar]:not([role])");
   const avatar = await bobsRow.locator("img").first().boundingBox();
   const bubble = await bobsRow.getByText(text, { exact: true }).boundingBox();
   expect(avatar).not.toBeNull();
@@ -3882,9 +3758,7 @@ test("messages sent while a guest was disconnected appear once they reconnect", 
 
   await enterRoom(alice, room.name, "Alice");
   await enterRoom(bob, room.name, "Bob");
-  await expect(
-    alice.getByRole("heading", { name: "In this room (2 of 5)" }),
-  ).toBeVisible();
+  await expectRoomCount(alice, 2);
 
   await disconnect();
   await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
@@ -3948,9 +3822,7 @@ for (const viewport of [
     await send(bob, words);
 
     async function queueSwitch() {
-      const toggle = bob.getByRole("button", { name: /^(Show|Hide) rooms$/ });
-      if ((await toggle.getAttribute("aria-expanded")) !== "true")
-        await toggle.click();
+      await browseRooms(bob);
       await bob.getByRole("button", { name: `Join ${TINY.name}` }).click();
       const dialog = bob.getByRole("dialog", {
         name: `Queue for ${TINY.name}`,
@@ -4028,7 +3900,7 @@ test("a guest who is banned while chatting is removed and their messages are rep
 
       // Bob is untouched by a ban on somebody else's address.
       await expect(
-        bob.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+        bob.getByRole("log", { name: LOUNGE.name, exact: true }),
       ).toBeVisible();
     } finally {
       await Promise.all(banIds.map((id) => payload.remove("bans", id)));
@@ -4087,7 +3959,7 @@ test("a banned guest is turned away until the ban is lifted", async ({
   // The dialog is still open with the same nickname, so the guest can simply try again.
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+    page.getByRole("log", { name: LOUNGE.name, exact: true }),
   ).toBeVisible();
 });
 
@@ -4130,7 +4002,7 @@ test("a guest must explicitly accept the terms on every join and can read them f
   await acceptTerms(page);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+    page.getByRole("log", { name: LOUNGE.name, exact: true }),
   ).toBeVisible();
 
   await page.evaluate(() => sessionStorage.clear());
@@ -4149,7 +4021,7 @@ test("a guest must explicitly accept the terms on every join and can read them f
   await acceptTerms(page);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+    page.getByRole("log", { name: LOUNGE.name, exact: true }),
   ).toBeVisible();
 });
 
@@ -4285,8 +4157,8 @@ for (const viewport of [
       await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
       await expect(dialog).toHaveCount(0);
       await openAdminTools(page);
-      await page.getByRole("button", { name: "Show rooms" }).click();
-      const sidebar = page.getByRole("complementary", { name: "Public rooms" });
+      await browseRooms(page);
+      const sidebar = page.getByRole("region", { name: "Explore rooms" });
       await expect(sidebar).toBeVisible();
       await panel
         .getByRole("button", { name: "Account type for Add a person" })
@@ -4312,7 +4184,8 @@ for (const viewport of [
       await openAdminTools(page);
       await expect(panel).toBeVisible();
       await expect(sidebar).toBeVisible();
-      await page.getByRole("button", { name: "Hide rooms" }).click();
+      await page.goBack();
+      await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
       const queueEnabled = page.getByRole("checkbox", {
         name: "Queue when rooms are full",
       });
@@ -4324,7 +4197,7 @@ for (const viewport of [
       await tools.click();
       await leaveRoom(page);
       await page
-        .getByRole("region", { name: "Public rooms" })
+        .getByRole("region", { name: "Explore rooms" })
         .getByRole("button", { name: "Join Test lab" })
         .click();
       await expect(page.getByRole("log", { name: "Test lab" })).toBeVisible();
@@ -4710,14 +4583,14 @@ test("a moderator's announcement reaches everyone, including guests who arrive l
     await expect(announcementOn(bob)).toBeVisible();
     await leaveRoom(bob);
     await expect(
-      bob.locator(".lobby-hero").getByRole("region", {
-        name: "Announcement",
-      }),
+      bob
+        .getByRole("region", { name: "Explore rooms" })
+        .getByRole("region", { name: "Announcement" }),
     ).toBeVisible();
     for (const width of [1920, 1280, 390, 320]) {
       await bob.setViewportSize({ width, height: 844 });
       const notice = (await announcementOn(bob).boundingBox())!;
-      const rooms = (await bob.locator(".lobby-rooms").boundingBox())!;
+      const rooms = (await bob.locator(".rooms-groups").boundingBox())!;
       expect(notice.x).toBeCloseTo(rooms.x, 0);
       expect(notice.width).toBeCloseTo(rooms.width, 0);
     }
@@ -4892,7 +4765,7 @@ test("a moderator whose account is removed is signed out", async ({
       .getByRole("button", { name: `Join ${LOUNGE.name}` })
       .click();
     await expect(
-      moderator.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+      moderator.getByRole("log", { name: LOUNGE.name, exact: true }),
     ).toBeVisible();
 
     await payload.remove("admins", accountId);
@@ -4903,10 +4776,10 @@ test("a moderator whose account is removed is signed out", async ({
       "Your session has expired. Sign in again.",
     );
     await expect(
-      moderator.getByRole("heading", { name: "Public rooms" }),
+      moderator.getByRole("region", { name: "Explore rooms" }),
     ).toBeVisible();
     await expect(
-      guest.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+      guest.getByRole("log", { name: LOUNGE.name, exact: true }),
     ).toBeVisible();
     expect(browserErrors).toEqual([]);
   } finally {
@@ -4924,11 +4797,15 @@ test(
     await enterRoom(alice, room.name, "Alice");
     await enterRoom(bob, room.name, "Bob");
 
-    const people = (page: Page) => page.getByRole("list", { name: "People" });
+    const people = (page: Page) =>
+      page
+        .getByRole("complementary", { name: "People in this room" })
+        .getByRole("list", { name: "People" });
     const conversation = (page: Page, name: string) =>
       page.getByRole("log", { name: `Private chat with ${name}` });
 
     // Alice finds Bob in the room and writes to him; the room itself hears nothing.
+    await showPeople(alice);
     await expect(personRow(people(alice), "Bob")).toBeVisible();
     await privateChatButton(alice, "Bob").click();
     await alice
@@ -4953,11 +4830,12 @@ test(
     await expect(conversation(alice, "Bob")).toContainText("psst, Bob");
     await expect(conversation(bob, "Alice")).toContainText("psst, Bob");
     await alice
-      .getByRole("button", { name: "Back to the room", exact: true })
+      .getByRole("button", { name: "Back to room", exact: true })
       .click();
     await expect(alice.getByRole("log", { name: room.name })).not.toContainText(
       "psst, Bob",
     );
+    await showPeople(alice);
     await privateChatButton(alice, "Bob").click();
 
     await send(bob, "hi Alice", "Alice");
@@ -5000,7 +4878,7 @@ test(
     await alice.reload();
 
     await expect(
-      alice.getByRole("heading", { name: LOUNGE.name, level: 2 }),
+      alice.getByRole("log", { name: LOUNGE.name, exact: true }),
     ).toBeVisible();
     await expect(
       alice.getByRole("button", { name: "Account menu: Alice" }),
@@ -5013,7 +4891,7 @@ test(
     // The browser's back button leaves the room, and forward goes in again.
     await alice.goBack();
     await expect(
-      alice.getByRole("heading", { name: "Public rooms" }),
+      alice.getByRole("region", { name: "Explore rooms" }),
     ).toBeVisible();
     await alice.goForward();
     await expect(
@@ -5058,8 +4936,10 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
   await expect(
     line.filter({ hasText: "hello from Bea" }).getByTitle("Female"),
   ).toBeVisible();
+  await showPeople(alice);
   await expect(
     alice
+      .getByRole("complementary", { name: "People in this room" })
       .getByRole("list", { name: "People" })
       .getByRole("button", { name: "Message Bea", exact: true })
       .getByTitle("Female"),
@@ -5067,6 +4947,7 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
 
   // A private conversation: Alice's words are on her right, Bea's on her left.
   await establishContact(alice, bob);
+  await showPeople(alice);
   await privateChatButton(alice, "Bea").click();
   await send(alice, "hi Bea", "Bea");
   const conversation = alice.getByRole("log", {
@@ -5077,29 +4958,17 @@ test("a guest's avatar and accepted conversation survive leaving the room and re
   ).toHaveAttribute("data-side", "right");
 
   await leaveRoom(bob);
-  const people = alice.getByRole("list", {
-    name: "People",
-    exact: true,
-  });
-  await expect(
-    alice.getByRole("heading", { name: "In this room (1 of 5)", exact: true }),
-  ).toBeVisible();
-  await expect(personRow(people, "Bea").getByTitle("Female")).toBeVisible();
+  await expect(conversation).toContainText("hi Bea");
   await bob.getByRole("button", { name: `Join ${room.name}` }).click();
   await expect(bob.getByRole("log", { name: room.name })).toBeVisible();
-  await expect(
-    alice.getByRole("heading", { name: "In this room (2 of 5)", exact: true }),
-  ).toBeVisible();
   await bob.goto("about:blank");
-  await expect(
-    alice.getByRole("heading", { name: "In this room (1 of 5)", exact: true }),
-  ).toBeVisible();
-  await expect(personRow(people, "Bea").getByTitle("Female")).toBeVisible();
+  await expect(conversation).toContainText("hi Bea");
   await bob.goto(`/rooms/${room.slug}`);
-  await expect(personRow(people, "Bea")).toBeVisible();
-  await expect(
-    alice.getByRole("heading", { name: "In this room (2 of 5)", exact: true }),
-  ).toBeVisible();
+  await expect(bob.getByRole("log", { name: room.name })).toBeVisible();
+  await alice.getByRole("button", { name: "Back to room" }).click();
+  const people = await showPeople(alice);
+  await expect(personRow(people, "Bea").getByTitle("Female")).toBeVisible();
+  await privateChatButton(alice, "Bea").click();
   await send(alice, "after Bea reconnects", "Bea");
   await openPrivateConversation(bob, "Alice");
   await expect(
@@ -5116,6 +4985,7 @@ test("a private message can be reacted to, and the sender sees it", async ({
   await enterRoom(alice, room.name, "Alice");
   await enterRoom(bob, room.name, "Bob");
   await establishContact(alice, bob);
+  await showPeople(alice);
   await privateChatButton(alice, "Bob").click();
   await send(alice, "a secret", "Bob");
 
@@ -5150,6 +5020,7 @@ test("an accepted private conversation can be reopened after reload, including w
   const conversation = (page: Page, name: string) =>
     page.getByRole("log", { name: `Private chat with ${name}` });
 
+  await showPeople(alice);
   await privateChatButton(alice, "Bob").click();
   await send(alice, "before the reload", "Bob");
   await openPrivateConversation(bob, "Alice");

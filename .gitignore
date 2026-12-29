@@ -35,6 +35,8 @@ Thumbs.db
 # Payload
 apps/admin/.env
 media/
+!apps/web/src/components/media/
+!apps/web/src/components/media/**
 
 # Misc
 *.tsbuildinfo

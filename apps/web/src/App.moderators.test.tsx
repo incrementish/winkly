@@ -20,11 +20,31 @@ beforeEach(() => {
   stubRooms();
 });
 
-function stubModeratorBackend(login: () => unknown) {
+function stubModeratorBackend(
+  login: () => {
+    ok: boolean;
+    status: number;
+    json: () => Promise<Record<string, unknown>>;
+  },
+) {
   const fallback = globalThis.fetch;
-  const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
-    url.endsWith("/moderator/login") ? login() : fallback(url, init),
-  );
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (
+      url.endsWith("/api/session/start") ||
+      url.endsWith("/api/session/renew")
+    ) {
+      const response = login();
+      return {
+        ...response,
+        json: async () => ({
+          kind: "moderator",
+          expiresAt: Date.now() + 3_600_000,
+          ...(await response.json()),
+        }),
+      };
+    }
+    return url.endsWith("/moderator/login") ? login() : fallback(url, init);
+  });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
@@ -132,21 +152,26 @@ describe("moderators", () => {
       await screen.findByRole("menuitem", { name: "Your profile" }),
     );
     const dialog = within(
-      await screen.findByRole("dialog", { name: "Your profile" }),
+      await screen.findByRole("dialog", { name: "Ada Mod" }),
     );
     await user.click(dialog.getByRole("button", { name: "Edit profile" }));
-    expect(await dialog.findByRole("button", { name: "Save" })).toBeVisible();
+    expect(
+      await dialog.findByRole("button", { name: "Save profile" }),
+    ).toBeVisible();
     await waitFor(() =>
       expect(window.location.search).toContain("dialog=profile-edit"),
     );
-    expect(dialog.getByRole("button", { name: "Save" })).toBeVisible();
+    expect(dialog.getByRole("button", { name: "Save profile" })).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Cancel" }));
     expect(
       await dialog.findByRole("button", { name: "Edit profile" }),
     ).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Edit profile" }));
-    expect(await dialog.findByRole("button", { name: "Save" })).toBeVisible();
+    expect(
+      await dialog.findByRole("button", { name: "Save profile" }),
+    ).toBeVisible();
     await user.click(dialog.getByRole("button", { name: "Close" }));
+    await user.click(await dialog.findByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() =>
       expect(window.location.search).not.toContain("dialog="),
@@ -158,7 +183,7 @@ describe("moderators", () => {
       stubBackend(accepted);
       const { user } = setup();
       await user.click(
-        await screen.findByRole("button", { name: "Join General" }),
+        await screen.findByRole("button", { name: /^Join General/ }),
       );
       await screen.findByLabelText("Nickname");
 
@@ -227,7 +252,7 @@ describe("moderators", () => {
         "signed-token",
       );
       expect(server.latest.emittedEvents("room:join")).toEqual([
-        { slug: "general" },
+        { slug: "general", includeActivity: true },
       ]);
     });
 
@@ -370,7 +395,7 @@ describe("moderators", () => {
         "Your session has expired",
       );
       expect(
-        screen.getByRole("heading", { name: "Public rooms" }),
+        screen.getByRole("region", { name: "Explore rooms" }),
       ).toBeInTheDocument();
       // Retrying cannot help, so it stops at once.
       expect(server.createSocket).toHaveBeenCalledTimes(2);
@@ -392,7 +417,7 @@ describe("moderators", () => {
         "Your session has expired",
       );
       expect(
-        screen.getByRole("heading", { name: "Public rooms" }),
+        screen.getByRole("region", { name: "Explore rooms" }),
       ).toBeInTheDocument();
       expect(server.createSocket).toHaveBeenCalledTimes(1);
     });
@@ -409,7 +434,7 @@ describe("moderators", () => {
       };
       const result = setup(server);
       await joinRoom(result.user);
-      await screen.findByRole("button", { name: "Account menu: Alice" });
+      await screen.findByRole("log", { name: "General" });
       return result;
     }
 
@@ -467,7 +492,7 @@ describe("moderators", () => {
     });
 
     it("marks moderators in the list of people in the room", async () => {
-      const { server } = await enterAsGuest();
+      const { server, user } = await enterAsGuest();
 
       act(() =>
         server.latest.serverEmit("room:presence", {
@@ -480,11 +505,16 @@ describe("moderators", () => {
         }),
       );
 
-      const members = within(screen.getByRole("complementary"));
+      await user.click(
+        screen.getByRole("button", { name: "Show room members" }),
+      );
+      const members = within(
+        screen.getByRole("complementary", { name: "People in this room" }),
+      );
       expect(
-        members.getByText("Ada Mod").closest(".text-green-400"),
+        members.getByText("Ada Mod").closest(".moderator-row"),
       ).not.toBeNull();
-      expect(members.getByText("Bob")).not.toHaveClass("text-green-400");
+      expect(members.getByText("Bob").closest(".moderator-row")).toBeNull();
     });
   });
 
@@ -538,7 +568,7 @@ describe("announcements", () => {
     await result.user.type(screen.getByLabelText("Password"), "correct horse");
     await result.user.click(screen.getByRole("button", { name: "Sign in" }));
     await result.user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     );
     await screen.findByRole("button", { name: "Account menu: Ada Mod" });
     return result;
@@ -590,17 +620,16 @@ describe("announcements", () => {
       ).toBeInTheDocument();
     });
 
-    it("moves the announcement into the lobby hero after leaving the room", async () => {
+    it("moves the announcement into the rooms overview after leaving the room", async () => {
       const { user, server } = await enterAsGuest();
       act(() => server.latest.serverEmit("announcement:new", announcement()));
 
-      expect(banner()?.closest(".lobby-hero")).toBeNull();
-      await screen.findByRole("button", { name: /^(Show|Hide) rooms$/ });
+      expect(banner()?.closest(".rooms-overview-content")).toBeNull();
       await leaveRoom(user);
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       expect(banner()).toBeInTheDocument();
-      expect(banner()?.closest(".lobby-hero")).not.toBeNull();
+      expect(banner()?.closest(".rooms-overview-content")).not.toBeNull();
       await user.click(
         within(banner()!).getByRole("button", { name: "Dismiss" }),
       );
@@ -620,7 +649,7 @@ describe("announcements", () => {
       const region = await screen.findByRole("region", {
         name: "Announcement",
       });
-      const hero = region.closest<HTMLElement>(".lobby-hero")!;
+      const hero = region.closest<HTMLElement>(".rooms-overview-content")!;
       expect(hero).not.toBeNull();
       expect(within(hero).getByRole("alert")).toHaveTextContent(
         "You were disconnected for being inactive.",
@@ -689,7 +718,7 @@ describe("announcements", () => {
 
       await leaveRoom(user);
 
-      await screen.findByRole("heading", { name: "Public rooms" });
+      await screen.findByRole("region", { name: "Explore rooms" });
       expect(banner()).not.toBeInTheDocument();
     });
 

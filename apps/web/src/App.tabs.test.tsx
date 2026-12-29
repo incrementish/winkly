@@ -9,7 +9,7 @@ import {
   saveModerator,
   saveSession,
 } from "./session";
-import { App, stubRooms } from "./test/app";
+import { App, leaveRoom, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
 // Another tab of the browser, as far as this one can tell.
@@ -37,6 +37,44 @@ function open(tabs: TabCoordinator, server = makeFakeServer()) {
   render(<App createSocket={server.createSocket} tabs={tabs} />);
 
   return { user, server };
+}
+
+function stubStaffSession() {
+  const backend = globalThis.fetch;
+  let started = false;
+  vi.stubGlobal(
+    "fetch",
+    async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (
+        path === "/api/session/start" &&
+        request.headers.get("Authorization") === "Bearer admin-token"
+      ) {
+        started = true;
+        return Response.json({
+          kind: "moderator",
+          nickname: "Ada Mod",
+          name: "Ada Mod",
+          token: "admin-token",
+          expiresAt: Date.now() + 3_600_000,
+        });
+      }
+      if (path === "/api/session/renew" && started)
+        return Response.json({
+          kind: "moderator",
+          nickname: "Ada Mod",
+          name: "Ada Mod",
+          token: "admin-token",
+          expiresAt: Date.now() + 3_600_000,
+        });
+      if (path === "/api/session/end") {
+        started = false;
+        return Response.json({ ok: true });
+      }
+      return backend(input, init);
+    },
+  );
 }
 
 async function joinRoom(user: ReturnType<typeof userEvent.setup>) {
@@ -104,7 +142,7 @@ describe("one room for the whole browser", () => {
       await screen.findByRole("region", { name: "General" }),
     ).toBeInTheDocument();
     expect(server.latest.emittedEvents("room:join")).toEqual([
-      { slug: "general" },
+      { slug: "general", includeActivity: true },
     ]);
   });
 
@@ -137,8 +175,7 @@ describe("one room for the whole browser", () => {
 
     expect(coordinator.setInRoom).toHaveBeenLastCalledWith(true);
 
-    await user.click(screen.getByRole("button", { name: "Room actions" }));
-    await user.click(screen.getByRole("menuitem", { name: "Leave room" }));
+    await leaveRoom(user);
 
     await waitFor(() =>
       expect(coordinator.setInRoom).toHaveBeenLastCalledWith(false),
@@ -191,12 +228,13 @@ describe("one room for the whole browser", () => {
       .click(screen.getByRole("button", { name: "Use this tab" }));
     await screen.findByRole("region", { name: "General" });
     expect(server.latest.emittedEvents("room:join")).toEqual([
-      { slug: "general" },
+      { slug: "general", includeActivity: true },
     ]);
   });
 
   it("asks before restoring a signed-in session in a new lobby tab", async () => {
     saveModerator({ nickname: "Ada Mod", token: "admin-token" });
+    stubStaffSession();
     const { coordinator } = otherTabs(true);
     const { user, server } = open(coordinator);
 
@@ -214,7 +252,6 @@ describe("one room for the whole browser", () => {
     expect(
       screen.getByRole("button", { name: "Account menu: Ada Mod" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("banner")).toHaveClass("max-w-none");
 
     await user.click(screen.getByRole("button", { name: /^Join General/ }));
     await user.click(
@@ -223,25 +260,27 @@ describe("one room for the whole browser", () => {
     await screen.findByRole("region", { name: "General" });
     expect(server.createSocket).toHaveBeenCalledTimes(1);
     expect(server.latest.emittedEvents("room:join")).toEqual([
-      { slug: "general" },
+      { slug: "general", includeActivity: true },
     ]);
   });
 
   it("restores the lobby session when the user chooses to take over", async () => {
     saveModerator({ nickname: "Ada Mod", token: "admin-token" });
+    stubStaffSession();
     const { coordinator } = otherTabs(true);
     const { user, server } = open(coordinator);
 
     await user.click(
       await screen.findByRole("button", { name: "Use this tab" }),
     );
-    await screen.findByRole("button", { name: "Admin tools" });
+    await screen.findByRole("button", { name: "Account menu: Ada Mod" });
     expect(server.createSocket).toHaveBeenCalledTimes(1);
     expect(server.latest.emittedEvents("room:join")).toEqual([]);
   });
 
   it("opens a deferred moderator profile after takeover", async () => {
     saveModerator({ nickname: "Ada Mod", token: "admin-token" });
+    stubStaffSession();
     const { coordinator } = otherTabs(true);
     const { user, server } = open(coordinator);
 
@@ -259,13 +298,14 @@ describe("one room for the whole browser", () => {
       await screen.findByRole("button", { name: "Use this tab" }),
     );
     expect(
-      await screen.findByRole("dialog", { name: "Your profile" }),
+      await screen.findByRole("dialog", { name: "Ada Mod" }),
     ).toBeVisible();
     expect(server.createSocket).toHaveBeenCalledTimes(1);
   });
 
   it("does not restore a deferred session after signing out", async () => {
     saveModerator({ nickname: "Ada Mod", token: "admin-token" });
+    stubStaffSession();
     const { coordinator } = otherTabs(true);
     const { user, server } = open(coordinator);
 

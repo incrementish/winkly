@@ -2,7 +2,7 @@ import {
   Children,
   cloneElement,
   isValidElement,
-  useContext,
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -20,10 +20,7 @@ import {
   MessageEffectsContext,
 } from "../../messageEffects";
 import { isTouchScreen } from "../../../touch";
-import {
-  ChatScrollContext,
-  useChatScrollRegistration,
-} from "../../ChatScrollContext";
+import { useChatScrollRegistration } from "../../ChatScrollContext";
 import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
 import {
   MESSAGE_REVEAL_EVENT,
@@ -66,8 +63,15 @@ export function MessageLog({
   onHoverChange?: (hovering: boolean) => void;
 }) {
   const [effects] = useState(createMessageEffects);
-  const viewport = useContext(ChatScrollContext);
+  const [viewport, setViewport] = useState<HTMLElement | null>(null);
   const registerViewport = useChatScrollRegistration();
+  const onViewportChange = useCallback(
+    (viewport: HTMLElement | null) => {
+      setViewport(viewport);
+      registerViewport(viewport);
+    },
+    [registerViewport],
+  );
   const log = useRef<HTMLOListElement>(null);
   const entries = useMemo(
     () =>
@@ -330,7 +334,7 @@ export function MessageLog({
     <MessageEffectsContext value={effects}>
       <ScrollArea
         enabled={active}
-        onViewportChange={registerViewport}
+        onViewportChange={onViewportChange}
         className="-mx-(--page-gutter) min-h-0 flex-1 overflow-y-auto px-(--page-gutter) [&_.scroll-content]:flex [&_.scroll-content]:min-h-full [&_.scroll-content]:flex-col"
       >
         <ol

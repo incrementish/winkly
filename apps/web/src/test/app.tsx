@@ -72,7 +72,40 @@ export function stubRooms(
         if (path === "/legal") return new Response(null, { status: 404 });
       }
       if (request.method === "POST" && path === "/members") {
-        const command = (await request.json()) as { action?: string };
+        const command = (await request.json()) as {
+          action?: string;
+          target?: string;
+        };
+        if (command.action === "gallery" && command.target === "self")
+          return Response.json({
+            kind: "gallery",
+            images: [],
+            revision: null,
+            now: Date.now(),
+          });
+        if (command.action === "profile" && command.target === "self")
+          return Response.json({
+            kind: "profile",
+            now: Date.now(),
+            profile: {
+              id: `m-${"a".repeat(32)}`,
+              nickname: "Account",
+              avatar: "other",
+              picture: null,
+              age: null,
+              bio: "",
+              interests: [],
+              languages: [],
+              cityRegion: "",
+              owner: true,
+              blocked: false,
+              canReopen: false,
+              pendingIntroduction: null,
+              favorite: false,
+              favoritable: false,
+              contact: "none",
+            },
+          });
         if (command.action === "unread")
           return Response.json({ kind: "unread", count: 0, now: Date.now() });
         if (command.action === "inbox")

@@ -22,18 +22,18 @@ const header = () => within(screen.getByRole("banner"));
 describe("the pages of the site", () => {
   it("shows six same-sized room icons around the site mark", async () => {
     setup();
-    await screen.findByRole("heading", { name: "Public rooms" });
+    await screen.findByRole("region", { name: "Explore rooms" });
     expect(screen.getAllByRole("banner")).toHaveLength(1);
 
-    const hero = document.querySelector(".lobby-hero");
+    const hero = document.querySelector(".rooms-hero");
     if (!hero) throw new Error("The lobby hero should be visible");
 
     const decorations = [...hero.querySelectorAll(".rooms-decor-icon")];
     expect(decorations).toHaveLength(6);
     expect(hero.querySelector(".lobby-decor-orbit")).toBeNull();
 
-    const sizes = decorations.map(
-      (decoration) => decoration.className.match(/\bsize-\d+\b/)?.[0],
+    const sizes = decorations.map((decoration) =>
+      decoration.querySelector("svg")?.getAttribute("width"),
     );
     expect(new Set(sizes).size).toBe(1);
 
@@ -76,7 +76,7 @@ describe("the pages of the site", () => {
     act(() => window.history.back());
 
     expect(
-      await screen.findByRole("heading", { name: "Public rooms" }),
+      await screen.findByRole("region", { name: "Explore rooms" }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
   });
@@ -95,7 +95,7 @@ describe("the pages of the site", () => {
     await user.click(header().getByRole("link", { name: "Winkly" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Public rooms" }),
+      await screen.findByRole("region", { name: "Explore rooms" }),
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe("/");
   });

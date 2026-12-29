@@ -1904,33 +1904,6 @@ describe("inside a room", () => {
     expect(sidebar).not.toHaveAttribute("inert");
   });
 
-  it("updates chat snapshot coordinates when scrolling or resizing changes the visible history", async () => {
-    await enterRoom();
-    const column = screen.getByRole("region", {
-      name: "General",
-    }).firstElementChild;
-    if (!(column instanceof HTMLElement))
-      throw new Error("Missing chat column");
-    const bounds = vi.spyOn(column, "getBoundingClientRect");
-    bounds.mockReturnValue(
-      DOMRect.fromRect({ x: 760, y: -2042, height: 3017 }),
-    );
-    fireEvent.scroll(window);
-    expect(
-      document.documentElement.style.getPropertyValue("--chat-new-top"),
-    ).toBe("-2042px");
-    bounds.mockReturnValue(
-      DOMRect.fromRect({ x: 760, y: -1031, height: 2005 }),
-    );
-    fireEvent(window, new Event("resize"));
-    expect(
-      document.documentElement.style.getPropertyValue("--chat-new-top"),
-    ).toBe("-1031px");
-    expect(
-      document.documentElement.style.getPropertyValue("--chat-new-left"),
-    ).toBe("760px");
-  });
-
   it("starts the middle column and sidebar slides on the same frame", async () => {
     vi.stubGlobal(
       "matchMedia",
@@ -1960,7 +1933,7 @@ describe("inside a room", () => {
       expect(document.querySelector('[role="dialog"]')).toBeNull(),
     );
     const room = screen.getByRole("region", { name: "General" });
-    const middle = room.firstElementChild;
+    const middle = room.querySelector("[data-chat-view]");
     const sidebar = screen.getByRole("complementary", {
       name: "Chats",
     });

@@ -14,7 +14,9 @@ async function enter() {
   const server = makeFakeServer({ others: [BOB] });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
+  await user.click(
+    await screen.findByRole("button", { name: /^Join General/ }),
+  );
   await user.type(await screen.findByLabelText("Nickname"), "Alice");
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -54,11 +56,14 @@ describe("message person actions", () => {
     expect(row.queryByRole("button", { name: "Report message" })).toBeNull();
     expect(row.queryByRole("button", { name: "Message Bob" })).toBeNull();
     const menu = await openMessageMenu(user, "from bob");
-    for (const name of ["View profile", "Private chat", "Block", "Report"])
+    for (const name of [
+      "View profile",
+      "Private chat",
+      "Block",
+      "Report person",
+    ])
       expect(menu.getByRole("menuitem", { name })).toBeInTheDocument();
-    expect(
-      menu.queryByRole("menuitem", { name: "Add to favorites" }),
-    ).toBeNull();
+    expect(menu.queryByRole("menuitem", { name: "Add favorite" })).toBeNull();
     await user.keyboard("{Escape}");
     for (const text of ["from me", "from mod"]) {
       const other = within(screen.getByText(text).closest("li")!);
@@ -167,7 +172,7 @@ describe("message person actions", () => {
     say(server, BOB, "from bob");
     await user.click(
       (await openMessageMenu(user, "from bob")).getByRole("menuitem", {
-        name: "Report",
+        name: "Report person",
       }),
     );
     const report = await screen.findByRole("dialog", {

@@ -12,7 +12,6 @@ import { MotionGlobalConfig } from "motion/react";
 
 import { saveModerator, saveSession } from "./session";
 import {
-  ROOMS,
   setup,
   stubRooms,
   message,
@@ -26,9 +25,10 @@ beforeEach(() => {
 });
 
 function stubLogin(token: string, name: string) {
+  const backend = globalThis.fetch;
   vi.stubGlobal(
     "fetch",
-    vi.fn(async (url: string) =>
+    vi.fn(async (url: string, init?: RequestInit) =>
       url.endsWith("/api/session/start") || url.endsWith("/api/session/renew")
         ? {
             ok: true,
@@ -51,9 +51,27 @@ function stubLogin(token: string, name: string) {
                 expiresAt: Date.now() + 3_600_000,
               }),
             }
-          : { ok: true, json: async () => ROOMS },
+          : url.endsWith("/api/session/end")
+            ? Response.json({ ok: true })
+            : backend(url, init),
     ),
   );
+}
+
+function memberDataRequests() {
+  return vi.mocked(fetch).mock.calls.flatMap(([url, init]) => {
+    if (!String(url).endsWith("/members") || typeof init?.body !== "string")
+      return [];
+    const command = JSON.parse(init.body) as {
+      action: string;
+      target?: string;
+    };
+    return ["profile", "gallery", "save-profile", "conversation"].includes(
+      command.action,
+    )
+      ? [command]
+      : [];
+  });
 }
 
 // Signing in leaves the moderator in the lobby, connected.
@@ -69,7 +87,9 @@ async function signIn(user: ReturnType<typeof userEvent.setup>) {
 
 async function signInAndJoin(user: ReturnType<typeof userEvent.setup>) {
   await signIn(user);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
+  await user.click(
+    await screen.findByRole("button", { name: /^Join General/ }),
+  );
 }
 
 async function openTools(
@@ -210,7 +230,11 @@ describe("the admin's rooms", () => {
     });
     const { user } = setup(server);
     await enterTestLab(user);
-    await screen.findByText("Example ordinary");
+    await waitFor(() =>
+      expect(
+        screen.getByRole("log", { name: "Testing room" }),
+      ).toHaveTextContent("Example ordinary"),
+    );
     for (const [text, variant] of [
       ["Example ordinary", "received"],
       ["Example moderator", "moderator"],
@@ -396,9 +420,7 @@ describe("the admin's rooms", () => {
       ).getAllByRole("listitem"),
     ).toHaveLength(1);
     expect(exampleOne).not.toHaveAccessibleDescription();
-    await user.click(
-      screen.getByRole("button", { name: /Testing room.*here/ }),
-    );
+    await user.click(screen.getByRole("link", { name: "Open Testing room" }));
     expect(screen.getByRole("log", { name: "Testing room" })).toBeVisible();
     expect(
       screen.queryByRole("region", { name: "Example room · One unread" }),
@@ -406,6 +428,9 @@ describe("the admin's rooms", () => {
   });
 
   it("creates the mixed scenario from the tools and shows its unread chats", async () => {
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(
+      10000,
+    );
     stubLogin("admin-token", "Ada Admin");
     const server = makeFakeServer();
     let scenario!: {
@@ -623,7 +648,7 @@ describe("the admin's rooms", () => {
       expect(window.location.pathname).toBe("/rooms/admin/testing-room"),
     );
     expect(
-      screen.getByRole("button", { name: /Admin rooms · Testing room.*here/ }),
+      screen.getByRole("heading", { name: "Admin rooms", level: 2 }),
     ).toBeVisible();
     expect(
       screen.getByText("Testing room", { selector: ".room-header-title" }),
@@ -694,9 +719,11 @@ describe("a new tab", () => {
       });
       expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
       expect(
-        screen.getByRole("region", { name: "Public rooms" }),
+        screen.getByRole("region", { name: "Explore rooms" }),
       ).toBeVisible();
-      expect(screen.queryByRole("button", { name: "Join General" })).toBeNull();
+      expect(
+        screen.queryByRole("button", { name: /^Join General/ }),
+      ).toBeNull();
       expect(
         screen.queryByRole("link", { name: "Join Testing room" }),
       ).toBeNull();
@@ -707,7 +734,7 @@ describe("a new tab", () => {
         await screen.findByRole("link", { name: "Join Testing room" }),
       ).toBeVisible();
       expect(
-        screen.getByRole("button", { name: "Join General" }),
+        screen.getByRole("button", { name: /^Join General/ }),
       ).toBeVisible();
       expect(screen.queryByRole("status")).toBeNull();
     } finally {
@@ -829,20 +856,18 @@ describe("the admin's tools", () => {
         }),
       );
     await chooseMessageAction("View profile");
-    const profile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
-    });
+    const profile = await screen.findByRole("dialog", { name: "Ida" });
     expect(within(profile).getByText("Ida")).toBeInTheDocument();
     await waitFor(() =>
       expect(profile.contains(document.activeElement)).toBe(true),
     );
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await chooseMessageAction("Add to favorites");
+    await chooseMessageAction("Add favorite");
     expect(await messageRow().findByTitle("Favorite")).toBeInTheDocument();
     expect(
       (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
-        name: "Remove from favorites",
+        name: "Remove favorite",
       }),
     ).toBeEnabled();
     await user.keyboard("{Escape}");
@@ -850,12 +875,10 @@ describe("the admin's tools", () => {
       within(
         screen.getByRole("button", { name: "Message Ida" }).closest("li")!,
       );
-    expect(
-      (await sidebarRow().findByTitle("Favorite")).querySelector("svg"),
-    ).toHaveClass("text-yellow-400");
-    expect(
-      messageRow().getByTitle("Favorite").querySelector("svg"),
-    ).toHaveClass("text-yellow-400");
+    expect(await sidebarRow().findByTitle("Favorite")).toHaveClass(
+      "text-favorite",
+    );
+    expect(messageRow().getByTitle("Favorite")).toHaveClass("text-amber-300");
     await chooseMessageAction("Block");
     expect(await messageRow().findByText("Blocked")).toBeVisible();
     await user.click(
@@ -863,17 +886,17 @@ describe("the admin's tools", () => {
     );
     expect(await sidebarRow().findByTitle("Blocked")).toBeVisible();
     let menu = await openMessageMenu(user, "Hello from Ida");
+    expect(menu.queryByRole("menuitem", { name: "Add favorite" })).toBeNull();
     expect(
-      menu.queryByRole("menuitem", { name: "Add to favorites" }),
-    ).toBeNull();
-    expect(
-      menu.queryByRole("menuitem", { name: "Remove from favorites" }),
+      menu.queryByRole("menuitem", { name: "Remove favorite" }),
     ).toBeNull();
     await user.keyboard("{Escape}");
     await user.click(
       sidebarRow().getByRole("button", { name: "Actions for Ida" }),
     );
-    await user.click(await screen.findByRole("menuitem", { name: "Report" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Report person" }),
+    );
     const report = await screen.findByRole("dialog", {
       name: "Report about Ida",
     });
@@ -885,12 +908,12 @@ describe("the admin's tools", () => {
       await messageRow().findByTitle("You reported this person"),
     ).toBeVisible();
     expect(
-      await sidebarRow().findByTitle("You reported this person"),
+      await sidebarRow().findByTitle("Reported and blocked"),
     ).toBeVisible();
     expect(messageRow().queryByTitle("Favorite")).toBeNull();
     menu = await openMessageMenu(user, "Hello from Ida");
     expect(
-      menu.queryByRole("menuitem", { name: "Remove from favorites" }),
+      menu.queryByRole("menuitem", { name: "Remove favorite" }),
     ).toBeNull();
     expect(menu.queryByRole("menuitem", { name: "Unblock" })).toBeNull();
     await user.click(menu.getByRole("menuitem", { name: "View report" }));
@@ -926,16 +949,14 @@ describe("the admin's tools", () => {
     expect(messageRow().queryByTitle("Favorite")).toBeNull();
     await chooseMessageAction("Block");
     menu = await openMessageMenu(user, "Hello from Ida");
-    expect(
-      menu.queryByRole("menuitem", { name: "Add to favorites" }),
-    ).toBeNull();
+    expect(menu.queryByRole("menuitem", { name: "Add favorite" })).toBeNull();
     await user.click(menu.getByRole("menuitem", { name: "Unblock" }));
     expect(
       (await openMessageMenu(user, "Hello from Ida")).getByRole("menuitem", {
-        name: "Add to favorites",
+        name: "Add favorite",
       }),
     ).toBeEnabled();
-    await user.click(screen.getByRole("menuitem", { name: "Report" }));
+    await user.click(screen.getByRole("menuitem", { name: "Report person" }));
     const messageReport = await screen.findByRole("dialog", {
       name: "Report about Ida",
     });
@@ -958,7 +979,7 @@ describe("the admin's tools", () => {
     await user.keyboard("{Escape}");
     await waitFor(() => expect(reportedMessageDetails).not.toBeInTheDocument());
     expect(messageRow().getByText("Blocked")).toBeVisible();
-    expect(sidebarRow().getByTitle("You reported this person")).toBeVisible();
+    expect(sidebarRow().getByTitle("Reported and blocked")).toBeVisible();
   });
 
   it.each([true, false])(
@@ -1125,7 +1146,7 @@ describe("the admin's tools", () => {
       }),
     );
     const profile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
+      name: "Mentioned Member",
     });
     expect(
       await within(profile).findByRole("button", { name: "Private chat" }),
@@ -1150,7 +1171,10 @@ describe("the admin's tools", () => {
     await user.keyboard("{Escape}");
     const roomBox = await screen.findByRole("textbox", { name: "Message" });
     fillBox(roomBox, "Room draft");
-    const people = within(screen.getByRole("list", { name: "People" }));
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
+    const people = within(
+      screen.getByRole("complementary", { name: "People in this room" }),
+    );
     await user.click(
       await people.findByRole("button", { name: "Message Test Person" }),
     );
@@ -1161,9 +1185,12 @@ describe("the admin's tools", () => {
     expect(introduction.closest(".chat-slide-forward")).toBeNull();
     expect(screen.queryByText("0/500")).not.toBeInTheDocument();
     await user.type(introduction, "Private draft");
-    await user.click(screen.getAllByRole("button", { name: "Test Person" })[0]);
+    await user.click(
+      screen.getAllByRole("button", { name: "Actions for Test Person" })[0],
+    );
+    await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
+      name: "Test Person",
     });
     await user.click(
       within(profile).getByRole("button", { name: "Back to private chat" }),
@@ -1171,17 +1198,18 @@ describe("the admin's tools", () => {
     expect(
       await screen.findByRole("textbox", { name: "Your first message" }),
     ).toHaveDraft("Private draft");
-    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await user.click(screen.getByRole("button", { name: "Back to room" }));
     expect(screen.getByRole("textbox", { name: "Message" })).toHaveTextContent(
       "Room draft",
     );
     expect(roomBox.closest(".chat-slide-back")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
     await user.click(
       people.getByRole("button", { name: "Actions for Test Person" }),
     );
     await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const reopenedProfile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
+      name: "Test Person",
     });
     await user.click(
       within(reopenedProfile).getByRole("button", { name: "Private chat" }),
@@ -1278,12 +1306,13 @@ describe("the admin's tools", () => {
       ).toBeChecked(),
     );
     await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
     await user.click(
       await screen.findByRole("button", { name: "Actions for Crowd Person" }),
     );
     await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
+      name: "Crowd Person",
     });
     await within(profile).findByRole("button", {
       name: "Actions for Crowd Person",
@@ -1303,12 +1332,12 @@ describe("the admin's tools", () => {
     await user.keyboard("{Escape}");
     await user.click(screen.getByRole("button", { name: "My member profile" }));
     const own = await screen.findByRole("dialog", {
-      name: "Your profile",
+      name: "Ada Admin",
     });
-    await within(own).findByRole("heading", { name: "About me" });
+    await within(own).findByRole("heading", { name: "Ada Admin" });
     expect(within(own).queryByText(/following|followers/i)).toBeNull();
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(within(own).getAllByRole("tab")).toHaveLength(2);
+    expect(within(own).queryByRole("tab")).toBeNull();
     expect(
       within(own).queryByRole("button", { name: "Edit member profile" }),
     ).toBeNull();
@@ -1319,18 +1348,23 @@ describe("the admin's tools", () => {
       within(own).queryByText(/Member details.*inbox are simulated/),
     ).toBeNull();
     expect(within(own).queryByRole("button", { name: "Inbox" })).toBeNull();
-    await user.click(within(own).getByRole("tab", { name: "Settings" }));
     expect(
       within(own).getByRole("button", { name: "Edit profile" }),
     ).toBeVisible();
+    await user.click(within(own).getByRole("button", { name: "Edit profile" }));
     expect(
-      await within(own).findByRole("textbox", { name: "About me" }),
+      await within(own).findByRole("textbox", { name: "About" }),
     ).toBeVisible();
+    expect(memberDataRequests()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: "profile", target: "self" }),
+        expect.objectContaining({ action: "gallery", target: "self" }),
+      ]),
+    );
     expect(
-      vi
-        .mocked(fetch)
-        .mock.calls.some(([url]) => String(url).endsWith("/members")),
-    ).toBe(false);
+      memberDataRequests().every((command) => command.target === "self"),
+    ).toBe(true);
+    await user.click(within(own).getByRole("button", { name: "Cancel" }));
     await user.click(within(own).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await openTools(user);
@@ -1352,7 +1386,9 @@ describe("the admin's tools", () => {
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
     expect(
-      screen.getByRole("banner").querySelector('button[aria-label="Inbox"]'),
+      screen
+        .getByRole("banner", { name: "Winkly" })
+        .querySelector('button[aria-label="Inbox"]'),
     ).toBeNull();
   });
 
@@ -1369,6 +1405,7 @@ describe("the admin's tools", () => {
     await enterTestLab(user);
     await openTools(user);
     await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
     await user.click(
       await screen.findByRole("button", {
         name: "Actions for Favorite Member",
@@ -1376,16 +1413,14 @@ describe("the admin's tools", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", {
-      name: "Simulation: Member profile",
+      name: "Favorite Member",
     });
     await user.click(
       await within(profile).findByRole("button", {
         name: "Actions for Favorite Member",
       }),
     );
-    await user.click(
-      screen.getByRole("menuitem", { name: "Add to favorites" }),
-    );
+    await user.click(screen.getByRole("menuitem", { name: "Add favorite" }));
     await user.click(within(profile).getByRole("button", { name: "Close" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await openTools(user);
@@ -1393,16 +1428,16 @@ describe("the admin's tools", () => {
       screen.getByRole("checkbox", { name: "Simulate member profiles" }),
     );
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    await user.click(screen.getAllByRole("button", { name: "Rooms" })[0]);
     await user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     );
-    await screen.findByRole("heading", { name: "General", level: 2 });
+    await screen.findByRole("log", { name: "General" });
     await user.click(
       screen.getByRole("button", { name: "Account menu: Ada Admin" }),
     );
     await user.click(screen.getByRole("menuitem", { name: "Your profile" }));
-    const own = await screen.findByRole("dialog", { name: "Your profile" });
+    const own = await screen.findByRole("dialog", { name: "Ada Admin" });
     expect(
       within(own).getByRole("button", { name: "Edit profile" }),
     ).toBeVisible();
@@ -1413,53 +1448,47 @@ describe("the admin's tools", () => {
     expect(
       await within(favorites).findByText("Simulation: Favorites"),
     ).toBeVisible();
-    const page = document.documentElement;
-    const height = vi.spyOn(page, "scrollHeight", "get").mockReturnValue(3000);
-    try {
-      page.scrollTop = 100;
-      fireEvent.scroll(window);
-      await user.click(
-        await within(favorites).findByRole("button", {
-          name: "Message Favorite Member",
-        }),
-      );
-      expect(
-        await screen.findByRole("log", {
-          name: "Private chat with Favorite Member",
-        }),
-      ).toBeVisible();
-      expect(page.scrollTop).toBe(3000);
-      page.scrollTop = 200;
-      fireEvent.scroll(window);
-      await user.click(
-        screen.getByRole("button", { name: "Back to the room" }),
-      );
-      expect(page.scrollTop).toBe(3000);
-    } finally {
-      height.mockRestore();
-      page.scrollTop = 0;
-    }
+    await user.click(
+      await within(favorites).findByRole("button", {
+        name: "Message Favorite Member",
+      }),
+    );
     expect(
-      screen.getByRole("banner").querySelector('button[aria-label="Inbox"]'),
+      await screen.findByRole("log", {
+        name: "Private chat with Favorite Member",
+      }),
+    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Back to room" }));
+    expect(screen.getByRole("log", { name: "General" })).toBeVisible();
+    expect(
+      screen
+        .getByRole("banner", { name: "Winkly" })
+        .querySelector('button[aria-label="Inbox"]'),
     ).toBeNull();
     await openTools(user);
     expect(
       screen.queryByRole("checkbox", { name: "Simulate member profiles" }),
     ).toBeNull();
     expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
+    expect(memberDataRequests()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ action: "profile", target: "self" }),
+        expect.objectContaining({ action: "gallery", target: "self" }),
+      ]),
+    );
     expect(
-      vi
-        .mocked(fetch)
-        .mock.calls.some(([url]) => String(url).endsWith("/members")),
-    ).toBe(false);
+      memberDataRequests().every((command) => command.target === "self"),
+    ).toBe(true);
     await user.keyboard("{Escape}");
-    await user.click(screen.getByRole("button", { name: "Show rooms" }));
+    await user.click(screen.getAllByRole("button", { name: "Rooms" })[0]);
     await user.click(
       await screen.findByRole("link", { name: "Join Testing room" }),
     );
     await screen.findByRole("log", { name: "Testing room" });
     await user.click(screen.getByRole("button", { name: "Favorites" }));
-    const labFavorites = screen.getByRole("list", { name: "People" });
+    const labFavorites = within(
+      screen.getByRole("complementary", { name: "Chats" }),
+    ).getByRole("list", { name: "People" });
     expect(
       await within(labFavorites).findByRole("button", {
         name: "Message Favorite Member",
@@ -1562,7 +1591,7 @@ describe("the admin's tools", () => {
     expect(server.latest.emittedEvents("admin:fake:remove")).toHaveLength(1);
     expect(server.latest.emittedEvents("admin:fake:clear")).toHaveLength(1);
 
-    await user.click(screen.getByRole("heading", { name: "Public rooms" }));
+    await user.click(screen.getByRole("region", { name: "Explore rooms" }));
     expect(screen.getByRole("region", { name: "Admin tools" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Admin tools" }));
     await waitFor(() =>
@@ -1572,13 +1601,13 @@ describe("the admin's tools", () => {
     );
   });
 
-  it("keeps the rooms sidebar open when interacting with the admin tools", async () => {
+  it("keeps the chats sidebar open when interacting with admin tools and the room composer", async () => {
     stubLogin("admin-token", "Ada Admin");
     const { user } = setup();
     await enterTestLab(user);
     await openTools(user);
-    await user.click(screen.getByRole("button", { name: "Show rooms" }));
-    const sidebar = screen.getByRole("complementary", { name: "Public rooms" });
+    await user.click(screen.getAllByRole("button", { name: "Rooms" })[0]);
+    const sidebar = screen.getByRole("complementary", { name: "Chats" });
     expect(sidebar).toBeVisible();
 
     await user.click(
@@ -1599,9 +1628,10 @@ describe("the admin's tools", () => {
     expect(sidebar).toBeVisible();
     await user.click(screen.getByRole("button", { name: "Admin tools" }));
     expect(sidebar).toBeVisible();
+    await user.click(screen.getByRole("link", { name: "Open Testing room" }));
     await user.click(screen.getByRole("textbox", { name: /^Message$/ }));
-    await waitFor(() => expect(sidebar).toHaveAttribute("aria-hidden", "true"));
-    expect(sidebar).toHaveAttribute("inert");
+    expect(sidebar).toBeVisible();
+    expect(sidebar).not.toHaveAttribute("inert");
   });
 
   it("uses an independent account type beside each simulated-person action", async () => {
@@ -1810,7 +1840,7 @@ describe("the admin's tools", () => {
     expect(server.latest.emittedEvents("room:join")).toEqual([]);
 
     await user.click(
-      await screen.findByRole("button", { name: "Join General" }),
+      await screen.findByRole("button", { name: /^Join General/ }),
     );
     expect(
       await screen.findByRole("region", { name: "Admin tools" }),
@@ -1867,18 +1897,20 @@ describe("the admin's tools", () => {
       });
       expect(await screen.findByRole("alert")).toHaveTextContent(explanation);
       expect(
-        await screen.findByRole("heading", { name: "Public rooms" }),
+        await screen.findByRole("region", { name: "Explore rooms" }),
       ).toBeVisible();
       expect(screen.queryByRole("log")).not.toBeInTheDocument();
       expect(screen.getByRole("alert")).toHaveTextContent(explanation);
-      expect(screen.getByRole("alert").closest(".lobby-hero")).not.toBeNull();
+      expect(
+        screen.getByRole("alert").closest(".rooms-overview-content"),
+      ).not.toBeNull();
       expect(
         screen.getByRole("button", { name: "Account menu: Ada Admin" }),
       ).toBeVisible();
       expect(server.latest.disconnected).toBe(false);
       expect(server.createSocket).toHaveBeenCalledTimes(1);
 
-      await user.click(screen.getByRole("button", { name: "Join General" }));
+      await user.click(screen.getByRole("button", { name: /^Join General/ }));
       expect(await screen.findByRole("log", { name: "General" })).toBeVisible();
     },
   );
@@ -1901,9 +1933,10 @@ describe("the crowd", () => {
         ],
       }),
     );
-    expect(
-      screen.getByRole("heading", { name: "In this room (2 of 10)" }),
-    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByText("In this room (2 of 10)")).toBeVisible();
+    await user.keyboard("{Escape}");
     await openTools(user);
     const limit = screen.getByRole("spinbutton", { name: "Room limit" });
     expect(limit).toHaveValue(10);
@@ -1926,9 +1959,9 @@ describe("the crowd", () => {
         ],
       }),
     );
-    expect(
-      screen.getByRole("heading", { name: "In this room (2 of 100)" }),
-    ).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    expect(screen.getByText("In this room (2 of 100)")).toBeVisible();
+    await user.keyboard("{Escape}");
     expect(
       screen.getByRole("textbox", { name: "People to add" }),
     ).toBeVisible();
@@ -2217,13 +2250,15 @@ describe("the crowd", () => {
         screen.getByRole("checkbox", { name: "Simulate member profiles" }),
       ).toBeChecked(),
     );
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
     await user.click(
       screen.getByRole("button", { name: "Message Mixed Member" }),
     );
     expect(
       await screen.findByRole("textbox", { name: "Your first message" }),
     ).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await user.click(screen.getByRole("button", { name: "Back to room" }));
+    await user.click(screen.getByRole("button", { name: "Show room members" }));
     await user.click(
       screen.getByRole("button", { name: "Message Mixed Guest" }),
     );

@@ -23,7 +23,9 @@ async function enter() {
   const server = makeFakeServer({ others: [BOB, CAROL] });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(await screen.findByRole("button", { name: "Join General" }));
+  await user.click(
+    await screen.findByRole("button", { name: /^Join General/ }),
+  );
   await user.type(await screen.findByLabelText("Nickname"), "Alice");
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -60,7 +62,11 @@ const emit = (
 const rows = () =>
   within(screen.getByRole("log"))
     .getAllByRole("listitem")
-    .filter((row) => !row.textContent?.startsWith("You joined the room."));
+    .filter(
+      (row) =>
+        !row.querySelector(".conversation-intro") &&
+        !row.textContent?.includes("You joined the room."),
+    );
 
 describe("messages by the same person", () => {
   it.each([false, true])(
@@ -99,35 +105,28 @@ describe("messages by the same person", () => {
       });
     });
     const row = rows()[0];
-    expect(row.querySelector("time")?.parentElement).toHaveClass("px-3");
-    expect(row.querySelector("[data-bar]")).not.toHaveClass("px-3");
-    const avatar = row
-      .querySelector('[aria-label="Profile: Bob"]')
-      ?.closest(".absolute");
-    expect(avatar).toHaveClass("bottom-0");
-    expect(
-      avatar?.parentElement?.querySelector("[data-message-id]"),
-    ).toHaveTextContent("last");
+    const avatar = within(row).getByRole("button", { name: "Profile: Bob" });
+    expect(avatar.closest("[data-message]")).toHaveTextContent("last");
     const chip = within(row).getByRole("button", { name: /Carol/ });
-    expect(avatar?.parentElement).not.toContainElement(chip);
+    expect(avatar).not.toContainElement(chip);
     const bubbles = ["first", "middle", "last"].map((text) =>
       within(row).getByText(text),
     );
-    for (const bubble of bubbles)
-      expect(bubble).toHaveClass("rounded-2xl", "rounded-bl-sm");
-    expect(row.querySelectorAll("[data-message]")).toHaveLength(3);
-    expect(bubbles[0].closest("[data-message]")?.parentElement).toHaveClass(
-      "gap-1",
-    );
+    for (const bubble of bubbles) expect(bubble).toHaveClass("rounded-message");
+    expect(row.querySelectorAll("[data-message-id]")).toHaveLength(3);
     expect(
-      within(row).getAllByRole("button", { name: "Actions for Bob" }),
+      within(row)
+        .getAllByRole("button", { name: "Actions for Bob" })
+        .filter((button) => button.closest("[data-bar]")),
     ).toHaveLength(3);
   });
 
   it("pauses following and counts new messages while the pointer moves within a message group", async () => {
     const { server } = await enter();
     emit(server, said(BOB, "first", 1));
-    const page = document.documentElement;
+    const page = screen
+      .getByRole("log")
+      .closest<HTMLElement>("[data-overlayscrollbars-viewport]")!;
     const height = Object.getOwnPropertyDescriptor(page, "scrollHeight");
     const viewport = Object.getOwnPropertyDescriptor(page, "clientHeight");
     let totalHeight = 1200;
@@ -141,9 +140,9 @@ describe("messages by the same person", () => {
     });
     try {
       page.scrollTop = 600;
-      fireEvent.scroll(window);
+      fireEvent.scroll(page);
       page.scrollTop = 600;
-      fireEvent.scroll(window);
+      fireEvent.scroll(page);
       const row = rows()[0];
       const avatar = within(row).getByRole("button", { name: "Profile: Bob" });
       const name = within(row).getByText("Bob");
@@ -185,13 +184,13 @@ describe("messages by the same person", () => {
       expect(page.scrollTop).toBe(1400);
 
       page.scrollTop = 800;
-      fireEvent.scroll(window);
+      fireEvent.scroll(page);
       page.scrollTop = 800;
-      fireEvent.scroll(window);
+      fireEvent.scroll(page);
       const last = screen.getByText("third");
       fireEvent.pointerOver(last, { pointerType: "mouse" });
       page.scrollTop = 300;
-      fireEvent.scroll(window);
+      fireEvent.scroll(page);
       totalHeight = 1600;
       emit(server, said(CAROL, "fourth", 4));
       expect(screen.getByText("1 new message")).toBeVisible();
@@ -290,7 +289,7 @@ describe("messages by the same person", () => {
     expect(log.children).toHaveLength(0);
   });
 
-  it("are shown together under one name, with the time of the last", async () => {
+  it("are shown together under one name, with each message's time", async () => {
     const { server } = await enter();
 
     emit(
@@ -306,11 +305,11 @@ describe("messages by the same person", () => {
     expect(row.getByText("first")).toBeInTheDocument();
     expect(row.getByText("second")).toBeInTheDocument();
     expect(row.getByText("third")).toBeInTheDocument();
-    expect(rows()[0].querySelector("time")).toHaveAttribute(
+    expect([...rows()[0].querySelectorAll("time")].at(-1)).toHaveAttribute(
       "datetime",
       "2026-10-03T12:00:09.000Z",
     );
-    expect(rows()[0].querySelectorAll("time")).toHaveLength(1);
+    expect(rows()[0].querySelectorAll("time")).toHaveLength(3);
   });
 
   it("start a new group when somebody else has written in between", async () => {
@@ -388,7 +387,7 @@ describe("choosing the person to write to", () => {
 
     expect(screen.queryByRole("menu")).toBeNull();
     expect(
-      screen.getByRole("button", { name: "Back to the room" }),
+      screen.getByRole("button", { name: "Back to room" }),
     ).toBeInTheDocument();
     await waitFor(() =>
       expect(
@@ -404,9 +403,7 @@ describe("choosing the person to write to", () => {
 
     expect(within(rows()[0]).queryByText("Alice")).toBeNull();
     await user.click(within(rows()[0]).getByText("mine"));
-    expect(
-      screen.queryByRole("button", { name: "Back to the room" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to room" })).toBeNull();
   });
 
   it.each(["{Enter}", " "])("opens from the message with %s", async (key) => {
@@ -440,7 +437,7 @@ describe("choosing the person to write to", () => {
     await user.click(row.getByText("one"));
     await waitFor(() => expect(writingTo()).toBeInTheDocument());
 
-    await user.click(screen.getByRole("button", { name: "Back to the room" }));
+    await user.click(screen.getByRole("button", { name: "Back to room" }));
     await waitFor(() => expect(writingTo()).toBeNull());
 
     await user.click(rows()[0].querySelector<HTMLElement>("[data-avatar]")!);
@@ -517,9 +514,9 @@ describe("in a private conversation", () => {
       await screen.findByRole("textbox", { name: "Message to Bob" }),
     ).toBeInTheDocument();
     expect(log.getAllByRole("listitem")).toHaveLength(1);
-    expect(log.getAllByText("Bob")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Bob" })).toBeVisible();
     expect(log.queryByRole("button", { name: "Bob" })).toBeNull();
-    await user.click(log.getByText("Bob"));
+    await user.click(screen.getByRole("heading", { name: "Bob" }));
     await user.click(log.getByText("psst"));
     expect(
       screen.getByRole("log", { name: "Private chat with Bob" }),

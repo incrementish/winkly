@@ -87,11 +87,20 @@ export function MemberFeaturesProvider({
   const enabled = memberEnabled || staffProfile;
   const retentionValue = retention?.value;
   const retentionStatus = retention?.status;
+  const credentials = useRef({ token, staffToken, simulation });
+  credentials.current = { token, staffToken, simulation };
   const [chatsRevision, setChatsRevision] = useState(0);
   const [favoritesRevision, setFavoritesRevision] = useState(0);
   const [ownProfileRevision, setOwnProfileRevision] = useState(0);
   const request = useCallback<MemberRequest>(
     async (command, signal) => {
+      const isCurrent = () =>
+        credentials.current.token === token &&
+        credentials.current.staffToken === staffToken &&
+        credentials.current.simulation === simulation;
+      // Closing views can retain a request from the previous session.
+      if (!isCurrent() || signal?.aborted)
+        throw new DOMException("The member request was aborted.", "AbortError");
       if (command.action === "send" || command.action === "introduction") {
         if (retentionStatus && retentionStatus !== "saved")
           throw new Error("message_retention_unavailable");
@@ -123,6 +132,8 @@ export function MemberFeaturesProvider({
         if (!token) throw new Error("invalid_token");
         result = await memberAction(token, command, signal);
       }
+      if (!isCurrent() || signal?.aborted)
+        throw new DOMException("The member request was aborted.", "AbortError");
       if (
         [
           "introduction",
