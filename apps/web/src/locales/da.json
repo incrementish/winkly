@@ -148,6 +148,7 @@
   "settings": {
     "title": "Indstillinger",
     "general": "Generelt",
+    "twelveHourClock": "Brug 12-timers ur (AM/PM)",
     "activity": "Chataktivitet",
     "messageRetention": "Lad mine private beskeder udløbe",
     "retentionHint": "Gælder nye beskeder og anmodninger, du sender. Gæstechats varer kun gæstens session.",

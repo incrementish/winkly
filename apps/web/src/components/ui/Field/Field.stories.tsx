@@ -52,6 +52,11 @@ export const DisabledPassword: Story = {
   },
 };
 
+export const ProfilePassword: Story = {
+  ...Password,
+  args: { ...Password.args, appearance: "profile" },
+};
+
 export const Invalid: Story = {
   args: { hint: "Choose a nickname", invalid: true },
   play: async ({ canvas, args }) => {

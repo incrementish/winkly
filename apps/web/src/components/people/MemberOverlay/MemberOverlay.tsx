@@ -25,7 +25,9 @@ import {
 } from "../../../../../../shared/memberProtocol.mjs";
 import { parseAvatar } from "../../../chat/avatar";
 import { messageParts } from "../../../chat/gifs";
+import { formatDateTime } from "../../../chat/clock";
 import type { Reaction } from "../../../chat/reactions";
+import { useTwelveHourClock } from "../../../clockPreference";
 import type { TypingApi } from "../../../chat/useTyping";
 import { type MemberRequest } from "../../../memberApi";
 import type { MemberSimulation } from "../../../memberSimulation";
@@ -58,7 +60,7 @@ import { Modal } from "../../ui/Modal/Modal";
 import { Notice } from "../../ui/Notice/Notice";
 import { ProfileListField } from "../ProfileListField/ProfileListField";
 import type { ReportCandidate } from "../../moderation/PersonReportDialog/PersonReportDialog";
-import { RelativeTimestamp } from "../../ui/Timestamp/Timestamp";
+import { AbsoluteTimestamp } from "../../ui/Timestamp/Timestamp";
 import { PersonStatusTags } from "../../chat/DirectLists/DirectLists";
 import { YouTubeEmbed } from "../../media/YouTubeEmbed/YouTubeEmbed";
 import {
@@ -194,7 +196,8 @@ export function MemberOverlayContent({
   onProfileSaved?: () => void;
   typing?: TypingApi;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const twelveHour = useTwelveHourClock();
   const features = useMemberFeatures();
   const returnToRoom = useContext(BackToRoomContext);
   const timePrefix = useId();
@@ -747,7 +750,7 @@ export function MemberOverlayContent({
     );
   };
   const messageContent = (message: MemberMessage) => {
-    const bubble = `${messagePresentation({ mine: message.own, moderator: false, direct: false }).bubble} ${message.own ? "rounded-br-sm" : "rounded-bl-sm"}`;
+    const bubble = `${messagePresentation({ mine: message.own, moderator: false, direct: false }).bubble} ${message.own ? "" : "rounded-bl-sm"}`;
     const parts = messageParts(message.text);
     if (!parts.some((part) => part.gif || part.youtube))
       return (
@@ -782,6 +785,7 @@ export function MemberOverlayContent({
     profile: MemberProfile,
     message: MemberMessage,
     children: ReactNode,
+    showBar = true,
   ) => {
     const timeId = `${timePrefix}-${message.key}`;
     const reactable = profile.contact === "accepted" && !restricted;
@@ -797,15 +801,17 @@ export function MemberOverlayContent({
       <MessageEntry
         id={message.key}
         mine={message.own}
+        showBar={showBar}
         sentAt={message.sentAt}
         timeId={timeId}
         timestampTitle={
           message.expiresAt
             ? t("members.expires", {
-                time: new Date(message.expiresAt).toLocaleString([], {
-                  dateStyle: "short",
-                  timeStyle: "short",
-                }),
+                time: formatDateTime(
+                  message.expiresAt,
+                  i18n.resolvedLanguage,
+                  twelveHour,
+                ),
               })
             : undefined
         }
@@ -1077,7 +1083,7 @@ export function MemberOverlayContent({
                     </p>
                   )}
                   <p className="text-xs text-neutral-400">
-                    {new Date(report.reportedAt).toLocaleString()}
+                    <AbsoluteTimestamp sentAt={report.reportedAt} />
                   </p>
                 </div>
               )}
@@ -1516,7 +1522,14 @@ export function MemberOverlayContent({
                         {requestSentAt && (
                           <>
                             {" · "}
-                            <RelativeTimestamp sentAt={requestSentAt} />
+                            <AbsoluteTimestamp
+                              sentAt={requestSentAt}
+                              id={
+                                requestMessage
+                                  ? `${timePrefix}-${requestMessage.key}`
+                                  : undefined
+                              }
+                            />
                           </>
                         )}
                       </>
@@ -1531,10 +1544,11 @@ export function MemberOverlayContent({
                               <span
                                 {...navStop(requestMessage.key, true)}
                                 aria-describedby={`${timePrefix}-${requestMessage.key}`}
-                                className={`block ${NAV_STOP_CLASS}`}
+                                className={`block rounded-card bg-surface-hover px-3.5 py-control-inset ${NAV_STOP_CLASS}`}
                               >
                                 {requestMessage.text}
                               </span>,
+                              false,
                             )
                         : (reply.profile.pendingIntroduction ?? undefined)
                     }
@@ -1695,7 +1709,11 @@ export function MemberOverlayContent({
                 <Notice role="status" tone="neutral">
                   {requestDetails?.retryAt
                     ? t("members.requestRetryAt", {
-                        time: new Date(requestDetails.retryAt).toLocaleString(),
+                        time: formatDateTime(
+                          requestDetails.retryAt,
+                          i18n.resolvedLanguage,
+                          twelveHour,
+                        ),
                       })
                     : t("members.contactUnavailable", {
                         name: reply.profile.nickname,

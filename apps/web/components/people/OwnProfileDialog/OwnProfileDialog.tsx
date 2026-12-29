@@ -54,6 +54,12 @@ import {
   getLanguageOptions,
 } from "../../../src/profile/languages";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
+import {
+  FORM_FIELD,
+  FORM_SELECT_BUTTON,
+  FORM_SELECT_MENU,
+  FORM_SELECT_OPTION,
+} from "../../ui/FormControl/styles";
 import { memberCategoryIcons } from "../MemberFilters/MemberFilters";
 import { ProfileHeader } from "../ProfileDialog/ProfileHeader";
 import { ProfileMultiSelect } from "./ProfileMultiSelect";
@@ -125,8 +131,7 @@ function imageDataUrl(blob: Blob) {
 }
 
 const maxAboutLength = 1000;
-const fieldClass =
-  "w-full rounded-lg border border-solid border-surface-active bg-surface-base px-3 py-2 text-white";
+const fieldClass = `w-full ${FORM_FIELD}`;
 const buttonClass =
   "rounded-lg border-0 bg-surface-notification px-4 py-2 text-white hover:brightness-115 disabled:opacity-50";
 const choices = {
@@ -195,7 +200,7 @@ function ProfileSelect<T extends string>({
         aria-label={label}
         aria-invalid={invalid}
         aria-describedby={describedBy}
-        className={`${fieldClass} flex min-h-11 min-w-0 items-center justify-between gap-1 text-left`}
+        className={FORM_SELECT_BUTTON}
       >
         <span className="flex min-w-0 items-center gap-2">
           {SelectedIcon && <SelectedIcon size={16} aria-hidden="true" />}
@@ -206,14 +211,14 @@ function ProfileSelect<T extends string>({
       <ListboxOptions
         anchor="bottom start"
         modal={false}
-        className="z-30 w-(--button-width) min-w-36 rounded-lg border border-solid border-border-default bg-surface-canvas p-1 shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
+        className={`${FORM_SELECT_MENU} z-30 [--anchor-gap:4px] [--anchor-padding:8px]`}
       >
         <ScrollArea className="max-h-52 overflow-y-auto">
           {options.map((option) => (
             <ListboxOption
               key={option.value}
               value={option.value}
-              className="group flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-label data-focus:bg-surface-active"
+              className={FORM_SELECT_OPTION}
             >
               {option.icon && <option.icon size={16} aria-hidden="true" />}
               <span className="min-w-0 flex-1">{option.label}</span>

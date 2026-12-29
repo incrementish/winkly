@@ -2,7 +2,8 @@ import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { formatClock } from "../../../chat/clock";
-import { Timestamp } from "./Timestamp";
+import { setTwelveHourClock } from "../../../clockPreference";
+import { AbsoluteTimestamp, Timestamp } from "./Timestamp";
 
 const SENT = new Date("2026-10-10T12:00:00.000Z");
 
@@ -12,7 +13,10 @@ describe("Timestamp", () => {
     vi.setSystemTime(SENT);
   });
 
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    act(() => setTwelveHourClock(false));
+    vi.useRealTimers();
+  });
 
   const later = (seconds: number) =>
     act(() => {
@@ -44,5 +48,22 @@ describe("Timestamp", () => {
     unmount();
 
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("updates absolute timestamps immediately when the clock setting changes", () => {
+    const { container } = render(
+      <>
+        <AbsoluteTimestamp sentAt={SENT.toISOString()} />
+        <AbsoluteTimestamp sentAt={SENT.toISOString()} />
+      </>,
+    );
+    const times = container.querySelectorAll("time");
+    expect(times[0]).toHaveTextContent(times[1].textContent!);
+    expect(times[0]).not.toHaveTextContent(/[AP]M/);
+
+    act(() => setTwelveHourClock(true));
+    expect(times[0]).toHaveTextContent(/[AP]M/);
+    expect(times[1]).toHaveTextContent(times[0].textContent!);
+    expect(localStorage.getItem("chatter.twelveHourClock")).toBe("true");
   });
 });

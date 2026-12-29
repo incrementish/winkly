@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 
 import { ageBucket } from "../../../chat/age";
-import { formatClock } from "../../../chat/clock";
+import { formatClock, formatDateTime } from "../../../chat/clock";
+import { useTwelveHourClock } from "../../../clockPreference";
 
 const TICK_MS = 5_000;
 
@@ -36,6 +37,7 @@ export function Timestamp({
   title?: string;
 }) {
   const { t, i18n } = useTranslation();
+  const twelveHour = useTwelveHourClock();
   const bucket = useSyncExternalStore(subscribe, () =>
     ageBucket(sentAt, Date.now()),
   );
@@ -43,10 +45,30 @@ export function Timestamp({
   return (
     <time dateTime={sentAt} className={className} title={title}>
       {bucket < 0
-        ? formatClock(sentAt, i18n.resolvedLanguage)
+        ? formatClock(sentAt, i18n.resolvedLanguage, twelveHour)
         : bucket === 0
           ? t("time.fewSecondsAgo")
           : t("time.minutesAgo", { count: bucket })}
+    </time>
+  );
+}
+
+export function AbsoluteTimestamp({
+  sentAt,
+  className,
+  title,
+  id,
+}: {
+  sentAt: string;
+  className?: string;
+  title?: string;
+  id?: string;
+}) {
+  const { i18n } = useTranslation();
+  const twelveHour = useTwelveHourClock();
+  return (
+    <time dateTime={sentAt} className={className} title={title} id={id}>
+      {formatDateTime(sentAt, i18n.resolvedLanguage, twelveHour)}
     </time>
   );
 }

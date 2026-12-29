@@ -148,6 +148,7 @@
   "settings": {
     "title": "Einstellungen",
     "general": "Allgemein",
+    "twelveHourClock": "12-Stunden-Format verwenden (AM/PM)",
     "activity": "Chataktivität",
     "messageRetention": "Meine privaten Nachrichten ablaufen lassen",
     "retentionHint": "Gilt für neue Nachrichten und Anfragen. Gast-Chats dauern nur für die Sitzung des Gastes.",

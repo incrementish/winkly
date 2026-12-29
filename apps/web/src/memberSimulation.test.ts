@@ -26,6 +26,55 @@ beforeEach(() => {
 });
 
 describe("isolated member simulation", () => {
+  it("seeds varied, chronological histories without expiring moderation events", async () => {
+    const ids = Array.from({ length: 20 }, (_, index) => `fake-seed-${index}`);
+    simulation.setPeople(
+      ids.map((guestId, index) => ({ guestId, nickname: `Person ${index}` })),
+    );
+    const now = Date.now();
+    simulation.applyPreset("all", ids, "Hello", "Reply");
+
+    const conversation = async (index: number) => {
+      const target = simulation.targetFor(ids[index])!;
+      const result = await simulation.request({
+        action: "conversation",
+        target,
+        page: 1,
+      });
+      if (result.kind !== "conversation") throw new Error("Expected chat");
+      return result;
+    };
+
+    const recent = await conversation(4);
+    if (!recent.request?.acceptedAt) throw new Error("Expected acceptance");
+    const sentAt = Date.parse(recent.request.sentAt);
+    const acceptedAt = Date.parse(recent.request.acceptedAt);
+    expect(acceptedAt - sentAt).toBe(MEMBER_DAY_MS);
+    expect(now - sentAt).toBeGreaterThanOrEqual(2 * MEMBER_DAY_MS);
+    expect(
+      recent.messages.every((message) => Date.parse(message.sentAt) <= now),
+    ).toBe(true);
+    expect(Date.parse(recent.messages[1].sentAt)).toBeGreaterThan(acceptedAt);
+    expect(recent.messages.map((message) => message.sentAt)).toEqual(
+      recent.messages.map((message) => message.sentAt).sort(),
+    );
+
+    const older = await conversation(6);
+    expect(
+      now - Date.parse(older.messages.at(-1)!.sentAt),
+    ).toBeGreaterThanOrEqual(14 * MEMBER_DAY_MS);
+    const history = await conversation(17);
+    expect(history.events).toHaveLength(4);
+    expect(
+      history.events!.every(
+        (event) => Date.parse(event.sentAt) > now - MEMBER_DAY_MS,
+      ),
+    ).toBe(true);
+    expect(Date.parse(history.events![0].sentAt)).toBeGreaterThan(
+      Date.parse(history.messages.at(-1)!.sentAt),
+    );
+  });
+
   it("caps sidebar unread counts without losing simulated messages", async () => {
     const request = simulation.request;
     await request({ action: "introduction", target, text: "Hello" });

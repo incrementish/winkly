@@ -148,6 +148,7 @@
   "settings": {
     "title": "Settings",
     "general": "General",
+    "twelveHourClock": "Use 12-hour time (AM/PM)",
     "activity": "Chat activity",
     "messageRetention": "Expire my private messages",
     "retentionHint": "Applies to new messages and requests you send. Guest chats last only for the guest session.",

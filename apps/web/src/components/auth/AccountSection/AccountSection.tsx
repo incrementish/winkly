@@ -251,6 +251,7 @@ function PasswordChangeForm({
       {hasPassword && (
         <Field
           id="change-current-password"
+          appearance="profile"
           name="current-password"
           label={t("account.currentPassword")}
           type="password"
@@ -274,6 +275,7 @@ function PasswordChangeForm({
       )}
       <Field
         id="change-new-password"
+        appearance="profile"
         name="new-password"
         label={t("account.newPassword")}
         aria-describedby="change-new-password-hint"
@@ -298,6 +300,7 @@ function PasswordChangeForm({
       </Field>
       <Field
         id="change-confirmation"
+        appearance="profile"
         name="confirm-password"
         label={t("account.confirmPassword")}
         type="password"

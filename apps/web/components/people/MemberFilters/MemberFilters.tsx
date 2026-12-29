@@ -34,7 +34,7 @@ export const allMemberCategories: MemberCategory[] = [
 
 function CategoryOption({ children }: { children: ReactNode }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 rounded-lg p-2 text-label text-text-primary hover:bg-surface-tab [&_input]:m-0 [&_input]:size-4 [&_input]:accent-focus-ring">
+    <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-lg p-2 text-label text-text-primary hover:bg-surface-tab [&_input]:m-0 [&_input]:size-4 [&_input]:shrink-0 [&_input]:accent-focus-ring">
       {children}
     </label>
   );
@@ -93,7 +93,7 @@ export function MemberFilters({
               <legend className="p-0">{t("showPeople")}</legend>
               <div
                 ref={keys.ref}
-                className="member-category-choices mt-2 grid grid-cols-2 gap-0.5"
+                className="member-category-choices mt-2 grid grid-cols-(--member-filter-columns) gap-0.5"
                 role="toolbar"
                 aria-label={t("showPeople")}
                 onFocus={keys.onFocus}
@@ -134,7 +134,7 @@ export function MemberFilters({
                     size={16}
                     aria-hidden="true"
                   />
-                  {t("all")}
+                  <span className="min-w-0 wrap-anywhere">{t("all")}</span>
                 </CategoryOption>
                 {allMemberCategories.map((name) => {
                   const Icon =
@@ -164,7 +164,9 @@ export function MemberFilters({
                         size={16}
                         aria-hidden="true"
                       />
-                      {categoryLabels[name]}
+                      <span className="min-w-0 wrap-anywhere">
+                        {categoryLabels[name]}
+                      </span>
                     </CategoryOption>
                   );
                 })}

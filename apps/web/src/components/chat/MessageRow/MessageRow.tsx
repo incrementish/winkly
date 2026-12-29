@@ -28,7 +28,7 @@ import {
   type ReactionOptions,
 } from "../MessageEntry/MessageEntry";
 import { MentionedText } from "../../people/Mentions/Mentions";
-import { Timestamp } from "../../ui/Timestamp/Timestamp";
+import { AbsoluteTimestamp } from "../../ui/Timestamp/Timestamp";
 import {
   hasModeratorStyle,
   messagePresentation,
@@ -578,7 +578,9 @@ export function StatusRow({
       <span className="rounded-full bg-neutral-500/15 px-3 py-1 text-neutral-300">
         {text}
       </span>
-      {sentAt && <Timestamp sentAt={sentAt} className="text-neutral-500" />}
+      {sentAt && (
+        <AbsoluteTimestamp sentAt={sentAt} className="text-neutral-500" />
+      )}
     </li>
   );
 }

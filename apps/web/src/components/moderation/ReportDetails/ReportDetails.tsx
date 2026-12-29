@@ -9,6 +9,9 @@ import { Button } from "../../ui/Button/Button";
 import { ErrorAlert } from "../../ui/ErrorAlert/ErrorAlert";
 import { Modal } from "../../ui/Modal/Modal";
 import { SectionHeading } from "../../ui/Typography/Typography";
+import { AbsoluteTimestamp } from "../../ui/Timestamp/Timestamp";
+import { formatDateTime } from "../../../chat/clock";
+import { useTwelveHourClock } from "../../../clockPreference";
 
 export type DetailedReport = MessageReport & {
   text?: string | null;
@@ -17,7 +20,8 @@ export type DetailedReport = MessageReport & {
 };
 
 export function ReportContent({ reports }: { reports: DetailedReport[] }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const twelveHour = useTwelveHourClock();
   return (
     <div className="space-y-5 divide-y divide-neutral-700/60">
       {!reports.length && <p>{t("peopleFilter.reportsExpired")}</p>}
@@ -45,7 +49,11 @@ export function ReportContent({ reports }: { reports: DetailedReport[] }) {
                 </p>
                 <p className="text-xs text-neutral-400">
                   {t("report.reportedAt", {
-                    date: new Date(report.reportedAt).toLocaleString(),
+                    date: formatDateTime(
+                      report.reportedAt,
+                      i18n.resolvedLanguage,
+                      twelveHour,
+                    ),
                   })}
                 </p>
               </div>
@@ -70,9 +78,7 @@ export function ReportContent({ reports }: { reports: DetailedReport[] }) {
                         )}
                         {message.sentAt && (
                           <figcaption className="pl-3 text-xs text-neutral-400">
-                            <time dateTime={message.sentAt}>
-                              {new Date(message.sentAt).toLocaleString()}
-                            </time>
+                            <AbsoluteTimestamp sentAt={message.sentAt} />
                           </figcaption>
                         )}
                       </figure>

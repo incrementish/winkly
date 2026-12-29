@@ -58,7 +58,8 @@
   --spacing-dialog-settings: min(576px, calc(100vw - 32px));
   --spacing-dialog-person-profile: min(600px, calc(100vw - 32px));
   --spacing-dialog-auth: min(420px, calc(100vw - 32px));
-  --spacing-member-filter-panel: min(300px, calc(100vw - 24px));
+  --spacing-member-filter-panel: min(360px, calc(100vw - 24px));
+  --member-filter-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr));
   --spacing-floating-panel-width: calc(100vw - 24px);
   --spacing-floating-panel-height: calc(100dvh - 24px);
   --spacing-floating-panel-gap: 8px;

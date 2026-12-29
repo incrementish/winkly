@@ -20,6 +20,7 @@ import { FocusSearch } from "../../ui/FocusSearch/FocusSearch";
 import { ReturnFocus, useSharedRef } from "../../ui/ReturnFocus/ReturnFocus";
 import { useReactionFollow } from "../../useReactionFollow";
 import { MessageActionsFrame } from "../../../../components/chat/MessageActions/MessageActionsFrame";
+import { AbsoluteTimestamp } from "../../ui/Timestamp/Timestamp";
 
 export interface ReactionOptions {
   // Every id this guest has had, to tell which reactions are theirs.
@@ -123,6 +124,7 @@ export function MessageEntry({
   onReply,
   reported = false,
   actions,
+  showBar = true,
   children,
 }: {
   id: string;
@@ -139,10 +141,11 @@ export function MessageEntry({
   onReply?: () => void;
   reported?: boolean;
   actions?: ReactNode;
+  showBar?: boolean;
   // The bubble and whatever makes it clickable or focusable.
   children: ReactNode;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const addRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const followReaction = useReactionFollow(
@@ -224,7 +227,7 @@ export function MessageEntry({
 
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     held.current = false;
-    if (event.pointerType === "mouse") return;
+    if (!showBar || event.pointerType === "mouse") return;
 
     pressStart.current = { x: event.clientX, y: event.clientY };
     cancelPress();
@@ -247,6 +250,7 @@ export function MessageEntry({
     if (!(event.target as HTMLElement).dataset.navId) return;
 
     if (
+      showBar &&
       canReact &&
       event.key.toLowerCase() === "r" &&
       !event.altKey &&
@@ -257,6 +261,8 @@ export function MessageEntry({
       setBarHeld(true);
       addRef.current?.click();
     } else if (
+      showBar &&
+      !mine &&
       onReport &&
       (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
     ) {
@@ -348,100 +354,98 @@ export function MessageEntry({
       <div className="relative max-w-full">
         <div className="relative">{children}</div>
         {/* The padding below the bar keeps the pointer inside the message while it moves up to the bar. */}
-        <div
-          data-bar
-          data-held={barHeld || undefined}
-          className={`pointer-events-none absolute inset-x-0 bottom-full z-20 hidden ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
-        >
+        {showBar && (
           <div
-            ref={pillRef}
-            className="pointer-events-auto w-max shrink-0 pb-1.5"
+            data-bar
+            data-held={barHeld || undefined}
+            className={`pointer-events-none absolute inset-x-0 bottom-full z-20 hidden ${mine ? "justify-end" : "justify-end-safe"} group-has-[:focus-visible]/message:flex group-[:hover:not(:has([data-message-avatar]:hover))]/message:flex has-[[data-open]]:flex data-[held]:flex`}
           >
-            <MessageActionsFrame
-              positioned={false}
-              timeId={timeId}
-              time={
-                <time dateTime={sentAt} title={timestampTitle}>
-                  {new Date(sentAt).toLocaleString(i18n.resolvedLanguage, {
-                    year: "numeric",
-                    month: "short",
-                    day: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </time>
-              }
-              label={t("messageReactionsActions")}
+            <div
+              ref={pillRef}
+              className="pointer-events-auto w-max shrink-0 pb-1.5"
             >
-              {(canReact || onReply || onReport || actions) && (
-                <>
-                  {canReact && (
-                    <>
-                      {QUICK_REACTIONS.map((emoji) => (
-                        <button
-                          key={emoji}
-                          type="button"
-                          tabIndex={-1}
-                          title={t("reactions.react", { emoji })}
-                          aria-label={t("reactions.react", { emoji })}
-                          aria-pressed={mineOf(emoji)}
-                          onClick={() => {
-                            pick(emoji);
-                            setBarHeld(false);
-                          }}
-                          className="grid size-reaction-button shrink-0 place-items-center rounded-full text-reaction! outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400 aria-pressed:bg-surface-selected"
-                        >
-                          {emoji}
-                        </button>
-                      ))}
-                      <AddReaction
-                        onPick={pick}
-                        buttonRef={addRef}
-                        className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
-                      />
-                    </>
-                  )}
-                  {onReply && (
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      title={t("room.reply")}
-                      aria-label={t("room.reply")}
-                      onClick={() => {
-                        setBarHeld(false);
-                        onReply();
-                      }}
-                      className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
-                    >
-                      <Reply aria-hidden="true" size={18} />
-                    </button>
-                  )}
-                  {onReport && (
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      title={t(reported ? "report.reported" : "person.report")}
-                      aria-label={t(
-                        reported ? "report.reported" : "person.report",
-                      )}
-                      onClick={() => {
-                        onReport();
-                        if (
-                          document.documentElement.hasAttribute("data-pointer")
-                        )
+              <MessageActionsFrame
+                positioned={false}
+                timeId={timeId}
+                time={
+                  <AbsoluteTimestamp sentAt={sentAt} title={timestampTitle} />
+                }
+                label={t("messageReactionsActions")}
+              >
+                {!mine && (canReact || onReply || onReport || actions) && (
+                  <>
+                    {canReact && (
+                      <>
+                        {QUICK_REACTIONS.map((emoji) => (
+                          <button
+                            key={emoji}
+                            type="button"
+                            tabIndex={-1}
+                            title={t("reactions.react", { emoji })}
+                            aria-label={t("reactions.react", { emoji })}
+                            aria-pressed={mineOf(emoji)}
+                            onClick={() => {
+                              pick(emoji);
+                              setBarHeld(false);
+                            }}
+                            className="grid size-reaction-button shrink-0 place-items-center rounded-full text-reaction! outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400 aria-pressed:bg-surface-selected"
+                          >
+                            {emoji}
+                          </button>
+                        ))}
+                        <AddReaction
+                          onPick={pick}
+                          buttonRef={addRef}
+                          className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
+                        />
+                      </>
+                    )}
+                    {onReply && (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        title={t("room.reply")}
+                        aria-label={t("room.reply")}
+                        onClick={() => {
                           setBarHeld(false);
-                      }}
-                      className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
-                    >
-                      <Flag aria-hidden="true" size={18} />
-                    </button>
-                  )}
-                  {actions}
-                </>
-              )}
-            </MessageActionsFrame>
+                          onReply();
+                        }}
+                        className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      >
+                        <Reply aria-hidden="true" size={18} />
+                      </button>
+                    )}
+                    {onReport && (
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        title={t(
+                          reported ? "report.reported" : "person.report",
+                        )}
+                        aria-label={t(
+                          reported ? "report.reported" : "person.report",
+                        )}
+                        onClick={() => {
+                          onReport();
+                          if (
+                            document.documentElement.hasAttribute(
+                              "data-pointer",
+                            )
+                          )
+                            setBarHeld(false);
+                        }}
+                        className="grid size-reaction-button shrink-0 place-items-center rounded-full text-text-reaction-icon outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      >
+                        <Flag aria-hidden="true" size={18} />
+                      </button>
+                    )}
+                    {actions}
+                  </>
+                )}
+              </MessageActionsFrame>
+            </div>
           </div>
-        </div>
+        )}
       </div>
       {readOnlyChips}
       {canReact && reacted.length > 0 && (

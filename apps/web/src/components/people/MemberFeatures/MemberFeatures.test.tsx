@@ -417,6 +417,24 @@ describe("member overlays", () => {
         "datetime",
         after.request.acceptedAt,
       );
+      const requestTime = intro!.querySelector("p time");
+      const requestMessage = intro!.querySelector("blockquote [data-nav-id]");
+      expect(requestMessage).toHaveAttribute(
+        "aria-describedby",
+        requestTime?.id,
+      );
+      await user.hover(requestMessage!);
+      expect(intro!.querySelector("blockquote .message-actions")).toBeNull();
+      expect(status?.querySelector("time")?.textContent).toBe(
+        new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+          year: "numeric",
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        }).format(new Date(after.request.acceptedAt)),
+      );
       expect(
         screen.getByRole("log").querySelector("blockquote"),
       ).toHaveTextContent("The request message");
@@ -464,13 +482,13 @@ describe("member overlays", () => {
     ).toBeNull();
     const introduction = screen.getByText("Hello there.").closest("li")!;
     expect(
-      within(introduction).getByRole("button", {
+      within(introduction).queryByRole("button", {
         name: "Actions for Reacting person",
       }),
-    ).toBeInTheDocument();
+    ).toBeNull();
     expect(
-      within(introduction).getByRole("button", { name: "React with 👍" }),
-    ).toBeInTheDocument();
+      within(introduction).queryByRole("button", { name: "React with 👍" }),
+    ).toBeNull();
     await user.click(
       within(received).getByRole("button", { name: "React with 👍" }),
     );
@@ -2354,10 +2372,14 @@ describe("member overlays", () => {
       await screen.findByRole("button", { name: "Private chat" }),
     );
     const expiry = i18n.t("members.expires", {
-      time: new Date(expiresAt).toLocaleString([], {
-        dateStyle: "short",
-        timeStyle: "short",
-      }),
+      time: new Intl.DateTimeFormat(i18n.resolvedLanguage, {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(expiresAt)),
     });
     for (const content of ["My expiring message.", "Their expiring message."]) {
       const message = await screen.findByText(content);

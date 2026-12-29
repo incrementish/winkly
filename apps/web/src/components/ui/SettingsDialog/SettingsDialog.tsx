@@ -14,13 +14,22 @@ import {
 import { DE, DK, GB } from "country-flag-icons/react/3x2";
 import { useTranslation } from "react-i18next";
 import { LANGUAGES, setLanguage } from "../../../i18n";
+import {
+  setTwelveHourClock,
+  useTwelveHourClock,
+} from "../../../clockPreference";
 import type { NotificationSoundPreferences } from "../../../preferences";
 import { Modal } from "../Modal/Modal";
 import { NotificationSoundSettings } from "../../notifications/NotificationSoundDialog/NotificationSoundDialog";
 import { SettingsCheckbox } from "../SettingsCheckbox/SettingsCheckbox";
 import { SectionHeading } from "../Typography/Typography";
 import { Button } from "../Button/Button";
-import { MENU_ITEM, MENU_SURFACE } from "../../dropdown";
+import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
+import {
+  FORM_SELECT_BUTTON,
+  FORM_SELECT_MENU,
+  FORM_SELECT_OPTION,
+} from "../../../../components/ui/FormControl/styles";
 import {
   MESSAGE_RETENTION_OPTIONS,
   type MessageRetention,
@@ -50,6 +59,7 @@ export function SettingsDialog({
   onClose: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const twelveHour = useTwelveHourClock();
   const heading = "flex items-center gap-2 text-neutral-200";
   return (
     <Modal title={t("settings.title")} onClose={onClose} closable size="wide">
@@ -93,6 +103,11 @@ export function SettingsDialog({
               })}
             </div>
           </fieldset>
+          <SettingsCheckbox
+            label={t("settings.twelveHourClock")}
+            checked={twelveHour}
+            onChange={setTwelveHourClock}
+          />
         </section>
         <section className="space-y-3 py-5" aria-labelledby="settings-activity">
           <SectionHeading id="settings-activity" className={heading}>
@@ -121,34 +136,35 @@ export function SettingsDialog({
             >
               <ListboxButton
                 aria-label={t("settings.messageRetention")}
-                className="control-field flex w-full items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-indigo-400"
+                className={`${FORM_SELECT_BUTTON} data-disabled:cursor-default data-disabled:opacity-50`}
               >
-                {t(`settings.retention.${retention.value}`)}
-                <ChevronDown
-                  aria-hidden="true"
-                  className="size-4 text-neutral-400"
-                />
+                <span className="truncate">
+                  {t(`settings.retention.${retention.value}`)}
+                </span>
+                <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
               </ListboxButton>
               <ListboxOptions
                 anchor={{ to: "bottom start", gap: 4, padding: 8 }}
                 modal={false}
-                className={`${MENU_SURFACE} z-70 w-(--button-width)`}
+                className={`${FORM_SELECT_MENU} z-70`}
               >
-                {MESSAGE_RETENTION_OPTIONS.map((option) => (
-                  <ListboxOption
-                    key={option}
-                    value={option}
-                    className={`${MENU_ITEM} group gap-2 px-2 py-1.5`}
-                  >
-                    <span className="flex-1">
-                      {t(`settings.retention.${option}`)}
-                    </span>
-                    <Check
-                      aria-hidden="true"
-                      className="invisible size-4 group-data-selected:visible"
-                    />
-                  </ListboxOption>
-                ))}
+                <ScrollArea className="max-h-52 overflow-y-auto">
+                  {MESSAGE_RETENTION_OPTIONS.map((option) => (
+                    <ListboxOption
+                      key={option}
+                      value={option}
+                      className={FORM_SELECT_OPTION}
+                    >
+                      <span className="min-w-0 flex-1">
+                        {t(`settings.retention.${option}`)}
+                      </span>
+                      <Check
+                        aria-hidden="true"
+                        className="invisible size-4 shrink-0 group-data-selected:visible"
+                      />
+                    </ListboxOption>
+                  ))}
+                </ScrollArea>
               </ListboxOptions>
             </Listbox>
             <p className="text-sm text-neutral-400">

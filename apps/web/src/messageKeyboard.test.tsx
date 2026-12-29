@@ -152,14 +152,18 @@ describe("the keyboard in the messages", () => {
     expect(stopOf("from bob")).toHaveFocus();
   });
 
-  it("has only Reply to go into on the guest's own message", async () => {
+  it("has no actions to enter on the guest's own message", async () => {
     const { user, server } = await enter();
     say(server, ME, "from me");
-    stopOf("from me").focus();
+    const stop = stopOf("from me");
+    const message = stop.closest("[data-message]")!;
+    stop.focus();
 
     await user.keyboard("{ArrowRight}{ArrowRight}");
 
-    expect(screen.getByRole("button", { name: "Reply" })).toHaveFocus();
+    expect(stop).toHaveFocus();
+    expect(message.querySelector(".message-action-controls")).toBeNull();
+    expect(message.querySelector("time")).toBeInTheDocument();
   });
 
   it("opens an action with Space as with Enter, and Escape closes it and returns to its button, then to the message", async () => {

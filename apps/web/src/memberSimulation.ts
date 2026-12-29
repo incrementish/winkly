@@ -1097,10 +1097,26 @@ export function createMemberSimulation(self: Member, bio: string) {
       const outgoing = preset === "all" || preset === "outgoing" ? 2 : 0;
       const accepted = preset === "all" || preset === "accepted" ? 3 : 0;
       const blocked = preset === "all" || preset === "blocked";
-      const now = new Date().toISOString();
-      const historyStart = Date.now() - 10 * 60000;
-      const historyTime = (step: number) => historyStart + step * 60000;
-      const seedPending = (peer: Peer, incoming: boolean) => {
+      const now = Date.now();
+      const minute = 60_000;
+      const hour = 60 * minute;
+      const ages = [
+        5 * minute,
+        3 * hour,
+        2 * MEMBER_DAY_MS,
+        7 * MEMBER_DAY_MS,
+        2 * minute,
+        6 * hour,
+        14 * MEMBER_DAY_MS,
+        6 * hour,
+        7 * hour,
+        45 * MEMBER_DAY_MS,
+        90 * MEMBER_DAY_MS,
+      ];
+      const activityTime = (index: number) => now - (ages[index] ?? 12 * hour);
+      const historyTime = (step: number) => now - 12 * hour + step * hour;
+      const seedPending = (peer: Peer, incoming: boolean, index: number) => {
+        const sentAt = new Date(activityTime(index)).toISOString();
         peer.contact = {
           state: "pending",
           incoming,
@@ -1111,16 +1127,23 @@ export function createMemberSimulation(self: Member, bio: string) {
               "never",
               `intro-${crypto.randomUUID()}`,
             ),
-            sentAt: now,
+            sentAt,
           },
         };
-        peer.activityAt = now;
+        peer.activityAt = sentAt;
       };
-      const seedAccepted = (peer: Peer, unread = 0, replies = true) => {
+      const seedAccepted = (
+        peer: Peer,
+        index: number,
+        unread = 0,
+        replies = true,
+      ) => {
+        const latest = activityTime(index);
+        const acceptedAt = new Date(latest - MEMBER_DAY_MS).toISOString();
         peer.contact = {
           state: "accepted",
           incoming: false,
-          acceptedAt: new Date(Date.parse(now) - 2000).toISOString(),
+          acceptedAt,
           introduction: {
             ...message(
               introductionText,
@@ -1128,7 +1151,7 @@ export function createMemberSimulation(self: Member, bio: string) {
               "never",
               `intro-${crypto.randomUUID()}`,
             ),
-            sentAt: new Date(Date.parse(now) - 3000).toISOString(),
+            sentAt: new Date(latest - 2 * MEMBER_DAY_MS).toISOString(),
           },
         };
         peer.messages = replies
@@ -1141,10 +1164,11 @@ export function createMemberSimulation(self: Member, bio: string) {
             ]
           : [];
         peer.messages.forEach((value, index) => {
-          value.sentAt = new Date(Date.parse(now) - 1000 + index).toISOString();
+          value.sentAt = new Date(
+            latest - hour + (index * hour) / (peer.messages.length - 1),
+          ).toISOString();
         });
-        peer.activityAt =
-          peer.messages.at(-1)?.sentAt ?? peer.contact.introduction!.sentAt;
+        peer.activityAt = peer.messages.at(-1)?.sentAt ?? acceptedAt;
       };
       // The final five people cover unblocking and partially unlocked mutual blocks.
       const blockHistories: ["self" | "other", boolean][][] = [
@@ -1175,9 +1199,9 @@ export function createMemberSimulation(self: Member, bio: string) {
       ];
       people.forEach((peer, index) => {
         if (preset === "blocked") {
-          if (index === 0 || index >= 6) seedAccepted(peer);
-          if (index === 2 || index === 5) seedPending(peer, true);
-          if (index === 3) seedPending(peer, false);
+          if (index === 0 || index >= 6) seedAccepted(peer, index);
+          if (index === 2 || index === 5) seedPending(peer, true, index);
+          if (index === 3) seedPending(peer, false, index);
           const introduction = peer.contact?.introduction;
           [introduction, ...peer.messages].forEach((value, step) => {
             if (value) value.sentAt = new Date(historyTime(step)).toISOString();
@@ -1250,10 +1274,11 @@ export function createMemberSimulation(self: Member, bio: string) {
           return;
         }
         if (index < incoming + outgoing) {
-          seedPending(peer, index < incoming);
+          seedPending(peer, index < incoming, index);
         } else if (index < incoming + outgoing + accepted) {
           seedAccepted(
             peer,
+            index,
             index === incoming + outgoing
               ? preset === "all"
                 ? SIDEBAR_UNREAD_EXACT_LIMIT + 1
@@ -1263,21 +1288,21 @@ export function createMemberSimulation(self: Member, bio: string) {
                 : 0,
           );
         } else if (blocked && index === incoming + outgoing + accepted) {
-          seedAccepted(peer);
+          seedAccepted(peer, index);
           block(peer, false, true);
         } else if (blocked && index === incoming + outgoing + accepted + 1) {
-          seedAccepted(peer);
+          seedAccepted(peer, index);
           block(peer, true, true);
         }
         if (preset === "all") {
           if (index === 9 || index === 10) {
-            seedAccepted(peer, 0, index === 9);
+            seedAccepted(peer, index, 0, index === 9);
             peer.favorite = true;
           }
           if (index === 11 || index === 12) peer.favorite = true;
           if (index >= 11 && index <= 14) {
             if (index === 11) {
-              seedPending(peer, true);
+              seedPending(peer, true, index);
               const introduction = peer.contact!.introduction!;
               perform(
                 {
@@ -1289,7 +1314,7 @@ export function createMemberSimulation(self: Member, bio: string) {
                     { kind: "private", key: introduction.key, page: 1 },
                   ],
                 },
-                Date.parse(now) + 1,
+                now - 2 * hour,
               );
             } else if (index === 13) {
               perform(
@@ -1300,10 +1325,10 @@ export function createMemberSimulation(self: Member, bio: string) {
                   reason: "spam",
                   messages: [],
                 },
-                Date.parse(now) - 400,
+                now - 2 * hour,
               );
             } else {
-              seedAccepted(peer);
+              seedAccepted(peer, index);
               if (index === 12) {
                 const received = peer.messages.find((value) => !value.own);
                 if (!received) throw new Error("Missing scenario message");
@@ -1314,25 +1339,25 @@ export function createMemberSimulation(self: Member, bio: string) {
                     key: received.key,
                     reason: "harassment",
                   },
-                  Date.parse(now) - 400,
+                  now - 2 * hour,
                 );
               }
             }
             if (index === 14) {
-              block(peer, false, true, "blocked", Date.parse(now) - 500);
-              block(peer, true, true, "blocked", Date.parse(now) - 400);
+              block(peer, false, true, "blocked", now - 3 * hour);
+              block(peer, true, true, "blocked", now - 2 * hour);
             }
           }
           const history = blockHistories[index - 15];
           if (history) {
-            seedAccepted(peer);
+            seedAccepted(peer, index);
             history.forEach(([actor, on], step) =>
               block(
                 peer,
                 actor === "self",
                 on,
                 on ? "blocked" : "unblocked",
-                Date.parse(now) - 700 + step * 100,
+                now - 3 * hour + step * 20 * minute,
               ),
             );
           }
@@ -1341,12 +1366,14 @@ export function createMemberSimulation(self: Member, bio: string) {
       if (preset === "all") {
         scenarioRooms = [
           ...scenarioRooms,
-          ...[SIDEBAR_UNREAD_EXACT_LIMIT + 1, 1].map((messageCount) => ({
+          ...[SIDEBAR_UNREAD_EXACT_LIMIT + 1, 1].map((messageCount, index) => ({
             id: `scenario-room-${crypto.randomUUID()}`,
             unread: messageCount,
             messageCount,
             memberCount: messageCount,
-            createdAt: now,
+            createdAt: new Date(
+              now - (index ? 2 * MEMBER_DAY_MS : hour),
+            ).toISOString(),
           })),
         ];
       }

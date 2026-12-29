@@ -10,11 +10,18 @@ import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
+import { FORM_FIELD } from "../../../../components/ui/FormControl/styles";
 import { MENU_ITEM, MENU_SURFACE } from "../../dropdown";
 
-const input = cva("control-field aria-invalid:border-red-500", {
-  variants: { width: { full: "w-full", short: "w-16 text-center" } },
-  defaultVariants: { width: "full" },
+const input = cva("aria-invalid:border-red-500", {
+  variants: {
+    width: { full: "w-full", short: "w-16 text-center" },
+    appearance: {
+      default: "control-field",
+      profile: `${FORM_FIELD} min-h-11 disabled:cursor-default disabled:opacity-50`,
+    },
+  },
+  defaultVariants: { width: "full", appearance: "default" },
 });
 
 interface FieldMetadata {
@@ -94,6 +101,7 @@ export function Field({
   required,
   labelClassName,
   width,
+  appearance,
   children,
   ...props
 }: FieldProps) {
@@ -118,7 +126,7 @@ export function Field({
       {...props}
       type={password && revealed ? "text" : props.type}
       {...fieldAttributes(metadata, props["aria-describedby"])}
-      className={clsx(input({ width }), password && "pr-12")}
+      className={clsx(input({ width, appearance }), password && "pr-12")}
     />
   );
 

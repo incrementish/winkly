@@ -10,6 +10,7 @@ import {
 import type { ActionResult, ReportReason } from "../../../chat/types";
 import { ReportContent, ReportDetails } from "../ReportDetails/ReportDetails";
 import { ReportDialog } from "../ReportDialog/ReportDialog";
+import { AbsoluteTimestamp } from "../../ui/Timestamp/Timestamp";
 
 export type PersonReport = Extract<
   MemberReply,
@@ -208,12 +209,10 @@ export function PersonReportDialog({
                           {message.text}
                         </span>
                         {message.sentAt && (
-                          <time
-                            dateTime={message.sentAt}
+                          <AbsoluteTimestamp
+                            sentAt={message.sentAt}
                             className="mt-2 block text-xs text-neutral-400"
-                          >
-                            {new Date(message.sentAt).toLocaleString()}
-                          </time>
+                          />
                         )}
                         {alreadyReported && (
                           <span className="mt-2 inline-block rounded bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-300">

@@ -25,7 +25,12 @@ import {
 
 import { playNotificationSound } from "../../../notificationSound";
 import type { NotificationSoundPreferences } from "../../../preferences";
-import { MENU_ITEM, MENU_SURFACE } from "../../dropdown";
+import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
+import {
+  FORM_SELECT_BUTTON,
+  FORM_SELECT_MENU,
+  FORM_SELECT_OPTION,
+} from "../../../../components/ui/FormControl/styles";
 import { SettingsCheckbox } from "../../ui/SettingsCheckbox/SettingsCheckbox";
 
 export function NotificationSoundSettings({
@@ -96,36 +101,38 @@ export function NotificationSoundSettings({
                       aria-label={t("notifications.soundFor", {
                         category: label,
                       })}
-                      className="control-field flex min-w-0 flex-1 items-center justify-between gap-2 text-left focus-visible:outline-2 focus-visible:outline-indigo-400"
+                      className={`${FORM_SELECT_BUTTON} flex-1 data-disabled:cursor-default data-disabled:opacity-50`}
                     >
                       <span className="truncate">
                         {t(`notifications.sounds.${channel.sound}`)}
                       </span>
                       <ChevronDown
                         aria-hidden="true"
-                        className="size-4 shrink-0 text-neutral-400"
+                        className="size-4 shrink-0"
                       />
                     </ListboxButton>
                     <ListboxOptions
                       anchor={{ to: "bottom start", gap: 4, padding: 8 }}
                       modal={false}
-                      className={`${MENU_SURFACE} z-70 max-h-64 w-(--button-width) min-w-28`}
+                      className={`${FORM_SELECT_MENU} z-70`}
                     >
-                      {NOTIFICATION_SOUNDS.map((sound) => (
-                        <ListboxOption
-                          key={sound}
-                          value={sound}
-                          className={`${MENU_ITEM} group gap-2 px-2 py-1.5`}
-                        >
-                          <span className="flex-1">
-                            {t(`notifications.sounds.${sound}`)}
-                          </span>
-                          <Check
-                            aria-hidden="true"
-                            className="invisible size-4 shrink-0 group-data-selected:visible"
-                          />
-                        </ListboxOption>
-                      ))}
+                      <ScrollArea className="max-h-52 overflow-y-auto">
+                        {NOTIFICATION_SOUNDS.map((sound) => (
+                          <ListboxOption
+                            key={sound}
+                            value={sound}
+                            className={FORM_SELECT_OPTION}
+                          >
+                            <span className="min-w-0 flex-1">
+                              {t(`notifications.sounds.${sound}`)}
+                            </span>
+                            <Check
+                              aria-hidden="true"
+                              className="invisible size-4 shrink-0 group-data-selected:visible"
+                            />
+                          </ListboxOption>
+                        ))}
+                      </ScrollArea>
                     </ListboxOptions>
                   </Listbox>
                   <Button

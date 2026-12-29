@@ -28,7 +28,7 @@ export function ConversationIntro({
       </p>
       {requestMessage !== undefined && (
         <blockquote
-          className="intro-request mx-0 mt-3 mb-0 max-w-intro-request-max rounded-card bg-surface-hover px-3.5 py-control-inset text-body leading-5 whitespace-pre-wrap text-text-primary wrap-anywhere"
+          className="intro-request mx-0 mt-3 mb-0 max-w-intro-request-max rounded-card bg-surface-hover px-3.5 py-control-inset text-body leading-5 whitespace-pre-wrap text-text-primary wrap-anywhere [&:has(>[data-message])]:bg-transparent [&:has(>[data-message])]:p-0"
           data-message-id="contact-request"
         >
           {requestMessage}
