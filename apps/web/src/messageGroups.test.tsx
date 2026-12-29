@@ -9,7 +9,8 @@ import {
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App, stubRooms } from "./test/app";
+import { App, joinRoom, stubRooms } from "./test/app";
+import { chat } from "./test/elements";
 import { makeFakeServer } from "./test/fakeSocket";
 import { saveShowMovements } from "./preferences";
 import { MessageLog } from "./components/chat/MessageLog/MessageLog";
@@ -23,13 +24,8 @@ async function enter() {
   const server = makeFakeServer({ others: [BOB, CAROL] });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(
-    await screen.findByRole("button", { name: /^Join General/ }),
-  );
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("log", { name: "General" });
+  await joinRoom(user);
+  await screen.findByRole(...chat.log("General"));
 
   return { user, server };
 }

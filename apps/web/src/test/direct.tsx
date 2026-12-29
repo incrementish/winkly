@@ -2,6 +2,7 @@ import { act, fireEvent, screen, within } from "@testing-library/react";
 import type { UserEvent } from "@testing-library/user-event";
 
 import { joinRoom, setup } from "./app";
+import { chat, sidebar } from "./elements";
 import type { makeFakeServer } from "./fakeSocket";
 
 export const ME = "guest-me";
@@ -75,7 +76,7 @@ export function present(server: Server, others: (typeof bob)[]) {
 export async function enter(others = [bob, carol, ada]) {
   const result = setup();
   await joinRoom(result.user);
-  await screen.findByRole("log", { name: "General" });
+  await screen.findByRole(...chat.log("General"));
   present(result.server, others);
   return result;
 }
@@ -86,7 +87,7 @@ export const people = () => {
   return within(
     within(
       screen.getByRole("complementary", { name: "People in this room" }),
-    ).getByRole("list", { name: "People" }),
+    ).getByRole(...sidebar.people()),
   );
 };
 export const threads = () => {
@@ -98,7 +99,7 @@ export const threads = () => {
       { name: "People" },
     ),
   );
-  return within(screen.getByRole("list", { name: "People" }));
+  return within(screen.getByRole(...sidebar.people()));
 };
 export async function returnToRoom(user: UserEvent) {
   await user.click(

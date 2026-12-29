@@ -2,7 +2,8 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { App, openMessageMenu, stubRooms } from "./test/app";
+import { App, joinRoom, openMessageMenu, stubRooms } from "./test/app";
+import { chat } from "./test/elements";
 import { makeFakeServer } from "./test/fakeSocket";
 
 const ME = { guestId: "guest-me", nickname: "Alice" };
@@ -14,13 +15,8 @@ async function enter() {
   const server = makeFakeServer({ others: [BOB] });
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(
-    await screen.findByRole("button", { name: /^Join General/ }),
-  );
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("log", { name: "General" });
+  await joinRoom(user);
+  await screen.findByRole(...chat.log("General"));
   return { user, server };
 }
 

@@ -9,7 +9,7 @@ import {
   saveModerator,
   saveSession,
 } from "./session";
-import { App, leaveRoom, stubRooms } from "./test/app";
+import { App, joinRoom, leaveRoom, stubRooms } from "./test/app";
 import { makeFakeServer } from "./test/fakeSocket";
 
 // Another tab of the browser, as far as this one can tell.
@@ -75,16 +75,6 @@ function stubStaffSession() {
       return backend(input, init);
     },
   );
-}
-
-async function joinRoom(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(
-    await screen.findByRole("button", { name: /^Join General/ }),
-  );
-  await user.click(await screen.findByLabelText("Nickname"));
-  await user.paste("Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
 }
 
 beforeEach(() => {

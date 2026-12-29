@@ -12,7 +12,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Root } from "emoji-picker-react/primitives";
 import { App } from "./test/app";
 import i18n from "./i18n";
-import { editorOf, fillBox, selectText } from "./test/app";
+import { editorOf, fillBox, joinRoom, selectText } from "./test/app";
+import { account, chat, gif, person } from "./test/elements";
 import { makeFakeServer } from "./test/fakeSocket";
 import { plainText } from "./chat/plainText";
 import { MessageGroup } from "./components/chat/MessageRow/MessageRow";
@@ -106,13 +107,8 @@ async function enter() {
   const user = userEvent.setup();
   const server = makeFakeServer();
   render(<App createSocket={server.createSocket} />);
-  await user.click(
-    await screen.findByRole("button", { name: /^Join General/ }),
-  );
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("log", { name: "General" });
+  await joinRoom(user);
+  await screen.findByRole(...chat.log("General"));
 
   return { user, server };
 }
@@ -633,7 +629,7 @@ describe("GIFs", () => {
     await user.type(box, "abovebelow");
     selectText(box, 5);
     await addDancing(user);
-    expect(within(box).getByRole("img", { name: "GIF" })).toBeInTheDocument();
+    expect(within(box).getByRole(...gif.picture())).toBeInTheDocument();
     await waitFor(() => expect(box).toHaveFocus());
     await user.keyboard("after ");
     await send(user);
@@ -669,14 +665,12 @@ describe("GIFs", () => {
       editorOf(box).commands.undo();
     });
     expect(box).toHaveDraft("abovebelow");
-    expect(within(box).queryByRole("img", { name: "GIF" })).toBeNull();
+    expect(within(box).queryByRole(...gif.picture())).toBeNull();
     act(() => {
       editorOf(box).commands.redo();
     });
     expect(plainText(editorOf(box).state.doc)).toBe(`above\n${BARE}\nbelow`);
-    expect(
-      await within(box).findByRole("img", { name: "GIF" }),
-    ).toBeInTheDocument();
+    expect(await within(box).findByRole(...gif.picture())).toBeInTheDocument();
   });
 
   it("deletes the GIF with Backspace and preserves the surrounding words", async () => {
@@ -688,7 +682,7 @@ describe("GIFs", () => {
     await waitFor(() => expect(box).toHaveFocus());
     await user.keyboard("{Backspace}");
     expect(box).toHaveDraft("abovebelow");
-    expect(within(box).queryByRole("img", { name: "GIF" })).toBeNull();
+    expect(within(box).queryByRole(...gif.picture())).toBeNull();
   });
 
   it("leaves room for the picture in the message", async () => {
@@ -775,9 +769,7 @@ describe("GIFs", () => {
 
     act(() => server.latest.serverEmit("message:new", message(BARE)));
 
-    const image = within(screen.getByRole("log")).getByRole("img", {
-      name: "GIF",
-    });
+    const image = within(screen.getByRole("log")).getByRole(...gif.picture());
     expect(image).toHaveAttribute("src", VIDEO);
     expect(screen.queryByText(BARE)).toBeNull();
   });
@@ -800,7 +792,7 @@ describe("GIFs", () => {
 
     const log = within(screen.getByRole("log"));
     expect(log.getByText("look at this")).toBeInTheDocument();
-    expect(log.getByRole("img", { name: "GIF" })).toHaveAttribute("src", VIDEO);
+    expect(log.getByRole(...gif.picture())).toHaveAttribute("src", VIDEO);
     expect(screen.queryByText(BARE)).toBeNull();
   });
 
@@ -810,7 +802,7 @@ describe("GIFs", () => {
       server.latest.serverEmit("message:new", message(`above\n${BARE}\nbelow`)),
     );
     const log = within(screen.getByRole("log"));
-    const image = log.getByRole("img", { name: "GIF" });
+    const image = log.getByRole(...gif.picture());
     const bubble = log.getByText("above").parentElement!;
     expect(bubble).toHaveClass("rounded-2xl", "bg-surface-hover");
     expect(log.getByText("below").parentElement).toBe(bubble);
@@ -874,7 +866,7 @@ it.each([
     const bubble = screen.getByText("above").parentElement!;
     expect(bubble).toHaveClass("rounded-2xl", style);
     expect(screen.getByText("below").parentElement).toBe(bubble);
-    expect(bubble).toContainElement(screen.getByRole("img", { name: "GIF" }));
+    expect(bubble).toContainElement(screen.getByRole(...gif.picture()));
     expect(bubble.querySelectorAll(".border-dashed")).toHaveLength(0);
     expect(screen.getByText("above")).not.toHaveClass("rounded-2xl");
     expect(screen.getByText("below")).not.toHaveClass("rounded-2xl");
@@ -898,10 +890,14 @@ describe("a GIF in a message", () => {
     const { server } = await enter();
     act(() => server.latest.serverEmit("message:new", message(BARE)));
     const log = within(screen.getByRole("log"));
-    const video = log.getByRole("img", { name: "GIF" }) as HTMLVideoElement;
+    const video = log.getByRole(...gif.picture()) as HTMLVideoElement;
 
     return { log, video };
   }
+
+  // The message is the stop that the arrow keys move from.
+  const messageStop = (video: HTMLElement) =>
+    video.closest<HTMLElement>("[data-nav-id]")!;
 
   it("opens the sender's chat from message text but not their name or GIF controls", async () => {
     const user = userEvent.setup();
@@ -909,35 +905,26 @@ describe("a GIF in a message", () => {
       others: [{ guestId: "guest-bob", nickname: "Bob" }],
     });
     render(<App createSocket={server.createSocket} />);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
-    await user.type(await screen.findByLabelText("Nickname"), "Alice");
-    await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await joinRoom(user);
+    await screen.findByRole(...account.menu("Alice"));
     act(() =>
       server.latest.serverEmit("message:new", message(`words\n${BARE}`)),
     );
     const log = within(screen.getByRole("log"));
 
-    fireEvent.ended(log.getByRole("img", { name: "GIF" }));
-    await user.click(log.getByRole("button", { name: "Play again" }));
+    fireEvent.ended(log.getByRole(...gif.picture()));
+    await user.click(log.getByRole(...gif.playAgain()));
 
-    expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
-    ).toBeNull();
+    expect(screen.queryByRole(...person.privateMessageBox("Bob"))).toBeNull();
 
     await user.click(log.getByText("Bob"));
 
-    expect(
-      screen.queryByRole("textbox", { name: "Message to Bob" }),
-    ).toBeNull();
+    expect(screen.queryByRole(...person.privateMessageBox("Bob"))).toBeNull();
 
     await user.click(log.getByText("words"));
 
     expect(
-      await screen.findByRole("textbox", { name: "Message to Bob" }),
+      await screen.findByRole(...person.privateMessageBox("Bob")),
     ).toBeInTheDocument();
   });
 
@@ -946,13 +933,11 @@ describe("a GIF in a message", () => {
 
     expect(play).toHaveBeenCalledTimes(1);
     expect(video.loop).toBe(false);
-    expect(log.queryByRole("button", { name: "Play again" })).toBeNull();
+    expect(log.queryByRole(...gif.playAgain())).toBeNull();
 
     fireEvent.ended(video);
 
-    expect(
-      await log.findByRole("button", { name: "Play again" }),
-    ).toBeInTheDocument();
+    expect(await log.findByRole(...gif.playAgain())).toBeInTheDocument();
     expect(play).toHaveBeenCalledTimes(1);
   });
 
@@ -961,19 +946,19 @@ describe("a GIF in a message", () => {
     const { log, video } = await show();
     fireEvent.ended(video);
 
-    await user.click(await log.findByRole("button", { name: "Play again" }));
+    await user.click(await log.findByRole(...gif.playAgain()));
 
     expect(video.loop).toBe(true);
     expect(play).toHaveBeenCalledTimes(2);
-    expect(log.queryByRole("button", { name: "Play again" })).toBeNull();
+    expect(log.queryByRole(...gif.playAgain())).toBeNull();
 
-    await user.click(log.getByRole("button", { name: "Stop" }));
+    await user.click(log.getByRole(...gif.stop()));
 
     expect(pause).toHaveBeenCalled();
     expect(video.loop).toBe(false);
-    expect(log.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(log.queryByRole(...gif.stop())).toBeNull();
 
-    await user.click(log.getByRole("button", { name: "Play again" }));
+    await user.click(log.getByRole(...gif.playAgain()));
     expect(video.loop).toBe(true);
   });
 
@@ -981,24 +966,23 @@ describe("a GIF in a message", () => {
     const user = userEvent.setup();
     const { log, video } = await show();
     fireEvent.ended(video);
-    await log.findByRole("button", { name: "Play again" });
+    await log.findByRole(...gif.playAgain());
 
-    const stop = log
-      .getByRole("img", { name: "GIF" })
-      .closest<HTMLElement>("[data-nav-id]")!;
-    stop.focus();
-    // The quick emoji, the full set, the options and report buttons come first.
-    await user.keyboard("{ArrowRight>8/}");
-    expect(log.getByRole("button", { name: "Play again" })).toHaveFocus();
+    messageStop(video).focus();
+    // However many buttons the bar has, its last one is the message's actions.
+    const last = log.getByRole(...person.actions("Bob"));
+    for (let step = 0; step < 20 && document.activeElement !== last; step++)
+      await user.keyboard("{ArrowRight}");
+    expect(last).toHaveFocus();
+    await user.keyboard("{ArrowRight}");
+    expect(log.getByRole(...gif.playAgain())).toHaveFocus();
 
     await user.keyboard("{Enter}");
-    await waitFor(() =>
-      expect(log.getByRole("button", { name: "Stop" })).toHaveFocus(),
-    );
+    await waitFor(() => expect(log.getByRole(...gif.stop())).toHaveFocus());
 
     await user.keyboard(" ");
     await waitFor(() =>
-      expect(log.getByRole("button", { name: "Play again" })).toHaveFocus(),
+      expect(log.getByRole(...gif.playAgain())).toHaveFocus(),
     );
   });
 
@@ -1006,13 +990,12 @@ describe("a GIF in a message", () => {
     const user = userEvent.setup();
     const { log, video } = await show();
     fireEvent.ended(video);
-    const stop = log
-      .getByRole("img", { name: "GIF" })
-      .closest<HTMLElement>("[data-nav-id]")!;
+    const stop = messageStop(video);
 
-    expect(
-      await log.findByRole("button", { name: "Play again" }),
-    ).toHaveAttribute("tabindex", "-1");
+    expect(await log.findByRole(...gif.playAgain())).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
     expect(stop).toHaveAttribute(
       "aria-keyshortcuts",
       expect.stringContaining("P"),
@@ -1021,10 +1004,7 @@ describe("a GIF in a message", () => {
     stop.focus();
     await user.keyboard("p");
     expect(video.loop).toBe(true);
-    expect(log.getByRole("button", { name: "Stop" })).toHaveAttribute(
-      "tabindex",
-      "-1",
-    );
+    expect(log.getByRole(...gif.stop())).toHaveAttribute("tabindex", "-1");
 
     await user.keyboard("p");
     expect(video.loop).toBe(false);
@@ -1044,7 +1024,7 @@ describe("a GIF in a message", () => {
     const { log } = await show();
 
     expect(play).not.toHaveBeenCalled();
-    expect(log.getByRole("button", { name: "Play again" })).toBeInTheDocument();
+    expect(log.getByRole(...gif.playAgain())).toBeInTheDocument();
   });
 
   it("is shown as the picture if the video cannot be loaded", async () => {
@@ -1052,10 +1032,7 @@ describe("a GIF in a message", () => {
 
     fireEvent.error(video);
 
-    expect(await log.findByRole("img", { name: "GIF" })).toHaveAttribute(
-      "src",
-      BARE,
-    );
-    expect(log.queryByRole("button", { name: "Play again" })).toBeNull();
+    expect(await log.findByRole(...gif.picture())).toHaveAttribute("src", BARE);
+    expect(log.queryByRole(...gif.playAgain())).toBeNull();
   });
 });

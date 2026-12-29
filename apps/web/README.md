@@ -189,6 +189,8 @@ The Vite dev server sends no such policy; if you add a source the page loads fro
 
 Locate messages and people by their domain identity (`data-message-id`, chat/person IDs and existing shared helpers), not their rendered message text or CSS ancestry. Use roles for semantics and accessibility, with fixture labels or translated accessible names rather than hardcoded product copy. In stories, use args for labels and explicit test IDs for otherwise ambiguous fixture controls. Assert text when its content is the behavior under test, not as a substitute for identity. Do not assert Tailwind classes, exact animation frames, incidental DOM structure or fixed pixel coordinates; review presentation in Storybook.
 
+Name each element once in `src/test/elements.ts` and spread it into queries (`log.getByRole(...gif.playAgain())`) instead of repeating its role and label. In arrow-key walks, press until you reach a named element rather than a fixed number of times.
+
 For a change, run the affected stories or Vitest files first. Add only a few cases that protect distinct behavior, consolidate redundant setup and do not repeat coverage across all three layers. A new real-service journey must protect a cross-service risk that lower-level tests cannot establish; replace or consolidate existing journeys before growing the suite. Do not start a blanket integration cleanup for a component change.
 
 `npm run test:web` (Vitest + Testing Library). The tests run the real components, hook and i18n against a fake Socket.IO server (`src/test/fakeSocket.ts`) that replays the real protocol, including the server's event ordering. No network or running backend is needed. If the chat-server protocol changes, update the fake to match.

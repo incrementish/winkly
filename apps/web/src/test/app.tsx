@@ -7,6 +7,7 @@ import { expect, vi } from "vitest";
 
 import { App as RealApp } from "../App";
 import { PICTURE_PATTERN } from "../chat/picture";
+import { lobby, nickname as nicknameDialog } from "./elements";
 import { FakeSocket, makeFakeServer } from "./fakeSocket";
 
 const createLobbySocket = () => new FakeSocket("Lobby");
@@ -189,15 +190,11 @@ export async function joinRoom(
   roomName = "General",
   nickname = "Alice",
 ) {
-  await user.click(
-    await screen.findByRole("button", {
-      name: (name) => name.startsWith(`Join ${roomName}`),
-    }),
-  );
-  await user.click(await screen.findByLabelText("Nickname"));
+  await user.click(await screen.findByRole(...lobby.join(roomName)));
+  await user.click(await screen.findByLabelText(...nicknameDialog.field()));
   await user.paste(nickname);
   await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
+  await user.click(screen.getByRole(...nicknameDialog.submit()));
 }
 
 export async function leaveRoom(user: ReturnType<typeof userEvent.setup>) {

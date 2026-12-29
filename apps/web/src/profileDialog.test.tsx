@@ -9,7 +9,8 @@ import userEvent from "@testing-library/user-event";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { App, anyPicture, stubRooms } from "./test/app";
+import { App, anyPicture, joinRoom, stubRooms } from "./test/app";
+import { chat } from "./test/elements";
 import { ProfileDialog } from "./components/people/ProfileDialog/ProfileDialog";
 import { MainMenu } from "./components/ui/MainMenu/MainMenu";
 import {
@@ -403,13 +404,8 @@ beforeEach(() => {
 async function enter(server = makeFakeServer()) {
   const user = userEvent.setup();
   render(<App createSocket={server.createSocket} />);
-  await user.click(
-    await screen.findByRole("button", { name: /^Join General/ }),
-  );
-  await user.type(await screen.findByLabelText("Nickname"), "Alice");
-  await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Continue" }));
-  await screen.findByRole("log", { name: "General" });
+  await joinRoom(user);
+  await screen.findByRole(...chat.log("General"));
 
   return { user, server };
 }
