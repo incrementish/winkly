@@ -444,8 +444,11 @@ test(
       .getByRole("button", { name: "Send message request", exact: true })
       .click();
     await expect(
+      alice.getByRole("log", { name: "Private chat with Bob", exact: true }),
+    ).toContainText("May I message you?");
+    await expect(
       alice.getByRole("textbox", { name: "Your first message", exact: true }),
-    ).toBeDisabled();
+    ).toHaveCount(0);
     const bobPeople = await showPeople(bob);
     await bobPeople
       .getByRole("list", { name: "People", exact: true })

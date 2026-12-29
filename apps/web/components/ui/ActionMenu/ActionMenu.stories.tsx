@@ -45,12 +45,12 @@ export const Default: Story = {
     await waitFor(() =>
       expect(page.queryByRole("menu")).not.toBeInTheDocument(),
     );
-    await expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
     await userEvent.keyboard("{Enter}{Escape}");
     await waitFor(() =>
       expect(page.queryByRole("menu")).not.toBeInTheDocument(),
     );
-    await expect(trigger).toHaveFocus();
+    await waitFor(() => expect(trigger).toHaveFocus());
   },
 };
 export const AlignEnd: Story = { args: { alignEnd: true } };
