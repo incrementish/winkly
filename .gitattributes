@@ -1,1 +1,2 @@
-*.sh text eol=lf
+# LF everywhere, whatever core.autocrlf says, so tools that write LF cause no warnings on Windows.
+* text=auto eol=lf
