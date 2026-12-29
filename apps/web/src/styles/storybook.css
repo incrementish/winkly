@@ -1,5 +1,6 @@
 @layer theme, base, utilities;
 @import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
 @import "@fontsource-variable/roboto";
 @import "@fontsource/bebas-neue/400.css";
 @import "overlayscrollbars/overlayscrollbars.css";
@@ -41,6 +42,11 @@
 }
 body {
   margin: 0;
+}
+/* Space out bare buttons that a story renders side by side. */
+#storybook-root > button + button,
+#storybook-root > form:not([class]) > button + button {
+  margin-inline-start: 0.5rem;
 }
 button,
 input {

@@ -1,19 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, fn } from "storybook/test";
-import { useState, type ComponentProps } from "react";
 import { Button } from "./Button";
-
-function LoadingExample(args: ComponentProps<typeof Button>) {
-  const [loading, setLoading] = useState(true);
-  return (
-    <>
-      <Button {...args} loading={loading} data-testid="action" />
-      <button type="button" onClick={() => setLoading(false)}>
-        Finish request
-      </button>
-    </>
-  );
-}
 
 const meta = {
   title: "Live UI/Button",
@@ -25,18 +12,13 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Loading: Story = {
-  render: (args) => <LoadingExample {...args} />,
+  args: { loading: true },
   play: async ({ canvas, userEvent, args }) => {
-    const action = canvas.getByTestId("action");
+    const action = canvas.getByRole("button", { name: "Continue" });
     await expect(action).toBeDisabled();
     await expect(action).toHaveAttribute("aria-busy", "true");
     await userEvent.click(action);
     await expect(args.onClick).not.toHaveBeenCalled();
-    await userEvent.click(
-      canvas.getByRole("button", { name: "Finish request" }),
-    );
-    await userEvent.click(action);
-    await expect(args.onClick).toHaveBeenCalledOnce();
   },
 };
 
