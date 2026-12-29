@@ -29,6 +29,11 @@ import {
   enter as enterWithPeople,
   people,
 } from "./test/direct";
+import { account, chat, dialog, lobby, person } from "./test/elements";
+
+const messageBox = () => screen.getByRole(...chat.messageBox());
+const joinButton = (room: string) => screen.getByRole(...lobby.join(room));
+const findJoinButton = (room: string) => screen.findByRole(...lobby.join(room));
 
 beforeEach(() => {
   stubRooms();
@@ -83,8 +88,8 @@ describe("room interactions", () => {
       }),
     ).toBeNull();
 
-    fillBox(screen.getByRole("textbox", { name: "Message" }), "Hello");
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    fillBox(messageBox(), "Hello");
+    await user.click(screen.getByRole(...chat.send()));
     expect(
       within(sidebar).queryByRole("button", {
         name: /^(Current chat)?Casual · General/,
@@ -92,7 +97,7 @@ describe("room interactions", () => {
     ).toBeNull();
 
     server.latest.acks["message:send"] = () => ({ ok: true });
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.click(screen.getByRole(...chat.send()));
     expect(
       await within(sidebar).findByRole("button", {
         name: /^(Current chat)?Casual · General/,
@@ -192,9 +197,7 @@ describe("room read checkpoints", () => {
       ),
     );
     await leaveRoom(user);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join Music/ }),
-    );
+    await user.click(await findJoinButton("Music"));
     await screen.findByRole("log", { name: "Music" });
     generalSequence = 11;
     await user.click(
@@ -231,13 +234,7 @@ describe("room read checkpoints", () => {
       activityCursor: cursor(5),
     });
     const { user } = setup(server);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
-    await user.click(await screen.findByLabelText("Nickname"));
-    await user.paste("Alice");
-    await user.click(screen.getByRole("checkbox"));
-    await user.click(screen.getByRole("button", { name: "Continue" }));
+    await joinRoom(user);
     await screen.findByRole("log", { name: "General" });
     const saved = () =>
       localStorage.getItem("chatter.roomRead:guest-me:general");
@@ -307,7 +304,7 @@ describe("typing indicators", () => {
     async (audience) => {
       const { user, server } = await enterWithPeople();
       if (audience === "private")
-        await user.click(people().getByRole("button", { name: "Message Bob" }));
+        await user.click(people().getByRole(...person.message("Bob")));
       const target =
         audience === "room" ? { roomSlug: "general" } : { toGuestId: ME };
       act(() => {
@@ -444,7 +441,7 @@ describe("typing indicators", () => {
         toGuestId: ME,
       });
     });
-    await user.click(people().getByRole("button", { name: "Message Bob" }));
+    await user.click(people().getByRole(...person.message("Bob")));
     expect(
       screen.getByRole("status", { name: "Typing activity" }),
     ).toHaveTextContent(/^Bob is typing$/);
@@ -471,17 +468,17 @@ describe("typing indicators", () => {
 
   it("keeps room writers visible while writing privately and reports activity to the correct audience", async () => {
     const { user, server } = await enterWithPeople();
-    const box = await screen.findByRole("textbox", { name: "Message" });
+    const box = await screen.findByRole(...chat.messageBox());
     await user.click(box);
     await user.type(box, "Hello");
     expect(server.latest.emitted).toContainEqual({
       event: "chat:typing",
       payload: { active: true },
     });
-    await user.click(people().getByRole("button", { name: "Message Bob" }));
-    const privateBox = await screen.findByRole("textbox", {
-      name: "Message to Bob",
-    });
+    await user.click(people().getByRole(...person.message("Bob")));
+    const privateBox = await screen.findByRole(
+      ...person.privateMessageBox("Bob"),
+    );
     await user.click(privateBox);
     await user.type(privateBox, "Private draft");
     expect(
@@ -517,7 +514,7 @@ describe("typing indicators", () => {
         });
       }
     });
-    await user.click(people().getByRole("button", { name: "Message Bob" }));
+    await user.click(people().getByRole(...person.message("Bob")));
     expect(
       screen.getByRole("status", { name: "Typing activity" }),
     ).toHaveTextContent(/^Bob is typing$/);
@@ -530,18 +527,14 @@ describe("lobby", () => {
 
     expect(screen.getByRole("status")).toHaveTextContent("Loading rooms");
     expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByRole("region", { name: "Explore rooms" })).toBeVisible();
+    expect(screen.getByRole(...lobby.rooms())).toBeVisible();
     expect(screen.queryByRole("button", { name: /^Join / })).toBeNull();
-    expect(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    ).toBeInTheDocument();
+    expect(await findJoinButton("General")).toBeInTheDocument();
     expect(screen.queryByRole("status")).toBeNull();
-    expect(
-      screen.getByRole("button", { name: /^Join Music/ }),
-    ).toHaveAccessibleName(expect.stringContaining("Up to 30 people"));
-    expect(
-      screen.getByRole("button", { name: /^Join General/ }),
-    ).toHaveAttribute("title", "Open chat");
+    expect(joinButton("Music")).toHaveAccessibleName(
+      expect.stringContaining("Up to 30 people"),
+    );
+    expect(joinButton("General")).toHaveAttribute("title", "Open chat");
   });
 
   it("shows each room's name and description in the language of the page", async () => {
@@ -561,9 +554,7 @@ describe("lobby", () => {
 
     try {
       setup();
-      expect(
-        await screen.findByRole("button", { name: /^Join General/ }),
-      ).toBeInTheDocument();
+      expect(await findJoinButton("General")).toBeInTheDocument();
 
       await act(() => i18n.changeLanguage("da"));
 
@@ -645,7 +636,7 @@ describe("lobby", () => {
   it("shows no capacity for a room without a limit", async () => {
     setup();
 
-    const lounge = await screen.findByRole("button", { name: /^Join Lounge/ });
+    const lounge = await findJoinButton("Lounge");
 
     expect(lounge).not.toHaveAccessibleName(expect.stringMatching(/Up to/));
     expect(lounge).not.toHaveAccessibleName(
@@ -683,7 +674,7 @@ describe("lobby", () => {
     it("makes one initial request and does not refetch just because the window gains focus", async () => {
       const fetchMock = stubRooms();
       setup();
-      await screen.findByRole("button", { name: /^Join General/ });
+      await findJoinButton("General");
       expect(fetchMock).toHaveBeenCalledTimes(1);
       await act(async () => {
         window.dispatchEvent(new Event("focus"));
@@ -695,7 +686,7 @@ describe("lobby", () => {
     it("coalesces changes during an in-flight request and fetches the latest snapshot afterward", async () => {
       const fetchMock = stubRooms();
       const { server } = setup();
-      await screen.findByRole("button", { name: /^Join General/ });
+      await findJoinButton("General");
       let finish: (response: unknown) => void = () => {};
       fetchMock.mockImplementationOnce(
         () =>
@@ -738,7 +729,7 @@ describe("lobby", () => {
     it("still fetches a queued change when the in-flight request fails", async () => {
       const fetchMock = stubRooms();
       const { server } = setup();
-      await screen.findByRole("button", { name: /^Join General/ });
+      await findJoinButton("General");
       let fail: (error: Error) => void = () => {};
       fetchMock.mockImplementationOnce(
         () =>
@@ -782,7 +773,7 @@ describe("lobby", () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const fetchMock = stubRooms();
       const { server } = setup();
-      await screen.findByRole("button", { name: /^Join General/ });
+      await findJoinButton("General");
 
       const requests = fetchMock.mock.calls.length;
       await act(() => vi.advanceTimersByTimeAsync(30_000));
@@ -808,21 +799,19 @@ describe("lobby", () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });
       const fetchMock = stubRooms();
       const { server } = setup();
-      await screen.findByRole("button", { name: /^Join General/ });
+      await findJoinButton("General");
 
       fetchMock.mockImplementation(async () => ({ ok: false, status: 503 }));
       act(() => server.lobby.serverEmit("rooms:changed", { kind: "presence" }));
 
-      expect(
-        screen.getByRole("button", { name: /^Join General/ }),
-      ).toBeVisible();
+      expect(joinButton("General")).toBeVisible();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
     it("recovers the room snapshot on reconnect and closes the subscription on unmount", async () => {
       const fetchMock = stubRooms();
       const { server, unmount } = setup();
-      await screen.findByRole("button", { name: /^Join General/ });
+      await findJoinButton("General");
       fetchMock.mockResolvedValue({
         ok: true,
         json: async () => [{ ...ROOMS[0], memberCount: 9 }],
@@ -864,11 +853,7 @@ describe("lobby", () => {
         expect(fetchMock).toHaveBeenCalledTimes(requests + 1),
       );
       await leaveRoom(user);
-      await waitFor(() =>
-        expect(
-          screen.getByRole("button", { name: /^Join Live Music/ }),
-        ).toBeVisible(),
-      );
+      await waitFor(() => expect(joinButton("Live Music")).toBeVisible());
     });
   });
 
@@ -933,9 +918,7 @@ describe("lobby", () => {
     );
     await user.click(screen.getByRole("button", { name: "Try again" }));
 
-    expect(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    ).toBeInTheDocument();
+    expect(await findJoinButton("General")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -956,7 +939,7 @@ describe("joining a room", () => {
     await joinRoom(user, "General", "  Alice  ");
 
     expect(
-      await screen.findByRole("button", { name: "Account menu: Alice" }),
+      await screen.findByRole(...account.menu("Alice")),
     ).toBeInTheDocument();
     expect(server.createSocket).toHaveBeenCalledWith(
       "Alice",
@@ -1049,10 +1032,8 @@ describe("joining a room", () => {
   it("lets the user cancel the nickname dialog", async () => {
     const { user, server } = setup();
 
-    await user.click(
-      await screen.findByRole("button", { name: /^Join General/ }),
-    );
-    await user.click(screen.getByRole("button", { name: "Close" }));
+    await user.click(await findJoinButton("General"));
+    await user.click(screen.getByRole(...dialog.close()));
 
     await waitFor(() =>
       expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -1071,9 +1052,7 @@ describe("joining a room", () => {
       "This room is full.",
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("region", { name: "Explore rooms" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Close message" }));
 
@@ -1095,12 +1074,10 @@ describe("room queues", () => {
       const { user } = setup(server);
       await joinRoom(user);
 
-      const dialog = await screen.findByRole("dialog", {
+      const queue = await screen.findByRole("dialog", {
         name: "Queue for General",
       });
-      expect(within(dialog).getByRole("status")).toHaveTextContent(
-        "Position 3",
-      );
+      expect(within(queue).getByRole("status")).toHaveTextContent("Position 3");
       expect(screen.queryByRole("log")).not.toBeInTheDocument();
       act(() =>
         server.latest.serverEmit("room:queue", {
@@ -1108,24 +1085,20 @@ describe("room queues", () => {
           position: 2,
         }),
       );
-      expect(within(dialog).getByRole("status")).toHaveTextContent(
-        "Position 2",
-      );
+      expect(within(queue).getByRole("status")).toHaveTextContent("Position 2");
       expect(
-        within(dialog).queryByRole("button", { name: "Leave queue" }),
+        within(queue).queryByRole("button", { name: "Leave queue" }),
       ).not.toBeInTheDocument();
       if (dismissal === "outside click") {
-        await user.click(dialog);
+        await user.click(queue);
       } else {
-        await user.click(within(dialog).getByRole("button", { name: "Close" }));
+        await user.click(within(queue).getByRole(...dialog.close()));
       }
       await waitFor(() =>
         expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
       );
       expect(server.latest.emittedEvents("room:queue:leave")).toHaveLength(1);
-      expect(
-        screen.getByRole("region", { name: "Explore rooms" }),
-      ).toBeInTheDocument();
+      expect(screen.getByRole(...lobby.rooms())).toBeInTheDocument();
       act(() =>
         server.latest.serverEmit("room:queue", {
           roomSlug: "general",
@@ -1150,9 +1123,7 @@ describe("room queues", () => {
       position: 2,
     });
     await browseRooms(result.user);
-    await result.user.click(
-      await screen.findByRole("button", { name: /^Join Music/ }),
-    );
+    await result.user.click(await findJoinButton("Music"));
     await screen.findByRole("dialog", { name: "Queue for Music" });
     return result;
   }
@@ -1305,12 +1276,10 @@ describe("inside a room", () => {
   it("sends a trimmed message and clears the input", async () => {
     const { user, server } = await enterRoom();
 
-    await user.type(screen.getByLabelText("Message"), "  hi all  ");
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(messageBox(), "  hi all  ");
+    await user.click(screen.getByRole(...chat.send()));
 
-    await waitFor(() =>
-      expect(screen.getByLabelText("Message")).toHaveDraft(""),
-    );
+    await waitFor(() => expect(messageBox()).toHaveDraft(""));
     expect(server.latest.emittedEvents("message:send")).toEqual([
       { text: "hi all" },
     ]);
@@ -1319,8 +1288,8 @@ describe("inside a room", () => {
   it("does not send an empty message", async () => {
     const { user, server } = await enterRoom();
 
-    await user.type(screen.getByLabelText("Message"), "   ");
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(messageBox(), "   ");
+    await user.click(screen.getByRole(...chat.send()));
 
     expect(server.latest.emittedEvents("message:send")).toEqual([]);
   });
@@ -1328,7 +1297,7 @@ describe("inside a room", () => {
   describe("the message box", () => {
     it("sends on Enter, and starts a new line on Shift+Enter", async () => {
       const { user, server } = await enterRoom();
-      const box = screen.getByLabelText("Message");
+      const box = messageBox();
 
       await user.type(box, "first{Shift>}{Enter}{/Shift}second");
       expect(box).toHaveDraft("first\nsecond");
@@ -1345,7 +1314,7 @@ describe("inside a room", () => {
 
     it("holds at most 500 characters", async () => {
       await enterRoom();
-      const box = screen.getByLabelText("Message");
+      const box = messageBox();
 
       fillBox(box, "x".repeat(500));
       fillBox(box, "y");
@@ -1373,13 +1342,13 @@ describe("inside a room", () => {
       error: "rate_limited",
     });
 
-    await user.type(screen.getByLabelText("Message"), "too fast");
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(messageBox(), "too fast");
+    await user.click(screen.getByRole(...chat.send()));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You're sending messages too fast.",
     );
-    expect(screen.getByLabelText("Message")).toHaveDraft("too fast");
+    expect(messageBox()).toHaveDraft("too fast");
   });
 
   it("tells the guest how long to wait when a message is refused", async () => {
@@ -1390,14 +1359,14 @@ describe("inside a room", () => {
       retryAfterMs: 6_200,
     });
 
-    await user.type(screen.getByLabelText("Message"), "too fast");
-    await user.click(screen.getByRole("button", { name: "Send" }));
+    await user.type(messageBox(), "too fast");
+    await user.click(screen.getByRole(...chat.send()));
 
     // Rounded up, so the guest is never told to try again too early.
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "You can send again in 7 s.",
     );
-    expect(screen.getByLabelText("Message")).toHaveDraft("too fast");
+    expect(messageBox()).toHaveDraft("too fast");
   });
 
   it("counts the wait down, and takes the message away when it is over", async () => {
@@ -1408,11 +1377,11 @@ describe("inside a room", () => {
       retryAfterMs: 2_000,
     });
 
-    await user.type(screen.getByLabelText("Message"), "too fast");
+    await user.type(messageBox(), "too fast");
     vi.useFakeTimers();
     try {
       await act(async () => {
-        fireEvent.click(screen.getByRole("button", { name: "Send" }));
+        fireEvent.click(screen.getByRole(...chat.send()));
       });
       expect(screen.getByRole("alert")).toHaveTextContent(
         "You can send again in 2 s.",
@@ -1423,7 +1392,7 @@ describe("inside a room", () => {
       );
       await act(() => vi.advanceTimersByTimeAsync(1000));
       expect(screen.queryByRole("alert")).toBeNull();
-      expect(screen.getByLabelText("Message")).toHaveDraft("too fast");
+      expect(messageBox()).toHaveDraft("too fast");
     } finally {
       vi.useRealTimers();
     }
@@ -1438,7 +1407,7 @@ describe("inside a room", () => {
     ).toBeInTheDocument();
     expect(server.latest.emittedEvents("room:leave")).toHaveLength(1);
 
-    await user.click(screen.getByRole("button", { name: /^Join Music/ }));
+    await user.click(joinButton("Music"));
 
     expect(
       await screen.findByText("Music", { selector: ".room-header-title" }),
@@ -1457,10 +1426,10 @@ describe("inside a room", () => {
     await waitFor(() => expect(document.title).toBe("General \u2013 Winkly"));
 
     await leaveRoom(user);
-    await screen.findByRole("region", { name: "Explore rooms" });
+    await screen.findByRole(...lobby.rooms());
     expect(document.title).toBe("Winkly");
 
-    await user.click(screen.getByRole("button", { name: /^Join Music/ }));
+    await user.click(joinButton("Music"));
     await waitFor(() => expect(document.title).toBe("Music \u2013 Winkly"));
   });
 
@@ -1468,9 +1437,7 @@ describe("inside a room", () => {
     const { user, server } = await enterRoom();
 
     await browseRooms(user);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join Music/ }),
-    );
+    await user.click(await findJoinButton("Music"));
 
     expect(
       await screen.findByText("Music", { selector: ".room-header-title" }),
@@ -1620,7 +1587,7 @@ describe("inside a room", () => {
       } else {
         await user.click(toggle);
       }
-      await screen.findByRole("button", { name: /^Join Music/ });
+      await findJoinButton("Music");
       await waitFor(() =>
         expect(
           screen.getByRole("button", { name: /^Open General/ }),
@@ -1637,9 +1604,7 @@ describe("inside a room", () => {
     try {
       const { user } = await enterRoom();
       await browseRooms(user);
-      await user.click(
-        await screen.findByRole("button", { name: /^Join Music/ }),
-      );
+      await user.click(await findJoinButton("Music"));
       expect(
         await screen.findByText("Music", { selector: ".room-header-title" }),
       ).toBeVisible();
@@ -1659,9 +1624,7 @@ describe("inside a room", () => {
 
     await browseRooms(user);
 
-    expect(
-      await screen.findByRole("button", { name: /^Join Music/ }),
-    ).toHaveAccessibleName(
+    expect(await findJoinButton("Music")).toHaveAccessibleName(
       expect.stringContaining("Nobody here now. Up to 30 people"),
     );
     expect(
@@ -1743,7 +1706,7 @@ describe("inside a room", () => {
     expect(toggle).toHaveAccessibleName("Hide sidebar, 2 unread messages");
     expect(within(toggle).getByText("2")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Message Bob" }));
+    await user.click(screen.getByRole(...person.message("Bob")));
     await waitFor(() => expect(toggle).toHaveAccessibleName("Hide sidebar"));
     expect(toggle.querySelector("span")).toBeNull();
 
@@ -1791,7 +1754,7 @@ describe("inside a room", () => {
   it("closes the connection when the app unmounts", async () => {
     const { user, server, unmount } = setup();
     await joinRoom(user);
-    await screen.findByRole("button", { name: "Account menu: Alice" });
+    await screen.findByRole(...account.menu("Alice"));
     expect(server.latest.disconnected).toBe(false);
 
     unmount();
@@ -2094,9 +2057,7 @@ describe("room search", () => {
     expect(
       screen.queryByRole("combobox", { name: "Search messages" }),
     ).toBeNull();
-    await user.click(
-      await screen.findByRole("button", { name: /^Join Music/ }),
-    );
+    await user.click(await findJoinButton("Music"));
     const field = await screen.findByRole("combobox", {
       name: "Search messages",
     });
@@ -2216,7 +2177,7 @@ describe("message history", () => {
     await joinWithHistory(history);
 
     expect(shown()).toEqual([]);
-    expect(screen.getByLabelText("Message")).not.toBeLocked();
+    expect(messageBox()).not.toBeLocked();
   });
 
   it("leaves a room's history behind when moving to another room", async () => {
@@ -2225,9 +2186,7 @@ describe("message history", () => {
     ]);
 
     await leaveRoom(user);
-    await user.click(
-      await screen.findByRole("button", { name: /^Join Music/ }),
-    );
+    await user.click(await findJoinButton("Music"));
     await screen.findByRole("log", { name: "Music" });
 
     expect(shown()).toEqual([]);
