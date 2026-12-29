@@ -181,10 +181,7 @@ export function EmojiPane({
     <ScrollArea
       key={language}
       scrollSelector='[data-epr-part="viewport"]'
-      className={clsx(
-        pickerPane,
-        "scroll-inset relative [--scroll-inset:1.25rem]",
-      )}
+      className={clsx(pickerPane, "relative")}
     >
       {/* The picker focuses the emoji under the mouse, which the browser rings as it would for the keyboard. */}
       <div

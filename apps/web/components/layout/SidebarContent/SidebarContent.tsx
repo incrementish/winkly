@@ -30,7 +30,7 @@ export function SidebarContent({
   return (
     <div ref={containerRef} className="sidebar-content min-h-0 flex-1">
       <ScrollArea
-        className={`sidebar-scroll h-full ${compact ? "compact [&_[data-overlayscrollbars-viewport]]:scroll-p-1 [&:has(.os-scrollbar-vertical:not(.os-scrollbar-unusable))_.chat-list_.scroll-content]:pr-3" : "[&>.scroll-content]:flex [&>.scroll-content]:h-full [&>.scroll-content]:min-h-0 [&>.scroll-content]:flex-col"}`}
+        className={`sidebar-scroll h-full ${compact ? "compact [&_[data-overlayscrollbars-viewport]]:scroll-p-1" : "[&>.scroll-content]:flex [&>.scroll-content]:h-full [&>.scroll-content]:min-h-0 [&>.scroll-content]:flex-col"}`}
         enabled={compact}
       >
         {controls && (
@@ -39,7 +39,7 @@ export function SidebarContent({
           </div>
         )}
         <ScrollArea
-          className={`chat-list min-h-0 flex-1 px-2 ${controls ? "pt-1" : "pt-3"} pb-3 ${compact ? "overflow-visible" : "overflow-y-auto"} [&:has(.os-scrollbar-vertical:not(.os-scrollbar-unusable))_.scroll-content]:pr-3`}
+          className={`chat-list min-h-0 flex-1 px-2 ${controls ? "pt-1" : "pt-3"} pb-3 ${compact ? "overflow-visible" : "overflow-y-auto"}`}
           enabled={!compact}
         >
           {children}

@@ -19,11 +19,28 @@
   --os-size: 12px;
   --os-padding-perpendicular: 2px;
   --os-padding-axis: 2px;
+  --os-handle-perpendicular-size: 2px;
+  --os-handle-perpendicular-size-hover: 100%;
+  --os-handle-perpendicular-size-active: 100%;
   --os-track-bg: transparent;
   --os-handle-bg: var(--scrollbar-thumb);
   --os-handle-bg-hover: var(--scrollbar-thumb-hover);
   --os-handle-bg-active: var(--scrollbar-thumb-hover);
   --os-handle-border-radius: 9999px;
+}
+
+.os-theme-winkly:hover .os-scrollbar-handle,
+.os-theme-winkly.os-scrollbar-wheel .os-scrollbar-handle {
+  background: var(--os-handle-bg-hover);
+}
+
+.os-theme-winkly.os-scrollbar-wheel.os-scrollbar-vertical .os-scrollbar-handle {
+  width: var(--os-handle-perpendicular-size-hover);
+}
+
+.os-theme-winkly.os-scrollbar-wheel.os-scrollbar-horizontal
+  .os-scrollbar-handle {
+  height: var(--os-handle-perpendicular-size-hover);
 }
 
 :root {

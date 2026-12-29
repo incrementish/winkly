@@ -208,7 +208,7 @@ function ProfileSelect<T extends string>({
         modal={false}
         className="z-30 w-(--button-width) min-w-36 rounded-lg border border-solid border-border-default bg-surface-canvas p-1 shadow-xl [--anchor-gap:4px] [--anchor-padding:8px]"
       >
-        <ScrollArea className="scroll-inset max-h-52 overflow-y-auto">
+        <ScrollArea className="max-h-52 overflow-y-auto">
           {options.map((option) => (
             <ListboxOption
               key={option.value}
@@ -327,7 +327,7 @@ function CountrySelect({
                   }}
                 />
               </div>
-              <ScrollArea className="scroll-inset min-h-0 max-h-52 overflow-y-auto px-1">
+              <ScrollArea className="min-h-0 max-h-52 overflow-y-auto px-1">
                 <ComboboxOptions static modal={false}>
                   {matching.map((option) => {
                     const Flag = getCountryFlag(option.code);

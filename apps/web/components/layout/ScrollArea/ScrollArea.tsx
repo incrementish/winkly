@@ -7,7 +7,6 @@ import {
   type RefObject,
 } from "react";
 import { OverlayScrollbars } from "overlayscrollbars";
-import "./ScrollArea.css";
 
 export const ScrollArea = forwardRef<
   HTMLDivElement,

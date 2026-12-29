@@ -1234,7 +1234,6 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 .panel > .people-panel,
@@ -1244,7 +1243,6 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
   padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: stable;
 }
 
 .panel > .people-panel {
@@ -1252,7 +1250,6 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  scrollbar-gutter: auto;
   background-color: var(--color-surface-base);
 }
 
@@ -1302,7 +1299,6 @@ html:has([data-room-navigation][data-open]) .os-scrollbar {
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
     margin-inline-end: calc(-1 * var(--panel-padding));
     padding-inline-end: calc(var(--panel-padding) - 0.75rem);
   }
@@ -1380,27 +1376,42 @@ html:not([data-pointer])
   outline-offset: -2px;
 }
 
-/* The section buttons sit in the same columns as the emoji above (same cell size, spread the same way, and the
-   scrollbar's width left out as the emoji list has one), starting at the left and wrapping to rows as the emoji do. */
+/* The section buttons use the same cell size and spacing as the emoji above. */
 .emoji-pane [role="tablist"] {
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--epr-emoji-fullsize));
   justify-content: space-between;
   justify-items: center;
   row-gap: 4px;
-  padding-right: 12px;
 }
 
-/* OverlayScrollbars' page thumb follows the slim, rounded native scrollbar style. */
+/* Keep the scrollbar's full hit area while showing a slim thumb at rest. */
 .os-theme-winkly {
   --os-size: 12px;
   --os-padding-perpendicular: 2px;
   --os-padding-axis: 2px;
+  --os-handle-perpendicular-size: 2px;
+  --os-handle-perpendicular-size-hover: 100%;
+  --os-handle-perpendicular-size-active: 100%;
   --os-track-bg: transparent;
   --os-handle-bg: var(--color-neutral-600);
   --os-handle-bg-hover: var(--color-neutral-500);
   --os-handle-bg-active: var(--color-neutral-500);
   --os-handle-border-radius: 9999px;
+}
+
+.os-theme-winkly:hover .os-scrollbar-handle,
+.os-theme-winkly.os-scrollbar-wheel .os-scrollbar-handle {
+  background: var(--os-handle-bg-hover);
+}
+
+.os-theme-winkly.os-scrollbar-wheel.os-scrollbar-vertical .os-scrollbar-handle {
+  width: var(--os-handle-perpendicular-size-hover);
+}
+
+.os-theme-winkly.os-scrollbar-wheel.os-scrollbar-horizontal
+  .os-scrollbar-handle {
+  height: var(--os-handle-perpendicular-size-hover);
 }
 
 /* Native scrollbars remain styled for nested scroll areas which do not use OverlayScrollbars. */
@@ -1417,14 +1428,19 @@ html:not([data-pointer])
 ::-webkit-scrollbar-thumb {
   min-height: 2rem;
   min-width: 2rem;
-  border: 2px solid transparent;
+  border: 5px solid transparent;
   border-radius: 9999px;
   background-color: var(--color-neutral-600);
   background-clip: content-box;
 }
 
 ::-webkit-scrollbar-thumb:hover {
+  border-width: 2px;
   background-color: var(--color-neutral-500);
+}
+
+::-webkit-scrollbar-thumb:active {
+  border-width: 2px;
 }
 
 @supports not selector(::-webkit-scrollbar) {

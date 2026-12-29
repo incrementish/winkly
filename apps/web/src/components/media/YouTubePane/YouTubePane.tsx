@@ -17,7 +17,7 @@ export function YouTubePane({ onPick }: { onPick: (url: string) => void }) {
   return (
     <ScrollArea
       scrollSelector=".youtube-result"
-      className={`${pickerPane} scroll-inset relative [--scroll-inset:1.25rem]`}
+      className={`${pickerPane} relative`}
     >
       <div className="scroll-body flex min-h-0 min-w-0 flex-1 flex-col gap-3 p-3">
         <div className="space-y-2">

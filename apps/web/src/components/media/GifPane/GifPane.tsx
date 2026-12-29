@@ -85,7 +85,7 @@ export function GifPane({ onPick }: { onPick: (url: string) => void }) {
   return (
     <ScrollArea
       scrollSelector=".picker-list"
-      className={`${pickerPane} scroll-inset relative [--scroll-inset:1.25rem]`}
+      className={`${pickerPane} relative`}
     >
       <div className="scroll-body flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-3">
         <SearchBox
