@@ -84,7 +84,11 @@ test("a guest claims a password account, signs out in-room, and signs back in", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") errors.push(message.text());
+    // Sign-out closes the socket on the server, which can reject a poll already on its way.
+    const closedPoll =
+      message.location().url.includes("/socket.io/") &&
+      message.text().includes("400 (Bad Request)");
+    if (message.type() === "error" && !closedPoll) errors.push(message.text());
   });
 
   await joinAsGuest(page, chatName);

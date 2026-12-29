@@ -2206,9 +2206,11 @@ describe("member overlays", () => {
     });
     expect(reopenedIntroduction).toHaveValue("x".repeat(500));
     expect(reopenedIntroduction).toBeDisabled();
-    expect(
-      await screen.findByText("You requested contact", { exact: false }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.getByText("You requested contact", { exact: false }),
+      ).toBeVisible(),
+    );
     expect(screen.queryByText("500/500")).toBeNull();
   });
 

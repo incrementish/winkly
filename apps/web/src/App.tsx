@@ -281,6 +281,7 @@ export function App({
   const [account, setAccount] = useState<Account | null>(loadAccount);
   const [authReady, setAuthReady] = useState(false);
   const [authRevision, setAuthRevision] = useState(0);
+  const [signingOut, setSigningOut] = useState(false);
   const applyPersistentSession = useRef<(session: PersistentSession) => void>(
     () => {},
   );
@@ -749,6 +750,8 @@ export function App({
   }
 
   async function signOut() {
+    // The server revokes the token before it answers, so stop member requests first.
+    setSigningOut(true);
     try {
       await endPersistentLogin();
       clearLocalSession();
@@ -756,6 +759,8 @@ export function App({
     } catch (error) {
       console.error("Unable to sign out.", error);
       toast.error(t("errors.connection"));
+    } finally {
+      setSigningOut(false);
     }
   }
 
@@ -2159,7 +2164,9 @@ export function App({
       : null;
   return (
     <MemberFeaturesProvider
-      token={settled ? (account?.token ?? guestCredential) : null}
+      token={
+        settled && !signingOut ? (account?.token ?? guestCredential) : null
+      }
       staffProfile={settled && profile?.role === "moderator"}
       staffToken={
         profile?.role === "moderator" ? loadSession()?.token : undefined

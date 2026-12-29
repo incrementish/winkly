@@ -1242,10 +1242,16 @@ function ChatRoomContent({
   }, [members, messages, roomSlug, session.guestId]);
 
   const staffReportRequest = useMemo<MemberRequest | undefined>(() => {
-    if (!present || !connected || !session.resumeSecret) return undefined;
+    if (
+      session.role !== "guest" ||
+      !present ||
+      !connected ||
+      !session.resumeSecret
+    )
+      return undefined;
     const credential = `guest:${session.guestId}.${session.resumeSecret}`;
     return (command, signal) => memberAction(credential, command, signal);
-  }, [present, connected, session.guestId, session.resumeSecret]);
+  }, [present, connected, session.role, session.guestId, session.resumeSecret]);
   const [personReportRevision, setPersonReportRevision] = useState(0);
   const hasRealReportTarget = hasStaffReportTarget(
     [...members, ...messages, ...direct.threads, ...direct.blockedPeople],
