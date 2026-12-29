@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 
 export function MessageSearchResults({ count }: { count: number }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <p className="search-results pt-3 pb-section-inset text-center text-label text-text-muted">
       {t("searchResults", { count })}
@@ -24,7 +24,7 @@ export function MessageList({
   viewportRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <ScrollArea
       {...events}

@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 import type { RoomCategory } from '../../../../shared/roomCategories.mjs'
+import { GERMAN_ROOMS } from '../migrations/20261229_220000_german_room_text'
 
 type RoomText = { name: string; description: string }
 type SeedRoom = { slug: string; category: RoomCategory; en: RoomText; da: RoomText }
@@ -223,8 +224,35 @@ const prototypeRooms: SeedRoom[] = [
   })),
 ]
 
+// Gives a room that is already there its German text, where it has none and its English text is as seeded.
+async function fillGerman(payload: Payload, id: number, slug: string) {
+  const seeded = GERMAN_ROOMS.find(([room]) => room === slug)
+  if (!seeded) return false
+  const [, enName, enDescription, name, description] = seeded
+  const read = (locale: 'en' | 'de') =>
+    payload.findByID({
+      collection: 'public-rooms',
+      id,
+      locale,
+      fallbackLocale: false,
+      depth: 0,
+    })
+  const [english, german] = await Promise.all([read('en'), read('de')])
+  if (english.name !== enName || english.description !== enDescription || german.description) {
+    return false
+  }
+  await payload.update({
+    collection: 'public-rooms',
+    id,
+    locale: 'de',
+    data: { name: german.name || name, description },
+  })
+  return true
+}
+
 export async function seedPrototypeRooms(payload: Payload) {
   let created = 0
+  let translated = 0
   const positions = new Map<RoomCategory, number>()
   for (const room of prototypeRooms) {
     const displayOrder = (positions.get(room.category) ?? 0) + 1
@@ -235,7 +263,10 @@ export async function seedPrototypeRooms(payload: Payload) {
       limit: 1,
       depth: 0,
     })
-    if (existing.totalDocs > 0) continue
+    if (existing.totalDocs > 0) {
+      if (await fillGerman(payload, existing.docs[0].id, room.slug)) translated += 1
+      continue
+    }
 
     const record = await payload.create({
       collection: 'public-rooms',
@@ -254,7 +285,10 @@ export async function seedPrototypeRooms(payload: Payload) {
       locale: 'da',
       data: room.da,
     })
+    await fillGerman(payload, record.id, room.slug)
     created += 1
   }
-  payload.logger.info(`Created ${created} missing prototype rooms.`)
+  payload.logger.info(
+    `Created ${created} missing prototype rooms and added German to ${translated} others.`,
+  )
 }

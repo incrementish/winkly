@@ -60,7 +60,7 @@ export function RelativeTimestamp({
   roomActivity?: boolean;
   roomVisit?: boolean;
 }) {
-  const { t, i18n } = useTranslation("prototype");
+  const { t, i18n } = useTranslation();
   const tick = useSyncExternalStore(subscribe, () =>
     Math.floor(Date.now() / TICK_MS),
   );

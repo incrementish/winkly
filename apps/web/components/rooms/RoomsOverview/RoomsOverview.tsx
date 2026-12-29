@@ -17,7 +17,7 @@ export function RoomsOverview({
   children: ReactNode;
   onNavigate: (page: SitePage) => void;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <Conversation flat>
       <section

@@ -25,7 +25,7 @@ export function MessageSearch({
   inputRef?: Ref<HTMLInputElement>;
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return open ? (
     <div
       className="message-search flex h-control w-message-search-width min-w-0 items-center gap-inline rounded-filter bg-surface-hover ps-3 pe-1.5 text-text-secondary"

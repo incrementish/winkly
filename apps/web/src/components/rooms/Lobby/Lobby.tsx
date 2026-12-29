@@ -289,7 +289,7 @@ export function RoomDirectory({
                 countLabel={[
                   typeof room.memberCount === "number"
                     ? t("lobby.inRoom", { count: room.memberCount })
-                    : t("liveRoomsCountUnavailable", { ns: "prototype" }),
+                    : t("liveRoomsCountUnavailable"),
                   ...(typeof room.maxMembers === "number"
                     ? [t("lobby.capacity", { count: room.maxMembers })]
                     : []),

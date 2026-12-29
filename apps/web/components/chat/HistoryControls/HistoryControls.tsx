@@ -25,7 +25,7 @@ function HistoryButton({
 }
 
 export function HistoryControls(props: HistoryControlsProps) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   if (props.direction === "latest") {
     return (
       <div className="flex flex-wrap items-center justify-center gap-2.5 border-0 border-t border-solid border-border-history-jump bg-surface-history-jump px-3 py-2 text-caption text-text-history-jump">

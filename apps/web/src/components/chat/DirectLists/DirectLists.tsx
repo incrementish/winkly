@@ -205,7 +205,6 @@ export function PersonListRow({
   navigationId?: string;
 }) {
   const { t } = useTranslation();
-  const { t: prototypeT } = useTranslation("prototype");
   const names = useIdentityNames();
   const unreadOverflow = unread > SIDEBAR_UNREAD_EXACT_LIMIT;
   const unreadDescription = unreadOverflow
@@ -271,7 +270,7 @@ export function PersonListRow({
               {person.role === "moderator" ? (
                 <>
                   <ShieldCheck size={15} aria-hidden="true" />
-                  {prototypeT("moderator")}
+                  {t("moderator")}
                 </>
               ) : (
                 <GenderLabel avatar={person.avatar} />
@@ -310,9 +309,7 @@ export function PersonListRow({
   }
   if (chatRow && onMessage && !self) {
     const description = [
-      presence === undefined
-        ? null
-        : prototypeT(presence ? "activeNow" : "offline"),
+      presence === undefined ? null : t(presence ? "activeNow" : "offline"),
       unread > 0 ? unreadDescription : null,
     ]
       .filter(Boolean)
@@ -450,7 +447,7 @@ export function PersonListRow({
                 <>
                   <PresenceDot presence={presence ? "online" : "offline"} />
                   <span className="sr-only">
-                    {prototypeT(presence ? "activeNow" : "offline")}
+                    {t(presence ? "activeNow" : "offline")}
                   </span>
                 </>
               )}

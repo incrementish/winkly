@@ -34,7 +34,7 @@ function Options({
   keyboardFocus: boolean;
   onClose: () => void;
 }) {
-  const { t, i18n } = useTranslation("prototype");
+  const { t, i18n } = useTranslation();
   const [query, setQuery] = useState("");
   const selected = new Set(value.map(fold));
   const full = value.length >= 10;
@@ -160,7 +160,7 @@ export function ProfileMultiSelect({
   onChange: (value: string[]) => void;
   allowCustom?: boolean;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   const labelId = useId();
   const selectedId = useId();
   const [keyboardFocus, setKeyboardFocus] = useState(false);

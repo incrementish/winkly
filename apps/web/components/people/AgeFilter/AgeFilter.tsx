@@ -12,7 +12,7 @@ export function AgeFilter({
   value: [number, number];
   onChange: (value: [number, number]) => void;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   const sliderRef = useRef<ReactRangeSliderInputRef>(null);
 
   useLayoutEffect(() => {

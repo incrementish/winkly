@@ -37,7 +37,7 @@ export function SearchField({
   type?: "text" | "search";
   inset?: boolean;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <div
       className={`search search-focus flex h-search-field items-center gap-inline rounded-composer bg-surface-search ps-3 pe-1.5 text-text-search-icon ${inset ? "mx-4" : ""}`}

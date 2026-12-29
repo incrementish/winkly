@@ -1370,7 +1370,7 @@ export function MemberOverlayContent({
                   features?.simulation?.here.some(
                     (profile) => profile.id === reply.profile.id,
                   )
-                    ? t("activeNow", { ns: "prototype" })
+                    ? t("activeNow")
                     : undefined
                 }
                 favorite={reply.profile.favorite}

@@ -36,7 +36,7 @@ const noticeButton =
   "rounded-lg border-0 bg-surface-hover px-3 py-control-inset-compact text-text-primary hover:bg-surface-active disabled:opacity-50";
 
 export function ConversationNotice(props: ConversationNoticeProps) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   if (props.kind === "read-only") {
     return (
       <div

@@ -8,7 +8,7 @@ export function SiteFooter({
 }: {
   onNavigate: (page: SitePage) => void;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <footer className="mt-auto border-0 border-t border-solid border-dialog-divider">
       <div className="mx-auto flex w-site-content-width flex-wrap items-center justify-between gap-4 px-8 py-6 chat-mobile:px-4">
@@ -16,7 +16,7 @@ export function SiteFooter({
           © {new Date().getFullYear()} {t("brandName")}
         </span>
         <nav
-          aria-label={t("legalLinks")}
+          aria-label={t("legal.nav")}
           className="flex flex-wrap gap-x-4 gap-y-1 text-body"
         >
           {(["terms", "privacy", "about"] as const).map((page) => (
@@ -38,11 +38,7 @@ export function SiteFooter({
                 focusSitePage(page);
               }}
             >
-              {page === "about"
-                ? t("media:about.link", {
-                    defaultValue: t("about.link", { ns: "translation" }),
-                  })
-                : t(page)}
+              {t(page === "about" ? "about.link" : `legal.${page}`)}
             </a>
           ))}
         </nav>

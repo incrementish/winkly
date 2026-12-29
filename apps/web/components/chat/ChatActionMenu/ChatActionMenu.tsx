@@ -26,7 +26,7 @@ function FavoriteAction({
   favorite,
   onFavorite,
 }: Pick<ChatActions, "favorite" | "onFavorite">) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <MenuAction
       icon={
@@ -47,7 +47,7 @@ function NotificationAction({
   notificationsOff,
   onToggleNotifications,
 }: Pick<ChatActions, "notificationsOff" | "onToggleNotifications">) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   if (!onToggleNotifications) return null;
   return (
     <MenuAction
@@ -66,7 +66,7 @@ function NotificationAction({
 }
 
 function RemoveAction({ onRemove }: Pick<ChatActions, "onRemove">) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   if (!onRemove) return null;
   return (
     <MenuAction
@@ -122,7 +122,7 @@ export function PersonActionMenu({
     onReport: () => void;
     onViewReport: () => void;
   }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <ActionMenu {...trigger}>
       <MenuAction

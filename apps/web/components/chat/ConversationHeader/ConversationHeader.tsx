@@ -42,7 +42,7 @@ export function ConversationHeader({
   actions: ReactNode;
   membersToggle?: ReactNode;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   const isRoom = roomTheme !== undefined;
   return (
     <ConversationHeaderFrame

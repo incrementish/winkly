@@ -12,7 +12,7 @@ export function RoomsHero({
   title?: string;
   headingLevel?: "h1" | "h2";
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <div className="rooms-hero @container w-full border-0 border-b border-solid border-border-hero bg-rooms-hero">
       <div className="rooms-hero-content mx-auto grid min-h-rooms-hero w-site-content-width grid-cols-rooms-hero items-center gap-8 px-8 py-rooms-hero-inset compact-rooms:min-h-auto compact-rooms:grid-cols-1 chat-mobile:px-4">

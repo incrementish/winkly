@@ -41,7 +41,7 @@ type ProfileDetails = {
 const galleryPlugins = [Inline];
 
 function InterestList({ title, items }: { title: string; items: string[] }) {
-  const { t, i18n } = useTranslation("prototype");
+  const { t, i18n } = useTranslation();
   const { t: common } = useTranslation();
   return (
     <ProfileInterestList
@@ -49,9 +49,7 @@ function InterestList({ title, items }: { title: string; items: string[] }) {
       items={items}
       empty={common("avatar.other")}
       renderItem={(item) =>
-        i18n.exists(`profileValues.${item}`, { ns: "prototype" })
-          ? t(`profileValues.${item}`)
-          : item
+        i18n.exists(`profileValues.${item}`) ? t(`profileValues.${item}`) : item
       }
     />
   );
@@ -100,7 +98,7 @@ export function ProfileDialog({
   headerActions?: ReactNode;
   headerBadges?: ReactNode;
 }) {
-  const { t, i18n } = useTranslation("prototype");
+  const { t, i18n } = useTranslation();
   const { t: common } = useTranslation();
   const notSpecified = common("avatar.other");
   const locale = i18n.resolvedLanguage ?? "en";
@@ -140,9 +138,7 @@ export function ProfileDialog({
     }
   }, [selectedImage]);
   const option = (value: string) =>
-    i18n.exists(`profileValues.${value}`, { ns: "prototype" })
-      ? t(`profileValues.${value}`)
-      : value;
+    i18n.exists(`profileValues.${value}`) ? t(`profileValues.${value}`) : value;
   const closeGallery = () => {
     const index = selectedImage;
     if (index !== null && slides[index]) {
@@ -222,7 +218,7 @@ export function ProfileDialog({
                 </section>
               )}
               <ProfileAbout
-                title={t("about")}
+                title={t("about.label")}
                 separated={Boolean(onEdit || (gallery && gallery.length > 0))}
               >
                 {profile.about.trim() ? profile.about : notSpecified}

@@ -59,7 +59,7 @@ export function MemberFilters({
   extraActive?: boolean;
   children?: ReactNode;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   const categoryLabels: Record<MemberCategory, string> = {
     Woman: t("woman"),
     Man: t("man"),

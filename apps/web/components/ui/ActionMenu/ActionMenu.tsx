@@ -84,7 +84,7 @@ export function ActionMenu({
   iconButton?: boolean;
   children: ReactNode;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const itemsRef = useRef<HTMLDivElement>(null);
   return (

@@ -73,7 +73,7 @@ export function DialogClose({
   autoFocus?: boolean;
   ref?: Ref<HTMLButtonElement>;
 } = {}) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <CloseButton
       ref={ref}

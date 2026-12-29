@@ -30,7 +30,7 @@ export function SiteHeaderBrand({
   onHome: () => void;
   compact?: boolean;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <a
       href="/"
@@ -65,7 +65,7 @@ export function SiteHeaderLayout({
   contentRef?: Ref<HTMLDivElement>;
   children: ReactNode;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <header
       data-room-header={roomHeader ? "" : undefined}

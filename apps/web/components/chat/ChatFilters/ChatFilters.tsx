@@ -21,7 +21,7 @@ export function ChatFilters({
   value: ChatFilter;
   onChange: (value: ChatFilter) => void;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   const labels: Record<ChatFilter, string> = {
     All: t("all"),
     Unread: t("unread"),

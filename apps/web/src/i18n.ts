@@ -5,9 +5,6 @@ import { initReactI18next } from "react-i18next";
 import da from "./locales/da.json";
 import de from "./locales/de.json";
 import en from "./locales/en.json";
-import prototypeDa from "./locales/shared/da.json";
-import prototypeDe from "./locales/shared/de.json";
-import prototypeEn from "./locales/shared/en.json";
 
 export const LANGUAGES = [
   { code: "en", label: "English" },
@@ -39,9 +36,9 @@ void i18n
   .use(initReactI18next)
   .init({
     resources: {
-      en: { translation: en, prototype: prototypeEn },
-      da: { translation: da, prototype: prototypeDa },
-      de: { translation: de, prototype: prototypeDe },
+      en: { translation: en },
+      da: { translation: da },
+      de: { translation: de },
     },
     lng: initialLanguage(),
     fallbackLng: "en",

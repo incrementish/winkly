@@ -74,7 +74,7 @@ export function SidebarListItem({
   buttonTestId,
   onOpen,
 }: SidebarListItemProps) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   const descriptionId = useId();
   return (
     <div

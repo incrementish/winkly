@@ -204,7 +204,7 @@ export function DirectChat({
           title={partnerName}
           personStatus={[
             partner.role === "moderator" ? t("room.moderatorBadge") : null,
-            t(present ? "activeNow" : "offline", { ns: "prototype" }),
+            t(present ? "activeNow" : "offline"),
           ]
             .filter(Boolean)
             .join(" · ")}

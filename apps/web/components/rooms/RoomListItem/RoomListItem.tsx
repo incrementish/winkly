@@ -23,7 +23,7 @@ export function RoomListItem({
   countLabel?: string;
   onOpen: () => void;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <button
       type="button"

@@ -143,7 +143,6 @@ export function MessageEntry({
   children: ReactNode;
 }) {
   const { t, i18n } = useTranslation();
-  const { t: prototypeT } = useTranslation("prototype");
   const addRef = useRef<HTMLButtonElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const followReaction = useReactionFollow(
@@ -372,7 +371,7 @@ export function MessageEntry({
                   })}
                 </time>
               }
-              label={prototypeT("messageReactionsActions")}
+              label={t("messageReactionsActions")}
             >
               {(canReact || onReply || onReport || actions) && (
                 <>

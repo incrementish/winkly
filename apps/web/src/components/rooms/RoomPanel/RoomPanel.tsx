@@ -177,7 +177,6 @@ export function RoomPanel({
   onOpenReport?: (person: Partner) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const { t: prototypeT } = useTranslation("prototype");
   const features = useMemberFeatures();
   const [staffReportRevision, setStaffReportRevision] = useState(0);
   const hasRealReportTarget = hasStaffReportTarget(
@@ -973,7 +972,7 @@ export function RoomPanel({
                     <>
                       {room.memberCount !== undefined && (
                         <>
-                          {prototypeT("here", { count: room.memberCount })}
+                          {t("here", { count: room.memberCount })}
                           {room.lastWroteAt && " · "}
                         </>
                       )}

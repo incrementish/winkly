@@ -237,7 +237,7 @@ function CountrySelect({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const { t, i18n } = useTranslation("prototype");
+  const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? "en";
   const options = useMemo(() => getCountryOptions(locale), [locale]);
   const [query, setQuery] = useState("");
@@ -482,7 +482,7 @@ export function OwnProfileEditor({
   imageAdapter?: ProfileImageAdapter;
   photoSrc?: string;
 }) {
-  const { t, i18n } = useTranslation("prototype");
+  const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? "en";
   const languageOptions = useMemo(() => getLanguageOptions(locale), [locale]);
   const interestOptions = useMemo(
@@ -891,7 +891,7 @@ export function OwnProfileEditor({
                 onCropChange={setPosition}
                 onZoomChange={setZoom}
                 onCropComplete={(_, area) => setCropArea(area)}
-                cropperProps={{ "aria-label": t("avatar"), tabIndex: 0 }}
+                cropperProps={{ "aria-label": t("avatar.photo"), tabIndex: 0 }}
                 mediaProps={{ onError: () => setError(t("imageInvalid")) }}
               />
             </div>
@@ -1175,7 +1175,7 @@ export function OwnProfileEditor({
             htmlFor={aboutId}
             className="text-caption font-bold text-text-muted"
           >
-            {t("about")}
+            {t("about.label")}
           </label>
           <textarea
             ref={aboutInput}
@@ -1312,7 +1312,7 @@ export function OwnProfileEditor({
               label={t(field)}
               options={choices[field].map((item) => ({
                 value: item,
-                label: i18n.exists(`profileValues.${item}`, { ns: "prototype" })
+                label: i18n.exists(`profileValues.${item}`)
                   ? t(`profileValues.${item}`)
                   : item,
                 search: item,

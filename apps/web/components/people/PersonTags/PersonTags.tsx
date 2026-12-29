@@ -2,7 +2,7 @@ import { Ban, BellOff, Flag, Star } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 export function FavoriteTag() {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <span
       className="favorite-tag inline-flex shrink-0 text-favorite [&_svg]:fill-current"
@@ -16,7 +16,7 @@ export function FavoriteTag() {
 }
 
 export function MutedTag() {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <span
       className="muted-tag inline-flex shrink-0"
@@ -36,7 +36,7 @@ export function SafetyTags({
   blocked: boolean;
   reported: boolean;
 }) {
-  const { t } = useTranslation("prototype");
+  const { t } = useTranslation();
   return (
     <>
       {blocked && (
