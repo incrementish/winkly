@@ -1,8 +1,13 @@
 import type { CollectionConfig } from 'payload'
+import { removeGalleryImages, removeReplacedGalleryImages } from './galleryImageHooks'
 
 export const StaffProfiles: CollectionConfig = {
   slug: 'staff-profiles',
   admin: { hidden: true },
+  hooks: {
+    afterChange: [removeReplacedGalleryImages('gallery')],
+    afterDelete: [removeGalleryImages('gallery')],
+  },
   access: {
     read: ({ req }) => req.user?.role === 'service',
     create: ({ req }) => req.user?.role === 'service',

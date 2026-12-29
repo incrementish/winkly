@@ -204,6 +204,8 @@ export function ProfileDialog({
                         >
                           <img
                             src={galleryThumbnailUrl(image)}
+                            loading="lazy"
+                            decoding="async"
                             alt=""
                             className="aspect-square w-full object-contain"
                           />

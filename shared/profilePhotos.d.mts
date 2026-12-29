@@ -5,4 +5,6 @@ export const PROFILE_PHOTO_BUDGET_BYTES: 5000000000;
 export const PROFILE_PHOTO_MAX_UPLOAD_BYTES: 1000000;
 export const PROFILE_PHOTO_KEY_PATTERN: RegExp;
 export function profilePhotoKey(picture: unknown): string | undefined;
+export const GALLERY_ID_PATTERN: RegExp;
+export function galleryObjectKey(id: string, thumbnail?: boolean): string;
 export function profilePhotoSrcSet(src: string): string;

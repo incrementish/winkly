@@ -1,5 +1,9 @@
 import { DeleteObjectCommand, S3Client } from "@aws-sdk/client-s3";
-import { PROFILE_PHOTO_KEY_PATTERN } from "./profilePhotos.mjs";
+import {
+  galleryObjectKey,
+  GALLERY_ID_PATTERN,
+  PROFILE_PHOTO_KEY_PATTERN,
+} from "./profilePhotos.mjs";
 
 export function profilePhotoStorage(settings) {
   const endpoint = settings.PROFILE_PHOTOS_R2_ENDPOINT;
@@ -16,6 +20,19 @@ export function profilePhotoStorage(settings) {
     requestHandler: { connectionTimeout: 5000, requestTimeout: 15000 },
   });
   return { client, bucket };
+}
+
+export async function deleteGalleryImages(storage, ids) {
+  await Promise.all(
+    ids
+      .filter((id) => GALLERY_ID_PATTERN.test(id))
+      .flatMap((id) => [galleryObjectKey(id), galleryObjectKey(id, true)])
+      .map((Key) =>
+        storage.client.send(
+          new DeleteObjectCommand({ Bucket: storage.bucket, Key }),
+        ),
+      ),
+  );
 }
 
 export async function deleteProfilePhotoObject(storage, key) {

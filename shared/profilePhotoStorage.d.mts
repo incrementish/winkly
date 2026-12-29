@@ -13,3 +13,7 @@ export function deleteProfilePhotoObject(
   storage: ProfilePhotoStorage,
   key: string,
 ): Promise<void>;
+export function deleteGalleryImages(
+  storage: ProfilePhotoStorage,
+  ids: string[],
+): Promise<void>;

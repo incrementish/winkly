@@ -41,5 +41,15 @@ export async function memberAction(
         : "unavailable",
     );
   }
-  return memberReplySchema.parse(await response.json());
+  const reply = memberReplySchema.parse(await response.json());
+  if (reply.kind !== "gallery") return reply;
+  // Links to stored images are given without the server's address.
+  return {
+    ...reply,
+    images: reply.images.map((image) =>
+      image.startsWith("/gallery-images/")
+        ? new URL(image, CHAT_SERVER_URL).href
+        : image,
+    ),
+  };
 }

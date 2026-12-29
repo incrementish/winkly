@@ -116,6 +116,8 @@ export function AvatarIcon({
         {uri && failedPicture !== known ? (
           <img
             src={uri}
+            loading="lazy"
+            decoding="async"
             srcSet={
               profilePhotoKey(known) ? profilePhotoSrcSet(uri) : undefined
             }

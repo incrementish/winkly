@@ -1,6 +1,5 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
-import sharp from "sharp";
 import {
   memberCommandSchema,
   memberReplySchema,
@@ -9,6 +8,13 @@ import {
   type MemberReply,
 } from "../../../shared/memberProtocol.mjs";
 import { env } from "./env.js";
+import {
+  createGalleryImagesRouter,
+  discardGalleryImages,
+  InvalidGalleryImage,
+  linkGallery,
+  storeGalleryImages,
+} from "./galleryImages.js";
 import { hashIdentifier, hashMember, memberGuestId } from "./identity.js";
 import { isBanned } from "./bans.js";
 import { log } from "./log.js";
@@ -224,6 +230,7 @@ export function createMemberFeaturesRouter(
 ) {
   const router = express.Router();
   const directory = createContactDirectory(options.guests);
+  router.use(createGalleryImagesRouter());
   router.post(
     ["/members", "/member-gallery"],
     async (req, res, next) => {
@@ -355,44 +362,51 @@ export function createMemberFeaturesRouter(
         return void res.status(400).json({ error: "invalid_member_request" });
       try {
         let command = parsed.data;
+        let added: string[] = [];
         if (command.action === "save-gallery") {
           if (typeof actor !== "number" && typeof staff !== "number")
             return void res.status(403).json({ error: "forbidden" });
           try {
-            const images = await Promise.all(
-              command.images.map(async (image) => {
-                const bytes = Buffer.from(
-                  image.slice("data:image/webp;base64,".length),
-                  "base64",
-                );
-                const processor = sharp(bytes, {
-                  limitInputPixels: 250000,
-                  failOn: "error",
-                });
-                const metadata = await processor.metadata();
-                if (
-                  metadata.format !== "webp" ||
-                  !metadata.width ||
-                  !metadata.height ||
-                  metadata.width > 500 ||
-                  metadata.height > 500 ||
-                  (metadata.pages ?? 1) !== 1
-                )
-                  throw new Error("invalid_image");
-                const result = await processor.webp().toBuffer();
-                const encoded = `data:image/webp;base64,${result.toString("base64")}`;
-                if (encoded.length > 700000) throw new Error("invalid_image");
-                return encoded;
-              }),
+            const stored = await storeGalleryImages(
+              command.images,
+              async () => {
+                const current =
+                  typeof staff === "number"
+                    ? await requestMemberAction(
+                        { action: "gallery", target: "self" },
+                        staff,
+                        10000,
+                        true,
+                      )
+                    : await requestMemberAction(
+                        { action: "gallery", target: actor as number },
+                        actor as number,
+                      );
+                return current.kind === "gallery" ? current.images : [];
+              },
             );
-            command = { ...command, images };
-          } catch {
+            added = stored.added;
+            command = { ...command, images: stored.images };
+          } catch (error) {
+            if (!(error instanceof InvalidGalleryImage)) throw error;
             return void res.status(400).json({ error: "invalid_image" });
           }
         }
+        // Images uploaded for a save that is then refused are not left behind.
+        const save = async (action: Promise<MemberReply>) => {
+          try {
+            return await action;
+          } catch (error) {
+            if (error instanceof MemberFeatureError && error.status < 500)
+              await discardGalleryImages(added);
+            throw error;
+          }
+        };
         if (typeof staff === "number")
           return void res.json(
-            await requestMemberAction(command, staff, 10000, true),
+            linkGallery(
+              await save(requestMemberAction(command, staff, 10000, true)),
+            ),
           );
         if (command.action === "send" || command.action === "introduction") {
           if (!req.ip) throw new Error("Missing member request address");
@@ -762,7 +776,9 @@ export function createMemberFeaturesRouter(
           if (!target)
             return void res.status(404).json({ error: "member_not_found" });
           return void res.json(
-            await requestMemberAction({ action: "gallery", target }, target),
+            linkGallery(
+              await requestMemberAction({ action: "gallery", target }, target),
+            ),
           );
         }
         if (typeof guest === "string") {
@@ -803,7 +819,9 @@ export function createMemberFeaturesRouter(
             return void res.status(404).json({ error: "member_not_found" });
           command = { ...command, target };
         }
-        const reply = publicReply(await requestMemberAction(command, actor));
+        const reply = linkGallery(
+          publicReply(await save(requestMemberAction(command, actor))),
+        );
         // Conversations with guests are kept apart, so the lists and the count take them in.
         if (
           command.action === "inbox" ||

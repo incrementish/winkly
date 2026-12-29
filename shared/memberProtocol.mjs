@@ -123,7 +123,10 @@ export const memberCommandSchema = z.discriminatedUnion("action", [
         z
           .string()
           .max(700000)
-          .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/),
+          // A new image, or one already saved: its stored id, or the link the server gave out for it.
+          .regex(
+            /^(data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}|r2:[a-f0-9]{32}|https?:\/\/[^\s?#]+\/gallery-images\/[a-f0-9]{32}\.webp(\?[^\s#]*)?)$/,
+          ),
       )
       .max(5),
   }),

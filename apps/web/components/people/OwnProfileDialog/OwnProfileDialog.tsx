@@ -1053,6 +1053,8 @@ export function OwnProfileEditor({
                 <img
                   className="aspect-square w-full rounded-lg bg-surface-base object-contain"
                   src={image.name ? galleryThumbnailUrl(image.src) : image.src}
+                  loading="lazy"
+                  decoding="async"
                   alt={t("galleryImage")}
                 />
                 <button
