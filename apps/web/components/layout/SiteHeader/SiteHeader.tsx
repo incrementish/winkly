@@ -1,12 +1,6 @@
 import type { ReactNode, Ref } from "react";
-import {
-  MessagesSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-} from "lucide-react";
+import { MessagesSquare } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { HeaderControl } from "../HeaderControl/HeaderControl";
 
 export function BrandMark({
   name,
@@ -86,65 +80,5 @@ export function SiteHeaderLayout({
         {children}
       </div>
     </header>
-  );
-}
-
-export function SiteHeader({
-  signedIn,
-  sidebarHidden,
-  onToggleSidebar,
-  onHome,
-  onSettings,
-  children,
-}: {
-  signedIn: boolean;
-  sidebarHidden: boolean;
-  onToggleSidebar: () => void;
-  onHome: () => void;
-  onSettings: () => void;
-  children: ReactNode;
-}) {
-  const { t } = useTranslation("prototype");
-  return (
-    <SiteHeaderLayout fullWidth={signedIn}>
-      <div
-        className={`header-group flex items-center gap-inline ${signedIn ? "" : "compact-header:gap-1.5"}`}
-      >
-        {signedIn && (
-          <HeaderControl>
-            <button
-              type="button"
-              aria-label={t(sidebarHidden ? "expandChats" : "collapseChats")}
-              aria-controls="chat-sidebar"
-              aria-expanded={!sidebarHidden}
-              onClick={onToggleSidebar}
-            >
-              {sidebarHidden ? (
-                <PanelLeftOpen size={21} aria-hidden="true" />
-              ) : (
-                <PanelLeftClose size={21} aria-hidden="true" />
-              )}
-            </button>
-          </HeaderControl>
-        )}
-        <SiteHeaderBrand onHome={onHome} compact={!signedIn} />
-      </div>
-      <div
-        className={`header-group flex items-center gap-inline ${signedIn ? "" : "compact-header:gap-1.5"}`}
-      >
-        {!signedIn && (
-          <HeaderControl>
-            <button
-              type="button"
-              aria-label={t("settings")}
-              onClick={onSettings}
-            >
-              <Settings size={21} aria-hidden="true" />
-            </button>
-          </HeaderControl>
-        )}
-        {children}
-      </div>
-    </SiteHeaderLayout>
   );
 }

@@ -202,7 +202,7 @@ From the repository root:
 | `npm run test:web:unit`                                             | Fast, browser-independent unit tests               |
 | `npm run test:web:ui`                                               | All DOM and application integration tests          |
 | `npm run test:web:stories`                                          | All stories and plays in Chromium                  |
-| `npm run test:web:stories -- MessageComposer`                       | Affected component stories                         |
+| `npm run test:web:stories -- MessageRow`                            | Affected component stories                         |
 | `npm run test:web:watch`                                            | Watch mode; filter to the files being edited       |
 | `npm run test:web -- App.connection.test.tsx`                       | One file, or pass `-t "test name"` to filter cases |
 | `npm run test:related --workspace apps/web -- src/chat/mentions.ts` | Tests related to a changed source file             |
