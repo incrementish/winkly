@@ -2197,6 +2197,9 @@ describe("member overlays", () => {
     ).toBeNull();
     expect(screen.queryByText(/You cannot message/)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
     fireEvent.click(screen.getByText("Open member"));
     fireEvent.click(
       await screen.findByRole("button", { name: "Private chat" }),

@@ -1242,16 +1242,10 @@ function ChatRoomContent({
   }, [members, messages, roomSlug, session.guestId]);
 
   const staffReportRequest = useMemo<MemberRequest | undefined>(() => {
-    if (
-      session.role !== "guest" ||
-      !present ||
-      !connected ||
-      !session.resumeSecret
-    )
-      return undefined;
+    if (!present || !connected || !session.resumeSecret) return undefined;
     const credential = `guest:${session.guestId}.${session.resumeSecret}`;
     return (command, signal) => memberAction(credential, command, signal);
-  }, [present, connected, session.role, session.guestId, session.resumeSecret]);
+  }, [present, connected, session.guestId, session.resumeSecret]);
   const [personReportRevision, setPersonReportRevision] = useState(0);
   const hasRealReportTarget = hasStaffReportTarget(
     [...members, ...messages, ...direct.threads, ...direct.blockedPeople],
@@ -1264,7 +1258,9 @@ function ChatRoomContent({
     memberFeatures?.revision ?? 0,
     memberFeatures?.chatsRevision ?? 0,
     memberFeatures?.favoritesRevision ?? 0,
-    !memberFeatures || (memberFeatures.simulation && hasRealReportTarget)
+    // A member without member features is signing out; their session is already revoked.
+    (!memberFeatures && session.role !== "member") ||
+      (memberFeatures?.simulation && hasRealReportTarget)
       ? staffReportRequest
       : undefined,
     personReportRevision,
