@@ -1924,6 +1924,7 @@ function ChatRoomContent({
                         return (
                           <li
                             key={first.message.id}
+                            data-message-id={first.message.id}
                             {...navStop(
                               first.message.id,
                               first.message.id === rows.stopId,

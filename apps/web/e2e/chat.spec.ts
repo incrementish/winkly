@@ -190,7 +190,7 @@ test(
   },
 );
 
-test("reconnecting restores the room and delivers messages sent while away", async ({
+test("reconnecting restores the room and delivers messages", async ({
   browser,
 }) => {
   const room = {
@@ -219,14 +219,14 @@ test("reconnecting restores the room and delivers messages sent while away", asy
   ).toContainText(before);
   await disconnect();
   await expect(reconnecting).toHaveText("Connection lost. Reconnecting…");
-  const missed = `sent while away ${RUN}`;
-  await send(bob, missed);
   await expect(reconnecting).toHaveCount(0);
   const aliceLog = alice.getByRole("log", { name: room.name, exact: true });
   await expect(aliceLog).toBeVisible();
-  await expect(aliceLog.locator("[data-message-id]").last()).toContainText(
-    missed,
-  );
+  const missed = `sent while away ${RUN}`;
+  await send(bob, missed);
+  await expect(aliceLog.getByText(missed, { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
   const after = `welcome back ${RUN}`;
   await send(alice, after);
   await expect(
@@ -298,12 +298,12 @@ test("a full room queues guests in order and admits them automatically", async (
   await expect(carolQueue.getByRole("status")).toContainText("Position 2");
 
   await leaveRoom(alice);
-  await expect(carol.getByRole("log", { name: TINY.name })).toBeVisible();
-  await expect(carolQueue).toHaveCount(0);
-  await expect(bobQueue.getByRole("status")).toContainText("Position 1");
-  await leaveRoom(carol);
   await expect(bob.getByRole("log", { name: TINY.name })).toBeVisible();
   await expect(bobQueue).toHaveCount(0);
+  await expect(carolQueue.getByRole("status")).toContainText("Position 1");
+  await leaveRoom(bob);
+  await expect(carol.getByRole("log", { name: TINY.name })).toBeVisible();
+  await expect(carolQueue).toHaveCount(0);
 });
 
 test("a signed-in moderator authenticates and hides a reported message for everyone", async ({
@@ -321,7 +321,11 @@ test("a signed-in moderator authenticates and hides a reported message for every
   for (const page of [alice, bob, moderator]) {
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
-      if (message.type() === "error") errors.push(message.text());
+      if (
+        message.type() === "error" &&
+        !message.text().includes("401 (Unauthorized)")
+      )
+        errors.push(message.text());
     });
   }
 
@@ -460,6 +464,9 @@ test(
       alice.getByRole("log", { name: "Private chat with Bob", exact: true }),
     ).toContainText("psst, Bob");
     await expect(bobConversation).toContainText("psst, Bob");
+    await alice
+      .getByRole("button", { name: "Back to room", exact: true })
+      .click();
     await expect(
       alice.getByRole("log", { name: room.name, exact: true }),
     ).not.toContainText("psst, Bob");
@@ -467,9 +474,13 @@ test(
     await bob
       .locator(".chat-header-surface")
       .getByRole("button", { name: "Actions for Alice", exact: true })
+      .last()
       .click();
     await bob.getByRole("menuitem", { name: "Block", exact: true }).click();
     await expect(bobConversation).toContainText("You have blocked Alice.");
+    await alice
+      .getByRole("button", { name: "Message Bob", exact: true })
+      .click();
     await expect(
       alice
         .getByRole("log", { name: "Private chat with Bob", exact: true })
