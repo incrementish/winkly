@@ -26,6 +26,7 @@
     "test:web": "npm test --workspace apps/web --",
     "test:web:unit": "npm run test:unit --workspace apps/web --",
     "test:web:ui": "npm run test:ui --workspace apps/web --",
+    "test:web:stories": "npm run test:stories --workspace apps/web --",
     "test:web:watch": "npm run test:watch --workspace apps/web --",
     "test:web:e2e": "npm run test:e2e --workspace apps/web --",
     "test:web:e2e:integration": "npm run test:e2e:integration --workspace apps/web --",

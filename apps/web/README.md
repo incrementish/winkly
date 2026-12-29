@@ -180,6 +180,17 @@ The Vite dev server sends no such policy; if you add a source the page loads fro
 
 ## Tests
 
+### Test ownership
+
+- **Storybook play functions:** component interactions, keyboard menus, dialog dismissal, fields, composer controls and reactions. Add plays to the existing component stories instead of rebuilding the whole app or starting a database to test a control. `npm run test:web:stories` runs every story, including its play function, in headless Chromium using the official Storybook Vitest addon. No Storybook server or backend is needed.
+- **Vitest:** parsing, state transitions, protocol/network ordering, authentication, privacy, expiry and lifecycle regressions. Keep app-level tests when they protect integration between components and application state, not merely the same component interaction already covered by a play.
+- **Frontend smoke:** the nine browser flows in `e2e-current` cover the real frontend entry, session restoration, sign-out and registration against controlled service fixtures.
+- **Real-service E2E:** ten core journeys cover public messaging/escaping, guest reload/reconnect, queues, moderator access, bans, private consent/blocking and account claim/provider/creation/deletion. Do not multiply these by viewport, input method or cosmetic variation.
+
+Locate messages and people by their domain identity (`data-message-id`, chat/person IDs and existing shared helpers), not their rendered message text or CSS ancestry. Use roles for semantics and accessibility, with fixture labels or translated accessible names rather than hardcoded product copy. In stories, use args for labels and explicit test IDs for otherwise ambiguous fixture controls. Assert text when its content is the behavior under test, not as a substitute for identity. Do not assert Tailwind classes, exact animation frames, incidental DOM structure or fixed pixel coordinates; review presentation in Storybook.
+
+For a change, run the affected stories or Vitest files first. Add only a few cases that protect distinct behavior, consolidate redundant setup and do not repeat coverage across all three layers. A new real-service journey must protect a cross-service risk that lower-level tests cannot establish; replace or consolidate existing journeys before growing the suite. Do not start a blanket integration cleanup for a component change.
+
 `npm run test:web` (Vitest + Testing Library). The tests run the real components, hook and i18n against a fake Socket.IO server (`src/test/fakeSocket.ts`) that replays the real protocol, including the server's event ordering. No network or running backend is needed. If the chat-server protocol changes, update the fake to match.
 
 Vitest uses at most two workers and does not retry failed tests. The `unit` project runs browser-independent utilities in Node without UI setup; the `ui` project retains jsdom, the real components and per-test cleanup. New pure utility suites belong in the explicit `nodeTests` list in `vite.config.ts`; unclassified tests keep the browser environment by default. Wait for the intended input to receive focus before typing in a newly opened dialog; a visible dialog alone does not mean its focus transition is complete.
@@ -190,12 +201,14 @@ From the repository root:
 | ------------------------------------------------------------------- | -------------------------------------------------- |
 | `npm run test:web:unit`                                             | Fast, browser-independent unit tests               |
 | `npm run test:web:ui`                                               | All DOM and application integration tests          |
+| `npm run test:web:stories`                                          | All stories and plays in Chromium                  |
+| `npm run test:web:stories -- MessageComposer`                       | Affected component stories                         |
 | `npm run test:web:watch`                                            | Watch mode; filter to the files being edited       |
 | `npm run test:web -- App.connection.test.tsx`                       | One file, or pass `-t "test name"` to filter cases |
 | `npm run test:related --workspace apps/web -- src/chat/mentions.ts` | Tests related to a changed source file             |
 | `npm run test:web`                                                  | The complete suite, required in CI                 |
 
-CI distributes the complete suite across two runners, keeping the two-worker limit on each. Successful and failed runs upload `test-results/vitest.json` with per-case results and timings. Compare repeated runs on the same runner class; worker timing totals overlap and must not be added to derive elapsed time.
+CI distributes Vitest's unit/UI suite across two runners, keeping the two-worker limit on each. A separate, backend-free job runs all Storybook stories/plays and the frontend smoke suite; its failures also fail the required `End-to-end` aggregate check. Successful and failed runs upload `test-results/vitest.json`, `test-results/storybook.json` and browser diagnostics. Compare repeated runs on the same runner class; worker timing totals overlap and must not be added to derive elapsed time.
 
 `npm run lint --workspace apps/web` runs ESLint (`eslint.config.mjs`): the recommended TypeScript rules plus `react-hooks/rules-of-hooks` and `exhaustive-deps`, both as errors, and `no-deprecated` (type-aware, so it also flags React and DOM APIs marked deprecated, such as `FormEvent`), and CI runs it. Where an effect deliberately leaves out a dependency (two places in `App.tsx`), the line above says why.
 
@@ -207,27 +220,27 @@ CI distributes the complete suite across two runners, keeping the two-worker lim
 - It runs its own chat-server (port 4100) and web client (port 5174), so a dev session can stay open. The e2e chat-server uses Redis database 1, its own Socket.IO channel (`SOCKET_ADAPTER_KEY`), its own ban salt and a 500ms cache sync.
 - It creates rooms prefixed `e2e-` and bans through the admin API and removes them afterwards; leftovers from an interrupted run are swept at the start of the next one. Bulk cleanup deletes records sequentially so Payload transactions do not exhaust the database connection pool. Set both `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in the environment, or use the credentials from `apps/admin/.env`.
 - To use a wholly isolated local stack, override `E2E_PAYLOAD_URL`, `E2E_REDIS_URL`, `E2E_WEB_PORT` and `E2E_CHAT_SERVER_PORT`. Seed a separate admin database and provide its credentials; port overrides alone do not isolate database cleanup.
-- Tests share mutable server state, so each stack runs one worker. CI splits individual tests across four independent runners with their own PostgreSQL, Redis and application instances. Do not run these shards concurrently against the same local admin database: setup and cleanup sweep shared E2E data.
-- Scroll, layout, presence and recovery regressions use fresh rooms per attempt so existing history, late-loading media and departing guests cannot alter their fixtures. Mocked GIFs stay in dedicated rooms so later browsers never fetch their synthetic media URLs. Click visible controls instead of forcing clicks on hidden inputs.
+- Tests share mutable server state, so each stack runs one worker. CI splits the ten journeys across two independent runners with their own PostgreSQL, Redis and application instances. Do not run these shards concurrently against the same local admin database: setup and cleanup sweep shared E2E data.
+- Identity-sensitive private and recovery journeys use fresh rooms per attempt. Click visible controls instead of forcing clicks on hidden inputs. Layout, media-picker and cosmetic variations are not real-service E2E responsibilities.
 - Failure screenshots and traces are retained from the first attempt, including when a CI retry passes. To check stability without retries, use `npm run test:web:e2e:integration -- --retries 0`; repeat a targeted test with `--repeat-each 3 -g "test name"`.
 
-For a short integration check, run `npm run test:web:e2e:integration:smoke`. This selects the existing public-message, private-message/block, guest-reload, password-account and moderator-sign-in scenarios; it does not replace the full CI suite. Filter further with `npm run test:web:e2e:integration -- -g "test name"`. The tests still start isolated web/chat servers and use the already-running admin, PostgreSQL and Redis services.
+For a short integration check, run `npm run test:web:e2e:integration:smoke` or filter with `npm run test:web:e2e:integration -- -g "test name"`. CI runs all ten retained journeys, not the former 92-case UI-heavy suite. The tests still start isolated web/chat servers and use the already-running admin, PostgreSQL and Redis services.
 
 For repeated integration checks, `npm run test:web:e2e:integration:ui` opens Playwright UI mode. Run selected tests there while Playwright owns and reuses its web/chat servers; closing the runner ends that session. Do not start another E2E command against the same admin database at the same time. This avoids unsafe reuse of an unrelated development server.
 
-Shared room fixtures have worker-attempt-specific names and slugs, and account teardown removes only its run-owned users. Identity-sensitive private-message cases use fresh rooms so earlier history cannot change their recipient labels. The notification persistence test creates an account through the service API and authenticates through the real password endpoint instead of repeating signup UI; dedicated account flows still cover the UI. With `E2E_TURNSTILE=true`, login stays in the browser so the challenge is not bypassed.
+Shared room fixtures have worker-attempt-specific names and slugs, and account teardown removes only its run-owned users. Identity-sensitive private-message cases use fresh rooms so earlier history cannot change their recipient labels. With `E2E_TURNSTILE=true`, login stays in the browser so the challenge is not bypassed.
 
-`e2e/people.ts` shares stable person-row/message-action test IDs, profile-editor navigation and sidebar conversation opening that waits for the selected private log. Read conversations remain available in the sidebar. Cases about reactions, reconnects or layout establish consent through the real API rather than repeating request/accept UI; dedicated guest and member scenarios still exercise those controls in the browser. Fixture nicknames identify the intended person, while labels/roles remain useful for accessibility behavior. Scroll cases explicitly leave message hover before asserting following, since hovering deliberately pauses it. Pure data/submission behavior belongs in functional unit tests, not DOM-rendering tests for styling wrappers.
+`e2e/people.ts` shares person-row navigation and sidebar conversation opening that waits for the selected private log. Read conversations remain available in the sidebar. Fixture nicknames identify the intended person, while labels/roles remain useful for accessibility behavior. Pure data/submission behavior belongs in functional unit tests, not DOM-rendering tests for styling wrappers.
 
-CI uses `--fully-parallel --shard=1/4` through `--fully-parallel --shard=4/4` to distribute cases rather than the uneven specification files; `workers: 1` still prevents concurrent cases within a shared stack. All four shards must pass the unchanged `End-to-end` required check. Reports are uploaded on success as well as failure, including `test-results/playwright.json` for first-attempt durations, retries and fixture timing analysis. No timeouts, retries or behavioral assertions are relaxed by sharding. Additional runners reduce elapsed time at the cost of more runner minutes; setup and build time still apply to every shard.
+CI uses `--fully-parallel --shard=1/2` and `--fully-parallel --shard=2/2` to distribute cases rather than the uneven specification files; `workers: 1` still prevents concurrent cases within a shared stack. Both shards and the Storybook/frontend job must pass the unchanged `End-to-end` required check. Reports are uploaded on success as well as failure, including `test-results/playwright.json` for first-attempt durations, retries and fixture timing analysis. No timeouts or retries are increased to make failures disappear.
 
 CI job summaries include wall time, median/p95 first-attempt case duration, the slowest cases, first-attempt failures and retries. Run `npm run test:timings -- <report.json>` locally for the same summary. Save comparison reports outside `apps/web/test-results` before another browser run: Playwright clears that directory. Benchmark on the same machine and runner class, including startup/build cost; a balanced test count is not necessarily balanced elapsed time. Preserve real own-service integration and first-failure artifacts rather than making a slow or flaky run appear green.
 
 ### Physical mobile recovery checks
 
-The automated mobile-width Chromium cases cover simulated background suspension, browser-offline transitions,
-retry-budget preservation, same-identity recovery, and missed public messages arriving once. They do not reproduce
-an operating system freezing or evicting a real tab. These checks remain manual on an HTTPS staging build with
+The retained automated reconnect journey covers same-identity recovery and missed public messages.
+Mobile background suspension, browser-offline transitions and retry-budget preservation are checked manually
+alongside operating-system tab freezing or eviction on an HTTPS staging build with
 Safari on iOS and Chrome on Android; record the device, OS/browser version, duration, and outcome.
 
 - Use a second client as an observer. Lock the phone or switch apps for 30-90 seconds, then return. Verify the same

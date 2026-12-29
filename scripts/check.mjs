@@ -73,6 +73,7 @@ export function createChecks(mode, files = []) {
       "apps/chat-server",
     ),
     npmCheck("Web build", "run", "build", "--workspace", "apps/web"),
+    npmCheck("Storybook interactions", "run", "test:web:stories"),
     npmCheck(
       "Current browser tests",
       "run",

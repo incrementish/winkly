@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, fn } from "storybook/test";
 import { MessageBubble } from "./MessageBubble";
 import { MessageQuote } from "../MessageQuote/MessageQuote";
 
@@ -14,7 +15,15 @@ type Story = StoryObj<typeof meta>;
 export const Received: Story = {};
 export const Sent: Story = { args: { own: true } };
 export const RoomMessage: Story = {
-  args: { onOpen: () => {}, label: "Open private chat with Maya" },
+  args: { onOpen: fn(), label: "Open private chat with Maya" },
+  play: async ({ canvas, userEvent, args }) => {
+    const message = canvas.getByRole("button");
+    message.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect(args.onOpen).toHaveBeenCalledOnce();
+    await userEvent.click(message);
+    await expect(args.onOpen).toHaveBeenCalledTimes(2);
+  },
 };
 export const WithQuote: Story = {
   args: {

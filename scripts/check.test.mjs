@@ -66,6 +66,7 @@ test("full checks include both unit suites, admin env, builds and E2E without ch
     "Admin environment tests",
     "Chat-server build",
     "Web build",
+    "Storybook interactions",
     "Current browser tests",
     "Browser tests",
   ]) {

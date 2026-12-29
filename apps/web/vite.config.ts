@@ -59,6 +59,7 @@ export default defineConfig(({ mode }) => ({
           exclude: [...configDefaults.exclude, ...nodeTests],
         },
       },
+      "./vitest.storybook.config.ts",
     ],
   },
 }));

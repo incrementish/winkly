@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, waitFor } from "storybook/test";
+import { i18n } from "../../../src/sharedI18n";
 import { MessageQuote } from "../MessageQuote/MessageQuote";
 import { MessageContent } from "../MessageText/MessageContent";
 import { MessageComposer } from "./MessageComposer";
@@ -76,6 +78,34 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Default: Story = {};
+export const Default: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox");
+    const send = canvas.getByRole("button", {
+      name: i18n.t("prototype:sendMessage"),
+    });
+    await expect(send).toBeDisabled();
+    await userEvent.click(input);
+    await userEvent.paste("Hello from Storybook");
+    await waitFor(() =>
+      expect(input).toHaveTextContent("Hello from Storybook"),
+    );
+    await userEvent.keyboard("{Enter}");
+    await expect(canvas.getByRole("status")).toHaveTextContent(
+      "Hello from Storybook",
+    );
+    await expect(send).toBeDisabled();
+  },
+};
 export const Introduction: Story = { args: { introduction: true } };
-export const Reply: Story = { args: { initialReply: true } };
+export const Reply: Story = {
+  args: { initialReply: true },
+  play: async ({ canvas, userEvent }) => {
+    const cancel = canvas.getByRole("button", {
+      name: i18n.t("prototype:cancelReply"),
+    });
+    await userEvent.click(cancel);
+    await expect(cancel).not.toBeInTheDocument();
+    await waitFor(() => expect(canvas.getByRole("textbox")).toHaveFocus());
+  },
+};

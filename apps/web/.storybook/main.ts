@@ -11,6 +11,7 @@ const config: StorybookConfig = {
     "../src/**/*.stories.@(ts|tsx)",
   ],
   framework: "@storybook/react-vite",
+  addons: ["@storybook/addon-vitest"],
   core: {
     disableTelemetry: true,
     builder: {

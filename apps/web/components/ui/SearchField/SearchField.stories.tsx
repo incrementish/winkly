@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect } from "storybook/test";
 import { useState } from "react";
 import { SearchField } from "./SearchField";
 
@@ -32,6 +33,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Empty: Story = {};
+export const Empty: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const input = canvas.getByRole("textbox");
+    await userEvent.type(input, "Maya");
+    await expect(input).toHaveValue("Maya");
+    await userEvent.click(canvas.getByRole("button"));
+    await expect(input).toHaveValue("");
+    await expect(canvas.queryByRole("button")).not.toBeInTheDocument();
+  },
+};
 export const WithQuery: Story = { args: { initialValue: "Maya" } };
-export const People: Story = { args: { initialValue: "Alex", people: true } };
+export const People: Story = {
+  args: { initialValue: "Alex", people: true },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole("button"));
+    const input = canvas.getByRole("searchbox");
+    await expect(input).toHaveValue("");
+    await userEvent.type(input, "Maya");
+    await expect(input).toHaveValue("Maya");
+  },
+};

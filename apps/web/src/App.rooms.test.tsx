@@ -525,36 +525,6 @@ describe("typing indicators", () => {
 });
 
 describe("lobby", () => {
-  it("keeps the decorative website background when entering and leaving a room", async () => {
-    const originalFetch = globalThis.fetch;
-    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).endsWith("/auth/providers")
-        ? Promise.resolve(new Response(JSON.stringify({ providers: [] })))
-        : originalFetch(input, init),
-    );
-    const { user } = setup();
-    await screen.findByRole("region", { name: "Explore rooms" });
-    const background = document.querySelector(".site-background");
-
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Winkly" }),
-    ).toHaveTextContent("Winkly");
-    expect(background).toHaveAttribute("aria-hidden", "true");
-    expect(background).toBeEmptyDOMElement();
-    expect(screen.queryByRole("region", { name: "Winkly" })).toBeNull();
-    expect(screen.getByRole("contentinfo")).toContainElement(
-      screen.getByRole("navigation", { name: "Terms and privacy" }),
-    );
-
-    await joinRoom(user);
-    await screen.findByRole("log", { name: "General" });
-    expect(background).toBeInTheDocument();
-
-    await leaveRoom(user);
-    await screen.findByRole("region", { name: "Explore rooms" });
-    expect(background).toBeInTheDocument();
-  });
-
   it("lists the public rooms from the chat server", async () => {
     setup();
 
@@ -999,9 +969,7 @@ describe("joining a room", () => {
     expect(server.latest.emittedEvents("room:join")).toEqual([
       { slug: "general", includeActivity: true },
     ]);
-    expect(
-      screen.getByText("General", { selector: ".room-header-title" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("log", { name: "General" })).toBeVisible();
   });
 
   it("lists the guest as a member right after joining", async () => {
@@ -1261,80 +1229,6 @@ describe("inside a room", () => {
     return result;
   }
 
-  it("uses the site header for sidebar navigation instead of a room back button", async () => {
-    await enterRoom();
-    expect(screen.getByRole("button", { name: "Hide sidebar" })).toBeVisible();
-    expect(
-      document.querySelector('button[aria-label="Back to chats"]'),
-    ).toBeNull();
-  });
-
-  it("fades home even when the previous transition is interrupted", async () => {
-    const previous = MotionGlobalConfig.skipAnimations;
-    MotionGlobalConfig.skipAnimations = false;
-    try {
-      const { user } = await enterRoom();
-      await user.click(screen.getByRole("link", { name: "Winkly home" }));
-      await user.click(
-        await screen.findByRole("button", { name: /^Open General/ }),
-      );
-      await user.click(screen.getByRole("link", { name: "Winkly home" }));
-
-      const views = [
-        ...document.querySelectorAll<HTMLElement>(".show-chat.sticky"),
-      ];
-      const incoming = views.find(
-        (view) => view.getAttribute("aria-hidden") !== "true",
-      );
-      expect(incoming).toBeDefined();
-      expect(incoming?.style.transform).not.toContain("translateX");
-      const outgoing = document.querySelector<HTMLElement>("[data-chat-view]");
-      await waitFor(
-        () => {
-          expect(Number(outgoing?.style.opacity)).toBeLessThan(1);
-          expect(outgoing?.style.transform).not.toContain("translateX");
-        },
-        { timeout: 3000 },
-      );
-    } finally {
-      MotionGlobalConfig.skipAnimations = previous;
-    }
-  });
-
-  it("crossfades into the current room", async () => {
-    const previous = MotionGlobalConfig.skipAnimations;
-    try {
-      MotionGlobalConfig.skipAnimations = true;
-      const { user } = await enterRoom();
-      await user.click(screen.getByRole("link", { name: "Winkly home" }));
-      const button = await screen.findByRole("button", {
-        name: /^Open General/,
-      });
-      await waitFor(() =>
-        expect(document.querySelector("[data-chat-view]")).toHaveStyle({
-          opacity: "0",
-        }),
-      );
-      MotionGlobalConfig.skipAnimations = false;
-      fireEvent.click(button);
-      const incoming = document.querySelector<HTMLElement>("[data-chat-view]");
-      const outgoing = document.querySelector<HTMLElement>(
-        '[data-main-view][aria-hidden="true"]',
-      );
-      expect(incoming?.style.transform).not.toContain("translateX");
-      expect(outgoing?.style.transform).not.toContain("translateX");
-      await waitFor(
-        () => {
-          expect(outgoing).not.toBeInTheDocument();
-          expect(Number(incoming?.style.opacity)).toBeGreaterThan(0);
-        },
-        { timeout: 5000 },
-      );
-    } finally {
-      MotionGlobalConfig.skipAnimations = previous;
-    }
-  }, 10_000);
-
   it("shows everyone in the room, the guest included and marked", async () => {
     const { user, server } = await enterRoom();
 
@@ -1588,72 +1482,6 @@ describe("inside a room", () => {
     expect(server.latest.emittedEvents("room:leave")).toEqual([]);
   });
 
-  it("transitions from the overview to a newly joined room", async () => {
-    const originalTransition = Object.getOwnPropertyDescriptor(
-      document,
-      "startViewTransition",
-    );
-    const originalMatchMedia = Object.getOwnPropertyDescriptor(
-      window,
-      "matchMedia",
-    );
-    let captured:
-      { outgoing: string; incoming: string; hidden: boolean } | undefined;
-    const start = vi.fn((options: { update: () => void }) => {
-      const outgoing = document.querySelector<HTMLElement>("[data-main-view]")!;
-      const oldName = outgoing.style.viewTransitionName;
-      options.update();
-      const incoming = document.querySelector<HTMLElement>("[data-chat-view]")!;
-      captured = {
-        outgoing: oldName,
-        incoming: incoming.style.viewTransitionName,
-        hidden: incoming.hasAttribute("data-chat-switching"),
-      };
-      return {
-        ready: Promise.resolve(),
-        finished: Promise.resolve(),
-        skipTransition: vi.fn(),
-      };
-    });
-    Object.defineProperty(document, "startViewTransition", {
-      configurable: true,
-      value: start,
-    });
-    Object.defineProperty(window, "matchMedia", {
-      configurable: true,
-      value: () => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }),
-    });
-    try {
-      const { user } = await enterRoom();
-      await browseRooms(user);
-      await user.click(
-        await screen.findByRole("button", { name: /^Join Music/ }),
-      );
-      await screen.findByRole("log", { name: "Music" });
-      expect(start).toHaveBeenCalledOnce();
-      expect(captured).toEqual({
-        outgoing: "room-entry",
-        incoming: "room-entry",
-        hidden: false,
-      });
-    } finally {
-      if (originalTransition)
-        Object.defineProperty(
-          document,
-          "startViewTransition",
-          originalTransition,
-        );
-      else Reflect.deleteProperty(document, "startViewTransition");
-      if (originalMatchMedia)
-        Object.defineProperty(window, "matchMedia", originalMatchMedia);
-      else Reflect.deleteProperty(window, "matchMedia");
-    }
-  });
-
   it.each(["room", "overview"])(
     "navigates to a sidebar room from the %s",
     async (source) => {
@@ -1804,36 +1632,6 @@ describe("inside a room", () => {
     },
   );
 
-  it("tracks the top of the whole composer footer as it changes", async () => {
-    const { user } = await enterRoom();
-    const form = document.querySelector<HTMLFormElement>(
-      "form[data-composer]",
-    )!;
-    const footer = form.parentElement!;
-    vi.spyOn(form, "getBoundingClientRect").mockReturnValue(
-      DOMRect.fromRect({ y: 500, height: 40 }),
-    );
-    const footerBounds = vi.spyOn(footer, "getBoundingClientRect");
-    footerBounds.mockReturnValue(DOMRect.fromRect({ y: 450, height: 90 }));
-    fireEvent.scroll(window);
-    expect(
-      document.documentElement.style.getPropertyValue("--composer-surface-top"),
-    ).toBe("450px");
-    footerBounds.mockReturnValue(DOMRect.fromRect({ y: 400, height: 140 }));
-    fireEvent.scroll(window);
-    expect(
-      document.documentElement.style.getPropertyValue("--composer-surface-top"),
-    ).toBe("400px");
-    await leaveRoom(user);
-    await waitFor(() =>
-      expect(
-        document.documentElement.style.getPropertyValue(
-          "--composer-surface-top",
-        ),
-      ).toBe(""),
-    );
-  });
-
   it("removes the outgoing room's header controls during a room transition", async () => {
     MotionGlobalConfig.skipAnimations = false;
     try {
@@ -1902,125 +1700,6 @@ describe("inside a room", () => {
     expect(localStorage.getItem("chatter.sidebarOpen")).toBe("true");
     expect(screen.getByRole("complementary")).toBe(sidebar);
     expect(sidebar).not.toHaveAttribute("inert");
-  });
-
-  it("starts the middle column and sidebar slides on the same frame", async () => {
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn(() => ({
-        matches: false,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
-    const originalBounds = HTMLElement.prototype.getBoundingClientRect;
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
-      function (this: HTMLElement) {
-        const room = this.closest<HTMLElement>('section[aria-label="General"]');
-        if (room && this.matches("[data-chat-view]"))
-          return DOMRect.fromRect({
-            x: room.dataset.sidebarOpen === "true" ? 160 : 0,
-          });
-        if (room && this.id === "room-sidebar-general")
-          return DOMRect.fromRect({
-            x: room.dataset.sidebarOpen === "true" ? 0 : -320,
-          });
-        return originalBounds.call(this);
-      },
-    );
-    const { user } = await enterRoom();
-    await waitFor(() =>
-      expect(document.querySelector('[role="dialog"]')).toBeNull(),
-    );
-    const room = screen.getByRole("region", { name: "General" });
-    const middle = room.querySelector("[data-chat-view]");
-    const sidebar = screen.getByRole("complementary", {
-      name: "Chats",
-    });
-    if (!(middle instanceof HTMLElement))
-      throw new Error("Missing chat column");
-    const animations: Animation[] = [];
-    const elements = [middle, sidebar];
-    const animate = elements.map((element) => {
-      element.animate = vi.fn((keyframes, options) => {
-        const animation = new Animation(
-          new KeyframeEffect(element, keyframes, options),
-        );
-        vi.spyOn(animation, "play").mockImplementation(() => {});
-        animations.push(animation);
-        return animation;
-      });
-      return vi.mocked(element.animate);
-    });
-    fillBox(screen.getByRole("textbox", { name: "Message" }), "draft");
-    await user.click(screen.getByRole("button", { name: "Hide sidebar" }));
-    await waitFor(() => {
-      expect(animations).toHaveLength(2);
-      animations.forEach((animation) =>
-        expect(animation.play).toHaveBeenCalledOnce(),
-      );
-    });
-    expect(animations[0].startTime).toBe(animations[1].startTime);
-    expect(animate[0]).toHaveBeenCalledWith(
-      [{ transform: "translateX(160px)" }, { transform: "translateX(0)" }],
-      expect.objectContaining({ duration: 200 }),
-    );
-    expect(animate[1]).toHaveBeenCalledWith(
-      [{ transform: "translateX(320px)" }, { transform: "translateX(0)" }],
-      expect.objectContaining({ duration: 200 }),
-    );
-  });
-
-  it("starts the people panel slide with the center and chats sidebar", async () => {
-    vi.stubGlobal(
-      "matchMedia",
-      vi.fn((query: string) => ({
-        matches: query === "(min-width: 701px) and (max-width: 950px)",
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      })),
-    );
-    const { user } = await enterRoom();
-    await waitFor(() =>
-      expect(document.querySelector('[role="dialog"]')).toBeNull(),
-    );
-    const room = screen.getByRole("region", { name: "General" });
-    const middle = room.querySelector<HTMLElement>("[data-chat-view]")!;
-    const sidebar = room.querySelector<HTMLElement>("#room-sidebar-general")!;
-    const members = room.querySelector<HTMLElement>("#room-members-general")!;
-    const animations: Animation[] = [];
-    for (const [index, element] of [middle, sidebar, members].entries()) {
-      vi.spyOn(element, "getBoundingClientRect").mockImplementation(() =>
-        DOMRect.fromRect({
-          x: index === 0 ? (room.dataset.sidebarOpen === "true" ? 320 : 0) : 0,
-          width: index === 2 ? 320 : 500,
-        }),
-      );
-      element.animate = vi.fn((keyframes, options) => {
-        const animation = new Animation(
-          new KeyframeEffect(element, keyframes, options),
-        );
-        vi.spyOn(animation, "play").mockImplementation(() => {});
-        animations.push(animation);
-        return animation;
-      });
-    }
-    await user.click(screen.getByRole("button", { name: "Show room members" }));
-    await waitFor(() => {
-      expect(animations).toHaveLength(3);
-      animations.forEach((animation) =>
-        expect(animation.play).toHaveBeenCalledOnce(),
-      );
-    });
-    expect(animations.map((animation) => animation.startTime)).toEqual([
-      animations[0].startTime,
-      animations[0].startTime,
-      animations[0].startTime,
-    ]);
-    expect(members.animate).toHaveBeenCalledWith(
-      [{ transform: "translateX(320px)" }, { transform: "translateX(0px)" }],
-      expect.objectContaining({ duration: 200 }),
-    );
   });
 
   it.each([false, true])(
