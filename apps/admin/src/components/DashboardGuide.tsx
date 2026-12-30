@@ -12,6 +12,10 @@ export function DashboardGuide() {
           <dd>Restrictions on people entering chat.</dd>
         </div>
         <div>
+          <dt>Moderation inbox</dt>
+          <dd>Review reports of all types together, with filters for type and status.</dd>
+        </div>
+        <div>
           <dt>Public message reports</dt>
           <dd>Reports submitted about messages in public rooms.</dd>
         </div>

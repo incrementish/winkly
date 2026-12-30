@@ -4,6 +4,8 @@ This app is the **admin/management backend** for Chatter. It is built with [Payl
 
 The admin navigation groups screens into Rooms, Moderation, Members & media, Staff & access, and Site content. See [CMS improvements](CMS-IMPROVEMENTS.md) for the ongoing usability work.
 
+**Moderation inbox** in the navigation combines public-message, person and private-message reports, newest first. Filter by report type and status, and open a report to review its existing record. Private-message reports have no review status and appear only while their submitted evidence is unexpired; ordinary private conversations remain inaccessible.
+
 It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a standalone project — commands below are meant to be run either from here or via `npm run <script> --workspace apps/admin` from the repo root.
 
 ## Stack

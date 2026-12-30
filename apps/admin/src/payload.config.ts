@@ -39,6 +39,13 @@ export default buildConfig({
     user: Admins.slug,
     components: {
       beforeDashboard: ['/components/DashboardGuide#DashboardGuide'],
+      beforeNavLinks: ['/components/ModerationInboxLink#ModerationInboxLink'],
+      views: {
+        moderationInbox: {
+          Component: '/components/ModerationInbox#ModerationInbox',
+          path: '/moderation-inbox',
+        },
+      },
     },
     importMap: {
       baseDir: path.resolve(dirname),
