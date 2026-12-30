@@ -76,6 +76,23 @@ describe("groupRooms", () => {
   });
 
   describe("groupRoomsByCategory", () => {
+    it("uses category positions from the server and keeps old-server ordering", () => {
+      const rooms: Room[] = [
+        { ...room("Casual", "casual"), category: "casual", categoryOrder: 3 },
+        { ...room("Women", "women"), category: "women", categoryOrder: 1 },
+        { ...room("Dating", "dating"), category: "dating", categoryOrder: 2 },
+      ];
+      expect(
+        groupRoomsByCategory(rooms, "en").map((group) => group.category),
+      ).toEqual(["women", "dating", "casual"]);
+      expect(
+        groupRoomsByCategory(
+          rooms.map(({ categoryOrder: _, ...rest }) => rest),
+          "en",
+        ).map((group) => group.category),
+      ).toEqual(["casual", "dating", "women"]);
+    });
+
     it("orders regular and location rooms independently using CMS order, then name", () => {
       const rooms: Room[] = [
         {

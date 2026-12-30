@@ -144,7 +144,18 @@ export function groupRoomsByCategory(
   language: string,
 ): { category: RoomCategory | "admin" | "other"; rooms: Room[] }[] {
   const sorted = sortCategoryRooms(rooms, language);
-  return (["admin", ...ROOM_CATEGORIES, "other"] as const)
+  const ranks = new Map(
+    ROOM_CATEGORIES.map((category, index) => [category, index + 1]),
+  );
+  for (const room of rooms) {
+    const category = room.category ?? "casual";
+    if (ROOM_CATEGORIES.includes(category) && room.categoryOrder != null)
+      ranks.set(category, room.categoryOrder);
+  }
+  const categories = [...ROOM_CATEGORIES].sort(
+    (a, b) => (ranks.get(a) ?? 0) - (ranks.get(b) ?? 0),
+  );
+  return (["admin", ...categories, "other"] as const)
     .map((category) => ({
       category,
       rooms: sorted.filter((room) =>

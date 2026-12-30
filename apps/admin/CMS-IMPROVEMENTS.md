@@ -15,6 +15,7 @@ Work through these steps in order, checking each item when it is implemented and
 - [x] Reorder rooms and move them between categories and sections, with keyboard-accessible controls.
 - [x] Preview room-order changes and retain drafts when saving fails or detects a stale snapshot.
 - [x] Store a validated category order with the current website order as its default.
+- [x] Publish category-order changes to the website while supporting older deployments.
 - [ ] Persist category order and allow administrators to reorder categories.
 - [ ] Preview changes and handle concurrent edits and failures without losing data.
 

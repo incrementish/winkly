@@ -8,6 +8,7 @@ import {
   fetchBans,
   fetchLegal,
   fetchPublicRooms,
+  fetchRoomCategoryOrder,
   fetchUser,
   fetchUserNames,
   findUserByIdentity,
@@ -283,6 +284,34 @@ describe("staff self-service", () => {
     expect(JSON.parse(init.body as string)).toEqual({
       password: "new-password",
     });
+  });
+});
+
+describe("fetchRoomCategoryOrder", () => {
+  it("reads a complete category order and rejects invalid settings", async () => {
+    const order = ["men", "women", "trans", "casual", "dating", "naughty"];
+    respondWith({ categoryOrder: order });
+    expect(await fetchRoomCategoryOrder()).toEqual(order);
+    respondWith({
+      categoryOrder: ["men", "men", "trans", "casual", "dating", "naughty"],
+    });
+    await expect(fetchRoomCategoryOrder()).rejects.toThrow(
+      /room-directory-settings/,
+    );
+  });
+
+  it("uses the original order only when the older CMS does not have the global", async () => {
+    respondWith({}, { status: 404 });
+    expect(await fetchRoomCategoryOrder()).toEqual([
+      "casual",
+      "dating",
+      "naughty",
+      "men",
+      "women",
+      "trans",
+    ]);
+    respondWith({}, { status: 503 });
+    await expect(fetchRoomCategoryOrder()).rejects.toThrow(/503/);
   });
 });
 

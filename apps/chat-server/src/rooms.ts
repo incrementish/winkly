@@ -1,13 +1,30 @@
 import { env } from "./env.js";
 import { redis } from "./redis.js";
-import { fetchPublicRooms, type PublicRoom } from "./payloadClient.js";
+import {
+  fetchPublicRooms,
+  fetchRoomCategoryOrder,
+  type PublicRoom,
+} from "./payloadClient.js";
 import { log } from "./log.js";
 
 const CACHE_KEY = "chatter:public-rooms";
 
 async function syncPublicRooms(): Promise<string> {
-  const rooms = await fetchPublicRooms();
-  const snapshot = JSON.stringify(rooms);
+  const [rooms, categories] = await Promise.all([
+    fetchPublicRooms(),
+    fetchRoomCategoryOrder(),
+  ]);
+  const order = new Map(
+    categories.map((category, index) => [category, index + 1]),
+  );
+  const snapshot = JSON.stringify(
+    rooms.map((room) => {
+      const categoryOrder = order.get(room.category ?? "casual");
+      if (categoryOrder === undefined)
+        throw new Error("Room category is missing from the directory order");
+      return { ...room, categoryOrder };
+    }),
+  );
   await redis.set(CACHE_KEY, snapshot);
   return snapshot;
 }

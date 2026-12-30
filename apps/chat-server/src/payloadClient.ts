@@ -7,6 +7,7 @@ import {
 } from "../../../shared/messageRetention.mjs";
 import { reportReasonSchema } from "../../../shared/reportDetails.mjs";
 import { ROOM_CATEGORIES } from "../../../shared/roomCategories.mjs";
+import { log } from "./log.js";
 
 import { ageFromBirthDate, parseAge } from "./age.js";
 import { parseAvatar, parsePicture, type Avatar } from "./avatars.js";
@@ -112,7 +113,9 @@ const banSchema = z.object({
   expiresAt: z.iso.datetime({ offset: true }).nullish(),
 });
 
-export type PublicRoom = z.infer<typeof publicRoomSchema>;
+export type PublicRoom = z.infer<typeof publicRoomSchema> & {
+  categoryOrder?: number;
+};
 export type Ban = z.infer<typeof banSchema>;
 
 const describeIssues = (error: z.ZodError) =>
@@ -167,6 +170,34 @@ export async function fetchPublicRooms(): Promise<PublicRoom[]> {
     z.object({ docs: z.array(publicRoomSchema) }),
   );
   return data.docs;
+}
+
+let warnedMissingCategoryOrder = false;
+
+export async function fetchRoomCategoryOrder() {
+  try {
+    const data = await payloadFetch(
+      "/api/globals/room-directory-settings",
+      z.object({
+        categoryOrder: z
+          .array(z.enum(ROOM_CATEGORIES))
+          .length(ROOM_CATEGORIES.length)
+          .refine((order) => new Set(order).size === ROOM_CATEGORIES.length),
+      }),
+    );
+    return data.categoryOrder;
+  } catch (error) {
+    if (error instanceof PayloadError && error.status === 404) {
+      if (!warnedMissingCategoryOrder) {
+        log.info(
+          "CMS has no category-order settings; using the original order",
+        );
+        warnedMissingCategoryOrder = true;
+      }
+      return [...ROOM_CATEGORIES];
+    }
+    throw error;
+  }
 }
 
 export async function fetchBans(): Promise<Ban[]> {

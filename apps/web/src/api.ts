@@ -18,6 +18,7 @@ export interface Room {
   name: string;
   slug: string;
   category?: RoomCategory | null;
+  categoryOrder?: number;
   isRegion?: boolean | null;
   displayOrder?: number | null;
   // Absent or null means the room has no limit.

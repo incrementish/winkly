@@ -66,12 +66,12 @@ describe("routes", () => {
       occupancy: async () => new Map([["general", 3]]),
     });
     getCachedPublicRooms.mockResolvedValue([
-      ...ROOMS,
+      { ...ROOMS[0], categoryOrder: 2 },
       { id: 2, name: "Music", slug: "music", maxMembers: null },
     ]);
 
     expect(await (await get("/rooms")).json()).toEqual([
-      { ...ROOMS[0], memberCount: 3 },
+      { ...ROOMS[0], categoryOrder: 2, memberCount: 3 },
       { id: 2, name: "Music", slug: "music", maxMembers: null, memberCount: 0 },
     ]);
   });
