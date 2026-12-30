@@ -518,6 +518,15 @@ describe("fetchBans", () => {
     expect(await fetchBans()).toHaveLength(3);
   });
 
+  it("derives the existing enforcement identifier for a member ban", async () => {
+    const { hashMember } = await import("./identity.js");
+    respondWith({ docs: [{ id: 4, memberId: 42, identifierHash: null }] });
+
+    expect(await fetchBans()).toEqual([
+      { id: 4, identifierHash: hashMember(42) },
+    ]);
+  });
+
   // An unreadable expiry used to count as "already expired", which silently lifted the ban.
   it.each([
     [
@@ -531,6 +540,11 @@ describe("fetchBans", () => {
       /docs\.0\.identifierHash/,
     ],
     ["a missing hash", { id: 1 }, /docs\.0\.identifierHash/],
+    [
+      "ambiguous targets",
+      { id: 1, identifierHash: "hash", memberId: 42 },
+      /docs\.0\.identifierHash/,
+    ],
   ])("rejects %s and names the field", async (_label, doc, field) => {
     respondWith({ docs: [doc] });
 

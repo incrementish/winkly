@@ -30,6 +30,7 @@ Work through these steps in order, checking each item when it is implemented and
 - [x] Link cases to retained public-message evidence and related reports.
 - [x] Reliably connect new member private-message evidence to person reports without changing access or retention.
 - [x] Make report review outcomes clear while keeping Payload's normal Save and locking behavior.
+- [x] Prepare chat-server enforcement for member-ID bans while retaining existing hashed bans.
 - [ ] Provide a guided, confirmed ban workflow.
 
 ## 4. Members and media

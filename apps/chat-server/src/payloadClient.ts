@@ -12,6 +12,7 @@ import { log } from "./log.js";
 import { ageFromBirthDate, parseAge } from "./age.js";
 import { parseAvatar, parsePicture, type Avatar } from "./avatars.js";
 import { env } from "./env.js";
+import { hashMember } from "./identity.js";
 import { isAdminRole } from "./roles.js";
 
 // Payload's API-key auth header format is "<collection-slug> API-Key <key>".
@@ -106,12 +107,22 @@ const publicRoomSchema = z
   });
 
 // An unreadable expiry used to count as already expired, which would silently lift the ban.
-const banSchema = z.object({
-  id: z.number(),
-  identifierHash: z.string().min(1),
-  reason: z.string().nullish(),
-  expiresAt: z.iso.datetime({ offset: true }).nullish(),
-});
+const banSchema = z
+  .object({
+    id: z.number(),
+    identifierHash: z.string().min(1).nullish(),
+    memberId: z.number().int().positive().nullish(),
+    reason: z.string().nullish(),
+    expiresAt: z.iso.datetime({ offset: true }).nullish(),
+  })
+  .refine((ban) => Boolean(ban.identifierHash) !== Boolean(ban.memberId), {
+    path: ["identifierHash"],
+    error: "Exactly one ban target is required",
+  })
+  .transform(({ memberId, identifierHash, ...ban }) => ({
+    ...ban,
+    identifierHash: memberId ? hashMember(memberId) : identifierHash!,
+  }));
 
 export type PublicRoom = z.infer<typeof publicRoomSchema> & {
   categoryOrder?: number;
