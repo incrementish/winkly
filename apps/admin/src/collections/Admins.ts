@@ -15,8 +15,10 @@ export const Admins: CollectionConfig = {
   admin: {
     group: 'Staff & access',
     useAsTitle: 'email',
+    defaultColumns: ['email', 'role', 'displayName', 'avatar', 'picture'],
     description:
       'Staff who manage or moderate Winkly, and the service account used by the chat server. Only super-admins can open this CMS.',
+    components: { beforeList: ['/components/AccountGuidance#StaffListGuidance'] },
   },
   auth: {
     maxLoginAttempts: 5,
@@ -82,6 +84,11 @@ export const Admins: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      name: 'accountGuidance',
+      type: 'ui',
+      admin: { components: { Field: '/components/AccountGuidance#StaffAccountGuidance' } },
+    },
     {
       name: 'messageRetention',
       type: 'text',

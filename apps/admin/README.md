@@ -4,6 +4,8 @@ This app is the **admin/management backend** for Chatter. It is built with [Payl
 
 The admin navigation groups screens into Rooms, Moderation, Members & media, Staff & access, and Site content. See [CMS improvements](CMS-IMPROVEMENTS.md) for the ongoing usability work.
 
+Member and staff screens explain account roles and deletion effects, with links to related profile photos and member reports. Gallery storage cleanup is best-effort and failures are logged; reports and bans may outlive a member account. Removing a service account can interrupt the chat server.
+
 **Moderation inbox** in the navigation combines public-message, person and private-message reports, newest first. Filter by report type and status, and open a report to review its existing record. Private-message reports have no review status and appear only while their submitted evidence is unexpired; ordinary private conversations remain inaccessible.
 
 On public-message and person reports, choose a **Review outcome** and save the record. Recording an outcome does not issue a ban; changing a public report's status does not hide or restore the message. Private-message reports have no review status.

@@ -305,7 +305,7 @@ export interface MemberMessageReport {
   createdAt: string;
 }
 /**
- * People with a password or linked-provider account. Deleting a member also removes their account data and media.
+ * People with a password or linked-provider account. Deletion requests cleanup of related account data and media.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".

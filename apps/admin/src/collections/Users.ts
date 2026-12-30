@@ -16,7 +16,8 @@ export const Users: CollectionConfig = {
     useAsTitle: 'nickname',
     defaultColumns: ['nickname', 'displayName', 'provider', 'email', 'lastLoginAt', 'createdAt'],
     description:
-      'People with a password or linked-provider account. Deleting a member also removes their account data and media.',
+      'People with a password or linked-provider account. Deletion requests cleanup of related account data and media.',
+    components: { beforeList: ['/components/AccountGuidance#MemberListGuidance'] },
   },
   access: {
     read: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
@@ -106,6 +107,11 @@ export const Users: CollectionConfig = {
     ],
   },
   fields: [
+    {
+      name: 'accountGuidance',
+      type: 'ui',
+      admin: { components: { Field: '/components/AccountGuidance#MemberAccountGuidance' } },
+    },
     { name: 'bio', type: 'textarea', maxLength: 1000 },
     { name: 'interests', type: 'text', hasMany: true, maxLength: 40 },
     { name: 'languages', type: 'text', hasMany: true, maxLength: 40 },
