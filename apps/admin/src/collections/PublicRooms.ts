@@ -1,5 +1,30 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 import { ROOM_CATEGORIES, ROOM_CATEGORY_LABELS } from '../../../../shared/roomCategories.mjs'
+import { lockRoomDirectory } from '../roomDirectoryLock'
+
+function roomEditSnapshot(room: {
+  updatedAt?: string | null
+  name?: string | null
+  slug?: string | null
+  category?: string | null
+  isRegion?: boolean | null
+  displayOrder?: number | null
+  maxMembers?: number | null
+  slowModeSeconds?: number | null
+  description?: string | null
+}) {
+  return JSON.stringify([
+    room.updatedAt ?? null,
+    room.name ?? null,
+    room.slug ?? null,
+    room.category ?? null,
+    Boolean(room.isRegion),
+    room.displayOrder ?? null,
+    room.maxMembers ?? null,
+    room.slowModeSeconds ?? null,
+    room.description ?? null,
+  ])
+}
 
 // The chat-server rejects a rooms response it cannot read, so these must be whole numbers of 1 or more.
 const wholeNumberFrom1 = (value: unknown) =>
@@ -23,7 +48,36 @@ export const PublicRooms: CollectionConfig = {
     update: ({ req }) => req.user?.role === 'super-admin',
     delete: ({ req }) => req.user?.role === 'super-admin',
   },
+  hooks: {
+    afterRead: [({ doc }) => ({ ...doc, editSnapshot: roomEditSnapshot(doc) })],
+    beforeOperation: [
+      async ({ operation, req }) => {
+        if (operation === 'update') await lockRoomDirectory(req)
+      },
+    ],
+    beforeValidate: [
+      ({ data, operation, originalDoc }) => {
+        if (
+          operation === 'update' &&
+          data?.editSnapshot != null &&
+          originalDoc &&
+          data.editSnapshot !== roomEditSnapshot(originalDoc)
+        )
+          throw new APIError(
+            'This room changed while you were editing it. Copy your changes, then reload before saving.',
+            409,
+          )
+        return data
+      },
+    ],
+  },
   fields: [
+    {
+      name: 'editSnapshot',
+      type: 'text',
+      virtual: true,
+      admin: { hidden: true },
+    },
     {
       name: 'name',
       type: 'text',

@@ -159,6 +159,7 @@ export interface AdminAuthOperations {
  */
 export interface PublicRoom {
   id: number;
+  editSnapshot?: string | null;
   name: string;
   slug: string;
   category: 'casual' | 'dating' | 'naughty' | 'men' | 'women' | 'trans';
@@ -745,6 +746,7 @@ export interface PayloadMigration {
  * via the `definition` "public-rooms_select".
  */
 export interface PublicRoomsSelect<T extends boolean = true> {
+  editSnapshot?: T;
   name?: T;
   slug?: T;
   category?: T;

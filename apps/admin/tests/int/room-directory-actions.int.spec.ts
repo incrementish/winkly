@@ -160,6 +160,96 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
     })
   })
 
+  it('rejects a stale individual room edit after a reorder', async () => {
+    const snapshot = rooms[0].editSnapshot
+    expect(typeof snapshot).toBe('string')
+    expect((await call([original(rooms[1]), original(rooms[0]), original(rooms[2])])).status).toBe(
+      200,
+    )
+    await expect(
+      payload.update({
+        collection: 'public-rooms',
+        id: rooms[0].id,
+        data: { name: 'Edited name', displayOrder: rooms[0].displayOrder, editSnapshot: snapshot },
+      }),
+    ).rejects.toMatchObject({ status: 409 })
+    const updated = (await savedRooms()).find((room) => room.id === rooms[0].id)
+    expect(updated).toMatchObject({ name: rooms[0].name, displayOrder: 2 })
+    expect(updated?.editSnapshot).toBeTruthy()
+    await expect(
+      payload.update({
+        collection: 'public-rooms',
+        id: rooms[0].id,
+        data: { name: 'Edited name', editSnapshot: updated?.editSnapshot },
+      }),
+    ).resolves.toMatchObject({ name: 'Edited name', displayOrder: 2 })
+  })
+
+  it('serializes an individual room edit and a concurrent reorder', async () => {
+    expect(typeof rooms[0].editSnapshot).toBe('string')
+    const [order, edit] = await Promise.allSettled([
+      call([original(rooms[1]), original(rooms[0]), original(rooms[2])]),
+      payload.update({
+        collection: 'public-rooms',
+        id: rooms[0].id,
+        data: { name: 'Edited name', editSnapshot: rooms[0].editSnapshot },
+      }),
+    ])
+    if (order.status !== 'fulfilled') throw order.reason
+    expect(
+      (order.value.status === 200 && edit.status === 'rejected' && edit.reason.status === 409) ||
+        (order.value.status === 409 && edit.status === 'fulfilled'),
+    ).toBe(true)
+  })
+
+  it('accepts a current translated room form and rejects it after a reorder', async () => {
+    const emptyTranslation = await payload.findByID({
+      collection: 'public-rooms',
+      id: rooms[0].id,
+      locale: 'da',
+      fallbackLocale: false,
+    })
+    const translated = await payload.update({
+      collection: 'public-rooms',
+      id: rooms[0].id,
+      locale: 'da',
+      data: { name: 'Dansk rum', editSnapshot: emptyTranslation.editSnapshot },
+    })
+    const form = await payload.findByID({
+      collection: 'public-rooms',
+      id: rooms[0].id,
+      locale: 'da',
+      fallbackLocale: false,
+    })
+    expect(form.editSnapshot).toBeTruthy()
+    const english = await savedRooms()
+    const first = english.find((room) => room.id === rooms[0].id)
+    if (!first) throw new Error('Room missing')
+    expect((await call([original(rooms[1]), original(first), original(rooms[2])])).status).toBe(200)
+    await expect(
+      payload.update({
+        collection: 'public-rooms',
+        id: translated.id,
+        locale: 'da',
+        data: { name: 'Redigeret rum', editSnapshot: form.editSnapshot },
+      }),
+    ).rejects.toMatchObject({ status: 409 })
+    const current = await payload.findByID({
+      collection: 'public-rooms',
+      id: translated.id,
+      locale: 'da',
+      fallbackLocale: false,
+    })
+    await expect(
+      payload.update({
+        collection: 'public-rooms',
+        id: translated.id,
+        locale: 'da',
+        data: { name: 'Redigeret rum', editSnapshot: current.editSnapshot },
+      }),
+    ).resolves.toMatchObject({ name: 'Redigeret rum', displayOrder: 2 })
+  })
+
   it('rolls back earlier writes if a later update fails', async () => {
     const update = payload.update.bind(payload)
     let attempts = 0

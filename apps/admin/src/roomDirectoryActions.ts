@@ -1,9 +1,9 @@
-import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import { ROOM_CATEGORIES, sortCategoryRooms } from '../../../shared/roomCategories.mjs'
 import { categoryOrderSchema } from './globals/RoomDirectorySettings'
 import type { PublicRoom } from './payload-types'
+import { lockRoomDirectory } from './roomDirectoryLock'
 
 const requestSchema = z
   .object({
@@ -100,20 +100,7 @@ async function saveRoomDirectory(req: PayloadRequest, input: DirectoryRequest) {
   if (transaction === null) throw new Error('Room ordering requires database transactions')
   req.transactionID = transaction
   try {
-    const session = payload.db.sessions?.[transaction]
-    if (
-      !session ||
-      typeof session.db !== 'object' ||
-      session.db === null ||
-      !('execute' in session.db) ||
-      typeof session.db.execute !== 'function'
-    )
-      throw new Error('Room ordering requires a database transaction')
-    await session.db.execute(
-      input.categoryOrder
-        ? sql`LOCK TABLE "public_rooms", "room_directory_settings" IN SHARE ROW EXCLUSIVE MODE`
-        : sql`LOCK TABLE "public_rooms" IN SHARE ROW EXCLUSIVE MODE`,
-    )
+    await lockRoomDirectory(req, Boolean(input.categoryOrder))
     let categoryOrder: z.infer<typeof categoryOrderSchema> | undefined
     if (input.categoryOrder) {
       if (!input.originalCategoryOrder) throw new APIError('invalid_room_directory', 400)
