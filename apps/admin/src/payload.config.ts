@@ -23,6 +23,7 @@ import {
   MemberFavorites,
 } from './collections/MemberFeatures'
 import { Legal } from './globals/Legal'
+import { RoomDirectorySettings } from './globals/RoomDirectorySettings'
 import { env } from './env'
 import { migrations } from './migrations'
 import { memberActionsEndpoint } from './memberActions'
@@ -61,7 +62,7 @@ export default buildConfig({
     MemberMessages,
     MemberFavorites,
   ],
-  globals: [Legal],
+  globals: [Legal, RoomDirectorySettings],
   endpoints: [
     memberActionsEndpoint,
     staffProfileActionsEndpoint,

@@ -40,6 +40,7 @@ import * as migration_20261228_000000_profile_details from './20261228_000000_pr
 import * as migration_20261228_010000_staff_profiles from './20261228_010000_staff_profiles'
 import * as migration_20261228_114429_room_directory_order from './20261228_114429_room_directory_order'
 import * as migration_20261229_220000_german_room_text from './20261229_220000_german_room_text'
+import * as migration_20261230_153930_room_category_order from './20261230_153930_room_category_order'
 
 export const migrations = [
   {
@@ -251,5 +252,10 @@ export const migrations = [
     up: migration_20261229_220000_german_room_text.up,
     down: migration_20261229_220000_german_room_text.down,
     name: '20261229_220000_german_room_text',
+  },
+  {
+    up: migration_20261230_153930_room_category_order.up,
+    down: migration_20261230_153930_room_category_order.down,
+    name: '20261230_153930_room_category_order',
   },
 ]

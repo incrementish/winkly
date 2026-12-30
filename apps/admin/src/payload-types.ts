@@ -117,9 +117,11 @@ export interface Config {
   fallbackLocale: ('false' | 'none' | 'null') | false | null | ('en' | 'da' | 'de') | ('en' | 'da' | 'de')[];
   globals: {
     legal: Legal;
+    'room-directory-settings': RoomDirectorySetting;
   };
   globalsSelect: {
     legal: LegalSelect<false> | LegalSelect<true>;
+    'room-directory-settings': RoomDirectorySettingsSelect<false> | RoomDirectorySettingsSelect<true>;
   };
   locale: 'en' | 'da' | 'de';
   widgets: {
@@ -1124,6 +1126,24 @@ export interface Legal {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "room-directory-settings".
+ */
+export interface RoomDirectorySetting {
+  id: number;
+  categoryOrder:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "legal_select".
  */
 export interface LegalSelect<T extends boolean = true> {
@@ -1158,6 +1178,16 @@ export interface LegalSelect<T extends boolean = true> {
             };
       };
   _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "room-directory-settings_select".
+ */
+export interface RoomDirectorySettingsSelect<T extends boolean = true> {
+  categoryOrder?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

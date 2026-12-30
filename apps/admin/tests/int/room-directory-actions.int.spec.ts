@@ -4,6 +4,7 @@ import { createLocalReq, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { roomDirectoryChanges, roomDirectoryEndpoint } from '@/roomDirectoryActions'
 import type { PublicRoom } from '@/payload-types'
+import { ROOM_CATEGORIES } from '../../../../shared/roomCategories.mjs'
 
 const original = (room: PublicRoom) => ({
   id: room.id,
@@ -174,5 +175,47 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
     expect(rooms.map((room) => saved.find((value) => value.id === room.id)?.displayOrder)).toEqual([
       1, 2, 3,
     ])
+  })
+
+  it('persists a complete category order and rejects invalid orders and non-admin writes', async () => {
+    const initial = await payload.findGlobal({ slug: 'room-directory-settings' })
+    expect(initial.categoryOrder).toEqual([...ROOM_CATEGORIES])
+    const order = [...ROOM_CATEGORIES].reverse()
+    const moderator = {
+      id: 1,
+      collection: 'admins' as const,
+      email: 'room-test@example.test',
+      role: 'moderator' as const,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+    await expect(
+      payload.updateGlobal({
+        slug: 'room-directory-settings',
+        data: { categoryOrder: order },
+        overrideAccess: false,
+        user: moderator,
+      }),
+    ).rejects.toThrow()
+    await expect(
+      payload.updateGlobal({
+        slug: 'room-directory-settings',
+        data: { categoryOrder: [...order.slice(0, -1), order[0]] },
+      }),
+    ).rejects.toThrow()
+    try {
+      await payload.updateGlobal({
+        slug: 'room-directory-settings',
+        data: { categoryOrder: order },
+      })
+      expect((await payload.findGlobal({ slug: 'room-directory-settings' })).categoryOrder).toEqual(
+        order,
+      )
+    } finally {
+      await payload.updateGlobal({
+        slug: 'room-directory-settings',
+        data: { categoryOrder: initial.categoryOrder },
+      })
+    }
   })
 })
