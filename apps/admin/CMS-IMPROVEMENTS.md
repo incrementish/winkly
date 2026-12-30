@@ -21,7 +21,8 @@ Work through these steps in order, checking each item when it is implemented and
 - [x] Simplify the room and category move controls while retaining keyboard access.
 - [x] Reject stale individual-room forms when a room changes or is reordered.
 - [x] Respect Payload's document locks when saving room order.
-- [ ] Preview changes and handle concurrent edits and failures without losing data.
+- [x] Protect room-order previews and saved data during concurrent edits and failures.
+- [ ] Decide whether individual-room forms need automatic draft recovery; Payload autosave changes publishing behavior.
 
 ## 3. Moderation
 
