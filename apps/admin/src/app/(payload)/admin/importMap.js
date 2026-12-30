@@ -10,6 +10,7 @@ import { AdminGender as AdminGender_6c7e2784fba8e019f015c98a58b57488 } from '../
 import { DashboardGuide as DashboardGuide_5bc0b881046fbf4b052c2db86e32d5a0 } from '../../../components/DashboardGuide'
 import { ModerationInboxLink as ModerationInboxLink_12cdf6b68d3a58b617eeef96c3491879 } from '../../../components/ModerationInboxLink'
 import { ModerationInbox as ModerationInbox_00727e78534f9469b3c407949a8ac5d3 } from '../../../components/ModerationInbox'
+import { GuidedBanPage as GuidedBanPage_6dee8e69a66e77a72a9a5cc6c86ff943 } from '../../../components/GuidedBanPage'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -26,5 +27,6 @@ export const importMap = {
   "/components/DashboardGuide#DashboardGuide": DashboardGuide_5bc0b881046fbf4b052c2db86e32d5a0,
   "/components/ModerationInboxLink#ModerationInboxLink": ModerationInboxLink_12cdf6b68d3a58b617eeef96c3491879,
   "/components/ModerationInbox#ModerationInbox": ModerationInbox_00727e78534f9469b3c407949a8ac5d3,
+  "/components/GuidedBanPage#GuidedBanPage": GuidedBanPage_6dee8e69a66e77a72a9a5cc6c86ff943,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

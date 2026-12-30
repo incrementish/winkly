@@ -19,12 +19,31 @@ function RelatedReports({ links }: { links: Array<{ label: string; href: string 
   )
 }
 
+function GuidedBanLink({
+  adminRoute,
+  type,
+  id,
+}: {
+  adminRoute: string
+  type: string
+  id: number | string
+}) {
+  return (
+    <p>
+      <Link href={`${adminRoute}/guided-ban?type=${type}&id=${encodeURIComponent(String(id))}`}>
+        Review a ban for this report
+      </Link>
+    </p>
+  )
+}
+
 export async function PersonReportConnections({ id, req }: UIFieldServerProps) {
   if (!id || req.user?.role !== 'super-admin') return null
   const connections = await personReportConnections(req, id)
   if (!connections) return null
   return (
     <section className="report-connections">
+      <GuidedBanLink adminRoute={req.payload.config.routes.admin} type="person" id={id} />
       <h3>Submitted evidence</h3>
       {connections.invalidReferences ? (
         <p>These message references could not be read. Inspect the original references below.</p>
@@ -78,6 +97,7 @@ export async function PublicReportConnections({ id, req }: UIFieldServerProps) {
   if (!links) return null
   return (
     <section className="report-connections">
+      <GuidedBanLink adminRoute={req.payload.config.routes.admin} type="public" id={id} />
       <h3>Related reports</h3>
       <p>Reports about the same identity may be separate incidents.</p>
       <RelatedReports links={links} />
@@ -91,6 +111,7 @@ export async function PrivateReportConnections({ id, req }: UIFieldServerProps) 
   if (!links) return null
   return (
     <section className="report-connections">
+      <GuidedBanLink adminRoute={req.payload.config.routes.admin} type="private" id={id} />
       <h3>Review</h3>
       <p>
         Private message reports do not have a review status. Review a related person report

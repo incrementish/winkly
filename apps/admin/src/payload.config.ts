@@ -30,6 +30,7 @@ import { memberActionsEndpoint } from './memberActions'
 import { staffProfileActionsEndpoint } from './staffProfileActions'
 import { reportNotesEndpoint } from './reportNotes'
 import { roomDirectoryEndpoint } from './roomDirectoryActions'
+import { guidedBanEndpoint } from './guidedBan'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -44,6 +45,10 @@ export default buildConfig({
         moderationInbox: {
           Component: '/components/ModerationInbox#ModerationInbox',
           path: '/moderation-inbox',
+        },
+        guidedBan: {
+          Component: '/components/GuidedBanPage#GuidedBanPage',
+          path: '/guided-ban',
         },
       },
     },
@@ -75,6 +80,7 @@ export default buildConfig({
     staffProfileActionsEndpoint,
     reportNotesEndpoint,
     roomDirectoryEndpoint,
+    guidedBanEndpoint,
   ],
   // The languages of the web client; only fields marked `localized` differ between them.
   localization: {

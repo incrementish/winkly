@@ -19,6 +19,59 @@
   }
 }
 
+.guided-ban {
+  padding: 2rem 0;
+  max-width: 46rem;
+
+  &__form {
+    display: grid;
+    gap: 1rem;
+    margin: 1.5rem 0;
+
+    label {
+      display: block;
+    }
+
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 5rem;
+    }
+
+    textarea,
+    input[type='number'] {
+      padding: 0.5rem;
+      color: var(--theme-text);
+      background: var(--theme-elevation-50);
+      border: 1px solid var(--theme-elevation-300);
+      border-radius: 0.25rem;
+    }
+
+    fieldset label {
+      margin: 0.5rem 0;
+    }
+
+    button {
+      justify-self: start;
+      padding: 0.5rem 0.8rem;
+      color: var(--theme-text);
+      background: var(--theme-elevation-150);
+      border: 1px solid var(--theme-elevation-300);
+      border-radius: 0.25rem;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+
+    code {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
 .moderation-inbox-link {
   display: block;
   padding: 0.5rem 1rem;

@@ -37,8 +37,14 @@ it('distinguishes retained public evidence from unverified private matches', asy
     ],
     related: [{ label: 'Related reports', href: '/admin/collections/person-reports?filter' }],
   })
-  const props = { id: 1, req: { user: { role: 'super-admin' } } } as unknown as UIFieldServerProps
+  const props = {
+    id: 1,
+    req: { user: { role: 'super-admin' }, payload: { config: { routes: { admin: '/admin' } } } },
+  } as unknown as UIFieldServerProps
   render(await PersonReportConnections(props))
+  expect(
+    screen.getByRole('link', { name: 'Review a ban for this report' }).getAttribute('href'),
+  ).toBe('/admin/guided-ban?type=person&id=1')
   expect(screen.getByRole('link', { name: 'Open retained report' }).getAttribute('href')).toBe(
     '/admin/collections/reports/1',
   )
@@ -52,7 +58,10 @@ it('distinguishes retained public evidence from unverified private matches', asy
 
 it('explains that private message reports do not have a review status', async () => {
   vi.mocked(privateReportConnections).mockResolvedValue([])
-  const props = { id: 1, req: { user: { role: 'super-admin' } } } as unknown as UIFieldServerProps
+  const props = {
+    id: 1,
+    req: { user: { role: 'super-admin' }, payload: { config: { routes: { admin: '/admin' } } } },
+  } as unknown as UIFieldServerProps
   render(await PrivateReportConnections(props))
   expect(screen.getByText(/do not have a review status/)).toBeDefined()
 })

@@ -228,7 +228,7 @@ export interface Report {
   nickname: string;
   guestId?: string | null;
   /**
-   * The sender's salted address hash. Copy it into Bans to ban them. Empty for a moderator's message.
+   * The sender's salted account or address identifier. Empty for a moderator's message.
    */
   senderHash?: string | null;
   /**

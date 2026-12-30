@@ -3,7 +3,7 @@ import { REPORT_NOTE_LIMIT } from '../../../../shared/reportDetails.mjs'
 
 // What the chat-server keeps of a message that guests reported, so a super-admin can judge it after the room's
 // history has expired. The chat-server (service API key) writes and prunes; only super-admins read and decide.
-// To ban the sender, copy `senderHash` into a new Ban.
+// The guided ban action uses the retained sender identifier without inferring an address or account.
 export const Reports: CollectionConfig = {
   slug: 'reports',
   labels: { singular: 'Public message report', plural: 'Public message reports' },
@@ -66,7 +66,7 @@ export const Reports: CollectionConfig = {
       admin: {
         readOnly: true,
         description:
-          "The sender's salted address hash. Copy it into Bans to ban them. Empty for a moderator's message.",
+          "The sender's salted account or address identifier. Empty for a moderator's message.",
       },
     },
     {
