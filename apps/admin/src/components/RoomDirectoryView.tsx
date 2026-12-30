@@ -587,42 +587,39 @@ export function RoomDirectoryView({
                           }}
                         >
                           {editing ? (
-                            <>
-                              <MoveRoomControl
-                                room={room}
-                                disabled={saving}
-                                canMoveUp={index > 0}
-                                canMoveDown={index < sectionRooms.length - 1}
-                                onDragStart={(event) => {
-                                  dragged.current = room.id
-                                  event.dataTransfer.effectAllowed = 'move'
-                                  event.dataTransfer.setData('text/plain', String(room.id))
-                                }}
-                                onDragEnd={() => {
-                                  dragged.current = null
-                                  setDropTarget('')
-                                }}
-                                onMoveUp={() => {
-                                  place(room.id, category, isRegion, index - 1)
-                                  if (index === 1) focusMoveControl(room.id)
-                                }}
-                                onMoveDown={() => {
-                                  place(room.id, category, isRegion, index + 1)
-                                  if (index === sectionRooms.length - 2) focusMoveControl(room.id)
-                                }}
-                                onMove={(target, region) => {
-                                  const count = draft.filter(
-                                    (item) =>
-                                      item.category === target &&
-                                      item.isRegion === region &&
-                                      item.id !== room.id,
-                                  ).length
-                                  place(room.id, target, region, count)
-                                  focusMoveControl(room.id)
-                                }}
-                              />
-                              <span>{room.name}</span>
-                            </>
+                            <MoveRoomControl
+                              room={room}
+                              disabled={saving}
+                              canMoveUp={index > 0}
+                              canMoveDown={index < sectionRooms.length - 1}
+                              onDragStart={(event) => {
+                                dragged.current = room.id
+                                event.dataTransfer.effectAllowed = 'move'
+                                event.dataTransfer.setData('text/plain', String(room.id))
+                              }}
+                              onDragEnd={() => {
+                                dragged.current = null
+                                setDropTarget('')
+                              }}
+                              onMoveUp={() => {
+                                place(room.id, category, isRegion, index - 1)
+                                if (index === 1) focusMoveControl(room.id)
+                              }}
+                              onMoveDown={() => {
+                                place(room.id, category, isRegion, index + 1)
+                                if (index === sectionRooms.length - 2) focusMoveControl(room.id)
+                              }}
+                              onMove={(target, region) => {
+                                const count = draft.filter(
+                                  (item) =>
+                                    item.category === target &&
+                                    item.isRegion === region &&
+                                    item.id !== room.id,
+                                ).length
+                                place(room.id, target, region, count)
+                                focusMoveControl(room.id)
+                              }}
+                            />
                           ) : (
                             <Link href={`${adminRoute}/collections/public-rooms/${room.id}`}>
                               {room.name}
@@ -649,6 +646,7 @@ export function RoomDirectoryView({
 function MoveControl({
   id,
   label,
+  roomName,
   disabled,
   onDragStart,
   onDragEnd,
@@ -656,6 +654,7 @@ function MoveControl({
 }: {
   id: string
   label: string
+  roomName?: string
   disabled: boolean
   onDragStart: (event: DragEvent) => void
   onDragEnd: () => void
@@ -663,7 +662,7 @@ function MoveControl({
 }) {
   return (
     <details
-      className="room-directory__move"
+      className={`room-directory__move${roomName ? ' room-directory__move--room' : ''}`}
       name="room-directory-moves"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && event.currentTarget.open) {
@@ -676,7 +675,7 @@ function MoveControl({
     >
       <summary
         id={id}
-        className="room-directory__handle"
+        className={`room-directory__handle${roomName ? ' room-directory__handle--room' : ''}`}
         aria-label={label}
         aria-disabled={disabled}
         draggable={!disabled}
@@ -687,7 +686,10 @@ function MoveControl({
         onDragStart={onDragStart}
         onDragEnd={onDragEnd}
       >
-        <span aria-hidden="true">⋮⋮</span>
+        <span className="room-directory__grip" aria-hidden="true">
+          ⋮⋮
+        </span>
+        {roomName && <span>{roomName}</span>}
       </summary>
       <div className="room-directory__move-panel">{children}</div>
     </details>
@@ -721,6 +723,7 @@ function MoveRoomControl({
     <MoveControl
       id={`room-move-${room.id}`}
       label={`Move ${room.name} in ${ROOM_CATEGORY_LABELS[room.category]} ${room.isRegion ? 'locations' : 'rooms'}`}
+      roomName={room.name}
       disabled={disabled}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}

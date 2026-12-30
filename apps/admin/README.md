@@ -93,8 +93,8 @@ In each public room, use **Is Region** to place it below the location divider an
 position within that group. Lower numbers come first; unordered rooms follow alphabetically. Set matching orders for
 locations across categories to keep them consistent.
 
-On the public rooms screen, **Reorder rooms and categories** previews changes before saving. Drag a move handle, or
-open it for keyboard-accessible options to move up, down, or to another category or section. A save is all-or-nothing and rejects an
+On the public rooms screen, **Reorder rooms and categories** previews changes before saving. Drag a room row or category
+handle, or open it for keyboard-accessible options to move up, down, or to another category or section. A save is all-or-nothing and rejects an
 outdated room list. If another edit causes a conflict, review the retained preview, discard it, and redo the change
 against the latest list. An unsaved preview can be restored after navigating back or reloading in the same browser tab.
 The website receives saved order changes on the chat server's next sync (30 seconds by default).
