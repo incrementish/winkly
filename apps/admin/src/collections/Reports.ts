@@ -29,8 +29,14 @@ export const Reports: CollectionConfig = {
     {
       name: 'status',
       type: 'select',
+      label: 'Review outcome',
       required: true,
       defaultValue: 'open',
+      admin: {
+        components: { Field: '/components/ReportReviewStatus#ReportReviewStatus' },
+        description:
+          'Choose an outcome and Save. This records the decision; it does not create a ban or hide or restore a message.',
+      },
       options: [
         { label: 'Open (reported, still visible)', value: 'open' },
         { label: 'Hidden (waiting for review)', value: 'hidden' },

@@ -29,7 +29,8 @@ Work through these steps in order, checking each item when it is implemented and
 - [x] Provide one inbox for public-message, person, and private-message reports, with useful filters.
 - [x] Link cases to retained public-message evidence and related reports.
 - [x] Reliably connect new member private-message evidence to person reports without changing access or retention.
-- [ ] Provide clear review actions and a guided, confirmed ban workflow.
+- [x] Make report review outcomes clear while keeping Payload's normal Save and locking behavior.
+- [ ] Provide a guided, confirmed ban workflow.
 
 ## 4. Members and media
 

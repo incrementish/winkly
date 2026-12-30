@@ -208,6 +208,9 @@ export interface Ban {
  */
 export interface Report {
   id: number;
+  /**
+   * Choose an outcome and Save. This records the decision; it does not create a ban or hide or restore a message.
+   */
   status: 'open' | 'hidden' | 'dismissed' | 'actioned';
   messageId: string;
   roomSlug: string;
@@ -247,6 +250,10 @@ export interface Report {
  */
 export interface PersonReport {
   id: number;
+  /**
+   * Choose an outcome and Save. Recording an outcome does not create a ban.
+   */
+  status: 'open' | 'dismissed' | 'actioned';
   key: string;
   reporter: string;
   target: string;
@@ -266,7 +273,6 @@ export interface PersonReport {
     | number
     | boolean
     | null;
-  status: 'open' | 'dismissed' | 'actioned';
   expiresAt?: string | null;
   updatedAt: string;
   createdAt: string;
@@ -799,6 +805,7 @@ export interface ReportsSelect<T extends boolean = true> {
  * via the `definition` "person-reports_select".
  */
 export interface PersonReportsSelect<T extends boolean = true> {
+  status?: T;
   key?: T;
   reporter?: T;
   target?: T;
@@ -807,7 +814,6 @@ export interface PersonReportsSelect<T extends boolean = true> {
   reason?: T;
   note?: T;
   messages?: T;
-  status?: T;
   expiresAt?: T;
   updatedAt?: T;
   createdAt?: T;

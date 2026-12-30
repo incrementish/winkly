@@ -6,6 +6,8 @@ The admin navigation groups screens into Rooms, Moderation, Members & media, Sta
 
 **Moderation inbox** in the navigation combines public-message, person and private-message reports, newest first. Filter by report type and status, and open a report to review its existing record. Private-message reports have no review status and appear only while their submitted evidence is unexpired; ordinary private conversations remain inaccessible.
 
+On public-message and person reports, choose a **Review outcome** and save the record. Recording an outcome does not issue a ban; changing a public report's status does not hide or restore the message. Private-message reports have no review status.
+
 Report records link to other reports about the same identity or member. Person reports link to retained public-message reports when the message, room and sender match. New member private-message reports also include the reporter's existing public identifier on the expiring evidence record, allowing an exact match without extending evidence retention. Older member reports without that identifier offer a possible-match search instead; its results may be unrelated. Guest private-chat evidence is not stored in the CMS.
 
 Apply the `add_private_report_reporter_tag` migration before deploying this private-evidence linking change. Older chat servers continue to create unlinked reports until updated; older CMS deployments ignore the additional service request field.

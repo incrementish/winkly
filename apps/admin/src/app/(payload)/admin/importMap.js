@@ -1,5 +1,6 @@
 import { RoomDirectory as RoomDirectory_753a8c42bfa2980dbcfcbd7c4905c70b } from '../../../components/RoomDirectory'
 import { PublicReportConnections as PublicReportConnections_6748f89d8024c263b03e67a824d5e290 } from '../../../components/ReportConnections'
+import { ReportReviewStatus as ReportReviewStatus_7111641c408791ed3e65b8409a5d60f5 } from '../../../components/ReportReviewStatus'
 import { PersonReportConnections as PersonReportConnections_6748f89d8024c263b03e67a824d5e290 } from '../../../components/ReportConnections'
 import { PrivateReportConnections as PrivateReportConnections_6748f89d8024c263b03e67a824d5e290 } from '../../../components/ReportConnections'
 import { UserPicture as UserPicture_491331e66434d929f33248ed55d0e4f7 } from '../../../components/UserPicture'
@@ -15,6 +16,7 @@ import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 export const importMap = {
   "/components/RoomDirectory#RoomDirectory": RoomDirectory_753a8c42bfa2980dbcfcbd7c4905c70b,
   "/components/ReportConnections#PublicReportConnections": PublicReportConnections_6748f89d8024c263b03e67a824d5e290,
+  "/components/ReportReviewStatus#ReportReviewStatus": ReportReviewStatus_7111641c408791ed3e65b8409a5d60f5,
   "/components/ReportConnections#PersonReportConnections": PersonReportConnections_6748f89d8024c263b03e67a824d5e290,
   "/components/ReportConnections#PrivateReportConnections": PrivateReportConnections_6748f89d8024c263b03e67a824d5e290,
   "/components/UserPicture#UserPicture": UserPicture_491331e66434d929f33248ed55d0e4f7,

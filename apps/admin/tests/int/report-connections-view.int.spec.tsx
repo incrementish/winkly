@@ -2,8 +2,8 @@ import { render, screen } from '@testing-library/react'
 import type { UIFieldServerProps } from 'payload'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { PersonReportConnections } from '@/components/ReportConnections'
-import { personReportConnections } from '@/reportConnections'
+import { PersonReportConnections, PrivateReportConnections } from '@/components/ReportConnections'
+import { personReportConnections, privateReportConnections } from '@/reportConnections'
 
 vi.mock('next/link', () => ({
   default: ({ children, href }: { children: ReactNode; href: string }) => (
@@ -48,4 +48,11 @@ it('distinguishes retained public evidence from unverified private matches', asy
     screen.getByRole('link', { name: 'Open retained private report' }).getAttribute('href'),
   ).toBe('/admin/collections/member-message-reports/4')
   expect(screen.getByText(/cannot verify the reporter/)).toBeDefined()
+})
+
+it('explains that private message reports do not have a review status', async () => {
+  vi.mocked(privateReportConnections).mockResolvedValue([])
+  const props = { id: 1, req: { user: { role: 'super-admin' } } } as unknown as UIFieldServerProps
+  render(await PrivateReportConnections(props))
+  expect(screen.getByText(/do not have a review status/)).toBeDefined()
 })

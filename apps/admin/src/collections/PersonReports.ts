@@ -26,6 +26,22 @@ export const PersonReports: CollectionConfig = {
       type: 'ui',
       admin: { components: { Field: '/components/ReportConnections#PersonReportConnections' } },
     },
+    {
+      name: 'status',
+      type: 'select',
+      label: 'Review outcome',
+      required: true,
+      defaultValue: 'open',
+      options: [
+        { label: 'Open (waiting for review)', value: 'open' },
+        { label: 'Dismissed (no action needed)', value: 'dismissed' },
+        { label: 'Actioned (warning or ban handled separately)', value: 'actioned' },
+      ],
+      admin: {
+        components: { Field: '/components/ReportReviewStatus#ReportReviewStatus' },
+        description: 'Choose an outcome and Save. Recording an outcome does not create a ban.',
+      },
+    },
     { name: 'key', type: 'text', required: true, unique: true, admin: { readOnly: true } },
     { name: 'reporter', type: 'text', required: true, index: true, admin: { readOnly: true } },
     { name: 'target', type: 'text', required: true, admin: { readOnly: true } },
@@ -52,13 +68,6 @@ export const PersonReports: CollectionConfig = {
           value.length <= REPORT_MESSAGE_LIMIT &&
           value.every((item) => reportMessageReferenceSchema.safeParse(item).success)) ||
         'Invalid reported messages.',
-    },
-    {
-      name: 'status',
-      type: 'select',
-      required: true,
-      defaultValue: 'open',
-      options: ['open', 'dismissed', 'actioned'],
     },
     { name: 'expiresAt', type: 'date', index: true, admin: { readOnly: true, hidden: true } },
   ],

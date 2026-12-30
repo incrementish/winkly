@@ -91,6 +91,11 @@ export async function PrivateReportConnections({ id, req }: UIFieldServerProps) 
   if (!links) return null
   return (
     <section className="report-connections">
+      <h3>Review</h3>
+      <p>
+        Private message reports do not have a review status. Review a related person report
+        separately if appropriate.
+      </p>
       <h3>Related reports</h3>
       <p>
         Reports about the same member may be separate incidents. Expired private reports are
