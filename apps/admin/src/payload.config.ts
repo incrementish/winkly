@@ -35,6 +35,9 @@ const dirname = path.dirname(filename)
 export default buildConfig({
   admin: {
     user: Admins.slug,
+    components: {
+      beforeDashboard: ['/components/DashboardGuide#DashboardGuide'],
+    },
     importMap: {
       baseDir: path.resolve(dirname),
     },

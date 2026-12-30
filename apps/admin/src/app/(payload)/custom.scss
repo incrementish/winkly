@@ -1,3 +1,32 @@
+.dashboard-guide {
+  margin-bottom: 2rem;
+  padding: 1rem 1.25rem;
+  background: var(--theme-elevation-50);
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 0.3rem;
+
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem 1.5rem;
+    margin: 1rem 0 0;
+  }
+
+  dt {
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--theme-elevation-600);
+  }
+}
+
 .user-picture {
   max-width: 24rem;
 

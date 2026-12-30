@@ -6,6 +6,7 @@ Work through these steps in order, checking each item when it is implemented and
 
 - [x] Group the existing screens by task and explain what each one manages.
 - [x] Use clear names for member accounts and the different report types.
+- [x] Explain the available screens on the dashboard and clarify that galleries are not shown there.
 
 ## 2. Room management
 

@@ -67,21 +67,21 @@ export interface Config {
   };
   blocks: {};
   collections: {
-    admins: Admin;
     'public-rooms': PublicRoom;
     bans: Ban;
     reports: Report;
     'person-reports': PersonReport;
+    'member-message-reports': MemberMessageReport;
     users: User;
+    'profile-photos': ProfilePhoto;
+    admins: Admin;
     'staff-provider-links': StaffProviderLink;
     'member-provider-links': MemberProviderLink;
-    'profile-photos': ProfilePhoto;
     'profile-galleries': ProfileGallery;
     'staff-profiles': StaffProfile;
     'member-introductions': MemberIntroduction;
     'member-contacts': MemberContact;
     'member-messages': MemberMessage;
-    'member-message-reports': MemberMessageReport;
     'member-favorites': MemberFavorite;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
@@ -90,21 +90,21 @@ export interface Config {
   };
   collectionsJoins: {};
   collectionsSelect: {
-    admins: AdminsSelect<false> | AdminsSelect<true>;
     'public-rooms': PublicRoomsSelect<false> | PublicRoomsSelect<true>;
     bans: BansSelect<false> | BansSelect<true>;
     reports: ReportsSelect<false> | ReportsSelect<true>;
     'person-reports': PersonReportsSelect<false> | PersonReportsSelect<true>;
+    'member-message-reports': MemberMessageReportsSelect<false> | MemberMessageReportsSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    'profile-photos': ProfilePhotosSelect<false> | ProfilePhotosSelect<true>;
+    admins: AdminsSelect<false> | AdminsSelect<true>;
     'staff-provider-links': StaffProviderLinksSelect<false> | StaffProviderLinksSelect<true>;
     'member-provider-links': MemberProviderLinksSelect<false> | MemberProviderLinksSelect<true>;
-    'profile-photos': ProfilePhotosSelect<false> | ProfilePhotosSelect<true>;
     'profile-galleries': ProfileGalleriesSelect<false> | ProfileGalleriesSelect<true>;
     'staff-profiles': StaffProfilesSelect<false> | StaffProfilesSelect<true>;
     'member-introductions': MemberIntroductionsSelect<false> | MemberIntroductionsSelect<true>;
     'member-contacts': MemberContactsSelect<false> | MemberContactsSelect<true>;
     'member-messages': MemberMessagesSelect<false> | MemberMessagesSelect<true>;
-    'member-message-reports': MemberMessageReportsSelect<false> | MemberMessageReportsSelect<true>;
     'member-favorites': MemberFavoritesSelect<false> | MemberFavoritesSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
@@ -150,55 +150,8 @@ export interface AdminAuthOperations {
   };
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "admins".
- */
-export interface Admin {
-  id: number;
-  messageRetention?: string | null;
-  avatar?: string | null;
-  picture?: string | null;
-  birthDate?: string | null;
-  sidebarOpen?: boolean | null;
-  notificationPreferences?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  role: 'super-admin' | 'moderator' | 'service';
-  /**
-   * The name shown in the chat when this account moderates. Required for moderators; guests cannot take it. 2-24 letters, numbers, spaces, or _ . -
-   */
-  displayName?: string | null;
-  updatedAt: string;
-  createdAt: string;
-  enableAPIKey?: boolean | null;
-  apiKey?: string | null;
-  apiKeyIndex?: string | null;
-  hasAPIKey?: boolean | null;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'admins';
-}
-/**
+ * Manage public chat rooms, their categories, ordering, and chat settings.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "public-rooms".
  */
@@ -228,6 +181,8 @@ export interface PublicRoom {
   createdAt: string;
 }
 /**
+ * Block an account or address using the identifier from a public message report. Address bans also affect people sharing that address.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "bans".
  */
@@ -314,7 +269,26 @@ export interface PersonReport {
   createdAt: string;
 }
 /**
- * People with an account. Created by the chat-server when somebody connects a provider. To remove somebody, delete the entry.
+ * Only message evidence explicitly submitted by a recipient. Retained for 30 days.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-message-reports".
+ */
+export interface MemberMessageReport {
+  id: number;
+  key: string;
+  reporter: number;
+  sender: number;
+  note?: string | null;
+  text: string;
+  sentAt: string;
+  reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
+  expiresAt: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * People with a password or linked-provider account. Deleting a member also removes their account data and media.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users".
@@ -390,6 +364,72 @@ export interface User {
   createdAt: string;
 }
 /**
+ * Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its R2 object.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "profile-photos".
+ */
+export interface ProfilePhoto {
+  id: number;
+  key: string;
+  owner?: (number | null) | User;
+  staffOwner?: (number | null) | Admin;
+  bytes: number;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Staff who manage or moderate Winkly, and the service account used by the chat server. Only super-admins can open this CMS.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admins".
+ */
+export interface Admin {
+  id: number;
+  messageRetention?: string | null;
+  avatar?: string | null;
+  picture?: string | null;
+  birthDate?: string | null;
+  sidebarOpen?: boolean | null;
+  notificationPreferences?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  role: 'super-admin' | 'moderator' | 'service';
+  /**
+   * The name shown in the chat when this account moderates. Required for moderators; guests cannot take it. 2-24 letters, numbers, spaces, or _ . -
+   */
+  displayName?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  enableAPIKey?: boolean | null;
+  apiKey?: string | null;
+  apiKeyIndex?: string | null;
+  hasAPIKey?: boolean | null;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
+    | {
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
+    | null;
+  password?: string | null;
+  collection: 'admins';
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "staff-provider-links".
  */
@@ -410,21 +450,6 @@ export interface MemberProviderLink {
   identity: string;
   provider: string;
   member: number | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its R2 object.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "profile-photos".
- */
-export interface ProfilePhoto {
-  id: number;
-  key: string;
-  owner?: (number | null) | User;
-  staffOwner?: (number | null) | Admin;
-  bytes: number;
   updatedAt: string;
   createdAt: string;
 }
@@ -572,25 +597,6 @@ export interface MemberMessage {
   createdAt: string;
 }
 /**
- * Only message evidence explicitly submitted by a recipient. Retained for 30 days.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-message-reports".
- */
-export interface MemberMessageReport {
-  id: number;
-  key: string;
-  reporter: number;
-  sender: number;
-  note?: string | null;
-  text: string;
-  sentAt: string;
-  reason: 'spam' | 'harassment' | 'sexual' | 'illegal' | 'other';
-  expiresAt: string;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "member-favorites".
  */
@@ -627,10 +633,6 @@ export interface PayloadLockedDocument {
   id: number;
   document?:
     | ({
-        relationTo: 'admins';
-        value: number | Admin;
-      } | null)
-    | ({
         relationTo: 'public-rooms';
         value: number | PublicRoom;
       } | null)
@@ -647,8 +649,20 @@ export interface PayloadLockedDocument {
         value: number | PersonReport;
       } | null)
     | ({
+        relationTo: 'member-message-reports';
+        value: number | MemberMessageReport;
+      } | null)
+    | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'profile-photos';
+        value: number | ProfilePhoto;
+      } | null)
+    | ({
+        relationTo: 'admins';
+        value: number | Admin;
       } | null)
     | ({
         relationTo: 'staff-provider-links';
@@ -657,10 +671,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'member-provider-links';
         value: number | MemberProviderLink;
-      } | null)
-    | ({
-        relationTo: 'profile-photos';
-        value: number | ProfilePhoto;
       } | null)
     | ({
         relationTo: 'profile-galleries';
@@ -681,10 +691,6 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'member-messages';
         value: number | MemberMessage;
-      } | null)
-    | ({
-        relationTo: 'member-message-reports';
-        value: number | MemberMessageReport;
       } | null)
     | ({
         relationTo: 'member-favorites';
@@ -731,41 +737,6 @@ export interface PayloadMigration {
   batch?: number | null;
   updatedAt: string;
   createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "admins_select".
- */
-export interface AdminsSelect<T extends boolean = true> {
-  messageRetention?: T;
-  avatar?: T;
-  picture?: T;
-  birthDate?: T;
-  sidebarOpen?: T;
-  notificationPreferences?: T;
-  role?: T;
-  displayName?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  enableAPIKey?: T;
-  apiKey?: T;
-  apiKeyIndex?: T;
-  hasAPIKey?: T;
-  email?: T;
-  resetPasswordToken?: T;
-  resetPasswordExpiration?: T;
-  salt?: T;
-  hash?: T;
-  resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
-  sessions?:
-    | T
-    | {
-        id?: T;
-        createdAt?: T;
-        expiresAt?: T;
-      };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -838,6 +809,22 @@ export interface PersonReportsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "member-message-reports_select".
+ */
+export interface MemberMessageReportsSelect<T extends boolean = true> {
+  key?: T;
+  reporter?: T;
+  sender?: T;
+  note?: T;
+  text?: T;
+  sentAt?: T;
+  reason?: T;
+  expiresAt?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "users_select".
  */
 export interface UsersSelect<T extends boolean = true> {
@@ -879,6 +866,53 @@ export interface UsersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "profile-photos_select".
+ */
+export interface ProfilePhotosSelect<T extends boolean = true> {
+  key?: T;
+  owner?: T;
+  staffOwner?: T;
+  bytes?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "admins_select".
+ */
+export interface AdminsSelect<T extends boolean = true> {
+  messageRetention?: T;
+  avatar?: T;
+  picture?: T;
+  birthDate?: T;
+  sidebarOpen?: T;
+  notificationPreferences?: T;
+  role?: T;
+  displayName?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  enableAPIKey?: T;
+  apiKey?: T;
+  apiKeyIndex?: T;
+  hasAPIKey?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "staff-provider-links_select".
  */
 export interface StaffProviderLinksSelect<T extends boolean = true> {
@@ -896,18 +930,6 @@ export interface MemberProviderLinksSelect<T extends boolean = true> {
   identity?: T;
   provider?: T;
   member?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "profile-photos_select".
- */
-export interface ProfilePhotosSelect<T extends boolean = true> {
-  key?: T;
-  owner?: T;
-  staffOwner?: T;
-  bytes?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -990,22 +1012,6 @@ export interface MemberMessagesSelect<T extends boolean = true> {
   expiresAt?: T;
   readAt?: T;
   reactions?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "member-message-reports_select".
- */
-export interface MemberMessageReportsSelect<T extends boolean = true> {
-  key?: T;
-  reporter?: T;
-  sender?: T;
-  note?: T;
-  text?: T;
-  sentAt?: T;
-  reason?: T;
-  expiresAt?: T;
   updatedAt?: T;
   createdAt?: T;
 }
