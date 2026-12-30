@@ -1090,19 +1090,10 @@ describe("member overlays", () => {
       screen.getByRole("button", { name: "Decline" }),
     );
     await user.click(accept);
-    await user.click(
-      await within(request).findByRole("button", { name: "React with 👍" }),
-    );
-    const chip = await within(request).findByRole("button", {
-      name: /^👍 1: You/,
-    });
-    expect(chip).toHaveAttribute("aria-pressed", "true");
-    await user.click(chip);
-    await waitFor(() =>
-      expect(
-        within(request).queryByRole("button", { name: /^👍 1/ }),
-      ).toBeNull(),
-    );
+    await waitFor(() => expect(accept).not.toBeInTheDocument());
+    expect(
+      within(request).queryByRole("button", { name: "React with 👍" }),
+    ).toBeNull();
   });
 
   it.each([false, true])(
@@ -1592,11 +1583,12 @@ describe("member overlays", () => {
       );
       const openReport = async () => {
         if (kind === "conversation") {
-          const row = screen
-            .getByText("The original received message.")
-            .closest("li")!;
+          const row = screen.getByText("Unread reply.").closest("li")!;
+          const controls = within(row).getByRole("group", {
+            name: "Message reactions and actions",
+          });
           await user.click(
-            within(row).getByRole("button", {
+            within(controls).getByRole("button", {
               name: "Actions for Reported person",
             }),
           );
@@ -1682,7 +1674,7 @@ describe("member overlays", () => {
         const details = await screen.findByRole("dialog", {
           name: "Report about Reported person",
         });
-        expect(details).toHaveTextContent("The original received message.");
+        expect(details).toHaveTextContent("Unread reply.");
         expect(details).toHaveTextContent(explanation);
         expect(details).toHaveTextContent("Harassment or hate");
         await user.keyboard("{Escape}");
