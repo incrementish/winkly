@@ -39,6 +39,14 @@ function renderDirectory() {
   )
 }
 
+function openMove(label: string) {
+  const control = screen.getByLabelText(label)
+  const details = control.closest('details')
+  if (!details) throw new Error('Move controls missing')
+  fireEvent.click(control)
+  return details
+}
+
 describe('room directory', () => {
   it('shows all rooms in website order with locations separated and links to their records', () => {
     renderDirectory()
@@ -70,18 +78,15 @@ describe('room directory', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409 }))
     renderDirectory()
     fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move Later up in Dating rooms' }))
+    const laterMove = openMove('Move Later in Dating rooms')
+    fireEvent.click(within(laterMove).getByRole('button', { name: 'Move up' }))
     const dating = screen.getByRole('heading', { name: 'Dating' }).closest('section')
     if (!dating) throw new Error('Dating category missing')
     expect(
       within(dating).getByText('Later').compareDocumentPosition(within(dating).getByText('First')) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
-    const move = screen
-      .getByLabelText('Move General from Casual rooms to another group')
-      .closest('details')
-    if (!move) throw new Error('Move controls missing')
-    fireEvent.click(within(move).getByText('Move…'))
+    const move = openMove('Move General in Casual rooms')
     fireEvent.change(within(move).getByLabelText('Category'), { target: { value: 'women' } })
     fireEvent.change(within(move).getByLabelText('Section'), { target: { value: 'locations' } })
     fireEvent.click(within(move).getByRole('button', { name: 'Move to end' }))
@@ -96,8 +101,12 @@ describe('room directory', () => {
   it('restores an unsaved preview after the page is reopened in the same tab', () => {
     const { unmount } = renderDirectory()
     fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move Later up in Dating rooms' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move Dating category up' }))
+    fireEvent.click(
+      within(openMove('Move Later in Dating rooms')).getByRole('button', { name: 'Move up' }),
+    )
+    fireEvent.click(
+      within(openMove('Move Dating category')).getByRole('button', { name: 'Move up' }),
+    )
     unmount()
     renderDirectory()
     fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
@@ -129,13 +138,19 @@ describe('room directory', () => {
     vi.stubGlobal('fetch', fetchMock)
     renderDirectory()
     fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move Later up in Dating rooms' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move Dating category up' }))
+    fireEvent.click(
+      within(openMove('Move Later in Dating rooms')).getByRole('button', { name: 'Move up' }),
+    )
+    fireEvent.click(
+      within(openMove('Move Dating category')).getByRole('button', { name: 'Move up' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Save order' }))
     expect(await screen.findByText('Room order saved.')).toBeTruthy()
     expect(sessionStorage.getItem('winkly-room-directory-draft')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
-    fireEvent.click(screen.getByRole('button', { name: 'Move First up in Dating rooms' }))
+    fireEvent.click(
+      within(openMove('Move First in Dating rooms')).getByRole('button', { name: 'Move up' }),
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Save order' }))
     await screen.findByRole('alert')
     const body = JSON.parse(fetchMock.mock.calls[1][1].body)
@@ -151,5 +166,17 @@ describe('room directory', () => {
       updatedAt: savedAt,
       original: { displayOrder: 1 },
     })
+  })
+
+  it('keeps move options behind the handle and closes them with Escape', () => {
+    renderDirectory()
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
+    const control = screen.getByLabelText('Move Dating category')
+    expect(control.closest('details')?.open).toBe(false)
+    const details = openMove('Move Dating category')
+    expect(within(details).getByRole('button', { name: 'Move up' })).toBeTruthy()
+    fireEvent.keyDown(within(details).getByRole('button', { name: 'Move up' }), { key: 'Escape' })
+    expect(details.open).toBe(false)
+    expect(document.activeElement).toBe(control)
   })
 })

@@ -2,7 +2,15 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type DragEvent,
+  type ReactNode,
+} from 'react'
 import { z } from 'zod'
 import {
   ROOM_CATEGORIES,
@@ -487,11 +495,10 @@ export function RoomDirectoryView({
             >
               <div className="room-directory__category-heading">
                 {editing && (
-                  <span
-                    aria-hidden="true"
-                    className="room-directory__handle"
-                    draggable={!saving}
-                    title="Drag category to reorder"
+                  <MoveControl
+                    id={`category-move-${category}`}
+                    label={`Move ${ROOM_CATEGORY_LABELS[category]} category`}
+                    disabled={saving}
                     onDragStart={(event) => {
                       draggedCategory.current = category
                       event.dataTransfer.effectAllowed = 'move'
@@ -502,44 +509,35 @@ export function RoomDirectoryView({
                       setDropTarget('')
                     }}
                   >
-                    ⋮⋮
-                  </span>
-                )}
-                <h3 id={`room-category-${category}`} tabIndex={-1}>
-                  {ROOM_CATEGORY_LABELS[category]}
-                </h3>
-                {editing && (
-                  <div className="room-directory__controls">
                     <button
                       type="button"
-                      aria-label={`Move ${ROOM_CATEGORY_LABELS[category]} category up`}
                       disabled={saving || categoryIndex === 0}
                       onClick={() => {
                         placeCategory(category, categoryIndex - 1)
                         if (categoryIndex === 1)
                           requestAnimationFrame(() =>
-                            document.getElementById(`room-category-${category}`)?.focus(),
+                            document.getElementById(`category-move-${category}`)?.focus(),
                           )
                       }}
                     >
-                      ↑
+                      Move up
                     </button>
                     <button
                       type="button"
-                      aria-label={`Move ${ROOM_CATEGORY_LABELS[category]} category down`}
                       disabled={saving || categoryIndex === displayedCategories.length - 1}
                       onClick={() => {
                         placeCategory(category, categoryIndex + 1)
                         if (categoryIndex === displayedCategories.length - 2)
                           requestAnimationFrame(() =>
-                            document.getElementById(`room-category-${category}`)?.focus(),
+                            document.getElementById(`category-move-${category}`)?.focus(),
                           )
                       }}
                     >
-                      ↓
+                      Move down
                     </button>
-                  </div>
+                  </MoveControl>
                 )}
+                <h3>{ROOM_CATEGORY_LABELS[category]}</h3>
               </div>
               {([false, true] as const).map((isRegion) => {
                 const sectionRooms = categoryRooms.filter((room) => room.isRegion === isRegion)
@@ -590,11 +588,11 @@ export function RoomDirectoryView({
                         >
                           {editing ? (
                             <>
-                              <span
-                                aria-hidden="true"
-                                className="room-directory__handle"
-                                draggable={!saving}
-                                title="Drag to reorder"
+                              <MoveRoomControl
+                                room={room}
+                                disabled={saving}
+                                canMoveUp={index > 0}
+                                canMoveDown={index < sectionRooms.length - 1}
                                 onDragStart={(event) => {
                                   dragged.current = room.id
                                   event.dataTransfer.effectAllowed = 'move'
@@ -604,48 +602,26 @@ export function RoomDirectoryView({
                                   dragged.current = null
                                   setDropTarget('')
                                 }}
-                              >
-                                ⋮⋮
-                              </span>
+                                onMoveUp={() => {
+                                  place(room.id, category, isRegion, index - 1)
+                                  if (index === 1) focusMoveControl(room.id)
+                                }}
+                                onMoveDown={() => {
+                                  place(room.id, category, isRegion, index + 1)
+                                  if (index === sectionRooms.length - 2) focusMoveControl(room.id)
+                                }}
+                                onMove={(target, region) => {
+                                  const count = draft.filter(
+                                    (item) =>
+                                      item.category === target &&
+                                      item.isRegion === region &&
+                                      item.id !== room.id,
+                                  ).length
+                                  place(room.id, target, region, count)
+                                  focusMoveControl(room.id)
+                                }}
+                              />
                               <span>{room.name}</span>
-                              <div className="room-directory__controls">
-                                <button
-                                  type="button"
-                                  aria-label={`Move ${room.name} up in ${ROOM_CATEGORY_LABELS[category]} ${isRegion ? 'locations' : 'rooms'}`}
-                                  disabled={saving || index === 0}
-                                  onClick={() => {
-                                    place(room.id, category, isRegion, index - 1)
-                                    if (index === 1) focusMoveControl(room.id)
-                                  }}
-                                >
-                                  ↑
-                                </button>
-                                <button
-                                  type="button"
-                                  aria-label={`Move ${room.name} down in ${ROOM_CATEGORY_LABELS[category]} ${isRegion ? 'locations' : 'rooms'}`}
-                                  disabled={saving || index === sectionRooms.length - 1}
-                                  onClick={() => {
-                                    place(room.id, category, isRegion, index + 1)
-                                    if (index === sectionRooms.length - 2) focusMoveControl(room.id)
-                                  }}
-                                >
-                                  ↓
-                                </button>
-                                <MoveRoomControl
-                                  room={room}
-                                  disabled={saving}
-                                  onMove={(target, region) => {
-                                    const count = draft.filter(
-                                      (item) =>
-                                        item.category === target &&
-                                        item.isRegion === region &&
-                                        item.id !== room.id,
-                                    ).length
-                                    place(room.id, target, region, count)
-                                    focusMoveControl(room.id)
-                                  }}
-                                />
-                              </div>
                             </>
                           ) : (
                             <Link href={`${adminRoute}/collections/public-rooms/${room.id}`}>
@@ -670,25 +646,91 @@ export function RoomDirectoryView({
   )
 }
 
+function MoveControl({
+  id,
+  label,
+  disabled,
+  onDragStart,
+  onDragEnd,
+  children,
+}: {
+  id: string
+  label: string
+  disabled: boolean
+  onDragStart: (event: DragEvent) => void
+  onDragEnd: () => void
+  children: ReactNode
+}) {
+  return (
+    <details
+      className="room-directory__move"
+      name="room-directory-moves"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && event.currentTarget.open) {
+          event.preventDefault()
+          event.stopPropagation()
+          event.currentTarget.open = false
+          event.currentTarget.querySelector('summary')?.focus()
+        }
+      }}
+    >
+      <summary
+        id={id}
+        className="room-directory__handle"
+        aria-label={label}
+        aria-disabled={disabled}
+        draggable={!disabled}
+        title="Drag to reorder or open move options"
+        onClick={(event) => {
+          if (disabled) event.preventDefault()
+        }}
+        onDragStart={onDragStart}
+        onDragEnd={onDragEnd}
+      >
+        <span aria-hidden="true">⋮⋮</span>
+      </summary>
+      <div className="room-directory__move-panel">{children}</div>
+    </details>
+  )
+}
+
 function MoveRoomControl({
   room,
   disabled,
+  canMoveUp,
+  canMoveDown,
+  onDragStart,
+  onDragEnd,
+  onMoveUp,
+  onMoveDown,
   onMove,
 }: {
   room: Room
   disabled: boolean
+  canMoveUp: boolean
+  canMoveDown: boolean
+  onDragStart: (event: DragEvent) => void
+  onDragEnd: () => void
+  onMoveUp: () => void
+  onMoveDown: () => void
   onMove: (category: RoomCategory, isRegion: boolean) => void
 }) {
   const [category, setCategory] = useState(room.category)
   const [isRegion, setIsRegion] = useState(room.isRegion)
   return (
-    <details className="room-directory__move">
-      <summary
-        id={`room-move-${room.id}`}
-        aria-label={`Move ${room.name} from ${ROOM_CATEGORY_LABELS[room.category]} ${room.isRegion ? 'locations' : 'rooms'} to another group`}
-      >
-        Move…
-      </summary>
+    <MoveControl
+      id={`room-move-${room.id}`}
+      label={`Move ${room.name} in ${ROOM_CATEGORY_LABELS[room.category]} ${room.isRegion ? 'locations' : 'rooms'}`}
+      disabled={disabled}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+    >
+      <button type="button" disabled={disabled || !canMoveUp} onClick={onMoveUp}>
+        Move up
+      </button>
+      <button type="button" disabled={disabled || !canMoveDown} onClick={onMoveDown}>
+        Move down
+      </button>
       <label>
         Category
         <select
@@ -720,6 +762,6 @@ function MoveRoomControl({
       <button type="button" disabled={disabled} onClick={() => onMove(category, isRegion)}>
         Move to end
       </button>
-    </details>
+    </MoveControl>
   )
 }

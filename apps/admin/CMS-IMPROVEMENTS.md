@@ -18,6 +18,7 @@ Work through these steps in order, checking each item when it is implemented and
 - [x] Publish category-order changes to the website while supporting older deployments.
 - [x] Save room and category changes together, rejecting stale category orders.
 - [x] Persist category order and allow administrators to reorder categories.
+- [x] Simplify the room and category move controls while retaining keyboard access.
 - [ ] Preview changes and handle concurrent edits and failures without losing data.
 
 ## 3. Moderation
