@@ -29,10 +29,16 @@ const savedRoomSchema = z.object({
   isRegion: z.boolean(),
   displayOrder: z.number().int().positive().nullable(),
 })
+const categoryOrderSchema = z
+  .array(z.enum(ROOM_CATEGORIES))
+  .length(ROOM_CATEGORIES.length)
+  .refine((order) => new Set(order).size === ROOM_CATEGORIES.length)
 const storedDraftSchema = z.object({
   baseline: z.array(savedRoomSchema.extend({ name: z.string() })),
   draft: z.array(savedRoomSchema.extend({ name: z.string() })),
   language: z.enum(['en', 'da', 'de']),
+  baselineCategories: categoryOrderSchema.optional(),
+  draftCategories: categoryOrderSchema.optional(),
 })
 const storageKey = 'winkly-room-directory-draft'
 const storageEvent = 'winkly-room-directory-draft-change'
@@ -75,6 +81,8 @@ function parseStoredDraft(value: string | null) {
     if (!result.success) return null
     const ids = new Set(result.data.baseline.map((room) => room.id))
     if (
+      (result.data.baselineCategories === undefined) !==
+        (result.data.draftCategories === undefined) ||
       ids.size !== result.data.baseline.length ||
       ids.size !== result.data.draft.length ||
       new Set(result.data.draft.map((room) => room.id)).size !== ids.size ||
@@ -131,24 +139,33 @@ function moveRoom(
 
 export function RoomDirectoryView({
   rooms,
+  categoryOrder,
   language,
   adminRoute,
   apiRoute,
 }: {
   rooms: RoomInput[]
+  categoryOrder: RoomCategory[]
   language: Language
   adminRoute: string
   apiRoute: string
 }) {
   const router = useRouter()
   const incoming = useMemo(() => sortedDirectory(rooms, language), [rooms, language])
-  const incomingKey = JSON.stringify({ incoming, language })
+  const incomingKey = JSON.stringify({ incoming, categoryOrder, language })
   const dragged = useRef<number | null>(null)
+  const draggedCategory = useRef<RoomCategory | null>(null)
   const [baseline, setBaseline] = useState(incoming)
   const [draft, setDraft] = useState(incoming)
+  const [baselineCategories, setBaselineCategories] = useState(categoryOrder)
+  const [draftCategories, setDraftCategories] = useState(categoryOrder)
   const [draftLanguage, setDraftLanguage] = useState(language)
   const [startedKey, setStartedKey] = useState(incomingKey)
-  const [savedPreview, setSavedPreview] = useState<{ key: string; rooms: Room[] } | null>(null)
+  const [savedPreview, setSavedPreview] = useState<{
+    key: string
+    rooms: Room[]
+    categories: RoomCategory[]
+  } | null>(null)
   const [editing, setEditing] = useState(false)
   const [saving, setSaving] = useState(false)
   const [dropTarget, setDropTarget] = useState('')
@@ -159,7 +176,15 @@ export function RoomDirectoryView({
     : savedPreview?.key === incomingKey
       ? savedPreview.rooms
       : incoming
-  const dirty = editing && placementKey(baseline) !== placementKey(draft)
+  const displayedCategories = editing
+    ? draftCategories
+    : savedPreview?.key === incomingKey
+      ? savedPreview.categories
+      : categoryOrder
+  const dirty =
+    editing &&
+    (placementKey(baseline) !== placementKey(draft) ||
+      JSON.stringify(baselineCategories) !== JSON.stringify(draftCategories))
   const listChanged = editing && startedKey !== incomingKey
   const stored = useSyncExternalStore(subscribeToDraft, readStoredDraft, () => null)
   const recovered = useMemo(() => parseStoredDraft(stored), [stored])
@@ -167,8 +192,18 @@ export function RoomDirectoryView({
 
   useEffect(() => {
     if (!editing) return
-    writeStoredDraft(dirty ? JSON.stringify({ baseline, draft, language: draftLanguage }) : null)
-  }, [baseline, dirty, draft, draftLanguage, editing])
+    writeStoredDraft(
+      dirty
+        ? JSON.stringify({
+            baseline,
+            draft,
+            language: draftLanguage,
+            baselineCategories,
+            draftCategories,
+          })
+        : null,
+    )
+  }, [baseline, baselineCategories, dirty, draft, draftCategories, draftLanguage, editing])
 
   useEffect(() => {
     if (!dirty) return
@@ -213,6 +248,17 @@ export function RoomDirectoryView({
     requestAnimationFrame(() => document.getElementById(`room-move-${id}`)?.focus())
   }
 
+  const placeCategory = (category: RoomCategory, index: number) => {
+    const remaining = draftCategories.filter((item) => item !== category)
+    const position = Math.max(0, Math.min(index, remaining.length))
+    remaining.splice(position, 0, category)
+    setDraftCategories(remaining)
+    setMessage(
+      `${ROOM_CATEGORY_LABELS[category]} moved to position ${position + 1} of ${remaining.length}.`,
+    )
+    setError('')
+  }
+
   const drop = (event: DragEvent, category: RoomCategory, isRegion: boolean, index: number) => {
     if (saving || dragged.current === null) return
     event.preventDefault()
@@ -254,7 +300,12 @@ export function RoomDirectoryView({
       const response = await fetch(`${apiRoute}/room-directory`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language: draftLanguage, rooms: requestRooms }),
+        body: JSON.stringify({
+          language: draftLanguage,
+          rooms: requestRooms,
+          categoryOrder: draftCategories,
+          originalCategoryOrder: baselineCategories,
+        }),
       })
       if (response.status === 409) {
         setError(
@@ -266,10 +317,13 @@ export function RoomDirectoryView({
         setError('Could not save the room order. Your preview is still here; try again.')
         return
       }
-      const result = z.object({ rooms: z.array(savedRoomSchema) }).parse(await response.json())
+      const result = z
+        .object({ rooms: z.array(savedRoomSchema), categoryOrder: categoryOrderSchema })
+        .parse(await response.json())
       const savedById = new Map(result.rooms.map((room) => [room.id, room]))
       if (
         savedById.size !== draft.length ||
+        result.categoryOrder.some((category, index) => category !== draftCategories[index]) ||
         draft.some((room) => {
           const saved = savedById.get(room.id)
           return !saved || saved.category !== room.category || saved.isRegion !== room.isRegion
@@ -280,7 +334,9 @@ export function RoomDirectoryView({
       writeStoredDraft(null)
       setBaseline(saved)
       setDraft(saved)
-      setSavedPreview({ key: incomingKey, rooms: saved })
+      setBaselineCategories(result.categoryOrder)
+      setDraftCategories(result.categoryOrder)
+      setSavedPreview({ key: incomingKey, rooms: saved, categories: result.categoryOrder })
       setEditing(false)
       setMessage('Room order saved.')
       router.refresh()
@@ -310,11 +366,18 @@ export function RoomDirectoryView({
             <button
               type="button"
               onClick={() => {
+                const originalCategories = recovered.baselineCategories ?? categoryOrder
                 setBaseline(recovered.baseline)
                 setDraft(recovered.draft)
+                setBaselineCategories(originalCategories)
+                setDraftCategories(recovered.draftCategories ?? originalCategories)
                 setDraftLanguage(recovered.language)
                 setStartedKey(
-                  JSON.stringify({ incoming: recovered.baseline, language: recovered.language }),
+                  JSON.stringify({
+                    incoming: recovered.baseline,
+                    categoryOrder: originalCategories,
+                    language: recovered.language,
+                  }),
                 )
                 setEditing(true)
                 setMessage('Unsaved room order restored.')
@@ -343,6 +406,8 @@ export function RoomDirectoryView({
             onClick={() => {
               setBaseline(displayed)
               setDraft(displayed)
+              setBaselineCategories(displayedCategories)
+              setDraftCategories(displayedCategories)
               setDraftLanguage(language)
               setStartedKey(incomingKey)
               setEditing(true)
@@ -350,7 +415,7 @@ export function RoomDirectoryView({
               setError('')
             }}
           >
-            Reorder rooms
+            Reorder rooms and categories
           </button>
         ) : (
           <>
@@ -369,7 +434,9 @@ export function RoomDirectoryView({
             >
               {dirty ? 'Discard changes' : 'Done'}
             </button>
-            <span>Drag rooms or use the move controls. Changes are not live until saved.</span>
+            <span>
+              Drag categories or rooms, or use the move controls. Changes are not live until saved.
+            </span>
           </>
         )}
       </div>
@@ -384,11 +451,96 @@ export function RoomDirectoryView({
         </p>
       )}
       <div className="room-directory__categories">
-        {ROOM_CATEGORIES.map((category) => {
+        {displayedCategories.map((category, categoryIndex) => {
           const categoryRooms = displayed.filter((room) => room.category === category)
           return (
-            <section key={category} className="room-directory__category">
-              <h3>{ROOM_CATEGORY_LABELS[category]}</h3>
+            <section
+              key={category}
+              className="room-directory__category"
+              data-drop={
+                dropTarget === `category:${category}:before`
+                  ? 'before'
+                  : dropTarget === `category:${category}:after`
+                    ? 'after'
+                    : undefined
+              }
+              onDragOver={(event) => {
+                if (!editing || saving || draggedCategory.current === null) return
+                event.preventDefault()
+                const bounds = event.currentTarget.getBoundingClientRect()
+                const position =
+                  event.clientY >= bounds.top + bounds.height / 2 ? 'after' : 'before'
+                setDropTarget(`category:${category}:${position}`)
+              }}
+              onDrop={(event) => {
+                if (!editing || saving || draggedCategory.current === null) return
+                event.preventDefault()
+                event.stopPropagation()
+                const bounds = event.currentTarget.getBoundingClientRect()
+                const target =
+                  categoryIndex + (event.clientY >= bounds.top + bounds.height / 2 ? 1 : 0)
+                const source = draftCategories.indexOf(draggedCategory.current)
+                placeCategory(draggedCategory.current, target - (source < target ? 1 : 0))
+                draggedCategory.current = null
+                setDropTarget('')
+              }}
+            >
+              <div className="room-directory__category-heading">
+                {editing && (
+                  <span
+                    aria-hidden="true"
+                    className="room-directory__handle"
+                    draggable={!saving}
+                    title="Drag category to reorder"
+                    onDragStart={(event) => {
+                      draggedCategory.current = category
+                      event.dataTransfer.effectAllowed = 'move'
+                      event.dataTransfer.setData('text/plain', category)
+                    }}
+                    onDragEnd={() => {
+                      draggedCategory.current = null
+                      setDropTarget('')
+                    }}
+                  >
+                    ⋮⋮
+                  </span>
+                )}
+                <h3 id={`room-category-${category}`} tabIndex={-1}>
+                  {ROOM_CATEGORY_LABELS[category]}
+                </h3>
+                {editing && (
+                  <div className="room-directory__controls">
+                    <button
+                      type="button"
+                      aria-label={`Move ${ROOM_CATEGORY_LABELS[category]} category up`}
+                      disabled={saving || categoryIndex === 0}
+                      onClick={() => {
+                        placeCategory(category, categoryIndex - 1)
+                        if (categoryIndex === 1)
+                          requestAnimationFrame(() =>
+                            document.getElementById(`room-category-${category}`)?.focus(),
+                          )
+                      }}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Move ${ROOM_CATEGORY_LABELS[category]} category down`}
+                      disabled={saving || categoryIndex === displayedCategories.length - 1}
+                      onClick={() => {
+                        placeCategory(category, categoryIndex + 1)
+                        if (categoryIndex === displayedCategories.length - 2)
+                          requestAnimationFrame(() =>
+                            document.getElementById(`room-category-${category}`)?.focus(),
+                          )
+                      }}
+                    >
+                      ↓
+                    </button>
+                  </div>
+                )}
+              </div>
               {([false, true] as const).map((isRegion) => {
                 const sectionRooms = categoryRooms.filter((room) => room.isRegion === isRegion)
                 if (!sectionRooms.length && !editing) return null

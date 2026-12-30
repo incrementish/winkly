@@ -17,7 +17,7 @@ Work through these steps in order, checking each item when it is implemented and
 - [x] Store a validated category order with the current website order as its default.
 - [x] Publish category-order changes to the website while supporting older deployments.
 - [x] Save room and category changes together, rejecting stale category orders.
-- [ ] Persist category order and allow administrators to reorder categories.
+- [x] Persist category order and allow administrators to reorder categories.
 - [ ] Preview changes and handle concurrent edits and failures without losing data.
 
 ## 3. Moderation

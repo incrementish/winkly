@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RoomDirectoryView } from '../../src/components/RoomDirectoryView'
+import { ROOM_CATEGORIES } from '../../../../shared/roomCategories.mjs'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
@@ -28,7 +29,13 @@ afterEach(() => {
 
 function renderDirectory() {
   return render(
-    <RoomDirectoryView adminRoute="/admin" apiRoute="/api" language="en" rooms={testRooms} />,
+    <RoomDirectoryView
+      adminRoute="/admin"
+      apiRoute="/api"
+      language="en"
+      rooms={testRooms}
+      categoryOrder={[...ROOM_CATEGORIES]}
+    />,
   )
 }
 
@@ -62,7 +69,7 @@ describe('room directory', () => {
   it('moves rooms with keyboard-accessible controls and preserves the preview on conflict', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 409 }))
     renderDirectory()
-    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move Later up in Dating rooms' }))
     const dating = screen.getByRole('heading', { name: 'Dating' }).closest('section')
     if (!dating) throw new Error('Dating category missing')
@@ -88,12 +95,14 @@ describe('room directory', () => {
 
   it('restores an unsaved preview after the page is reopened in the same tab', () => {
     const { unmount } = renderDirectory()
-    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move Later up in Dating rooms' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Dating category up' }))
     unmount()
     renderDirectory()
     fireEvent.click(screen.getByRole('button', { name: 'Restore draft' }))
     expect(screen.getByRole('button', { name: 'Save order' }).hasAttribute('disabled')).toBe(false)
+    expect(screen.getAllByRole('heading', { level: 3 })[0].textContent).toBe('Dating')
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }))
     expect(sessionStorage.getItem('winkly-room-directory-draft')).toBeNull()
   })
@@ -106,6 +115,7 @@ describe('room directory', () => {
         ok: true,
         status: 200,
         json: async () => ({
+          categoryOrder: ['dating', 'casual', 'naughty', 'men', 'women', 'trans'],
           rooms: testRooms.map((room) => ({
             id: room.id,
             updatedAt: room.id === 2 || room.id === 3 ? savedAt : updatedAt,
@@ -118,16 +128,25 @@ describe('room directory', () => {
       .mockResolvedValueOnce({ ok: false, status: 409 })
     vi.stubGlobal('fetch', fetchMock)
     renderDirectory()
-    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move Later up in Dating rooms' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Move Dating category up' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save order' }))
     expect(await screen.findByText('Room order saved.')).toBeTruthy()
     expect(sessionStorage.getItem('winkly-room-directory-draft')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
     fireEvent.click(screen.getByRole('button', { name: 'Move First up in Dating rooms' }))
     fireEvent.click(screen.getByRole('button', { name: 'Save order' }))
     await screen.findByRole('alert')
     const body = JSON.parse(fetchMock.mock.calls[1][1].body)
+    expect(body.originalCategoryOrder).toEqual([
+      'dating',
+      'casual',
+      'naughty',
+      'men',
+      'women',
+      'trans',
+    ])
     expect(body.rooms.find((room: { id: number }) => room.id === 2)).toMatchObject({
       updatedAt: savedAt,
       original: { displayOrder: 1 },

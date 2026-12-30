@@ -265,4 +265,32 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
       })
     }
   })
+
+  it('saves room and category changes together', async () => {
+    const initial = [...ROOM_CATEGORIES]
+    const reversed = [...initial].reverse()
+    const snapshot = rooms.map(original)
+    try {
+      const response = await call(
+        [snapshot[1], { ...snapshot[2], category: 'dating', isRegion: true }, snapshot[0]],
+        'super-admin',
+        { categoryOrder: reversed, originalCategoryOrder: initial },
+      )
+      expect(response.status).toBe(200)
+      expect(response.body.categoryOrder).toEqual(reversed)
+      expect((await payload.findGlobal({ slug: 'room-directory-settings' })).categoryOrder).toEqual(
+        reversed,
+      )
+      expect((await savedRooms()).find((room) => room.id === rooms[2].id)).toMatchObject({
+        category: 'dating',
+        isRegion: true,
+        displayOrder: 1,
+      })
+    } finally {
+      await payload.updateGlobal({
+        slug: 'room-directory-settings',
+        data: { categoryOrder: initial },
+      })
+    }
+  })
 })
