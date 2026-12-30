@@ -184,14 +184,21 @@ export interface PublicRoom {
   createdAt: string;
 }
 /**
- * Block an account or address using the identifier from a public message report. Address bans also affect people sharing that address.
+ * Block an account or address. Address bans also affect people sharing that address.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "bans".
  */
 export interface Ban {
   id: number;
-  identifierHash: string;
+  /**
+   * The salted identifier from a public message report.
+   */
+  identifierHash?: string | null;
+  /**
+   * Member account ID. Requires member bans to be enabled after deployment.
+   */
+  memberId?: number | null;
   reason?: string | null;
   /**
    * Leave empty for a permanent ban.
@@ -771,6 +778,7 @@ export interface PublicRoomsSelect<T extends boolean = true> {
  */
 export interface BansSelect<T extends boolean = true> {
   identifierHash?: T;
+  memberId?: T;
   reason?: T;
   expiresAt?: T;
   updatedAt?: T;

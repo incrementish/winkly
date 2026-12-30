@@ -22,6 +22,7 @@ const envSchema = z
     PROFILE_PHOTOS_R2_BUCKET: setting(z.string().min(3).optional()),
     PROFILE_PHOTOS_R2_ACCESS_KEY_ID: setting(z.string().optional()),
     PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY: setting(z.string().optional()),
+    MEMBER_BANS_ENABLED: setting(z.enum(['true', 'false']).optional()),
     DATABASE_URL: setting(
       z.url({
         protocol: /^postgres(ql)?$/,

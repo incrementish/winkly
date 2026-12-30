@@ -31,6 +31,7 @@ Work through these steps in order, checking each item when it is implemented and
 - [x] Reliably connect new member private-message evidence to person reports without changing access or retention.
 - [x] Make report review outcomes clear while keeping Payload's normal Save and locking behavior.
 - [x] Prepare chat-server enforcement for member-ID bans while retaining existing hashed bans.
+- [x] Add gated member-ban storage and a migration without sharing the chat-server secret.
 - [ ] Provide a guided, confirmed ban workflow.
 
 ## 4. Members and media

@@ -22,6 +22,11 @@ describe('parseEnv', () => {
     expect(() => parseEnv({ ...VALID, PATH: '/usr/bin' })).not.toThrow()
   })
 
+  it('accepts only explicit member-ban rollout settings', () => {
+    expect(parseEnv({ ...VALID, MEMBER_BANS_ENABLED: 'true' }).MEMBER_BANS_ENABLED).toBe('true')
+    expect(() => parseEnv({ ...VALID, MEMBER_BANS_ENABLED: 'yes' })).toThrow(/MEMBER_BANS_ENABLED/)
+  })
+
   it('reports every missing variable at once', () => {
     expect(() => parseEnv({})).toThrow(
       /DATABASE_URL: is required[\s\S]*PAYLOAD_SECRET: is required/,
