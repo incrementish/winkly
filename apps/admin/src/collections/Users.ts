@@ -10,11 +10,13 @@ import { genderOptions } from './genderOptions'
 // them, correct a nickname and delete an account when somebody asks for their data to be removed.
 export const Users: CollectionConfig = {
   slug: 'users',
+  labels: { singular: 'Member', plural: 'Members' },
   admin: {
+    group: 'Members & media',
     useAsTitle: 'nickname',
     defaultColumns: ['nickname', 'displayName', 'provider', 'email', 'lastLoginAt', 'createdAt'],
     description:
-      'People with an account. Created by the chat-server when somebody connects a provider. To remove somebody, delete the entry.',
+      'People with a password or linked-provider account. Deleting a member also removes their account data and media.',
   },
   access: {
     read: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',

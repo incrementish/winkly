@@ -52,6 +52,7 @@ const documentFields: Field[] = [
 export const Legal: GlobalConfig = {
   slug: 'legal',
   label: 'Terms and privacy',
+  admin: { group: 'Site content' },
   access: {
     // The published text is public; drafts and the version history are not.
     read: () => true,

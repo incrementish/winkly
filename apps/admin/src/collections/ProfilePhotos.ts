@@ -9,6 +9,7 @@ import { env } from '../env'
 export const ProfilePhotos: CollectionConfig = {
   slug: 'profile-photos',
   admin: {
+    group: 'Members & media',
     useAsTitle: 'key',
     defaultColumns: ['key', 'owner', 'staffOwner', 'bytes', 'createdAt'],
     description:

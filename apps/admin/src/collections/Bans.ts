@@ -4,7 +4,10 @@ import type { CollectionConfig } from 'payload'
 export const Bans: CollectionConfig = {
   slug: 'bans',
   admin: {
+    group: 'Moderation',
     useAsTitle: 'identifierHash',
+    description:
+      'Block an account or address using the identifier from a public message report. Address bans also affect people sharing that address.',
   },
   access: {
     // Only chat-server (service API key) or a super-admin may read the ban list; never public.

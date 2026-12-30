@@ -6,7 +6,9 @@ import { REPORT_NOTE_LIMIT } from '../../../../shared/reportDetails.mjs'
 // To ban the sender, copy `senderHash` into a new Ban.
 export const Reports: CollectionConfig = {
   slug: 'reports',
+  labels: { singular: 'Public message report', plural: 'Public message reports' },
   admin: {
+    group: 'Moderation',
     useAsTitle: 'messageId',
     defaultColumns: ['status', 'roomSlug', 'nickname', 'reporterCount', 'createdAt'],
     description:

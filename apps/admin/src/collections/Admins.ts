@@ -13,7 +13,10 @@ const DISPLAY_NAME_PATTERN = /^[\p{L}\p{N} _.-]{2,24}$/u
 export const Admins: CollectionConfig = {
   slug: 'admins',
   admin: {
+    group: 'Staff & access',
     useAsTitle: 'email',
+    description:
+      'Staff who manage or moderate Winkly, and the service account used by the chat server. Only super-admins can open this CMS.',
   },
   auth: {
     maxLoginAttempts: 5,

@@ -8,6 +8,7 @@ import {
 export const PersonReports: CollectionConfig = {
   slug: 'person-reports',
   admin: {
+    group: 'Moderation',
     useAsTitle: 'nickname',
     defaultColumns: ['status', 'nickname', 'reason', 'createdAt'],
     description:

@@ -2,6 +2,8 @@
 
 This app is the **admin/management backend** for Chatter. It is built with [Payload CMS](https://payloadcms.com) on Next.js. Super-admins manage rooms, bans, reports, accounts and published legal text here. The working end-user client lives in `apps/web` and connects through `apps/chat-server`, never directly to Payload.
 
+The admin navigation groups screens into Rooms, Moderation, Members & media, Staff & access, and Site content. See [CMS improvements](CMS-IMPROVEMENTS.md) for the ongoing usability work.
+
 It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a standalone project — commands below are meant to be run either from here or via `npm run <script> --workspace apps/admin` from the repo root.
 
 ## Stack

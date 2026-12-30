@@ -20,7 +20,9 @@ const wholeNumberFrom1 = (value: unknown) =>
 export const PublicRooms: CollectionConfig = {
   slug: 'public-rooms',
   admin: {
+    group: 'Rooms',
     useAsTitle: 'name',
+    description: 'Manage public chat rooms, their categories, ordering, and chat settings.',
   },
   access: {
     // Public endpoint: the web lobby lists rooms without authenticating.

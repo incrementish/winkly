@@ -1,0 +1,35 @@
+# CMS improvements
+
+Work through these steps in order, checking each item when it is implemented and verified.
+
+## 1. Navigation and clarity
+
+- [x] Group the existing screens by task and explain what each one manages.
+- [x] Use clear names for member accounts and the different report types.
+
+## 2. Room management
+
+- [ ] Show rooms grouped by category in the same order as the website, including the location sections.
+- [ ] Reorder rooms and move them between categories and sections, with keyboard-accessible controls.
+- [ ] Persist category order and allow administrators to reorder categories.
+- [ ] Preview changes and handle concurrent edits and failures without losing data.
+
+## 3. Moderation
+
+- [ ] Provide one inbox for public-message, person, and private-message reports, with useful filters.
+- [ ] Connect cases to submitted evidence and related reports while preserving access and retention rules.
+- [ ] Provide clear review actions and a guided, confirmed ban workflow.
+
+## 4. Members and media
+
+- [ ] Make member and staff account workflows clearer, including the effects of deletion.
+- [ ] Show profile photos and member and staff galleries together with owner links and previews.
+- [ ] Add authorized, individual gallery-image moderation with safe storage cleanup.
+
+## 5. Site content and operations
+
+- [ ] Improve terms and privacy editing with language completeness, preview, and publication guidance.
+- [ ] Provide an overview of work needing attention and useful shortcuts.
+- [ ] Add an audit trail for consequential administrative actions.
+
+Private conversations remain inaccessible to the CMS; only submitted, unexpired evidence may be shown.

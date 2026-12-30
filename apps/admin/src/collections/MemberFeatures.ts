@@ -90,7 +90,9 @@ export const MemberMessageReports: CollectionConfig = {
     },
     { name: 'expiresAt', type: 'date', required: true, index: true },
   ]),
+  labels: { singular: 'Private message report', plural: 'Private message reports' },
   admin: {
+    group: 'Moderation',
     useAsTitle: 'reason',
     description: 'Only message evidence explicitly submitted by a recipient. Retained for 30 days.',
   },
