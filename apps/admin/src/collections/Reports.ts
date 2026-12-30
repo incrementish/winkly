@@ -22,6 +22,11 @@ export const Reports: CollectionConfig = {
   },
   fields: [
     {
+      name: 'connections',
+      type: 'ui',
+      admin: { components: { Field: '/components/ReportConnections#PublicReportConnections' } },
+    },
+    {
       name: 'status',
       type: 'select',
       required: true,

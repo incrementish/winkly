@@ -27,7 +27,8 @@ Work through these steps in order, checking each item when it is implemented and
 ## 3. Moderation
 
 - [x] Provide one inbox for public-message, person, and private-message reports, with useful filters.
-- [ ] Connect cases to submitted evidence and related reports while preserving access and retention rules.
+- [x] Link cases to retained public-message evidence and related reports.
+- [ ] Reliably connect private-message evidence to person reports without changing access or retention.
 - [ ] Provide clear review actions and a guided, confirmed ban workflow.
 
 ## 4. Members and media

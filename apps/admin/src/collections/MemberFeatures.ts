@@ -76,6 +76,11 @@ export const MemberMessages = privateCollection('member-messages', [
 
 export const MemberMessageReports: CollectionConfig = {
   ...privateCollection('member-message-reports', [
+    {
+      name: 'connections',
+      type: 'ui',
+      admin: { components: { Field: '/components/ReportConnections#PrivateReportConnections' } },
+    },
     { name: 'key', type: 'text', required: true, unique: true },
     { name: 'reporter', type: 'number', required: true },
     { name: 'sender', type: 'number', required: true },

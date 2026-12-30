@@ -21,6 +21,11 @@ export const PersonReports: CollectionConfig = {
     delete: ({ req }) => req.user?.role === 'service',
   },
   fields: [
+    {
+      name: 'connections',
+      type: 'ui',
+      admin: { components: { Field: '/components/ReportConnections#PersonReportConnections' } },
+    },
     { name: 'key', type: 'text', required: true, unique: true, admin: { readOnly: true } },
     { name: 'reporter', type: 'text', required: true, index: true, admin: { readOnly: true } },
     { name: 'target', type: 'text', required: true, admin: { readOnly: true } },

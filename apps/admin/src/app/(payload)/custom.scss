@@ -1,3 +1,24 @@
+.report-connections {
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--theme-elevation-50);
+  border: 1px solid var(--theme-elevation-200);
+  border-radius: 0.3rem;
+
+  h3 {
+    margin: 0 0 0.5rem;
+  }
+
+  p,
+  ul {
+    margin: 0 0 0.75rem;
+  }
+
+  :last-child {
+    margin-bottom: 0;
+  }
+}
+
 .moderation-inbox-link {
   display: block;
   padding: 0.5rem 1rem;

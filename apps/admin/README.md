@@ -6,6 +6,8 @@ The admin navigation groups screens into Rooms, Moderation, Members & media, Sta
 
 **Moderation inbox** in the navigation combines public-message, person and private-message reports, newest first. Filter by report type and status, and open a report to review its existing record. Private-message reports have no review status and appear only while their submitted evidence is unexpired; ordinary private conversations remain inaccessible.
 
+Report records link to other reports about the same identity or member. Person reports link to retained public-message reports when the message, room and sender match. For private-message references, the CMS can search for possible matching member reports but cannot verify the reporter; results may be unrelated. Guest private-chat evidence is not stored in the CMS.
+
 It is one workspace inside the root npm-workspaces monorepo (`apps/*`), not a standalone project — commands below are meant to be run either from here or via `npm run <script> --workspace apps/admin` from the repo root.
 
 ## Stack
