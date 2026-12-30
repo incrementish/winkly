@@ -97,6 +97,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
   async function call(
     submittedRooms = rooms.map(original),
     role: 'super-admin' | 'moderator' = 'super-admin',
+    categoryChanges?: { categoryOrder: string[]; originalCategoryOrder: string[] },
   ) {
     const req = await createLocalReq(
       {
@@ -111,7 +112,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
       },
       payload,
     )
-    req.json = async () => ({ language: 'en', rooms: submittedRooms })
+    req.json = async () => ({ language: 'en', rooms: submittedRooms, ...categoryChanges })
     const response = await roomDirectoryEndpoint.handler(req)
     return { status: response.status, body: await response.json() }
   }
@@ -215,6 +216,52 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
       await payload.updateGlobal({
         slug: 'room-directory-settings',
         data: { categoryOrder: initial.categoryOrder },
+      })
+    }
+  })
+
+  it('rejects concurrent category saves and rolls back category changes with a stale room list', async () => {
+    const initial = [...ROOM_CATEGORIES]
+    const reversed = [...initial].reverse()
+    const rotated = [...initial.slice(1), initial[0]]
+    try {
+      const staleRooms = rooms.map(original)
+      await payload.update({
+        collection: 'public-rooms',
+        id: rooms[0].id,
+        data: { displayOrder: 5 },
+      })
+      expect(
+        (
+          await call(staleRooms, 'super-admin', {
+            categoryOrder: reversed,
+            originalCategoryOrder: initial,
+          })
+        ).status,
+      ).toBe(409)
+      expect((await payload.findGlobal({ slug: 'room-directory-settings' })).categoryOrder).toEqual(
+        initial,
+      )
+      const fresh = await savedRooms()
+      const [first, second] = await Promise.all([
+        call(fresh.map(original), 'super-admin', {
+          categoryOrder: reversed,
+          originalCategoryOrder: initial,
+        }),
+        call(fresh.map(original), 'super-admin', {
+          categoryOrder: rotated,
+          originalCategoryOrder: initial,
+        }),
+      ])
+      expect([first.status, second.status].sort()).toEqual([200, 409])
+      const winner = first.status === 200 ? reversed : rotated
+      expect((await payload.findGlobal({ slug: 'room-directory-settings' })).categoryOrder).toEqual(
+        winner,
+      )
+    } finally {
+      await payload.updateGlobal({
+        slug: 'room-directory-settings',
+        data: { categoryOrder: initial },
       })
     }
   })

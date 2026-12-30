@@ -2,25 +2,32 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError, type Endpoint, type PayloadRequest } from 'payload'
 import { z } from 'zod'
 import { ROOM_CATEGORIES, sortCategoryRooms } from '../../../shared/roomCategories.mjs'
+import { categoryOrderSchema } from './globals/RoomDirectorySettings'
 import type { PublicRoom } from './payload-types'
 
-const requestSchema = z.object({
-  language: z.enum(['en', 'da', 'de']),
-  rooms: z.array(
-    z.object({
-      id: z.number().int().positive(),
-      updatedAt: z.string().datetime({ offset: true }),
-      category: z.enum(ROOM_CATEGORIES),
-      isRegion: z.boolean(),
-      original: z.object({
-        name: z.string(),
+const requestSchema = z
+  .object({
+    language: z.enum(['en', 'da', 'de']),
+    categoryOrder: categoryOrderSchema.optional(),
+    originalCategoryOrder: categoryOrderSchema.optional(),
+    rooms: z.array(
+      z.object({
+        id: z.number().int().positive(),
+        updatedAt: z.string().datetime({ offset: true }),
         category: z.enum(ROOM_CATEGORIES),
         isRegion: z.boolean(),
-        displayOrder: z.number().int().positive().nullable(),
+        original: z.object({
+          name: z.string(),
+          category: z.enum(ROOM_CATEGORIES),
+          isRegion: z.boolean(),
+          displayOrder: z.number().int().positive().nullable(),
+        }),
       }),
-    }),
-  ),
-})
+    ),
+  })
+  .refine(
+    (input) => (input.categoryOrder === undefined) === (input.originalCategoryOrder === undefined),
+  )
 
 type DirectoryRequest = z.infer<typeof requestSchema>
 type RoomPlacement = Pick<
@@ -102,7 +109,32 @@ async function saveRoomDirectory(req: PayloadRequest, input: DirectoryRequest) {
       typeof session.db.execute !== 'function'
     )
       throw new Error('Room ordering requires a database transaction')
-    await session.db.execute(sql`LOCK TABLE "public_rooms" IN SHARE ROW EXCLUSIVE MODE`)
+    await session.db.execute(
+      input.categoryOrder
+        ? sql`LOCK TABLE "public_rooms", "room_directory_settings" IN SHARE ROW EXCLUSIVE MODE`
+        : sql`LOCK TABLE "public_rooms" IN SHARE ROW EXCLUSIVE MODE`,
+    )
+    let categoryOrder: z.infer<typeof categoryOrderSchema> | undefined
+    if (input.categoryOrder) {
+      if (!input.originalCategoryOrder) throw new APIError('invalid_room_directory', 400)
+      const settings = await payload.findGlobal({
+        slug: 'room-directory-settings',
+        overrideAccess: false,
+        req,
+      })
+      const current = categoryOrderSchema.parse(settings.categoryOrder)
+      if (current.some((category, index) => category !== input.originalCategoryOrder?.[index]))
+        throw new APIError('rooms_changed', 409)
+      categoryOrder = input.categoryOrder
+      if (current.some((category, index) => category !== input.categoryOrder?.[index])) {
+        await payload.updateGlobal({
+          slug: 'room-directory-settings',
+          data: { categoryOrder },
+          overrideAccess: false,
+          req,
+        })
+      }
+    }
     const { docs } = await payload.find({
       collection: 'public-rooms',
       locale: input.language,
@@ -125,6 +157,7 @@ async function saveRoomDirectory(req: PayloadRequest, input: DirectoryRequest) {
     }
     await payload.db.commitTransaction(transaction)
     return {
+      ...(categoryOrder && { categoryOrder }),
       rooms: [...saved.values()].map(({ id, updatedAt, category, isRegion, displayOrder }) => ({
         id,
         updatedAt,
