@@ -98,11 +98,12 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
     submittedRooms = rooms.map(original),
     role: 'super-admin' | 'moderator' = 'super-admin',
     categoryChanges?: { categoryOrder: string[]; originalCategoryOrder: string[] },
+    actorId = 1,
   ) {
     const req = await createLocalReq(
       {
         user: {
-          id: 1,
+          id: actorId,
           collection: 'admins',
           email: 'room-test@example.test',
           role,
@@ -158,6 +159,75 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
       isRegion: true,
       displayOrder: 1,
     })
+  })
+
+  it('respects another administrator’s room lock and rolls back the complete save', async () => {
+    const other = await payload.create({
+      collection: 'admins',
+      data: {
+        email: `room-lock-${randomUUID()}@example.test`,
+        password: randomUUID(),
+        role: 'super-admin',
+      },
+    })
+    const initial = [...ROOM_CATEGORIES]
+    const reversed = [...initial].reverse()
+    const reordered = [original(rooms[1]), original(rooms[0]), original(rooms[2])]
+    try {
+      await payload.create({
+        collection: 'payload-locked-documents',
+        data: {
+          document: { relationTo: 'public-rooms', value: rooms[0].id },
+          user: { relationTo: 'admins', value: other.id },
+        },
+      })
+      const result = await call(
+        reordered,
+        'super-admin',
+        { categoryOrder: reversed, originalCategoryOrder: initial },
+        other.id + 100000,
+      )
+      expect(result).toEqual({ status: 423, body: { error: 'room_locked' } })
+      const saved = await savedRooms()
+      expect(
+        rooms.map((room) => saved.find((value) => value.id === room.id)?.displayOrder),
+      ).toEqual([1, 2, 3])
+      expect((await payload.findGlobal({ slug: 'room-directory-settings' })).categoryOrder).toEqual(
+        initial,
+      )
+      expect(
+        (
+          await payload.count({
+            collection: 'payload-locked-documents',
+            where: { 'document.value': { equals: rooms[0].id } },
+          })
+        ).totalDocs,
+      ).toBe(1)
+      await payload.delete({
+        collection: 'payload-locked-documents',
+        where: { 'document.value': { equals: rooms[0].id } },
+      })
+      expect(
+        (
+          await call(
+            reordered,
+            'super-admin',
+            { categoryOrder: reversed, originalCategoryOrder: initial },
+            other.id + 100000,
+          )
+        ).status,
+      ).toBe(200)
+    } finally {
+      await payload.delete({
+        collection: 'payload-locked-documents',
+        where: { 'document.value': { equals: rooms[0].id } },
+      })
+      await payload.updateGlobal({
+        slug: 'room-directory-settings',
+        data: { categoryOrder: initial },
+      })
+      await payload.delete({ collection: 'admins', id: other.id })
+    }
   })
 
   it('rejects a stale individual room edit after a reorder', async () => {

@@ -138,6 +138,7 @@ async function saveRoomDirectory(req: PayloadRequest, input: DirectoryRequest) {
         id,
         data,
         overrideAccess: false,
+        overrideLock: false,
         req,
       })
       saved.set(id, updated)
@@ -174,6 +175,8 @@ export const roomDirectoryEndpoint: Endpoint = {
     } catch (error) {
       if (error instanceof SyntaxError)
         return Response.json({ error: 'invalid_room_directory' }, { status: 400 })
+      if (error instanceof APIError && error.status === 423)
+        return Response.json({ error: 'room_locked' }, { status: 423 })
       if (error instanceof APIError)
         return Response.json({ error: error.message }, { status: error.status })
       req.payload.logger.error({ err: error }, 'Failed to save room order')

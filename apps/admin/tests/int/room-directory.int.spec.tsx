@@ -122,6 +122,21 @@ describe('room directory', () => {
     expect(sessionStorage.getItem('winkly-room-directory-draft')).toBeNull()
   })
 
+  it('keeps the preview available when a room is locked', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 423 }))
+    renderDirectory()
+    fireEvent.click(screen.getByRole('button', { name: 'Reorder rooms and categories' }))
+    fireEvent.click(
+      within(openMove('Move Later in Dating rooms')).getByRole('button', { name: 'Move up' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Save order' }))
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Another administrator is editing',
+    )
+    expect(screen.getByRole('button', { name: 'Save order' }).hasAttribute('disabled')).toBe(false)
+    expect(sessionStorage.getItem('winkly-room-directory-draft')).toBeTruthy()
+  })
+
   it('uses the saved placements and revisions for the next edit', async () => {
     const savedAt = '2026-01-02T00:00:00.000Z'
     const fetchMock = vi

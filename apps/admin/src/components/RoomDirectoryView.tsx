@@ -321,6 +321,12 @@ export function RoomDirectoryView({
         )
         return
       }
+      if (response.status === 423) {
+        setError(
+          'Another administrator is editing a room in this change. Your preview is still here; try again when they finish.',
+        )
+        return
+      }
       if (!response.ok) {
         setError('Could not save the room order. Your preview is still here; try again.')
         return
