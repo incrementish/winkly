@@ -64,7 +64,7 @@ export async function personReportConnections(req: PayloadRequest, id: number | 
     overrideAccess: false,
     depth: 0,
     disableErrors: true,
-    select: { target: true, targetMember: true, messages: true },
+    select: { reporter: true, target: true, targetMember: true, messages: true },
   })
   if (!report) return null
 
@@ -74,6 +74,7 @@ export async function personReportConnections(req: PayloadRequest, id: number | 
       : reportMessageReferenceSchema.array().max(REPORT_MESSAGE_LIMIT).safeParse(report.messages)
   const references = parsed.success ? parsed.data : []
   const roomReferences = references.filter((reference) => reference.kind === 'room')
+  const privateReferences = references.filter((reference) => reference.kind === 'private')
   const matches = roomReferences.length
     ? (
         await req.payload.find({
@@ -94,6 +95,50 @@ export async function personReportConnections(req: PayloadRequest, id: number | 
         })
       ).docs
     : []
+  const reporter =
+    privateReferences.length && report.targetMember
+      ? (
+          await req.payload.find({
+            collection: 'member-message-reports',
+            req,
+            overrideAccess: false,
+            depth: 0,
+            pagination: false,
+            limit: 1,
+            where: {
+              and: [
+                { reporterTag: { equals: report.reporter } },
+                { sender: { equals: report.targetMember } },
+              ],
+            },
+            select: { reporter: true },
+          })
+        ).docs[0]?.reporter
+      : undefined
+  const privateMatches =
+    reporter && report.targetMember
+      ? (
+          await req.payload.find({
+            collection: 'member-message-reports',
+            req,
+            overrideAccess: false,
+            depth: 0,
+            pagination: false,
+            limit: privateReferences.length,
+            where: {
+              and: [
+                { reporterTag: { equals: report.reporter } },
+                { reporter: { equals: reporter } },
+                { sender: { equals: report.targetMember } },
+                {
+                  key: { in: privateReferences.map((reference) => `${reporter}:${reference.key}`) },
+                },
+              ],
+            },
+            select: { key: true },
+          })
+        ).docs
+      : []
   const adminRoute = req.payload.config.routes.admin
   const evidence = references.map((reference) => {
     if (reference.kind === 'room') {
@@ -107,15 +152,19 @@ export async function personReportConnections(req: PayloadRequest, id: number | 
         href: match ? `${adminRoute}/collections/reports/${match.id}` : undefined,
       }
     }
+    const match = privateMatches.find((item) => item.key === `${reporter}:${reference.key}`)
     return {
       kind: 'private' as const,
       key: reference.key,
-      href: report.targetMember
-        ? collectionURL(adminRoute, 'member-message-reports', [
-            { field: 'sender', operator: 'equals', value: report.targetMember },
-            { field: 'key', operator: 'like', value: `:${reference.key}` },
-          ])
-        : undefined,
+      verified: Boolean(match),
+      href: match
+        ? `${adminRoute}/collections/member-message-reports/${match.id}`
+        : report.targetMember
+          ? collectionURL(adminRoute, 'member-message-reports', [
+              { field: 'sender', operator: 'equals', value: report.targetMember },
+              { field: 'key', operator: 'like', value: `:${reference.key}` },
+            ])
+          : undefined,
     }
   })
   return {

@@ -281,6 +281,7 @@ export interface MemberMessageReport {
   id: number;
   key: string;
   reporter: number;
+  reporterTag?: string | null;
   sender: number;
   note?: string | null;
   text: string;
@@ -818,6 +819,7 @@ export interface PersonReportsSelect<T extends boolean = true> {
 export interface MemberMessageReportsSelect<T extends boolean = true> {
   key?: T;
   reporter?: T;
+  reporterTag?: T;
   sender?: T;
   note?: T;
   text?: T;

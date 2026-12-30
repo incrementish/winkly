@@ -80,6 +80,7 @@ async function perform(
   req: PayloadRequest,
   actor: number,
   command: MemberCommand,
+  reporterTag?: string,
 ): Promise<MemberReply> {
   const { payload } = req
   const transaction = await payload.db.beginTransaction()
@@ -1198,11 +1199,19 @@ async function perform(
             where: { key: { equals: reportKey } },
             depth: 0,
             limit: 1,
+            showHiddenFields: true,
             req,
           })
         ).docs[0]
         if (existing) {
           if (existing.sender !== target) throw unavailable()
+          if (reporterTag && !existing.reporterTag)
+            await payload.update({
+              collection: 'member-message-reports',
+              id: existing.id,
+              data: { reporterTag },
+              req,
+            })
           await setBlocked(value, true, 'reported')
           break
         }
@@ -1242,6 +1251,7 @@ async function perform(
             ...evidence,
             key: reportKey,
             reporter: actor,
+            ...(reporterTag ? { reporterTag } : {}),
             reason: command.reason,
             note: command.note || null,
             expiresAt: expires(now + 30 * MEMBER_DAY_MS),
@@ -1272,7 +1282,14 @@ export const memberActionsEndpoint: Endpoint = {
     if (req.user?.role !== 'service') return Response.json({ error: 'forbidden' }, { status: 403 })
     try {
       const body = z
-        .object({ actor: z.number().int().positive().optional(), command: memberCommandSchema })
+        .object({
+          actor: z.number().int().positive().optional(),
+          command: memberCommandSchema,
+          reporterTag: z
+            .string()
+            .regex(/^m-[a-f0-9]{32}$/)
+            .optional(),
+        })
         .safeParse(await req.json?.())
       if (!body.success) return Response.json({ error: 'invalid_member_request' }, { status: 400 })
       if (body.data.command.action === 'prune') {
@@ -1314,7 +1331,9 @@ export const memberActionsEndpoint: Endpoint = {
         return Response.json({ kind: 'ok', now })
       }
       if (!body.data.actor) return Response.json({ error: 'invalid_token' }, { status: 401 })
-      return Response.json(await perform(req, body.data.actor, body.data.command))
+      return Response.json(
+        await perform(req, body.data.actor, body.data.command, body.data.reporterTag),
+      )
     } catch (error) {
       if (error instanceof APIError)
         return Response.json({ error: error.message }, { status: error.status })

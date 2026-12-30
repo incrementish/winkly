@@ -66,6 +66,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     actor: number,
     command: MemberCommand,
     role: 'service' | 'moderator' | 'super-admin' = 'service',
+    reporterTag?: string,
   ) {
     const req = await createLocalReq(
       {
@@ -80,7 +81,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       },
       payload,
     )
-    req.json = async () => ({ actor, command })
+    req.json = async () => ({ actor, command, reporterTag })
     const response = await memberActionsEndpoint.handler(req)
     return { status: response.status, body: await response.json() }
   }
@@ -967,17 +968,29 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     const key = randomUUID()
     await call(a, { action: 'send', target: b, key, text: 'Selected evidence.' })
     expect((await call(a, { action: 'report', target: b, key, reason: 'other' })).status).toBe(409)
+    const reporterTag = `m-${'a'.repeat(32)}`
     expect(
       (
-        await call(b, {
-          action: 'report',
-          target: a,
-          key,
-          reason: 'spam',
-          note: 'Unwanted advertising.',
-        })
+        await call(
+          b,
+          {
+            action: 'report',
+            target: a,
+            key,
+            reason: 'spam',
+            note: 'Unwanted advertising.',
+          },
+          'service',
+          reporterTag,
+        )
       ).status,
     ).toBe(200)
+    const stored = await payload.find({
+      collection: 'member-message-reports',
+      where: { key: { equals: `${b}:${key}` } },
+      showHiddenFields: true,
+    })
+    expect(stored.docs[0]?.reporterTag).toBe(reporterTag)
     expect((await call(b, { action: 'profile', target: a })).body.profile.blocked).toBe(true)
     expect((await call(b, { action: 'inbox', page: 1 })).body.conversations).toEqual([])
     expect(
@@ -1063,10 +1076,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
     const note = 'x'.repeat(1000)
     const command = { action: 'report', target: a, key, reason: 'harassment', note } as const
     expect((await call(b, command)).status).toBe(200)
-    expect((await call(b, command)).status).toBe(200)
+    const reporterTag = `m-${'b'.repeat(32)}`
+    expect((await call(b, command, 'service', reporterTag)).status).toBe(200)
+    expect((await call(b, command, 'service', `m-${'c'.repeat(32)}`)).status).toBe(200)
     const evidence = await payload.find({
       collection: 'member-message-reports',
       where: { key: { equals: `${b}:${key}` } },
+      showHiddenFields: true,
     })
     expect(evidence.docs).toHaveLength(1)
     expect(evidence.docs[0]).toMatchObject({
@@ -1075,6 +1091,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('durable member consent', () => 
       reason: 'harassment',
       sender: a,
       reporter: b,
+      reporterTag,
     })
     for (const action of ['profile', 'conversation'] as const) {
       const own = await call(

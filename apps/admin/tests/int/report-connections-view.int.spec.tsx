@@ -22,7 +22,18 @@ it('distinguishes retained public evidence from unverified private matches', asy
     evidence: [
       { kind: 'room', key: 'one', room: 'general', href: '/admin/collections/reports/1' },
       { kind: 'room', key: 'two', room: 'general', href: undefined },
-      { kind: 'private', key: 'three', href: '/admin/collections/member-message-reports?search' },
+      {
+        kind: 'private',
+        key: 'three',
+        verified: false,
+        href: '/admin/collections/member-message-reports?search',
+      },
+      {
+        kind: 'private',
+        key: 'four',
+        verified: true,
+        href: '/admin/collections/member-message-reports/4',
+      },
     ],
     related: [{ label: 'Related reports', href: '/admin/collections/person-reports?filter' }],
   })
@@ -33,5 +44,8 @@ it('distinguishes retained public evidence from unverified private matches', asy
   )
   expect(screen.getByText(/No matching retained report is available/)).toBeDefined()
   expect(screen.getByRole('link', { name: 'Search possible matching reports' })).toBeDefined()
+  expect(
+    screen.getByRole('link', { name: 'Open retained private report' }).getAttribute('href'),
+  ).toBe('/admin/collections/member-message-reports/4')
   expect(screen.getByText(/cannot verify the reporter/)).toBeDefined()
 })

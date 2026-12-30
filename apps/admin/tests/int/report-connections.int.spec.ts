@@ -15,6 +15,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('report connections', () => {
   let publicId: number
   let livePrivateId: number
   let expiredPrivateId: number
+  let otherPersonId: number
+  const reporterTag = `m-${'a'.repeat(32)}`
 
   beforeAll(async () => {
     const { getPayload } = await import('payload')
@@ -69,7 +71,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('report connections', () => {
         collection: 'person-reports',
         data: {
           key: 'person',
-          reporter: 'm-reporter',
+          reporter: reporterTag,
           target: 'm-target',
           targetMember: 8,
           nickname: 'Target',
@@ -80,25 +82,55 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('report connections', () => {
             { kind: 'room', roomSlug: 'general', key: 'wrong-sender' },
             { kind: 'room', roomSlug: 'general', key: 'wrong-room' },
             { kind: 'private', key: 'received' },
+            { kind: 'private', key: 'legacy' },
+            { kind: 'private', key: 'expired' },
+            { kind: 'private', key: 'wrong-target' },
           ],
         },
       })
     ).id
-    const privateReport = async (key: string, reporter: number, expiresAt: string) =>
+    otherPersonId = (
+      await payload.create({
+        collection: 'person-reports',
+        data: {
+          key: 'other-person',
+          reporter: `m-${'b'.repeat(32)}`,
+          target: 'm-target',
+          targetMember: 8,
+          nickname: 'Target',
+          reason: 'spam',
+          status: 'open',
+          messages: [{ kind: 'private', key: 'received' }],
+        },
+      })
+    ).id
+    const privateReport = async (
+      key: string,
+      reporter: number,
+      expiresAt: string,
+      tag?: string,
+      sender = 8,
+    ) =>
       payload.create({
         collection: 'member-message-reports',
         data: {
           key,
           reporter,
-          sender: 8,
+          ...(tag ? { reporterTag: tag } : {}),
+          sender,
           text: 'Private evidence',
           sentAt: '2026-01-01T00:00:00.000Z',
           reason: 'spam',
           expiresAt,
         },
       })
-    livePrivateId = (await privateReport('7:received', 7, '2099-01-01T00:00:00.000Z')).id
-    expiredPrivateId = (await privateReport('9:received', 9, '2000-01-01T00:00:00.000Z')).id
+    livePrivateId = (await privateReport('7:received', 7, '2099-01-01T00:00:00.000Z', reporterTag))
+      .id
+    await privateReport('7:legacy', 7, '2099-01-01T00:00:00.000Z')
+    expiredPrivateId = (
+      await privateReport('7:expired', 7, '2000-01-01T00:00:00.000Z', reporterTag)
+    ).id
+    await privateReport('7:wrong-target', 7, '2099-01-01T00:00:00.000Z', reporterTag, 9)
   }, 60000)
 
   afterAll(async () => {
@@ -116,7 +148,15 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('report connections', () => {
       },
       { kind: 'room', key: 'wrong-sender', room: 'general', href: undefined },
       { kind: 'room', key: 'wrong-room', room: 'general', href: undefined },
-      expect.objectContaining({ kind: 'private', key: 'received' }),
+      {
+        kind: 'private',
+        key: 'received',
+        verified: true,
+        href: `/admin/collections/member-message-reports/${livePrivateId}`,
+      },
+      expect.objectContaining({ kind: 'private', key: 'legacy', verified: false }),
+      expect.objectContaining({ kind: 'private', key: 'expired', verified: false }),
+      expect.objectContaining({ kind: 'private', key: 'wrong-target', verified: false }),
     ])
     expect(JSON.stringify(connections)).not.toContain('Private evidence')
     expect(connections?.related).toHaveLength(4)
@@ -124,18 +164,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('report connections', () => {
 
   it('provides a clearly limited private search that still respects expiry', async () => {
     const connections = await personReportConnections(admin, personId)
-    const privateLink = connections?.evidence.find((item) => item.kind === 'private')?.href
+    const privateLink = connections?.evidence.find((item) => item.key === 'legacy')?.href
     expect(privateLink).toBeDefined()
     const params = new URL(privateLink!, 'http://localhost').searchParams
     expect(params.get('where[and][0][sender][equals]')).toBe('8')
-    expect(params.get('where[and][1][key][like]')).toBe(':received')
+    expect(params.get('where[and][1][key][like]')).toBe(':legacy')
     const result = await payload.find({
       collection: 'member-message-reports',
       req: admin,
       overrideAccess: false,
-      where: { and: [{ sender: { equals: 8 } }, { key: { like: ':received' } }] },
+      where: { and: [{ sender: { equals: 8 } }, { key: { like: ':expired' } }] },
     })
-    expect(result.docs.map((doc) => doc.id)).toEqual([livePrivateId])
+    expect(result.docs).toHaveLength(0)
+    const other = await personReportConnections(admin, otherPersonId)
+    expect(other?.evidence[0]).toMatchObject({ kind: 'private', verified: false })
     expect(await privateReportConnections(admin, expiredPrivateId)).toBeNull()
     expect(await privateReportConnections(admin, livePrivateId)).toHaveLength(2)
     expect(await publicReportConnections(admin, publicId)).toHaveLength(2)

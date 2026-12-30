@@ -83,6 +83,7 @@ export const MemberMessageReports: CollectionConfig = {
     },
     { name: 'key', type: 'text', required: true, unique: true },
     { name: 'reporter', type: 'number', required: true },
+    { name: 'reporterTag', type: 'text', index: true, admin: { hidden: true } },
     { name: 'sender', type: 'number', required: true },
     { name: 'note', type: 'textarea', maxLength: REPORT_NOTE_LIMIT },
     { name: 'text', type: 'textarea', required: true, maxLength: 2000 },

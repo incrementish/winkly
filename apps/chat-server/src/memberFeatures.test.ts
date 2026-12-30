@@ -192,6 +192,7 @@ describe("member HTTP identity and privacy", () => {
     const target = memberGuestId(8);
     const saved: Record<string, unknown>[] = [];
     const reportedKeys: string[] = [];
+    const reporterTags: string[] = [];
     const messages = [
       { key: "received-one", text: "First original", own: false },
       { key: "received-two", text: "Second original", own: false },
@@ -260,7 +261,10 @@ describe("member HTTP identity and privacy", () => {
                   )
               : [],
         });
-      if (command.action === "report") reportedKeys.push(command.key);
+      if (command.action === "report") {
+        reportedKeys.push(command.key);
+        reporterTags.push(body.reporterTag);
+      }
       if (command.action === "person-reports")
         return Response.json({
           kind: "person-reports",
@@ -275,6 +279,7 @@ describe("member HTTP identity and privacy", () => {
       target,
       key: crypto.randomUUID(),
       reason: "harassment",
+      reporterTag: `m-${"0".repeat(32)}`,
       messages: [
         {
           kind: "private",
@@ -291,6 +296,7 @@ describe("member HTTP identity and privacy", () => {
     body.messages[1].key = "received-two";
     expect((await request(body, token())).status).toBe(200);
     expect(reportedKeys).toEqual(["received-one", "received-two"]);
+    expect(reporterTags).toEqual([memberGuestId(7), memberGuestId(7)]);
     expect(saved[0]?.messages).toEqual([
       { kind: "private", key: "received-one", page: 1 },
       { kind: "private", key: "received-two", page: 1 },

@@ -56,7 +56,13 @@ export async function requestMemberAction(
       Authorization: `admins API-Key ${env.PAYLOAD_SERVICE_API_KEY}`,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ actor, command }),
+    body: JSON.stringify({
+      actor,
+      command,
+      ...(command.action === "report" && typeof actor === "number" && !staff
+        ? { reporterTag: memberGuestId(actor) }
+        : {}),
+    }),
     signal: AbortSignal.timeout(timeoutMs),
   });
   if (!response.ok) {

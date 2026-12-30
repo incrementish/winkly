@@ -46,7 +46,9 @@ export async function PersonReportConnections({ id, req }: UIFieldServerProps) {
               ) : (
                 <>
                   Private message:{' '}
-                  {item.href ? (
+                  {item.href && item.verified ? (
+                    <Link href={item.href}>Open retained private report</Link>
+                  ) : item.href ? (
                     <Link href={item.href}>Search possible matching reports</Link>
                   ) : (
                     'Guest private evidence is not available in the CMS.'
@@ -57,7 +59,7 @@ export async function PersonReportConnections({ id, req }: UIFieldServerProps) {
           ))}
         </ul>
       )}
-      {connections.evidence.some((item) => item.kind === 'private') && (
+      {connections.evidence.some((item) => item.kind === 'private' && !item.verified) && (
         <p>
           Private searches match the reported member and message identifier, but cannot verify the
           reporter. Results may be unrelated. Guest private evidence is not stored in the CMS.

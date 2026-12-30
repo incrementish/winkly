@@ -28,7 +28,7 @@ Work through these steps in order, checking each item when it is implemented and
 
 - [x] Provide one inbox for public-message, person, and private-message reports, with useful filters.
 - [x] Link cases to retained public-message evidence and related reports.
-- [ ] Reliably connect private-message evidence to person reports without changing access or retention.
+- [x] Reliably connect new member private-message evidence to person reports without changing access or retention.
 - [ ] Provide clear review actions and a guided, confirmed ban workflow.
 
 ## 4. Members and media
@@ -44,3 +44,4 @@ Work through these steps in order, checking each item when it is implemented and
 - [ ] Add an audit trail for consequential administrative actions.
 
 Private conversations remain inaccessible to the CMS; only submitted, unexpired evidence may be shown.
+Older member reports remain unverified; guest private-chat evidence is not stored in the CMS.
