@@ -28,6 +28,7 @@ import { migrations } from './migrations'
 import { memberActionsEndpoint } from './memberActions'
 import { staffProfileActionsEndpoint } from './staffProfileActions'
 import { reportNotesEndpoint } from './reportNotes'
+import { roomDirectoryEndpoint } from './roomDirectoryActions'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -61,7 +62,12 @@ export default buildConfig({
     MemberFavorites,
   ],
   globals: [Legal],
-  endpoints: [memberActionsEndpoint, staffProfileActionsEndpoint, reportNotesEndpoint],
+  endpoints: [
+    memberActionsEndpoint,
+    staffProfileActionsEndpoint,
+    reportNotesEndpoint,
+    roomDirectoryEndpoint,
+  ],
   // The languages of the web client; only fields marked `localized` differ between them.
   localization: {
     locales: [

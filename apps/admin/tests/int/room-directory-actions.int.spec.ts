@@ -1,0 +1,170 @@
+// @vitest-environment node
+import { randomUUID } from 'node:crypto'
+import { createLocalReq, type Payload } from 'payload'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { roomDirectoryChanges, roomDirectoryEndpoint } from '@/roomDirectoryActions'
+import type { PublicRoom } from '@/payload-types'
+
+const original = (room: PublicRoom) => ({
+  id: room.id,
+  updatedAt: room.updatedAt,
+  category: room.category,
+  isRegion: Boolean(room.isRegion),
+  original: {
+    name: room.name,
+    category: room.category,
+    isRegion: Boolean(room.isRegion),
+    displayOrder: room.displayOrder ?? null,
+  },
+})
+
+const sample = (id: number, name: string, order: number): PublicRoom => ({
+  id,
+  name,
+  slug: name,
+  category: 'casual',
+  isRegion: false,
+  displayOrder: order,
+  createdAt: '2026-01-01T00:00:00.000Z',
+  updatedAt: '2026-01-01T00:00:00.000Z',
+})
+
+describe('room ordering changes', () => {
+  it('updates only changed sections and rejects a stale placement even at the same timestamp', () => {
+    const first = sample(1, 'First', 1)
+    const second = sample(2, 'Second', 2)
+    const other = { ...sample(3, 'Other', 8), category: 'dating' as const }
+    const request = {
+      language: 'en' as const,
+      rooms: [original(second), original(first), original(other)],
+    }
+    expect(roomDirectoryChanges([first, second, other], request)).toEqual([
+      { id: 2, category: 'casual', isRegion: false, displayOrder: 1 },
+      { id: 1, category: 'casual', isRegion: false, displayOrder: 2 },
+    ])
+    expect(() =>
+      roomDirectoryChanges([{ ...first, displayOrder: 3 }, second, other], request),
+    ).toThrow('rooms_changed')
+  })
+})
+
+describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', () => {
+  let payload: Payload
+  let rooms: PublicRoom[]
+  beforeAll(async () => {
+    const { getPayload } = await import('payload')
+    const { postgresAdapter } = await import('@payloadcms/db-postgres')
+    const { default: config } = await import('@/payload.config')
+    const options = await config
+    const adapter = postgresAdapter({
+      pool: { connectionString: process.env.TEST_DATABASE_URL },
+      push: false,
+    })
+    payload = await getPayload({
+      config: { ...options, db: { ...options.db, init: adapter.init } },
+    })
+    const count = await payload.count({ collection: 'public-rooms' })
+    if (count.totalDocs !== 0) throw new Error('Room ordering tests require an empty test database')
+  }, 60000)
+  afterAll(async () => {
+    await payload?.destroy()
+  })
+  beforeEach(async () => {
+    rooms = []
+    for (let index = 0; index < 3; index++) {
+      rooms.push(
+        await payload.create({
+          collection: 'public-rooms',
+          data: {
+            name: `Room ${index}`,
+            slug: `ordering-test-${randomUUID()}`,
+            category: 'casual',
+            displayOrder: index + 1,
+          },
+        }),
+      )
+    }
+  })
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    if (rooms?.length)
+      await payload.delete({
+        collection: 'public-rooms',
+        where: { id: { in: rooms.map((room) => room.id) } },
+      })
+  })
+  async function call(
+    submittedRooms = rooms.map(original),
+    role: 'super-admin' | 'moderator' = 'super-admin',
+  ) {
+    const req = await createLocalReq(
+      {
+        user: {
+          id: 1,
+          collection: 'admins',
+          email: 'room-test@example.test',
+          role,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        },
+      },
+      payload,
+    )
+    req.json = async () => ({ language: 'en', rooms: submittedRooms })
+    const response = await roomDirectoryEndpoint.handler(req)
+    return { status: response.status, body: await response.json() }
+  }
+  const savedRooms = async () =>
+    (
+      await payload.find({
+        collection: 'public-rooms',
+        pagination: false,
+        depth: 0,
+      })
+    ).docs
+
+  it('requires a super-admin and rejects stale or incomplete snapshots without writing', async () => {
+    expect((await call(undefined, 'moderator')).status).toBe(403)
+    expect((await call(rooms.slice(0, 2).map(original))).status).toBe(409)
+    await payload.update({ collection: 'public-rooms', id: rooms[0].id, data: { displayOrder: 5 } })
+    expect((await call()).status).toBe(409)
+    expect((await savedRooms()).find((room) => room.id === rooms[0].id)?.displayOrder).toBe(5)
+  })
+
+  it('atomically moves rooms across sections and rejects a concurrent stale save', async () => {
+    const snapshot = rooms.map(original)
+    const move = [
+      snapshot[1],
+      { ...snapshot[2], category: 'dating' as const, isRegion: true },
+      snapshot[0],
+    ]
+    const [first, second] = await Promise.all([call(move), call(move)])
+    expect([first.status, second.status].sort()).toEqual([200, 409])
+    const saved = await savedRooms()
+    expect(saved.find((room) => room.id === rooms[1].id)?.displayOrder).toBe(1)
+    expect(saved.find((room) => room.id === rooms[0].id)?.displayOrder).toBe(2)
+    expect(saved.find((room) => room.id === rooms[2].id)).toMatchObject({
+      category: 'dating',
+      isRegion: true,
+      displayOrder: 1,
+    })
+  })
+
+  it('rolls back earlier writes if a later update fails', async () => {
+    const update = payload.update.bind(payload)
+    let attempts = 0
+    vi.spyOn(payload, 'update').mockImplementation((...args) => {
+      attempts++
+      if (attempts === 2) throw new Error('injected failure')
+      return update(...args)
+    })
+    expect((await call([original(rooms[2]), original(rooms[1]), original(rooms[0])])).status).toBe(
+      503,
+    )
+    vi.restoreAllMocks()
+    const saved = await savedRooms()
+    expect(rooms.map((room) => saved.find((value) => value.id === room.id)?.displayOrder)).toEqual([
+      1, 2, 3,
+    ])
+  })
+})

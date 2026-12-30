@@ -11,6 +11,7 @@ Work through these steps in order, checking each item when it is implemented and
 ## 2. Room management
 
 - [x] Show rooms grouped by category in the same order as the website, including the location sections.
+- [x] Save room ordering atomically and reject stale snapshots.
 - [ ] Reorder rooms and move them between categories and sections, with keyboard-accessible controls.
 - [ ] Persist category order and allow administrators to reorder categories.
 - [ ] Preview changes and handle concurrent edits and failures without losing data.
