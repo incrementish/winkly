@@ -27,6 +27,45 @@
   }
 }
 
+.room-directory {
+  margin: 1.5rem 0 2rem;
+
+  summary {
+    cursor: pointer;
+  }
+
+  h2 {
+    display: inline;
+  }
+
+  &__categories {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+    gap: 1rem;
+  }
+
+  &__category {
+    padding: 1rem;
+    background: var(--theme-elevation-50);
+    border: 1px solid var(--theme-elevation-200);
+    border-radius: 0.3rem;
+  }
+
+  h3 {
+    margin: 0 0 0.75rem;
+  }
+
+  h4 {
+    margin: 0.75rem 0 0.25rem;
+    color: var(--theme-elevation-600);
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 1.25rem;
+  }
+}
+
 .user-picture {
   max-width: 24rem;
 

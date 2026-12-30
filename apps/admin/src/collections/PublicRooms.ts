@@ -1,14 +1,5 @@
 import type { CollectionConfig } from 'payload'
-import { ROOM_CATEGORIES, type RoomCategory } from '../../../../shared/roomCategories.mjs'
-
-const categoryLabels: Record<RoomCategory, string> = {
-  casual: 'Casual',
-  dating: 'Dating',
-  naughty: 'Naughty',
-  men: 'Men',
-  women: 'Women',
-  trans: 'Trans & non-binary',
-}
+import { ROOM_CATEGORIES, ROOM_CATEGORY_LABELS } from '../../../../shared/roomCategories.mjs'
 
 // The chat-server rejects a rooms response it cannot read, so these must be whole numbers of 1 or more.
 const wholeNumberFrom1 = (value: unknown) =>
@@ -23,6 +14,7 @@ export const PublicRooms: CollectionConfig = {
     group: 'Rooms',
     useAsTitle: 'name',
     description: 'Manage public chat rooms, their categories, ordering, and chat settings.',
+    components: { beforeListTable: ['/components/RoomDirectory#RoomDirectory'] },
   },
   access: {
     // Public endpoint: the web lobby lists rooms without authenticating.
@@ -50,7 +42,7 @@ export const PublicRooms: CollectionConfig = {
       type: 'select',
       required: true,
       defaultValue: 'casual',
-      options: ROOM_CATEGORIES.map((value) => ({ value, label: categoryLabels[value] })),
+      options: ROOM_CATEGORIES.map((value) => ({ value, label: ROOM_CATEGORY_LABELS[value] })),
     },
     {
       name: 'isRegion',

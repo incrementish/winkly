@@ -13,6 +13,7 @@ import type { CSSProperties } from "react";
 
 import {
   ROOM_CATEGORIES,
+  sortCategoryRooms,
   type RoomCategory,
 } from "../../../shared/roomCategories.mjs";
 import type { Room } from "./api";
@@ -157,15 +158,4 @@ export function groupRoomsByCategory(
       ),
     }))
     .filter((entry) => entry.rooms.length > 0);
-}
-
-export function sortCategoryRooms(rooms: Room[], language: string): Room[] {
-  const collator = new Intl.Collator(language);
-  return [...rooms].sort(
-    (a, b) =>
-      Number(Boolean(a.isRegion)) - Number(Boolean(b.isRegion)) ||
-      (a.displayOrder ?? Number.MAX_SAFE_INTEGER) -
-        (b.displayOrder ?? Number.MAX_SAFE_INTEGER) ||
-      collator.compare(a.name, b.name),
-  );
 }
