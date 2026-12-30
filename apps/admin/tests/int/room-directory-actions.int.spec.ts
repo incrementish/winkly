@@ -140,6 +140,14 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('room ordering transactions', ()
     ]
     const [first, second] = await Promise.all([call(move), call(move)])
     expect([first.status, second.status].sort()).toEqual([200, 409])
+    const successful = first.status === 200 ? first : second
+    expect(
+      successful.body.rooms.find((room: { id: number }) => room.id === rooms[2].id),
+    ).toMatchObject({
+      category: 'dating',
+      isRegion: true,
+      displayOrder: 1,
+    })
     const saved = await savedRooms()
     expect(saved.find((room) => room.id === rooms[1].id)?.displayOrder).toBe(1)
     expect(saved.find((room) => room.id === rooms[0].id)?.displayOrder).toBe(2)

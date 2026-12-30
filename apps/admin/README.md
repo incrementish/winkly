@@ -93,6 +93,11 @@ In each public room, use **Is Region** to place it below the location divider an
 position within that group. Lower numbers come first; unordered rooms follow alphabetically. Set matching orders for
 locations across categories to keep them consistent.
 
+On the public rooms screen, **Reorder rooms** previews changes before saving. Drag a handle, use the up and down
+buttons, or use **Move** to place a room in another category or section. A save is all-or-nothing and rejects an
+outdated room list. If another edit causes a conflict, review the retained preview, discard it, and redo the change
+against the latest list. An unsaved preview can be restored after navigating back or reloading in the same browser tab.
+
 An empty database is seeded with the prototype rooms. To add any missing prototype rooms to an existing database, run
 `npm run seed:rooms --workspace apps/admin`. Existing rooms are left unchanged.
 

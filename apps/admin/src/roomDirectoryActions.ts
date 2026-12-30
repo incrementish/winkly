@@ -112,7 +112,7 @@ async function saveRoomDirectory(req: PayloadRequest, input: DirectoryRequest) {
       req,
     })
     const changes = roomDirectoryChanges(docs, input)
-    const revisions = new Map(docs.map((room) => [room.id, room.updatedAt]))
+    const saved = new Map(docs.map((room) => [room.id, room]))
     for (const { id, ...data } of changes) {
       const updated = await payload.update({
         collection: 'public-rooms',
@@ -121,10 +121,18 @@ async function saveRoomDirectory(req: PayloadRequest, input: DirectoryRequest) {
         overrideAccess: false,
         req,
       })
-      revisions.set(id, updated.updatedAt)
+      saved.set(id, updated)
     }
     await payload.db.commitTransaction(transaction)
-    return { rooms: [...revisions].map(([id, updatedAt]) => ({ id, updatedAt })) }
+    return {
+      rooms: [...saved.values()].map(({ id, updatedAt, category, isRegion, displayOrder }) => ({
+        id,
+        updatedAt,
+        category,
+        isRegion: Boolean(isRegion),
+        displayOrder: displayOrder ?? null,
+      })),
+    }
   } catch (error) {
     await payload.db.rollbackTransaction(transaction)
     throw error

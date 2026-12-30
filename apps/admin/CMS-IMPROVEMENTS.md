@@ -12,7 +12,8 @@ Work through these steps in order, checking each item when it is implemented and
 
 - [x] Show rooms grouped by category in the same order as the website, including the location sections.
 - [x] Save room ordering atomically and reject stale snapshots.
-- [ ] Reorder rooms and move them between categories and sections, with keyboard-accessible controls.
+- [x] Reorder rooms and move them between categories and sections, with keyboard-accessible controls.
+- [x] Preview room-order changes and retain drafts when saving fails or detects a stale snapshot.
 - [ ] Persist category order and allow administrators to reorder categories.
 - [ ] Preview changes and handle concurrent edits and failures without losing data.
 
