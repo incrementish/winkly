@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MEMBER_DAY_MS,
   MEMBER_DECLINED_RETRY_MS,
@@ -13,6 +13,7 @@ const person = {
 };
 let simulation: ReturnType<typeof createMemberSimulation>;
 let target: string;
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
   simulation = createMemberSimulation(
     { guestId: "admin", nickname: "Admin" },
@@ -27,6 +28,8 @@ beforeEach(() => {
 
 describe("isolated member simulation", () => {
   it("seeds varied, chronological histories without expiring moderation events", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-06-01T12:00:00.000Z"));
     const ids = Array.from({ length: 20 }, (_, index) => `fake-seed-${index}`);
     simulation.setPeople(
       ids.map((guestId, index) => ({ guestId, nickname: `Person ${index}` })),

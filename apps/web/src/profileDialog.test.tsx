@@ -7,7 +7,7 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { act } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { App, anyPicture, joinRoom, stubRooms } from "./test/app";
 import {
@@ -28,6 +28,8 @@ import { makeFakeServer } from "./test/fakeSocket";
 
 const birthDateFor = (age: number) =>
   `${new Date().getUTCFullYear() - age}-01-01`;
+
+afterEach(() => vi.useRealTimers());
 
 it("opens account settings separately from the profile", async () => {
   const onAccountSettings = vi.fn();
@@ -451,6 +453,8 @@ describe("saying who you are when joining", () => {
   });
 
   it("enters a birth date directly without losing successive digits", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-06-01T12:00:00.000Z"));
     const { user } = await enter();
     const dialog = await openProfile(user);
 
