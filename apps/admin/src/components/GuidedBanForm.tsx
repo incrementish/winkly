@@ -87,7 +87,7 @@ export function GuidedBanForm({
   if (banId !== null)
     return (
       <p role="status">
-        Ban saved{type === 'private' ? '.' : ' and report marked actioned.'}{' '}
+        Ban saved and report marked actioned.{' '}
         <Link href={`${adminRoute}/collections/bans/${banId}`}>View ban</Link>
         {' · '}
         <Link href={backHref}>View report</Link>
@@ -152,7 +152,7 @@ export function GuidedBanForm({
           Permanent
         </label>
       </fieldset>
-      {type !== 'private' && <p>Creating the ban also marks this report actioned.</p>}
+      <p>Creating the ban also marks this report actioned.</p>
       <label>
         <input
           type="checkbox"

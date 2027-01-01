@@ -31,6 +31,8 @@ import { staffProfileActionsEndpoint } from './staffProfileActions'
 import { reportNotesEndpoint } from './reportNotes'
 import { roomDirectoryEndpoint } from './roomDirectoryActions'
 import { guidedBanEndpoint } from './guidedBan'
+import { moderationReviewEndpoint } from './moderationReview'
+import { personModerationActionEndpoint } from './personModerationAction'
 import { galleryImageEndpoint, galleryModerationEndpoint } from './galleryModeration'
 
 const filename = fileURLToPath(import.meta.url)
@@ -40,8 +42,18 @@ export default buildConfig({
   admin: {
     user: Admins.slug,
     dateFormat: 'MMMM do yyyy, HH:mm',
+    dashboard: {
+      widgets: [
+        {
+          slug: 'management-cards',
+          label: 'Management cards',
+          Component: '/components/DashboardCards#DashboardCards',
+          minWidth: 'full',
+        },
+      ],
+      defaultLayout: [{ widgetSlug: 'management-cards', width: 'full' }],
+    },
     components: {
-      beforeDashboard: ['/components/DashboardGuide#DashboardGuide'],
       beforeNavLinks: ['/components/ModerationInboxLink#ModerationInboxLink'],
       views: {
         moderationInbox: {
@@ -51,6 +63,10 @@ export default buildConfig({
         guidedBan: {
           Component: '/components/GuidedBanPage#GuidedBanPage',
           path: '/guided-ban',
+        },
+        moderationCase: {
+          Component: '/components/ModerationCase#ModerationCase',
+          path: '/moderation-case',
         },
       },
     },
@@ -83,6 +99,8 @@ export default buildConfig({
     reportNotesEndpoint,
     roomDirectoryEndpoint,
     guidedBanEndpoint,
+    moderationReviewEndpoint,
+    personModerationActionEndpoint,
     galleryModerationEndpoint,
     galleryImageEndpoint,
   ],

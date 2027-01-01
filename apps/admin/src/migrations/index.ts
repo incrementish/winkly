@@ -43,6 +43,7 @@ import * as migration_20261229_220000_german_room_text from './20261229_220000_g
 import * as migration_20261230_153930_room_category_order from './20261230_153930_room_category_order'
 import * as migration_20261230_173816_add_private_report_reporter_tag from './20261230_173816_add_private_report_reporter_tag'
 import * as migration_20261230_203123_member_bans from './20261230_203123_member_bans'
+import * as migration_20270101_123744_moderation_workspace from './20270101_123744_moderation_workspace'
 
 export const migrations = [
   {
@@ -269,5 +270,10 @@ export const migrations = [
     up: migration_20261230_203123_member_bans.up,
     down: migration_20261230_203123_member_bans.down,
     name: '20261230_203123_member_bans',
+  },
+  {
+    up: migration_20270101_123744_moderation_workspace.up,
+    down: migration_20270101_123744_moderation_workspace.down,
+    name: '20270101_123744_moderation_workspace',
   },
 ]

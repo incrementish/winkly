@@ -8,11 +8,28 @@ export const Reports: CollectionConfig = {
   slug: 'reports',
   labels: { singular: 'Public message report', plural: 'Public message reports' },
   admin: {
-    group: 'Moderation',
+    group: 'Moderation records',
     useAsTitle: 'messageId',
     defaultColumns: ['status', 'roomSlug', 'nickname', 'reporterCount', 'createdAt'],
     description:
       'Messages reported by guests. A message is hidden for everybody once enough different people report it. Deleted automatically after the retention period.',
+  },
+  hooks: {
+    beforeValidate: [
+      ({ data, operation, originalDoc, req }) => {
+        if (!data) return data
+        if (originalDoc?.visibilityAtReport === 'hidden') {
+          data.visibilityAtReport = 'hidden'
+          return data
+        }
+        if (data.visibilityAtReport) return data
+        if (req.user?.role === 'service' && data.status === 'hidden')
+          data.visibilityAtReport = 'hidden'
+        else if (req.user?.role === 'service' && operation === 'create' && data.status === 'open')
+          data.visibilityAtReport = 'visible'
+        return data
+      },
+    ],
   },
   access: {
     read: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
@@ -21,6 +38,18 @@ export const Reports: CollectionConfig = {
     delete: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
   },
   fields: [
+    { name: 'banId', type: 'number', admin: { hidden: true } },
+    {
+      name: 'visibilityAtReport',
+      type: 'text',
+      admin: { hidden: true },
+      access: {
+        create: ({ req }) => req.user?.role === 'service',
+        update: ({ req }) => req.user?.role === 'service',
+      },
+      validate: (value: string | null | undefined) =>
+        value == null || ['visible', 'hidden'].includes(value) || 'Invalid visibility.',
+    },
     {
       name: 'connections',
       type: 'ui',

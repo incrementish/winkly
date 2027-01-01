@@ -4,6 +4,9 @@ import { createLocalReq, type Payload, type PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { env } from '@/env'
 import { guidedBanEndpoint, guidedBanPreview, type ReportType } from '@/guidedBan'
+import { moderationReviewEndpoint } from '@/moderationReview'
+import { getPersonModerationCase } from '@/personModeration'
+import { personModerationActionEndpoint } from '@/personModerationAction'
 
 describe.skipIf(!process.env.TEST_DATABASE_URL)('guided bans', () => {
   let payload: Payload
@@ -159,9 +162,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('guided bans', () => {
     const ban = await payload.findByID({ collection: 'bans', id: result.body.id })
     expect(ban.identifierHash).toBe(report.senderHash)
     expect(new Date(ban.expiresAt!).getTime()).toBeGreaterThanOrEqual(before + 86400000)
-    expect((await payload.findByID({ collection: 'reports', id: report.id })).status).toBe(
-      'actioned',
-    )
+    expect(await payload.findByID({ collection: 'reports', id: report.id })).toMatchObject({
+      status: 'actioned',
+      banId: result.body.id,
+    })
     expect((await call('public', report.id)).body.error).toBe('ban_exists')
   })
 
@@ -235,7 +239,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('guided bans', () => {
     )
   })
 
-  it('accepts only unexpired private reports and does not invent a review status', async () => {
+  it('records a ban and outcome only on an unexpired private report', async () => {
     const user = await member()
     const create = async (expiresAt: string) => {
       const report = await payload.create({
@@ -255,6 +259,13 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('guided bans', () => {
     }
     const expired = await create('2000-01-01T00:00:00.000Z')
     expect(await guidedBanPreview(admin, 'private', expired.id)).toBeNull()
+    admin.json = async () => ({
+      type: 'private',
+      id: expired.id,
+      updatedAt: expired.updatedAt,
+      status: 'dismissed',
+    })
+    expect((await moderationReviewEndpoint.handler(admin)).status).toBe(409)
     expect(
       (
         await call('private', expired.id, {
@@ -264,11 +275,96 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('guided bans', () => {
       ).body.error,
     ).toBe('report_changed')
     const live = await create('2099-01-01T00:00:00.000Z')
+    expect(live.reviewStatus).toBe('open')
     const result = await call('private', live.id, { duration: 'permanent' })
     expect(result.status).toBe(200)
     expect(
       (await payload.findByID({ collection: 'bans', id: result.body.id })).expiresAt,
     ).toBeNull()
+    expect(
+      await payload.findByID({ collection: 'member-message-reports', id: live.id }),
+    ).toMatchObject({
+      reviewStatus: 'actioned',
+      banId: result.body.id,
+    })
+  })
+
+  it('saves private review outcomes without changing evidence, and rejects stale or unauthorized updates', async () => {
+    const user = await member()
+    const report = await payload.create({
+      collection: 'member-message-reports',
+      data: {
+        key: randomUUID(),
+        reporter: 999,
+        sender: user.id,
+        text: 'Private evidence',
+        sentAt: new Date().toISOString(),
+        reason: 'spam',
+        expiresAt: '2099-01-01T00:00:00.000Z',
+        reviewStatus: null,
+      },
+    })
+
+    created['member-message-reports'].push(report.id)
+    const review = async (req: PayloadRequest, updatedAt: string) => {
+      req.json = async () => ({
+        type: 'private',
+        id: report.id,
+        updatedAt,
+        status: 'dismissed',
+        text: 'modified',
+      })
+      return moderationReviewEndpoint.handler(req)
+    }
+    expect((await review(moderator, report.updatedAt)).status).toBe(403)
+    expect((await review(admin, '2000-01-01T00:00:00.000Z')).status).toBe(409)
+    expect((await review(admin, report.updatedAt)).status).toBe(200)
+    expect(
+      await payload.findByID({ collection: 'member-message-reports', id: report.id }),
+    ).toMatchObject({
+      text: 'Private evidence',
+      reviewStatus: 'dismissed',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+    })
+  })
+
+  it('keeps reported message visibility separate from its review outcome', async () => {
+    const user = admin.user
+    if (!user) throw new Error('Missing test administrator')
+    const service = await createLocalReq({ user: { ...user, role: 'service' } }, payload)
+    const report = await payload.create({
+      collection: 'reports',
+      data: {
+        messageId: randomUUID(),
+        roomSlug: 'general',
+        nickname: 'Guest',
+        text: 'Public evidence',
+        reporterCount: 1,
+        status: 'hidden',
+        visibilityAtReport: 'hidden',
+      },
+      req: service,
+      overrideAccess: false,
+    })
+    created.reports.push(report.id)
+    admin.json = async () => ({
+      type: 'public',
+      id: report.id,
+      updatedAt: report.updatedAt,
+      status: 'dismissed',
+    })
+    expect((await moderationReviewEndpoint.handler(admin)).status).toBe(200)
+    await payload.update({
+      collection: 'reports',
+      id: report.id,
+      req: service,
+      overrideAccess: false,
+      data: { visibilityAtReport: 'visible' },
+    })
+    expect(await payload.findByID({ collection: 'reports', id: report.id })).toMatchObject({
+      status: 'dismissed',
+      visibilityAtReport: 'hidden',
+    })
   })
 
   it('does not ban a deleted member account', async () => {
@@ -330,5 +426,231 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('guided bans', () => {
       value: publicMessage.senderHash,
     })
     expect((await call('person', report.id)).status).toBe(200)
+  })
+
+  it('groups linked reports across types and applies one outcome atomically', async () => {
+    const user = await member()
+    const identity = randomUUID()
+    const message = await publicReport(randomUUID(), identity)
+    const person = await payload.create({
+      collection: 'person-reports',
+      data: {
+        key: randomUUID(),
+        reporter: 'reporter',
+        target: identity,
+        targetMember: user.id,
+        nickname: 'Member',
+        reason: 'spam',
+        status: 'dismissed',
+      },
+    })
+    created['person-reports'].push(person.id)
+    const privateReport = async (expiresAt: string) => {
+      const report = await payload.create({
+        collection: 'member-message-reports',
+        data: {
+          key: randomUUID(),
+          reporter: 999,
+          sender: user.id,
+          text: 'Private evidence',
+          sentAt: new Date().toISOString(),
+          reason: 'spam',
+          expiresAt,
+        },
+      })
+      created['member-message-reports'].push(report.id)
+      return report
+    }
+    const live = await privateReport('2099-01-01T00:00:00.000Z')
+    const expired = await privateReport('2000-01-01T00:00:00.000Z')
+    const snapshot = await getPersonModerationCase(admin, 'public', message.id)
+    expect(snapshot?.reports.map(({ type }) => type).sort()).toEqual([
+      'person',
+      'private',
+      'public',
+    ])
+    expect(
+      snapshot?.reports.some(({ type, doc }) => type === 'private' && doc.id === expired.id),
+    ).toBe(false)
+    const input = {
+      type: 'public',
+      id: message.id,
+      reports: snapshot!.reports.map(({ type, doc }) => ({
+        type,
+        id: doc.id,
+        updatedAt: doc.updatedAt,
+      })),
+      bans: [],
+      action: 'dismiss',
+      confirmed: true,
+    }
+    moderator.json = async () => input
+    expect((await personModerationActionEndpoint.handler(moderator)).status).toBe(403)
+    admin.json = async () => input
+    const lock = await payload.create({
+      collection: 'payload-locked-documents',
+      data: {
+        document: { relationTo: 'person-reports', value: person.id },
+        user: { relationTo: 'admins', value: otherAdminId },
+      },
+    })
+    try {
+      expect((await personModerationActionEndpoint.handler(admin)).status).toBe(423)
+      expect((await payload.findByID({ collection: 'reports', id: message.id })).status).toBe(
+        'open',
+      )
+    } finally {
+      await payload.delete({ collection: 'payload-locked-documents', id: lock.id })
+    }
+    expect((await personModerationActionEndpoint.handler(admin)).status).toBe(200)
+    expect((await payload.findByID({ collection: 'person-reports', id: person.id })).status).toBe(
+      'dismissed',
+    )
+    expect((await payload.findByID({ collection: 'reports', id: message.id })).status).toBe(
+      'dismissed',
+    )
+    expect(
+      (await payload.findByID({ collection: 'member-message-reports', id: live.id })).reviewStatus,
+    ).toBe('dismissed')
+    expect((await personModerationActionEndpoint.handler(admin)).status).toBe(409)
+  })
+
+  it('requires an explicit choice for existing bans and protects longer bans', async () => {
+    const report = await publicReport()
+    const ban = await payload.create({
+      collection: 'bans',
+      data: { identifierHash: report.senderHash, reason: 'Original reason', expiresAt: null },
+    })
+    created.bans.push(ban.id)
+    const snapshot = await getPersonModerationCase(admin, 'public', report.id)
+    const input = {
+      type: 'public',
+      id: report.id,
+      reports: snapshot!.reports.map(({ type, doc }) => ({
+        type,
+        id: doc.id,
+        updatedAt: doc.updatedAt,
+      })),
+      bans: snapshot!.bans.map(({ id, updatedAt }) => ({ id, updatedAt })),
+      action: 'ban',
+      confirmed: true,
+      ban: { mode: 'update', id: ban.id, duration: 1, reason: 'Updated', confirmShorter: false },
+    }
+    admin.json = async () => input
+    expect((await personModerationActionEndpoint.handler(admin)).status).toBe(400)
+    expect((await payload.findByID({ collection: 'bans', id: ban.id })).reason).toBe(
+      'Original reason',
+    )
+    input.ban.confirmShorter = true
+    expect((await personModerationActionEndpoint.handler(admin)).status).toBe(200)
+    expect(await payload.findByID({ collection: 'bans', id: ban.id })).toMatchObject({
+      reason: 'Updated',
+    })
+    expect(await payload.findByID({ collection: 'reports', id: report.id })).toMatchObject({
+      status: 'actioned',
+      banId: ban.id,
+    })
+  })
+
+  it('refuses shared decisions when an identity links different members', async () => {
+    const identity = randomUUID()
+    const first = await member()
+    const second = await member()
+    const message = await publicReport(randomUUID(), identity)
+    for (const user of [first, second]) {
+      const report = await payload.create({
+        collection: 'person-reports',
+        data: {
+          key: randomUUID(),
+          reporter: randomUUID(),
+          target: identity,
+          targetMember: user.id,
+          nickname: 'Member',
+          reason: 'spam',
+          status: 'open',
+        },
+      })
+      created['person-reports'].push(report.id)
+    }
+    const snapshot = await getPersonModerationCase(admin, 'public', message.id)
+    expect(snapshot?.ambiguous).toBe(true)
+    admin.json = async () => ({
+      type: 'public',
+      id: message.id,
+      reports: snapshot!.reports.map(({ type, doc }) => ({
+        type,
+        id: doc.id,
+        updatedAt: doc.updatedAt,
+      })),
+      bans: [],
+      action: 'dismiss',
+      confirmed: true,
+    })
+    expect((await personModerationActionEndpoint.handler(admin)).status).toBe(409)
+  })
+
+  it('prevents concurrent cases from creating duplicate bans for a shared identifier', async () => {
+    const hash = randomUUID()
+    const reports = [await publicReport(hash), await publicReport(hash)]
+    const user = admin.user
+    if (!user) throw new Error('Missing test administrator')
+    const requests = await Promise.all(reports.map(() => createLocalReq({ user }, payload)))
+    for (let index = 0; index < reports.length; index++) {
+      const report = reports[index]
+      const snapshot = await getPersonModerationCase(requests[index], 'public', report.id)
+      requests[index].json = async () => ({
+        type: 'public',
+        id: report.id,
+        reports: snapshot!.reports.map(({ type, doc }) => ({
+          type,
+          id: doc.id,
+          updatedAt: doc.updatedAt,
+        })),
+        bans: [],
+        action: 'ban',
+        ban: { mode: 'create', duration: 1, reason: 'Reason' },
+        confirmed: true,
+      })
+    }
+    const responses = await Promise.all(
+      requests.map((req) => personModerationActionEndpoint.handler(req)),
+    )
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 409])
+    const bans = await payload.find({
+      collection: 'bans',
+      where: { identifierHash: { equals: hash } },
+    })
+    expect(bans.docs).toHaveLength(1)
+    created.bans.push(bans.docs[0].id)
+  })
+
+  it('requires confirmation before keeping an expired ban', async () => {
+    const report = await publicReport()
+    const ban = await payload.create({
+      collection: 'bans',
+      data: { identifierHash: report.senderHash, expiresAt: '2000-01-01T00:00:00.000Z' },
+    })
+    created.bans.push(ban.id)
+    const snapshot = await getPersonModerationCase(admin, 'public', report.id)
+    const input = {
+      type: 'public',
+      id: report.id,
+      reports: snapshot!.reports.map(({ type, doc }) => ({
+        type,
+        id: doc.id,
+        updatedAt: doc.updatedAt,
+      })),
+      bans: snapshot!.bans.map(({ id, updatedAt }) => ({ id, updatedAt })),
+      action: 'ban',
+      confirmed: true,
+      ban: { mode: 'keep', id: ban.id, confirmExpired: false },
+    }
+    admin.json = async () => input
+    expect((await personModerationActionEndpoint.handler(admin)).status).toBe(400)
+    input.ban.confirmExpired = true
+    expect((await personModerationActionEndpoint.handler(admin)).status).toBe(200)
+    expect((await payload.findByID({ collection: 'bans', id: ban.id })).expiresAt).toBe(
+      '2000-01-01T00:00:00.000Z',
+    )
   })
 })

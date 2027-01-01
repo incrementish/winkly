@@ -201,11 +201,20 @@ export const guidedBanEndpoint: Endpoint = {
               : new Date(Date.now() + input.duration * 86400000).toISOString(),
         },
       })
-      if (input.type !== 'private')
+      if (input.type === 'private')
+        await req.payload.update({
+          collection: 'member-message-reports',
+          id: input.id,
+          data: { reviewStatus: 'actioned', banId: ban.id },
+          req,
+          overrideAccess: true,
+          overrideLock: false,
+        })
+      else
         await req.payload.update({
           collection: input.type === 'public' ? 'reports' : 'person-reports',
           id: input.id,
-          data: { status: 'actioned' },
+          data: { status: 'actioned', banId: ban.id },
           req,
           overrideAccess: false,
           overrideLock: false,

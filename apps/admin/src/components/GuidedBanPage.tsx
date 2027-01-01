@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation'
 import type { AdminViewServerProps } from 'payload'
 import { env } from '../env'
 import { guidedBanPreview, reportTypeSchema } from '../guidedBan'
+import { moderationCaseURL, parseCaseTrail } from '../moderationNavigation'
 import { GuidedBanForm } from './GuidedBanForm'
 
 export async function GuidedBanPage(props: AdminViewServerProps) {
@@ -16,12 +17,11 @@ export async function GuidedBanPage(props: AdminViewServerProps) {
   const preview = await guidedBanPreview(req, type.data, id)
   if (!preview) notFound()
   const adminRoute = req.payload.config.routes.admin
-  const collections = {
-    public: 'reports',
-    person: 'person-reports',
-    private: 'member-message-reports',
-  }
-  const backHref = `${adminRoute}/collections/${collections[type.data]}/${id}`
+  const backHref = moderationCaseURL(
+    adminRoute,
+    { type: type.data, id },
+    parseCaseTrail(props.searchParams?.trail),
+  )
   const disabled = preview.target?.kind === 'member' && env.MEMBER_BANS_ENABLED !== 'true'
 
   return (

@@ -618,6 +618,7 @@ describe("saveReport", () => {
         reporterCount: 1,
         reasons: ["spam"],
         status: "open",
+        visibilityAtReport: "visible",
       },
     });
   });
@@ -695,7 +696,11 @@ describe("saveReport", () => {
     expect(sent(fetchMock, 1)).toEqual({
       url: "http://localhost:3000/api/reports/5",
       method: "PATCH",
-      body: { reporterCount: 2, reasons: ["harassment", "spam"] },
+      body: {
+        reporterCount: 2,
+        reasons: ["harassment", "spam"],
+        visibilityAtReport: "visible",
+      },
     });
   });
 
@@ -715,6 +720,7 @@ describe("saveReport", () => {
     );
     await saveReport({ ...record, hidden: true });
     expect(sent(judged, 1).body).not.toHaveProperty("status");
+    expect(sent(judged, 1).body.visibilityAtReport).toBe("hidden");
   });
 
   it("joins the report another first report made at the same moment", async () => {

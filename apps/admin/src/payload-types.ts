@@ -125,6 +125,7 @@ export interface Config {
   };
   locale: 'en' | 'da' | 'de';
   widgets: {
+    'management-cards': ManagementCardsWidget;
     collections: CollectionsWidget;
   };
   user: Admin;
@@ -215,6 +216,8 @@ export interface Ban {
  */
 export interface Report {
   id: number;
+  banId?: number | null;
+  visibilityAtReport?: string | null;
   /**
    * Choose an outcome and Save. This records the decision; it does not create a ban or hide or restore a message.
    */
@@ -257,6 +260,7 @@ export interface Report {
  */
 export interface PersonReport {
   id: number;
+  banId?: number | null;
   /**
    * Choose an outcome and Save. Recording an outcome does not create a ban.
    */
@@ -292,6 +296,8 @@ export interface PersonReport {
  */
 export interface MemberMessageReport {
   id: number;
+  banId?: number | null;
+  reviewStatus?: string | null;
   key: string;
   reporter: number;
   reporterTag?: string | null;
@@ -793,6 +799,8 @@ export interface BansSelect<T extends boolean = true> {
  * via the `definition` "reports_select".
  */
 export interface ReportsSelect<T extends boolean = true> {
+  banId?: T;
+  visibilityAtReport?: T;
   status?: T;
   messageId?: T;
   roomSlug?: T;
@@ -817,6 +825,7 @@ export interface ReportsSelect<T extends boolean = true> {
  * via the `definition` "person-reports_select".
  */
 export interface PersonReportsSelect<T extends boolean = true> {
+  banId?: T;
   status?: T;
   key?: T;
   reporter?: T;
@@ -835,6 +844,8 @@ export interface PersonReportsSelect<T extends boolean = true> {
  * via the `definition` "member-message-reports_select".
  */
 export interface MemberMessageReportsSelect<T extends boolean = true> {
+  banId?: T;
+  reviewStatus?: T;
   key?: T;
   reporter?: T;
   reporterTag?: T;
@@ -1213,6 +1224,16 @@ export interface RoomDirectorySettingsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "management-cards_widget".
+ */
+export interface ManagementCardsWidget {
+  data?: {
+    [k: string]: unknown;
+  };
+  width: 'full';
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

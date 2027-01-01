@@ -13,10 +13,11 @@ import { AdminGender as AdminGender_6c7e2784fba8e019f015c98a58b57488 } from '../
 import { StaffListGuidance as StaffListGuidance_4c1708e4243ae3e7992d0f2d0d947592 } from '../../../components/AccountGuidance'
 import { MemberGalleryField as MemberGalleryField_5ca9a66e4e5882152144d74875f665f4 } from '../../../components/GalleryModeration'
 import { StaffGalleryField as StaffGalleryField_5ca9a66e4e5882152144d74875f665f4 } from '../../../components/GalleryModeration'
-import { DashboardGuide as DashboardGuide_5bc0b881046fbf4b052c2db86e32d5a0 } from '../../../components/DashboardGuide'
 import { ModerationInboxLink as ModerationInboxLink_12cdf6b68d3a58b617eeef96c3491879 } from '../../../components/ModerationInboxLink'
 import { ModerationInbox as ModerationInbox_00727e78534f9469b3c407949a8ac5d3 } from '../../../components/ModerationInbox'
 import { GuidedBanPage as GuidedBanPage_6dee8e69a66e77a72a9a5cc6c86ff943 } from '../../../components/GuidedBanPage'
+import { ModerationCase as ModerationCase_2d463bd376e39c027f3901e4b0e7b37e } from '../../../components/ModerationCase'
+import { DashboardCards as DashboardCards_8aafb1e71e16493bf633fe1d2f71618c } from '../../../components/DashboardCards'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 
 /** @type import('payload').ImportMap */
@@ -36,9 +37,10 @@ export const importMap = {
   "/components/AccountGuidance#StaffListGuidance": StaffListGuidance_4c1708e4243ae3e7992d0f2d0d947592,
   "/components/GalleryModeration#MemberGalleryField": MemberGalleryField_5ca9a66e4e5882152144d74875f665f4,
   "/components/GalleryModeration#StaffGalleryField": StaffGalleryField_5ca9a66e4e5882152144d74875f665f4,
-  "/components/DashboardGuide#DashboardGuide": DashboardGuide_5bc0b881046fbf4b052c2db86e32d5a0,
   "/components/ModerationInboxLink#ModerationInboxLink": ModerationInboxLink_12cdf6b68d3a58b617eeef96c3491879,
   "/components/ModerationInbox#ModerationInbox": ModerationInbox_00727e78534f9469b3c407949a8ac5d3,
   "/components/GuidedBanPage#GuidedBanPage": GuidedBanPage_6dee8e69a66e77a72a9a5cc6c86ff943,
+  "/components/ModerationCase#ModerationCase": ModerationCase_2d463bd376e39c027f3901e4b0e7b37e,
+  "/components/DashboardCards#DashboardCards": DashboardCards_8aafb1e71e16493bf633fe1d2f71618c,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
 }

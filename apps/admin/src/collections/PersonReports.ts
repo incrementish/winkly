@@ -8,7 +8,7 @@ import {
 export const PersonReports: CollectionConfig = {
   slug: 'person-reports',
   admin: {
-    group: 'Moderation',
+    group: 'Moderation records',
     useAsTitle: 'nickname',
     defaultColumns: ['status', 'nickname', 'reason', 'createdAt'],
     description:
@@ -21,6 +21,7 @@ export const PersonReports: CollectionConfig = {
     delete: ({ req }) => req.user?.role === 'service',
   },
   fields: [
+    { name: 'banId', type: 'number', admin: { hidden: true } },
     {
       name: 'connections',
       type: 'ui',

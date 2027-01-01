@@ -3,7 +3,7 @@ import type { AdminViewServerProps } from 'payload'
 import type { ReactNode } from 'react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { ModerationInbox } from '@/components/ModerationInbox'
-import { getModerationInbox } from '@/moderationInbox'
+import { getModerationCounts, getModerationInbox } from '@/moderationInbox'
 
 vi.mock('@payloadcms/next/templates', () => ({
   DefaultTemplate: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -24,6 +24,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/moderationInbox', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/moderationInbox')>()),
   getModerationInbox: vi.fn(),
+  getModerationCounts: vi.fn(),
 }))
 
 const props = {
@@ -37,6 +38,8 @@ const props = {
 
 beforeEach(() => {
   vi.mocked(getModerationInbox).mockReset()
+  vi.mocked(getModerationCounts).mockReset()
+  vi.mocked(getModerationCounts).mockResolvedValue({ all: 1, needs: 1, bans: 0 })
 })
 
 it('shows filters, report links and a link to older results', async () => {
@@ -48,18 +51,18 @@ it('shows filters, report links and a link to older results', async () => {
         createdAt: '2026-01-01T00:00:00.000Z',
         subject: 'Member #2',
         reason: 'spam',
-        status: 'No review status',
+        status: 'No recorded outcome',
       },
     ],
     next: { id: 12, type: 'private', date: '2026-01-01T00:00:00.000Z' },
   })
-  render(await ModerationInbox(props))
+  render(await ModerationInbox({ ...props, searchParams: { view: 'all' } }))
   expect(screen.getByRole('combobox', { name: 'Report type' })).toBeDefined()
   expect(screen.getByRole('combobox', { name: 'Status' })).toBeDefined()
   expect(screen.getByRole('link', { name: 'Member #2' }).getAttribute('href')).toBe(
-    '/admin/collections/member-message-reports/12',
+    '/admin/moderation-case?type=private&id=12',
   )
-  expect(screen.getByText('No review status')).toBeDefined()
+  expect(screen.getByText('No recorded outcome')).toBeDefined()
   expect(screen.getByRole('link', { name: /Older reports/ }).getAttribute('href')).toContain(
     'beforeId=12',
   )
@@ -72,4 +75,5 @@ it('does not query reports for an unauthorized visitor', async () => {
   }
   await expect(ModerationInbox(unauthorized)).rejects.toThrow('not found')
   expect(getModerationInbox).not.toHaveBeenCalled()
+  expect(getModerationCounts).not.toHaveBeenCalled()
 })

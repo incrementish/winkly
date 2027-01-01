@@ -18,21 +18,21 @@ function collectionURL(
   return `${adminRoute}/collections/${collection}?${query}`
 }
 
-function relatedLinks(adminRoute: string, target?: string | null, targetMember?: number | null) {
+export function relatedReportTargets(target?: string | null, targetMember?: number | null) {
   return [
     ...(target
       ? [
           {
             label: 'Person reports about this identity',
-            href: collectionURL(adminRoute, 'person-reports', [
-              { field: 'target', operator: 'equals', value: target },
-            ]),
+            collection: 'person-reports' as const,
+            field: 'target',
+            value: target,
           },
           {
             label: 'Public message reports about this identity',
-            href: collectionURL(adminRoute, 'reports', [
-              { field: 'guestId', operator: 'equals', value: target },
-            ]),
+            collection: 'reports' as const,
+            field: 'guestId',
+            value: target,
           },
         ]
       : []),
@@ -40,19 +40,26 @@ function relatedLinks(adminRoute: string, target?: string | null, targetMember?:
       ? [
           {
             label: 'Person reports about this member',
-            href: collectionURL(adminRoute, 'person-reports', [
-              { field: 'targetMember', operator: 'equals', value: targetMember },
-            ]),
+            collection: 'person-reports' as const,
+            field: 'targetMember',
+            value: targetMember,
           },
           {
             label: 'Private message reports about this member',
-            href: collectionURL(adminRoute, 'member-message-reports', [
-              { field: 'sender', operator: 'equals', value: targetMember },
-            ]),
+            collection: 'member-message-reports' as const,
+            field: 'sender',
+            value: targetMember,
           },
         ]
       : []),
   ]
+}
+
+function relatedLinks(adminRoute: string, target?: string | null, targetMember?: number | null) {
+  return relatedReportTargets(target, targetMember).map(({ label, collection, field, value }) => ({
+    label,
+    href: collectionURL(adminRoute, collection, [{ field, operator: 'equals', value }]),
+  }))
 }
 
 export async function personReportConnections(req: PayloadRequest, id: number | string) {

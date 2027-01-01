@@ -2,15 +2,17 @@
 
 This app is the **admin/management backend** for Chatter. It is built with [Payload CMS](https://payloadcms.com) on Next.js. Super-admins manage rooms, bans, reports, accounts and published legal text here. The working end-user client lives in `apps/web` and connects through `apps/chat-server`, never directly to Payload.
 
-The admin navigation groups screens into Rooms, Moderation, Members & media, Staff & access, and Site content. See [CMS improvements](CMS-IMPROVEMENTS.md) for the ongoing usability work.
+The admin navigation includes Moderation alongside Rooms, Members & media, Staff & access, and Site content. See [CMS improvements](CMS-IMPROVEMENTS.md) for the ongoing usability work.
 
 Member and staff screens explain account roles and deletion effects, with links to related profile photos and member reports. Gallery storage cleanup is best-effort and failures are logged; reports and bans may outlive a member account. Removing a service account can interrupt the chat server.
 
-**Moderation inbox** in the navigation combines public-message, person and private-message reports, newest first. Filter by report type and status, and open a report to review its existing record. Private-message reports have no review status and appear only while their submitted evidence is unexpired; ordinary private conversations remain inaccessible.
+**Moderation** brings reports and bans together. The Needs review and All reports tabs include public-message, person and private-message reports; search by person or room and filter by type and outcome. Open a report to see all reliably linked reports and retained evidence for that identity in one case. Matches use recorded identities and member IDs, not nicknames or shared addresses, and may describe separate incidents. Some guest visits cannot be linked. Conflicting member identities prevent a shared decision. Private-message evidence and its outcome appear only while the evidence is unexpired; ordinary private conversations remain inaccessible.
 
-On public-message and person reports, choose a **Review outcome** and save the record. Recording an outcome does not issue a ban; changing a public report's status does not hide or restore the message. Private-message reports have no review status.
+Choose one decision for all reports shown, including previously resolved reports, and confirm it. Reports added or changed since the case was loaded require a reload. Dismissing or marking actioned without a ban does not hide or restore messages. Private reports created before review outcomes were added show **No recorded outcome** until reviewed. The public-message visibility shown is the last visibility recorded when a report arrived, not necessarily its current visibility; older reports can show Unknown.
 
-Use **Review a ban for this report** to verify the target, choose a duration (one day by default, or permanent), and explicitly confirm. Public reports use their retained sender identifier; a guest person report uses one matching retained public identifier only when it is unambiguous. Member reports use the verified member ID when member bans are enabled. Address bans can affect others on the same address, and retained addresses may be outdated. A successful ban marks public and person reports actioned in the same transaction; private reports have no status. Existing bans must be reviewed in Bans instead of being overwritten. Enforcement reaches the chat server on its next sync.
+The case displays matching active, expired and permanent bans and linked historical bans. For a ban decision, choose whether to keep or update a matching existing ban; shortening one or keeping an expired one requires additional confirmation. Otherwise, a new ban uses the member ID when available and enabled, or a single unambiguous retained public identifier. Address bans can affect others on the same address, and retained addresses may be outdated. The decision and ban are applied in one transaction; existing report-to-ban links are preserved. Enforcement reaches the chat server on its next sync.
+
+Deploy the `moderation_workspace` migration and updated CMS before the chat server change that records message visibility. No visibility or private-review outcome is inferred for existing records. Rolling back the migration removes the new outcomes and report-to-ban links.
 
 Report records link to other reports about the same identity or member. Person reports link to retained public-message reports when the message, room and sender match. New member private-message reports also include the reporter's existing public identifier on the expiring evidence record, allowing an exact match without extending evidence retention. Older member reports without that identifier offer a possible-match search instead; its results may be unrelated. Guest private-chat evidence is not stored in the CMS.
 
@@ -97,6 +99,11 @@ The admin panel displays timestamps in 24-hour time.
 ## Scripts
 
 See `package.json` for the full list. Common ones: `dev`, `build`, `start`, `seed`, `generate:types`, `test:int` (Vitest), `test:e2e` (Playwright), `migrate`, `migrate:create`, `migrate:status`.
+
+The dashboard's Management cards widget describes each area and shows the moderation review queue count,
+which includes private reports without a recorded outcome.
+The dashboard remains customizable; existing saved layouts can be edited to add Management cards
+or reset to use the new default.
 
 ## Database migrations
 

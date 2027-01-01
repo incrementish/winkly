@@ -647,6 +647,7 @@ async function saveReportRecord(record: ReportRecord): Promise<void> {
     payloadSend("PATCH", `/api/reports/${doc.id}`, {
       reporterCount: record.reporterCount,
       reasons: [...new Set([...(doc.reasons ?? []), record.reason])],
+      visibilityAtReport: record.hidden ? "hidden" : "visible",
       // A report already dealt with keeps its status.
       ...(record.hidden && (doc.status ?? "open") === "open"
         ? { status: "hidden" }
@@ -671,6 +672,7 @@ async function saveReportRecord(record: ReportRecord): Promise<void> {
       reporterCount: record.reporterCount,
       reasons: [record.reason],
       status: record.hidden ? "hidden" : "open",
+      visibilityAtReport: record.hidden ? "hidden" : "visible",
     });
   } catch (error) {
     // Two first reports at once: the other one made the document, so this one joins it.

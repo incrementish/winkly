@@ -1,13 +1,18 @@
 // @vitest-environment node
 import { createLocalReq, type Payload, type PayloadRequest } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { getModerationInbox, inboxURL, parseInboxFilters } from '@/moderationInbox'
+import {
+  getModerationCounts,
+  getModerationInbox,
+  inboxURL,
+  parseInboxFilters,
+} from '@/moderationInbox'
 
 describe('moderation inbox filters', () => {
   it('round-trips filters and cursors and rejects malformed cursors', () => {
     const filters = {
       type: 'private' as const,
-      status: 'unreviewed' as const,
+      status: 'unknown' as const,
       cursor: { type: 'private' as const, id: 2, date: '2026-01-01T00:00:00.000Z' },
     }
     const url = new URL(inboxURL('/admin', filters), 'http://localhost')
@@ -21,6 +26,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('moderation inbox access and pag
   let admin: PayloadRequest
   let moderator: PayloadRequest
   let service: PayloadRequest
+  let senderId: number
 
   beforeAll(async () => {
     const { getPayload } = await import('payload')
@@ -58,6 +64,19 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('moderation inbox access and pag
       request('moderator'),
       request('service'),
     ])
+    const sender = await payload.create({
+      collection: 'users',
+      data: {
+        provider: 'google',
+        providerUserId: 'inbox-sender',
+        identity: 'google:inbox-sender',
+        nickname: 'InboxSender',
+        nicknameKey: 'inboxsender',
+        displayName: 'Private Sender',
+        avatar: 'other',
+      },
+    })
+    senderId = sender.id
 
     const createdAt = '2026-01-01T00:00:00.000Z'
     for (let index = 0; index < 21; index++) {
@@ -96,10 +115,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('moderation inbox access and pag
         data: {
           key,
           reporter: 1,
-          sender: 2,
+          sender: senderId,
           text: `private evidence ${key}`,
           sentAt: createdAt,
           reason: 'other',
+          reviewStatus: null,
           expiresAt,
           createdAt,
         },
@@ -116,18 +136,31 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('moderation inbox access and pag
     await expect(getModerationInbox(service, {})).rejects.toThrow()
     const result = await getModerationInbox(admin, { type: 'private' })
     expect(result.items).toHaveLength(1)
-    expect(result.items[0]).toMatchObject({ subject: 'Member #2', status: 'No review status' })
+    expect(result.items[0]).toMatchObject({
+      subject: 'Private Sender',
+      status: 'No recorded outcome',
+    })
     expect(JSON.stringify(result)).not.toContain('private evidence')
+    expect(await getModerationCounts(admin)).toMatchObject({ all: 23, needs: 23 })
   })
 
   it('filters statuses without misclassifying private reports', async () => {
-    expect((await getModerationInbox(admin, { status: 'hidden' })).items).toHaveLength(1)
+    expect((await getModerationInbox(admin, { status: 'open' })).items).toHaveLength(20)
     expect(
-      (await getModerationInbox(admin, { status: 'unreviewed' })).items.map((item) => item.type),
+      (await getModerationInbox(admin, { status: 'unknown' })).items.map((item) => item.type),
     ).toEqual(['private'])
     expect(
       (await getModerationInbox(admin, { type: 'private', status: 'open' })).items,
     ).toHaveLength(0)
+  })
+
+  it('finds private reports by the reported member name or ID', async () => {
+    expect(
+      (await getModerationInbox(admin, { type: 'private', search: 'Private Sender' })).items,
+    ).toHaveLength(1)
+    expect(
+      (await getModerationInbox(admin, { type: 'private', search: String(senderId) })).items,
+    ).toHaveLength(1)
   })
 
   it('paginates tied timestamps across collections without missing or repeating reports', async () => {

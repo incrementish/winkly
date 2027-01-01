@@ -8,7 +8,7 @@ export function ModerationInboxLink({ payload, user }: ServerProps) {
       className="moderation-inbox-link"
       href={`${payload.config.routes.admin}/moderation-inbox`}
     >
-      Moderation inbox
+      Moderation
     </Link>
   )
 }

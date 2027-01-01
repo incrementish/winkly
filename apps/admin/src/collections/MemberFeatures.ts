@@ -76,6 +76,14 @@ export const MemberMessages = privateCollection('member-messages', [
 
 export const MemberMessageReports: CollectionConfig = {
   ...privateCollection('member-message-reports', [
+    { name: 'banId', type: 'number', admin: { hidden: true } },
+    {
+      name: 'reviewStatus',
+      type: 'text',
+      admin: { hidden: true },
+      validate: (value: string | null | undefined) =>
+        value == null || ['open', 'dismissed', 'actioned'].includes(value) || 'Invalid outcome.',
+    },
     {
       name: 'connections',
       type: 'ui',
@@ -98,9 +106,17 @@ export const MemberMessageReports: CollectionConfig = {
   ]),
   labels: { singular: 'Private message report', plural: 'Private message reports' },
   admin: {
-    group: 'Moderation',
+    group: 'Moderation records',
     useAsTitle: 'reason',
     description: 'Only message evidence explicitly submitted by a recipient. Retained for 30 days.',
+  },
+  hooks: {
+    beforeValidate: [
+      ({ data, operation }) =>
+        operation === 'create' && data && data.reviewStatus === undefined
+          ? { ...data, reviewStatus: 'open' }
+          : data,
+    ],
   },
   access: {
     read: ({ req }) =>

@@ -4,7 +4,7 @@ import { env } from '../env'
 export const Bans: CollectionConfig = {
   slug: 'bans',
   admin: {
-    group: 'Moderation',
+    group: 'Moderation records',
     defaultColumns: ['identifierHash', 'memberId', 'reason', 'expiresAt'],
     description:
       'Block an account or address. Address bans also affect people sharing that address.',
