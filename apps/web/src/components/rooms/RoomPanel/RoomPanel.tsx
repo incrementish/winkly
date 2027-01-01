@@ -16,6 +16,7 @@ import type { ActionResult, DirectApi, Member } from "../../../chat/useChat";
 import type { MemberCommand } from "../../../../../../shared/memberProtocol.mjs";
 import { SIDEBAR_UNREAD_EXACT_LIMIT } from "../../../../../../shared/memberProtocol.mjs";
 import { createIdentityDirectory } from "../../../identity";
+import { isTestingRoom } from "../../../roomThemes";
 import type { MemberRequest } from "../../../memberApi";
 import { ActionMenu, ActionMenuItem } from "../../ui/ActionMenu/ActionMenu";
 import {
@@ -734,7 +735,9 @@ export function RoomPanel({
                     {startsSection && (
                       <h4 className="px-2 pb-1 text-xs font-semibold text-neutral-400">
                         {section === "favorites" &&
-                        features?.simulationFavoritesOnly
+                        mode === "chats" &&
+                        features?.simulation &&
+                        !isTestingRoom(roomSlug ?? "")
                           ? t("admin.members.title", {
                               title: t("peopleFilter.favorites"),
                             })

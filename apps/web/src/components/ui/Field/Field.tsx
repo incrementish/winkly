@@ -10,7 +10,13 @@ import { Check, ChevronDown, Eye, EyeOff } from "lucide-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 
-import { FORM_FIELD } from "../../../../components/ui/FormControl/styles";
+import {
+  FORM_FIELD,
+  FORM_SELECT_BUTTON,
+  FORM_SELECT_MENU,
+  FORM_SELECT_OPTION,
+} from "../../../../components/ui/FormControl/styles";
+import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
 import { MENU_ITEM, MENU_SURFACE } from "../../dropdown";
 
 const input = cva("aria-invalid:border-red-500", {
@@ -166,6 +172,7 @@ export function SelectField<Value extends string>({
   required,
   labelClassName,
   className,
+  appearance = "default",
   value,
   onChange,
   options,
@@ -177,6 +184,7 @@ export function SelectField<Value extends string>({
   options: readonly { value: Value; label: string }[];
   disabled?: boolean;
   className?: string;
+  appearance?: "default" | "profile";
   "aria-describedby"?: string;
 }) {
   const metadata = {
@@ -194,7 +202,9 @@ export function SelectField<Value extends string>({
         <ListboxButton
           {...fieldAttributes(metadata, describedBy)}
           className={clsx(
-            "control-field flex w-full items-center justify-between gap-2 text-left aria-invalid:border-red-500",
+            appearance === "profile"
+              ? `${FORM_SELECT_BUTTON} aria-invalid:border-red-500 disabled:opacity-50`
+              : "control-field flex w-full items-center justify-between gap-2 text-left aria-invalid:border-red-500",
             className,
           )}
         >
@@ -209,21 +219,27 @@ export function SelectField<Value extends string>({
         <ListboxOptions
           anchor={{ to: "bottom start", gap: 4, padding: 8 }}
           modal={false}
-          className={`${MENU_SURFACE} z-[2147483647] max-h-64 w-(--button-width) min-w-36`}
+          className={`${appearance === "profile" ? FORM_SELECT_MENU : MENU_SURFACE} z-[2147483647] max-h-64 w-(--button-width) min-w-36`}
         >
-          {options.map((option) => (
-            <ListboxOption
-              key={option.value}
-              value={option.value}
-              className={`${MENU_ITEM} group gap-2 px-2 py-1.5`}
-            >
-              <span className="min-w-0 flex-1">{option.label}</span>
-              <Check
-                aria-hidden="true"
-                className="invisible size-4 shrink-0 group-data-selected:visible"
-              />
-            </ListboxOption>
-          ))}
+          <ScrollArea className="max-h-60 overflow-y-auto">
+            {options.map((option) => (
+              <ListboxOption
+                key={option.value}
+                value={option.value}
+                className={
+                  appearance === "profile"
+                    ? FORM_SELECT_OPTION
+                    : `${MENU_ITEM} group gap-2 px-2 py-1.5`
+                }
+              >
+                <span className="min-w-0 flex-1">{option.label}</span>
+                <Check
+                  aria-hidden="true"
+                  className="invisible size-4 shrink-0 group-data-selected:visible"
+                />
+              </ListboxOption>
+            ))}
+          </ScrollArea>
         </ListboxOptions>
       </Listbox>
     </FieldLayout>

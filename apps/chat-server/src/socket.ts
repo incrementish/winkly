@@ -579,6 +579,10 @@ export function createSocketServer(
     void refreshRecentVisitors(slug);
 
     if (isAdminRoom(slug)) {
+      io.to(ADMIN_KEY).emit("admin:people", {
+        roomSlug: slug,
+        members: fakeMembers.get(slug) ?? [],
+      });
       io.to(ADMIN_KEY).emit("admin:count", {
         roomSlug: slug,
         count: await peopleIn(slug),
@@ -1253,6 +1257,10 @@ export function createSocketServer(
     if (data.admin) {
       void Promise.resolve(socket.join(ADMIN_KEY)).then(async () => {
         for (const { slug } of ADMIN_ROOMS) {
+          socket.emit("admin:people", {
+            roomSlug: slug,
+            members: fakeMembers.get(slug) ?? [],
+          });
           socket.emit("crowd:state", { roomSlug: slug, ...crowd.state(slug) });
           socket.emit("admin:count", {
             roomSlug: slug,
@@ -2435,7 +2443,6 @@ export function createSocketServer(
 
     adminTool("admin:fake:scenario", (slug, payload) =>
       withRoomLock(slug, async () => {
-        if (data.roomSlug !== slug) return "not_in_test_room";
         const {
           ids,
           roomMessages = [],
@@ -2529,7 +2536,9 @@ export function createSocketServer(
             guestId: who.guestId,
             nickname: who.nickname,
             role: who.role,
-            ...(who === data && !moderating() ? { moderatorStyle: false } : {}),
+            ...(who === data && !actAsModerator
+              ? { moderatorStyle: false }
+              : {}),
             avatar: who.avatar,
             picture: who.picture,
             text,
@@ -2641,7 +2650,6 @@ export function createSocketServer(
     });
 
     adminTool("admin:crowd:typing", (slug, payload) => {
-      if (data.roomSlug !== slug) return "not_in_test_room";
       const { room, direct } = (payload ?? {}) as {
         room?: unknown;
         direct?: unknown;

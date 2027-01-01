@@ -7607,6 +7607,92 @@ describe("admin tools", () => {
       ).toEqual({ ok: false, error: "invalid_role" });
     });
 
+    it("runs scenarios and typing remotely without touching the public room or exposing tools to non-admins", async () => {
+      getModerators.mockResolvedValue([
+        { id: 7, name: "Ada Admin", admin: true },
+        { id: 8, name: "Grace", admin: true },
+      ]);
+      const admin = await signIn(7, "Ada Admin");
+      const observer = await signIn(8, "Grace", admin.port);
+      const guest = await connectGuest("Alice", admin.port);
+      await emit(admin.socket, "room:join", { slug: "general" });
+      await emit(guest, "room:join", { slug: "general" });
+      await emit(observer.socket, "room:join", { slug: "admin-lab" });
+      const leakedPeople = vi.fn();
+      const publicMessages = vi.fn();
+      const roomTyping = vi.fn();
+      const privateTyping = vi.fn();
+      guest.on("admin:people", leakedPeople);
+      guest.on("message:new", publicMessages);
+      observer.socket.on("chat:typing", roomTyping);
+      admin.socket.on("chat:typing", privateTyping);
+      const ids = Array.from(
+        { length: 20 },
+        () => `fake-${crypto.randomUUID()}`,
+      );
+      const synced = waitFor<{
+        roomSlug: string;
+        members: { guestId: string }[];
+      }>(
+        admin.socket,
+        "admin:people",
+        (next) => next.roomSlug === "admin-lab" && next.members.length === 20,
+      );
+      expect(
+        await emit(admin.socket, "admin:fake:scenario", {
+          slug: "admin-lab",
+          ids,
+          roomMessages: ids.map((_, index) => `Remote message ${index}`),
+          ownRoomMessages: [
+            "Remote admin message",
+            "Another remote admin message",
+          ],
+        }),
+      ).toEqual({ ok: true });
+      expect((await synced).members.map((member) => member.guestId)).toEqual(
+        ids,
+      );
+      expect(recordMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          roomSlug: "admin-lab",
+          nickname: "Ada Admin",
+          moderatorStyle: false,
+        }),
+      );
+      expect(
+        await emit(admin.socket, "admin:crowd:typing", {
+          slug: "admin-lab",
+          room: 1,
+          direct: 1,
+        }),
+      ).toEqual({ ok: true });
+      await vi.waitFor(() => expect(roomTyping).toHaveBeenCalledTimes(1));
+      await vi.waitFor(() => expect(privateTyping).toHaveBeenCalledTimes(1));
+      expect(roomTyping.mock.calls[0][0]).toMatchObject({
+        roomSlug: "admin-lab",
+        active: true,
+      });
+      expect(privateTyping.mock.calls[0][0]).toMatchObject({
+        toGuestId: expect.any(String),
+        active: true,
+      });
+      expect(leakedPeople).not.toHaveBeenCalled();
+      expect(publicMessages).not.toHaveBeenCalled();
+      expect(
+        await emit(guest, "admin:fake:scenario", {
+          slug: "admin-lab",
+          ids: [`fake-${crypto.randomUUID()}`],
+        }),
+      ).toEqual({ ok: false, error: "forbidden" });
+      expect(
+        await emit(admin.socket, "admin:crowd:typing", {
+          slug: "admin-lab",
+          room: 0,
+          direct: 0,
+        }),
+      ).toEqual({ ok: true });
+    });
+
     it("adds a scenario atomically without replacing existing people", async () => {
       const { socket, port } = await signIn(7, "Ada Admin");
       await emit(socket, "room:join", { slug: "admin-lab" });

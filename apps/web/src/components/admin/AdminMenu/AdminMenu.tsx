@@ -30,7 +30,10 @@ import { useTranslation } from "react-i18next";
 import type { Room } from "../../../api";
 import type { CrowdState, QueueTestSettings } from "../../../chat/types";
 import type { ActionResult } from "../../../chat/useChat";
-import { MENU_ITEM } from "../../dropdown";
+import {
+  FORM_BUTTON,
+  FORM_FIELD,
+} from "../../../../components/ui/FormControl/styles";
 import { AdminToolsPanel } from "../AdminToolsPanel/AdminToolsPanel";
 import { Button } from "../../ui/Button/Button";
 import { ErrorAlert } from "../../ui/ErrorAlert/ErrorAlert";
@@ -61,8 +64,9 @@ const TOAST_ICONS = {
   promise: Clock3,
 } satisfies Record<ToastPreview, typeof Info>;
 
-const item = `${MENU_ITEM} gap-3 px-2 py-2 disabled:opacity-50`;
-const previewItem = `${MENU_ITEM} min-h-9 gap-2 px-2 py-2`;
+const item = `${FORM_BUTTON} flex w-full items-center gap-3 text-left text-body`;
+const previewItem = `${item} min-h-11 gap-2 px-2 py-2`;
+const field = `${FORM_FIELD} min-h-11 min-w-0 flex-1 aria-invalid:border-red-500 disabled:opacity-50`;
 
 function AdminSection({
   title,
@@ -76,16 +80,16 @@ function AdminSection({
   return (
     <details
       open={defaultOpen}
-      className="rounded-md border border-neutral-700 [&[open]>summary>svg]:rotate-180"
+      className="rounded-lg border border-solid border-border-default bg-surface-base [&[open]>summary>svg]:rotate-180"
     >
       <summary
         role="button"
-        className="glass-item flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-md px-3 py-2 text-sm font-semibold [&::-webkit-details-marker]:hidden"
+        className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-lg px-3 py-2 text-body font-semibold text-text-primary hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-indigo-400 [&::-webkit-details-marker]:hidden"
       >
         <span className="min-w-0 flex-1">{title}</span>
         <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
       </summary>
-      <div className="space-y-3 border-t border-neutral-700 p-3">
+      <div className="space-y-3 border-t border-solid border-border-default p-3">
         {children}
       </div>
     </details>
@@ -105,7 +109,7 @@ function AdminGroup({
   children: ReactNode;
 }) {
   return (
-    <div className="space-y-2 border-t border-neutral-800 pt-3 first:border-t-0 first:pt-0">
+    <div className="space-y-2 border-t border-solid border-border-default pt-3 first:border-t-0 first:pt-0">
       {title && (
         <div>
           <SectionHeading className="flex flex-wrap items-baseline justify-between gap-x-2">
@@ -147,6 +151,7 @@ function AccountTypeSelect({
         id={id}
         label={t("admin.crowd.accountTypeFor", { action })}
         labelClassName="sr-only"
+        appearance="profile"
         className="gap-1 px-2 text-sm"
         value={value}
         onChange={onChange}
@@ -196,6 +201,7 @@ function QueueSettingsForm({
   return (
     <div className="space-y-2">
       <CheckboxField
+        appearance="form"
         label={t("admin.queue.enabled")}
         role="checkbox"
         checked={enabled}
@@ -240,7 +246,7 @@ function QueueSettingsForm({
           }
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
+          className={field}
         />
         <Button
           type="submit"
@@ -248,7 +254,7 @@ function QueueSettingsForm({
           aria-label={t("admin.queue.save")}
           title={t("admin.queue.save")}
           disabled={pending || ahead === settings.ahead}
-          variant="icon"
+          variant="formIcon"
         >
           <Save aria-hidden="true" className="size-4" />
         </Button>
@@ -327,7 +333,7 @@ function TypingPreviewForm({
             disabled={!people}
             value={value}
             onChange={(event) => onChange(target, event.target.value)}
-            className="control-field w-full min-w-0 aria-invalid:border-red-500"
+            className={`${field} w-full`}
           />
           {submitted && !validCounts && (
             <span
@@ -354,7 +360,7 @@ function TypingPreviewForm({
           }
           aria-label={t("admin.crowd.typing.start")}
           disabled={!people || (validCounts && !valid)}
-          variant="icon"
+          variant="formIcon"
         >
           <Play aria-hidden="true" className="size-4" />
         </Button>
@@ -404,7 +410,7 @@ function RoomLimitForm({
         value={value}
         disabled={!room}
         onChange={(event) => setValue(event.target.value)}
-        className="control-field min-w-0 flex-1 aria-invalid:border-red-500"
+        className={field}
       />
       <Button
         type="submit"
@@ -412,7 +418,7 @@ function RoomLimitForm({
         aria-label={t("admin.applyRoomLimit")}
         title={t("admin.applyRoomLimit")}
         disabled={!room || maxMembers === room.maxMembers}
-        variant="icon"
+        variant="formIcon"
       >
         <Save aria-hidden="true" className="size-4" />
       </Button>
@@ -458,14 +464,12 @@ export function AdminMenu({
 }) {
   const { t } = useTranslation();
   const features = useMemberFeatures();
-  const memberSimulation = features?.simulationFavoritesOnly
-    ? null
-    : features?.simulation;
+  const memberSimulation = features?.simulation;
   const presets = useMemberPresets(
     memberSimulation ?? null,
     (ids, roomMessages, ownRoomMessages) =>
       onTool("admin:fake:scenario", {
-        slug: roomSlug,
+        slug: room?.slug,
         ids,
         roomMessages,
         ownRoomMessages,
@@ -497,7 +501,6 @@ export function AdminMenu({
   const [resetConfirm, setResetConfirm] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
-  const inLab = room !== null && roomSlug === room.slug;
   const status = crowd?.status ?? "stopped";
   const pending = Math.max(0, (crowd?.target ?? 0) - (crowd?.people ?? 0));
   const occupied = Math.max(room?.memberCount ?? 0, previewPeople);
@@ -522,7 +525,7 @@ export function AdminMenu({
     >
       {room && (
         <>
-          <div className="space-y-2 rounded-md border border-neutral-700 p-3">
+          <div className="space-y-2 rounded-lg border border-solid border-border-default bg-surface-base p-3">
             <p className="text-sm font-semibold">{t("admin.members.reset")}</p>
             <p className="text-xs text-neutral-400">
               {t("admin.members.resetHint")}
@@ -531,6 +534,7 @@ export function AdminMenu({
             {resetConfirm ? (
               <div className="flex flex-wrap gap-2">
                 <Button
+                  variant="form"
                   disabled={resetBusy || presets.presetBusy}
                   onClick={async () => {
                     if (resetBusy || presets.presetBusy) return;
@@ -560,7 +564,7 @@ export function AdminMenu({
                   {t("admin.members.confirmReset")}
                 </Button>
                 <Button
-                  variant="ghost"
+                  variant="form"
                   disabled={resetBusy}
                   onClick={() => setResetConfirm(false)}
                 >
@@ -569,6 +573,7 @@ export function AdminMenu({
               </div>
             ) : (
               <Button
+                variant="form"
                 disabled={presets.presetBusy}
                 onClick={() => setResetConfirm(true)}
               >
@@ -578,6 +583,7 @@ export function AdminMenu({
           </div>
           <fieldset disabled={resetBusy || resetConfirm} className="space-y-3">
             <CheckboxField
+              appearance="form"
               label={t("admin.members.actAsModerator")}
               role="checkbox"
               checked={actAsModerator}
@@ -698,7 +704,7 @@ export function AdminMenu({
                           : "crowd-available"
                       }
                       onChange={(event) => setAmount(event.target.value)}
-                      className="control-field min-w-0 flex-1 px-1 aria-invalid:border-red-500"
+                      className={field}
                     />
                     <Button
                       type="submit"
@@ -706,7 +712,7 @@ export function AdminMenu({
                       disabled={limit === 0}
                       aria-label={t("admin.crowd.add")}
                       title={t("admin.crowd.add")}
-                      variant="icon"
+                      variant="formIcon"
                     >
                       <Plus aria-hidden="true" className="size-4" />
                     </Button>
@@ -766,7 +772,7 @@ export function AdminMenu({
                 </p>
               </AdminGroup>
 
-              {inLab && (
+              {room && (
                 <AdminGroup
                   title={t("admin.crowd.typing.title")}
                   hint={t("admin.groups.typing.hint")}
@@ -801,6 +807,7 @@ export function AdminMenu({
                 </AdminSection>
                 <AdminSection title={t("admin.members.simulatePerson")}>
                   <CheckboxField
+                    appearance="form"
                     label={t("admin.members.enabled")}
                     role="checkbox"
                     checked={Boolean(features?.simulationActive)}

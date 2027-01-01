@@ -16,6 +16,7 @@ import { ErrorAlert } from "../../ui/ErrorAlert/ErrorAlert";
 import { SelectField } from "../../ui/Field/Field";
 import { SectionHeading } from "../../ui/Typography/Typography";
 import type { ActionResult } from "../../../chat/useChat";
+import { FORM_FIELD } from "../../../../components/ui/FormControl/styles";
 
 export function useMemberPresets(
   simulation: MemberSimulation | null,
@@ -125,6 +126,7 @@ export function MemberPresets({
       <div className="flex flex-wrap gap-2">
         {(Object.keys(MEMBER_PRESETS) as MemberPreset[]).map((preset) => (
           <Button
+            variant="form"
             key={preset}
             disabled={presets.presetBusy}
             onClick={() => void presets.runPreset(preset)}
@@ -186,7 +188,7 @@ export function MemberSimulationControls({
     <div
       role="group"
       aria-labelledby={titleId}
-      className="space-y-3 border-t border-neutral-800 pt-3"
+      className="space-y-3 border-t border-solid border-border-default pt-3"
     >
       <div>
         <SectionHeading id={titleId}>
@@ -219,6 +221,7 @@ export function MemberSimulationControls({
         }}
       >
         <SelectField
+          appearance="profile"
           id={`${titleId}-person`}
           label={t("admin.members.person")}
           labelClassName="block text-sm"
@@ -235,6 +238,7 @@ export function MemberSimulationControls({
           }))}
         />
         <SelectField
+          appearance="profile"
           id={`${titleId}-scenario`}
           label={t("admin.members.scenario")}
           labelClassName="block text-sm"
@@ -255,7 +259,7 @@ export function MemberSimulationControls({
               <span>{t("admin.members.text")}</span>
               <textarea
                 role="textbox"
-                className="control-field h-auto min-h-24 w-full resize-y py-2"
+                className={`${FORM_FIELD} h-auto min-h-24 w-full resize-y py-2`}
                 rows={4}
                 maxLength={limit}
                 value={text}
@@ -270,6 +274,7 @@ export function MemberSimulationControls({
         <ErrorAlert code={error} />
         <div className="flex flex-wrap gap-2">
           <Button
+            variant="form"
             role="button"
             type="submit"
             disabled={!selected || (textScenario && !text.trim())}

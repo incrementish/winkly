@@ -167,6 +167,7 @@ export function useChat(
   const [crowd, setCrowd] = useState<CrowdState | null>(null);
   // How many are in each test room, the people who are not there too; what the list of rooms shows.
   const [adminCounts, setAdminCounts] = useState<Record<string, number>>({});
+  const [adminPeople, setAdminPeople] = useState<Record<string, Member[]>>({});
   // When the server will disconnect the guest for doing nothing, once it has warned them.
   const [idleDeadline, setIdleDeadline] = useState<number | null>(null);
   // The server repeats the latest announcement on every connection; one that was dismissed must not return.
@@ -467,6 +468,7 @@ export function useChat(
     setAnnouncement(null);
     setCrowd(null);
     setAdminCounts({});
+    setAdminPeople({});
     setIdleDeadline(null);
     resetDirect();
     resetRoom();
@@ -656,6 +658,17 @@ export function useChat(
             return { ...previous, adminRooms: next.rooms };
           });
         });
+
+        socket.on(
+          "admin:people",
+          (next: { roomSlug: string; members: Member[] }) => {
+            if (isCurrent())
+              setAdminPeople((previous) => ({
+                ...previous,
+                [next.roomSlug]: next.members,
+              }));
+          },
+        );
 
         socket.on("admin:moderator:state", (next: unknown) => {
           if (!isCurrent() || !isRecord(next)) return;
@@ -1276,6 +1289,7 @@ export function useChat(
     simulateDirectBlock,
     crowd,
     adminCounts,
+    adminPeople,
   };
 }
 

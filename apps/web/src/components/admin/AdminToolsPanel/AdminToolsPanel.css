@@ -1,0 +1,13 @@
+::view-transition-group(admin-tools) {
+  animation: none;
+  z-index: 2147483647;
+}
+
+::view-transition-old(admin-tools) {
+  display: none;
+}
+
+::view-transition-new(admin-tools) {
+  animation: none;
+  mix-blend-mode: normal;
+}

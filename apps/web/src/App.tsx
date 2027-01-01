@@ -1415,14 +1415,14 @@ export function App({
   let retainedSimulation = simulationState.value;
   if (simulationIdentity !== simulationState.identity) {
     retainedSimulation =
-      inTestLab && chat.session
+      simulationIdentity && chat.session
         ? createMemberSimulation(chat.session, t("admin.members.bio"))
         : null;
     setSimulationState({
       identity: simulationIdentity,
       value: retainedSimulation,
     });
-  } else if (inTestLab && !retainedSimulation && chat.session) {
+  } else if (simulationIdentity && !retainedSimulation && chat.session) {
     retainedSimulation = createMemberSimulation(
       chat.session,
       t("admin.members.bio"),
@@ -1437,12 +1437,7 @@ export function App({
     retainedSimulation?.snapshot ?? emptySimulationSnapshot,
     emptySimulationSnapshot,
   );
-  const memberSimulation =
-    inTestLab ||
-    (!account?.token &&
-      retainedSimulation?.people.some((person) => person.favorite))
-      ? retainedSimulation
-      : null;
+  const memberSimulation = retainedSimulation;
   const scenarioRooms = inTestLab
     ? (memberSimulation?.scenarioRooms ?? [])
     : [];
@@ -1460,16 +1455,10 @@ export function App({
       unreadCount + scenarioRooms.reduce((sum, room) => sum + room.unread, 0),
     ),
   );
-  const previousTestLab = useRef({ identity: simulationIdentity, inTestLab });
   useEffect(() => {
-    if (
-      previousTestLab.current.inTestLab &&
-      !inTestLab &&
-      previousTestLab.current.identity === simulationIdentity
-    )
-      retainedSimulation?.leaveTestLab();
-    previousTestLab.current = { identity: simulationIdentity, inTestLab };
-  }, [inTestLab, simulationIdentity, retainedSimulation]);
+    if (!memberSimulation || inTestLab || !testLab) return;
+    memberSimulation.setPeople(chat.adminPeople[testLab.slug] ?? []);
+  }, [memberSimulation, inTestLab, testLab, chat.adminPeople]);
   useEffect(() => {
     if (!memberSimulation || !inTestLab) return;
     const present = new Set(chat.members.map((person) => person.guestId));
@@ -1513,7 +1502,7 @@ export function App({
                   member.guestId.startsWith("fake-"),
                 ).length,
               )
-            : 0
+            : (chat.adminPeople[testRoom?.slug ?? ""]?.length ?? 0)
         }
         onTool={chat.adminTool}
         onAdvance={
@@ -2183,7 +2172,6 @@ export function App({
             (guestCredential ? `guest:${chat.session?.guestId}` : null))
       }
       simulation={memberSimulation}
-      simulationFavoritesOnly={Boolean(memberSimulation && !inTestLab)}
       onConversationMissing={() => reloadUi.setPrivateChat(null, true)}
       onConversationOpen={() => roomConversationOpen.current?.()}
       inRoom={chatLayout}

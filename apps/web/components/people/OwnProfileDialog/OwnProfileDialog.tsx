@@ -56,6 +56,7 @@ import {
 import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 import {
   FORM_FIELD,
+  FORM_BUTTON,
   FORM_SELECT_BUTTON,
   FORM_SELECT_MENU,
   FORM_SELECT_OPTION,
@@ -132,8 +133,7 @@ function imageDataUrl(blob: Blob) {
 
 const maxAboutLength = 1000;
 const fieldClass = `w-full ${FORM_FIELD}`;
-const buttonClass =
-  "rounded-lg border-0 bg-surface-notification px-4 py-2 text-white hover:brightness-115 disabled:opacity-50";
+const buttonClass = FORM_BUTTON;
 const choices = {
   openTo: [
     "Chat",

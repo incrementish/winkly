@@ -1,10 +1,13 @@
 import { cva, type VariantProps } from "class-variance-authority";
 import { LoaderCircle } from "lucide-react";
 import type { ComponentProps, ComponentType, ReactNode } from "react";
+import { FORM_BUTTON } from "../../../../components/ui/FormControl/styles";
 
 const button = cva("", {
   variants: {
     variant: {
+      form: FORM_BUTTON,
+      formIcon: `${FORM_BUTTON} grid size-control shrink-0 place-items-center p-0`,
       primary:
         "rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium hover:bg-indigo-500 disabled:opacity-60",
       danger:

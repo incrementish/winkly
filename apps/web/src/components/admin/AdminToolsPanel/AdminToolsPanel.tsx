@@ -13,6 +13,8 @@ import { useTranslation } from "react-i18next";
 import { roomVars } from "../../../roomThemes";
 import { ScrollArea } from "../../../../components/layout/ScrollArea/ScrollArea";
 import { HeaderControl } from "../../../../components/layout/HeaderControl/HeaderControl";
+import { IconButton } from "../../../../components/ui/IconButton/IconButton";
+import "./AdminToolsPanel.css";
 
 type Position = { x: number; y: number };
 
@@ -165,9 +167,10 @@ export function AdminToolsPanel({
             id={id}
             role="region"
             aria-label={t("admin.open")}
-            className="fixed z-[2147483647] flex w-md max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))] flex-col overflow-hidden rounded-xl border border-solid border-border-default bg-surface-raised shadow-menu [color-scheme:dark]"
+            className="fixed z-[2147483647] flex w-md max-w-[calc(100%-1rem-var(--fixed-scrollbar-inset,0px))] flex-col overflow-hidden rounded-xl border border-solid border-border-default bg-surface-raised text-text-primary shadow-menu [color-scheme:dark]"
             style={{
               ...roomVars(roomSlug),
+              viewTransitionName: "admin-tools",
               top: position?.y ?? "calc(var(--header-height,3.5rem) + 0.5rem)",
               left: position?.x,
               right: position ? undefined : "0.5rem",
@@ -177,13 +180,13 @@ export function AdminToolsPanel({
             onKeyDown={(event) => event.stopPropagation()}
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="relative z-10 flex shrink-0 items-center border-b border-neutral-700">
+            <div className="relative z-10 flex shrink-0 items-center border-b border-solid border-border-default">
               <button
                 ref={handle}
                 type="button"
                 aria-label={t("admin.move")}
                 aria-describedby={`${id}-instructions`}
-                className="flex min-h-11 min-w-0 flex-1 touch-none cursor-grab items-center gap-2 px-3 py-2 text-left text-sm font-semibold select-none active:cursor-grabbing"
+                className="flex min-h-11 min-w-0 flex-1 touch-none cursor-grab items-center gap-2 px-3 py-2 text-left text-body font-semibold select-none active:cursor-grabbing"
                 onPointerDown={(event) => {
                   if (!event.isPrimary || event.button !== 0) return;
                   const bounds = panel?.getBoundingClientRect();
@@ -240,25 +243,27 @@ export function AdminToolsPanel({
                 />
                 {t("admin.open")}
               </button>
-              <button
-                type="button"
-                aria-label={t("room.closePanel")}
-                className="control-icon button-outline m-2 size-8 shrink-0"
-                onClick={() => {
-                  const dialogs = document.querySelectorAll<HTMLElement>(
-                    '[role="dialog"][aria-modal="true"]:not([inert])',
-                  );
-                  const dialog = dialogs.item(dialogs.length - 1);
-                  const focus =
-                    dialog && !dialog.contains(trigger.current)
-                      ? dialog
-                      : trigger.current;
-                  focus?.focus({ preventScroll: true });
-                  onToggle();
-                }}
-              >
-                <X aria-hidden="true" className="size-4" />
-              </button>
+              <IconButton>
+                <button
+                  type="button"
+                  aria-label={t("room.closePanel")}
+                  className="m-2 shrink-0"
+                  onClick={() => {
+                    const dialogs = document.querySelectorAll<HTMLElement>(
+                      '[role="dialog"][aria-modal="true"]:not([inert])',
+                    );
+                    const dialog = dialogs.item(dialogs.length - 1);
+                    const focus =
+                      dialog && !dialog.contains(trigger.current)
+                        ? dialog
+                        : trigger.current;
+                    focus?.focus({ preventScroll: true });
+                    onToggle();
+                  }}
+                >
+                  <X aria-hidden="true" className="size-4" />
+                </button>
+              </IconButton>
             </div>
             <p id={`${id}-instructions`} className="sr-only">
               {t("admin.moveHint")}

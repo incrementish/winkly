@@ -1362,23 +1362,76 @@ describe("the admin's tools", () => {
     expect(screen.getByRole("region", { name: "Admin tools" })).toBeVisible();
   });
 
-  it("leaves out the member simulation tools outside the Test lab", async () => {
-    stubLogin("admin-token", "Ada Admin");
-    const { user } = setup();
-    await signInAndJoin(user);
-    await openTools(user);
-    expect(
-      screen.queryByRole("checkbox", { name: "Simulate member profiles" }),
-    ).toBeNull();
-    expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
-    expect(
-      screen
-        .getByRole("banner", { name: "Winkly" })
-        .querySelector('button[aria-label="Inbox"]'),
-    ).toBeNull();
-  });
+  it.each([false, true])(
+    "runs Testing room scenarios from outside it (in public room: %s)",
+    async (inPublicRoom) => {
+      stubLogin("admin-token", "Ada Admin");
+      const server = makeFakeServer();
+      server.acks["admin:fake:scenario"] = (payload: {
+        slug: string;
+        ids: string[];
+      }) => {
+        server.latest.serverEmit("admin:people", {
+          roomSlug: payload.slug,
+          members: payload.ids.map((guestId, index) => ({
+            guestId,
+            nickname: `Remote person ${index + 1}`,
+            role: "member",
+          })),
+        });
+        return { ok: true };
+      };
+      const { user } = setup(server);
+      if (inPublicRoom) await signInAndJoin(user);
+      else await signIn(user);
+      await openTools(user);
+      expect(
+        screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+      ).toBeVisible();
+      await user.click(
+        screen.getByRole("button", { name: "Incoming requests" }),
+      );
+      await waitFor(() =>
+        expect(
+          screen.getByRole("region", { name: "Admin tools" }),
+        ).toHaveTextContent("Scenario ready."),
+      );
+      expect(server.latest.emittedEvents("admin:fake:scenario")).toEqual([
+        expect.objectContaining({ slug: "admin-lab", ids: expect.any(Array) }),
+      ]);
+      const personRow = await screen.findByRole("button", {
+        name: "Message Remote person 1",
+      });
+      await waitFor(() =>
+        expect(personRow.querySelector(".row-bottom")).toHaveTextContent(
+          "I noticed we share an interest in hiking.",
+        ),
+      );
+      expect(personRow.querySelector(".row-time time")).toBeInTheDocument();
+      const direct = screen.getByRole("spinbutton", { name: "Typing to you" });
+      const room = screen.getByRole("spinbutton", {
+        name: "Typing to the room",
+      });
+      fireEvent.change(direct, { target: { value: "1" } });
+      fireEvent.change(room, { target: { value: "1" } });
+      await user.click(screen.getByRole("button", { name: "Simulate typing" }));
+      expect(server.latest.emittedEvents("admin:crowd:typing")).toEqual([
+        { slug: "admin-lab", room: 1, direct: 1 },
+      ]);
+      expect(window.location.pathname).toBe(
+        inPublicRoom ? "/rooms/general" : "/",
+      );
+      expect(server.latest.emittedEvents("message:send")).toEqual([]);
+      expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
+      expect(
+        screen
+          .getByRole("banner", { name: "Winkly" })
+          .querySelector('button[aria-label="Inbox"]'),
+      ).toBeNull();
+    },
+  );
 
-  it("keeps simulated favorites across rooms without enabling Test lab controls", async () => {
+  it("keeps simulated favorites and remote Testing room controls across rooms", async () => {
     stubLogin("admin-token", "Ada Admin");
     const fake = {
       guestId: "fake-favorite-member",
@@ -1451,8 +1504,8 @@ describe("the admin's tools", () => {
     ).toBeNull();
     await openTools(user);
     expect(
-      screen.queryByRole("checkbox", { name: "Simulate member profiles" }),
-    ).toBeNull();
+      screen.getByRole("checkbox", { name: "Simulate member profiles" }),
+    ).toBeVisible();
     expect(screen.queryByRole("button", { name: "Inbox" })).toBeNull();
     expect(memberDataRequests()).toEqual(
       expect.arrayContaining([
