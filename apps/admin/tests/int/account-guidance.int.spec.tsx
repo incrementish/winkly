@@ -20,6 +20,7 @@ afterEach(cleanup)
 it('links a member to their own photos and person reports', () => {
   render(<MemberAccountGuidance {...props} />)
   const photoLink = screen.getByRole('link', { name: 'View profile photos' }).getAttribute('href')
+  const galleryLink = screen.getByRole('link', { name: 'View gallery' }).getAttribute('href')
   const reportLink = screen.getByRole('link', { name: 'View person reports' }).getAttribute('href')
   expect(
     new URL(photoLink!, 'http://localhost').searchParams.get('where[and][0][owner][equals]'),
@@ -29,14 +30,23 @@ it('links a member to their own photos and person reports', () => {
       'where[and][0][targetMember][equals]',
     ),
   ).toBe('7')
+  expect(galleryLink).toContain('/collections/profile-galleries')
+  expect(
+    new URL(galleryLink!, 'http://localhost').searchParams.get('where[and][0][owner][equals]'),
+  ).toBe('7')
   expect(screen.getByText(/Submitted reports and bans can remain/)).toBeDefined()
 })
 
 it('links staff photos and warns about service-account deletion', () => {
   render(<StaffAccountGuidance {...props} />)
   const link = screen.getByRole('link', { name: 'View profile photos' }).getAttribute('href')
+  const galleryLink = screen.getByRole('link', { name: 'View gallery' }).getAttribute('href')
   expect(
     new URL(link!, 'http://localhost').searchParams.get('where[and][0][staffOwner][equals]'),
+  ).toBe('7')
+  expect(galleryLink).toContain('/collections/staff-profiles')
+  expect(
+    new URL(galleryLink!, 'http://localhost').searchParams.get('where[and][0][staff][equals]'),
   ).toBe('7')
   expect(screen.getByText(/Removing a service account can/)).toBeDefined()
 })

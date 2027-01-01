@@ -11,6 +11,8 @@ import { ProfilePhotoField as ProfilePhotoField_40d3e1401e4c7964cb0881bbf0276ce1
 import { StaffAccountGuidance as StaffAccountGuidance_4c1708e4243ae3e7992d0f2d0d947592 } from '../../../components/AccountGuidance'
 import { AdminGender as AdminGender_6c7e2784fba8e019f015c98a58b57488 } from '../../../components/AdminGender'
 import { StaffListGuidance as StaffListGuidance_4c1708e4243ae3e7992d0f2d0d947592 } from '../../../components/AccountGuidance'
+import { MemberGalleryField as MemberGalleryField_5ca9a66e4e5882152144d74875f665f4 } from '../../../components/GalleryModeration'
+import { StaffGalleryField as StaffGalleryField_5ca9a66e4e5882152144d74875f665f4 } from '../../../components/GalleryModeration'
 import { DashboardGuide as DashboardGuide_5bc0b881046fbf4b052c2db86e32d5a0 } from '../../../components/DashboardGuide'
 import { ModerationInboxLink as ModerationInboxLink_12cdf6b68d3a58b617eeef96c3491879 } from '../../../components/ModerationInboxLink'
 import { ModerationInbox as ModerationInbox_00727e78534f9469b3c407949a8ac5d3 } from '../../../components/ModerationInbox'
@@ -32,6 +34,8 @@ export const importMap = {
   "/components/AccountGuidance#StaffAccountGuidance": StaffAccountGuidance_4c1708e4243ae3e7992d0f2d0d947592,
   "/components/AdminGender#AdminGender": AdminGender_6c7e2784fba8e019f015c98a58b57488,
   "/components/AccountGuidance#StaffListGuidance": StaffListGuidance_4c1708e4243ae3e7992d0f2d0d947592,
+  "/components/GalleryModeration#MemberGalleryField": MemberGalleryField_5ca9a66e4e5882152144d74875f665f4,
+  "/components/GalleryModeration#StaffGalleryField": StaffGalleryField_5ca9a66e4e5882152144d74875f665f4,
   "/components/DashboardGuide#DashboardGuide": DashboardGuide_5bc0b881046fbf4b052c2db86e32d5a0,
   "/components/ModerationInboxLink#ModerationInboxLink": ModerationInboxLink_12cdf6b68d3a58b617eeef96c3491879,
   "/components/ModerationInbox#ModerationInbox": ModerationInbox_00727e78534f9469b3c407949a8ac5d3,

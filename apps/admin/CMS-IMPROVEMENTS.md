@@ -37,8 +37,8 @@ Work through these steps in order, checking each item when it is implemented and
 ## 4. Members and media
 
 - [x] Make member and staff account workflows clearer, including the effects of deletion.
-- [ ] Show profile photos and member and staff galleries together with owner links and previews.
-- [ ] Add authorized, individual gallery-image moderation with safe storage cleanup.
+- [x] Show profile photos and member and staff galleries together with owner links and previews.
+- [x] Add authorized, individual gallery-image moderation with safe storage cleanup.
 
 ## 5. Site content and operations
 

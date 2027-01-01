@@ -4,6 +4,10 @@ import {
   deleteProfilePhotoObject,
   profilePhotoStorage,
 } from '../../../../shared/profilePhotoStorage.mjs'
+import {
+  deleteLocalSamplePhoto,
+  isLocalSamplePhoto,
+} from '../../../../shared/localSamplePhotos.mjs'
 import { env } from '../env'
 
 export const ProfilePhotos: CollectionConfig = {
@@ -13,7 +17,7 @@ export const ProfilePhotos: CollectionConfig = {
     useAsTitle: 'key',
     defaultColumns: ['key', 'owner', 'staffOwner', 'bytes', 'createdAt'],
     description:
-      'Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its R2 object.',
+      'Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its stored file.',
   },
   access: {
     read: ({ req }) => req.user?.role === 'service' || req.user?.role === 'super-admin',
@@ -44,10 +48,14 @@ export const ProfilePhotos: CollectionConfig = {
         const relation = photo.staffOwner ?? photo.owner
         if (!relation) throw new Error('Profile photo has no owner.')
         const ownerId = typeof relation === 'number' ? relation : relation.id
-        const storage = profilePhotoStorage(env)
-        if (!storage)
-          throw new Error('Profile-photo storage is not configured; the photo was not deleted.')
-        await deleteProfilePhotoObject(storage, photo.key)
+        if (isLocalSamplePhoto(photo.key, process.env.NODE_ENV)) {
+          await deleteLocalSamplePhoto(photo.key)
+        } else {
+          const storage = profilePhotoStorage(env)
+          if (!storage)
+            throw new Error('Profile-photo storage is not configured; the photo was not deleted.')
+          await deleteProfilePhotoObject(storage, photo.key)
+        }
         const owner = await req.payload.findByID({
           collection,
           id: ownerId,

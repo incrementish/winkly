@@ -381,7 +381,7 @@ export interface User {
   createdAt: string;
 }
 /**
- * Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its R2 object.
+ * Uploaded 300x300 profile photos, including pending profile changes. Deleting a photo also removes its stored file.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "profile-photos".
@@ -471,6 +471,8 @@ export interface MemberProviderLink {
   createdAt: string;
 }
 /**
+ * Member galleries. Super-admins can preview and remove individual gallery images; storage cleanup is logged if R2 is unavailable.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "profile-galleries".
  */
@@ -491,6 +493,8 @@ export interface ProfileGallery {
   createdAt: string;
 }
 /**
+ * Staff galleries. Super-admins can preview and remove individual gallery images; storage cleanup is logged if R2 is unavailable.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "staff-profiles".
  */

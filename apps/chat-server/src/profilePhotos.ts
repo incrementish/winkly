@@ -20,6 +20,10 @@ import {
   profilePhotoStorage,
   type ProfilePhotoStorage,
 } from "../../../shared/profilePhotoStorage.mjs";
+import {
+  isLocalSamplePhoto,
+  readLocalSamplePhoto,
+} from "../../../shared/localSamplePhotos.mjs";
 import { env } from "./env.js";
 import { log } from "./log.js";
 import { withMemberNamesLock } from "./memberNamesLock.js";
@@ -115,7 +119,10 @@ async function storePhoto(
 ): Promise<string> {
   await deleteOtherProfilePhotos(user.id, profilePhotoKey(user.picture), kind);
   await assertPhotoBudget(store, photo.length);
-  const key = `${crypto.randomBytes(16).toString("hex")}.webp`;
+  let key: string;
+  do {
+    key = `${crypto.randomBytes(16).toString("hex")}.webp`;
+  } while (isLocalSamplePhoto(key, undefined));
   await store.client.send(
     new PutObjectCommand({
       Bucket: store.bucket,
@@ -368,7 +375,8 @@ export function createProfilePhotosRouter(
         ))
     )
       return res.status(400).json({ error: "invalid_request" });
-    if (!storage)
+    const localSample = isLocalSamplePhoto(req.params.key, env.NODE_ENV);
+    if (!storage && !localSample)
       return res.status(503).json({ error: "photo_upload_disabled" });
     try {
       const photo = await fetchProfilePhoto(req.params.key);
@@ -380,19 +388,26 @@ export function createProfilePhotosRouter(
             (await fetchStaffAccount(photo.staffOwner)))
       )
         return res.status(404).json({ error: "not_available" });
-      const object = await storage.client.send(
-        new GetObjectCommand({
-          Bucket: storage.bucket,
-          Key: photo.key,
-        }),
-      );
-      if (
-        !object.Body ||
-        !object.ContentLength ||
-        object.ContentLength > PROFILE_PHOTO_MAX_UPLOAD_BYTES
-      )
-        throw new Error("R2 returned an invalid profile photo");
-      const bytes = await object.Body.transformToByteArray();
+      let bytes: Uint8Array;
+      if (localSample) {
+        bytes = await readLocalSamplePhoto(photo.key);
+      } else {
+        if (!storage)
+          throw new Error("Profile-photo storage is not configured");
+        const object = await storage.client.send(
+          new GetObjectCommand({
+            Bucket: storage.bucket,
+            Key: photo.key,
+          }),
+        );
+        if (
+          !object.Body ||
+          !object.ContentLength ||
+          object.ContentLength > PROFILE_PHOTO_MAX_UPLOAD_BYTES
+        )
+          throw new Error("R2 returned an invalid profile photo");
+        bytes = await object.Body.transformToByteArray();
+      }
       const output =
         requestedSize && Number(requestedSize) !== PROFILE_PHOTO_SIZE
           ? await sharp(bytes)

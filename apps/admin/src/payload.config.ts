@@ -31,6 +31,7 @@ import { staffProfileActionsEndpoint } from './staffProfileActions'
 import { reportNotesEndpoint } from './reportNotes'
 import { roomDirectoryEndpoint } from './roomDirectoryActions'
 import { guidedBanEndpoint } from './guidedBan'
+import { galleryImageEndpoint, galleryModerationEndpoint } from './galleryModeration'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -81,6 +82,8 @@ export default buildConfig({
     reportNotesEndpoint,
     roomDirectoryEndpoint,
     guidedBanEndpoint,
+    galleryModerationEndpoint,
+    galleryImageEndpoint,
   ],
   // The languages of the web client; only fields marked `localized` differ between them.
   localization: {

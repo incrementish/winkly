@@ -16,6 +16,7 @@
     "migrate:status": "cross-env NODE_OPTIONS=--no-deprecation payload migrate:status",
     "payload": "cross-env NODE_OPTIONS=--no-deprecation payload",
     "seed": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/index.ts",
+    "seed:local-samples": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/localSamples.ts",
     "seed:staff-profile": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/staffProfile.ts",
     "seed:rooms": "cross-env NODE_OPTIONS=--no-deprecation tsx src/seed/addPrototypeRooms.ts",
     "start": "cross-env NODE_OPTIONS=--no-deprecation next start",

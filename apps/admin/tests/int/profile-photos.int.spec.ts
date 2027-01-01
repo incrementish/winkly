@@ -3,7 +3,12 @@ import { BasePayload, type PayloadRequest } from 'payload'
 import { ProfilePhotos } from '../../src/collections/ProfilePhotos'
 
 const remove = vi.hoisted(() => vi.fn())
+const removeLocal = vi.hoisted(() => vi.fn())
 vi.mock('../../src/env', () => ({ env: {} }))
+vi.mock('../../../../shared/localSamplePhotos.mjs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../../shared/localSamplePhotos.mjs')>()),
+  deleteLocalSamplePhoto: removeLocal,
+}))
 vi.mock('../../../../shared/profilePhotoStorage.mjs', () => ({
   profilePhotoStorage: () => ({ bucket: 'photos', client: {} }),
   deleteProfilePhotoObject: remove,
@@ -75,6 +80,17 @@ describe('profile-photo moderation', () => {
         context: { skipProfilePhotoCleanup: true },
       }),
     )
+  })
+
+  it('deletes local sample photos without touching R2', async () => {
+    findByID.mockReset()
+    const sampleKey = 'c05a5a6ec05a5a6ec05a5a6e00000001.webp'
+    findByID.mockResolvedValueOnce({ id: 10, key: sampleKey, owner: 5 })
+    findByID.mockResolvedValueOnce({ id: 5, picture: `photo:${sampleKey}` })
+    await deletePhoto()
+    expect(removeLocal).toHaveBeenCalledWith(sampleKey)
+    expect(remove).not.toHaveBeenCalled()
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ data: { picture: null } }))
   })
 
   it.each(['moderator', undefined])('does not grant panel photo access to %s', async (role) => {

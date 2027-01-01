@@ -6,6 +6,16 @@ function photoURL(adminRoute: string, field: 'owner' | 'staffOwner', id: number 
   return `${adminRoute}/collections/profile-photos?${query}`
 }
 
+function galleryURL(
+  adminRoute: string,
+  collection: 'profile-galleries' | 'staff-profiles',
+  id: number | string,
+) {
+  const field = collection === 'profile-galleries' ? 'owner' : 'staff'
+  const query = new URLSearchParams({ [`where[and][0][${field}][equals]`]: String(id) })
+  return `${adminRoute}/collections/${collection}?${query}`
+}
+
 export function MemberListGuidance() {
   return (
     <details className="dashboard-guide" open>
@@ -53,6 +63,8 @@ export function MemberAccountGuidance({ id, req }: UIFieldServerProps) {
       <p>
         <Link href={photoURL(adminRoute, 'owner', id)}>View profile photos</Link>
         {' · '}
+        <Link href={galleryURL(adminRoute, 'profile-galleries', id)}>View gallery</Link>
+        {' · '}
         <Link href={`${adminRoute}/collections/person-reports?${reports}`}>
           View person reports
         </Link>
@@ -75,6 +87,8 @@ export function StaffAccountGuidance({ id, req }: UIFieldServerProps) {
       </p>
       <p>
         <Link href={photoURL(adminRoute, 'staffOwner', id)}>View profile photos</Link>
+        {' · '}
+        <Link href={galleryURL(adminRoute, 'staff-profiles', id)}>View gallery</Link>
       </p>
     </details>
   )

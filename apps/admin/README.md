@@ -118,6 +118,16 @@ The website receives saved order changes on the chat server's next sync (30 seco
 An empty database is seeded with the prototype rooms. To add any missing prototype rooms to an existing database, run
 `npm run seed:rooms --workspace apps/admin`. Existing rooms are left unchanged.
 
+For local CMS testing, run `npm run seed:local-samples --workspace apps/admin`. This separate,
+repeatable command creates sample members, staff, galleries, reports and bans without changing
+other accounts. Guests are represented in reports because guest sessions are not stored accounts.
+Sample staff passwords are random and cannot be used to sign in. The command refuses production mode
+and requires the root `.env` local database URL to match a loopback connection without URL options.
+It is not part of the production seed. Gallery samples are stored in the local database; sample
+profile photos are kept under the ignored `apps/web/local-images/cms-profile-photos/` directory
+and never uploaded to R2. Normal photo uploads still use the configured R2 bucket. The command
+requires the five local development images in `apps/web/local-images/1.webp` through `5.webp`.
+
 To replace the configured seed admin's extended profile with local sample data, run
 `npm run seed:staff-profile --workspace apps/admin`. This requires `SEED_ADMIN_EMAIL`
 and the five local development images in `apps/web/local-images/1.webp` through

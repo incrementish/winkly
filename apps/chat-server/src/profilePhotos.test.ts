@@ -11,6 +11,10 @@ import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PROFILE_PHOTO_BUDGET_BYTES } from "../../../shared/profilePhotos.mjs";
 import { profilePhotoStorage } from "../../../shared/profilePhotoStorage.mjs";
+import {
+  localSamplePhotoKey,
+  readLocalSamplePhoto,
+} from "../../../shared/localSamplePhotos.mjs";
 
 const settings = vi.hoisted(() => ({
   PROFILE_PHOTOS_R2_ENDPOINT: "https://test.example",
@@ -18,6 +22,7 @@ const settings = vi.hoisted(() => ({
   PROFILE_PHOTOS_R2_ACCESS_KEY_ID: "test-key",
   PROFILE_PHOTOS_R2_SECRET_ACCESS_KEY: "test-secret",
   PAYLOAD_URL: "http://payload.test",
+  NODE_ENV: "test",
 }));
 const send = vi.hoisted(() =>
   vi.fn<
@@ -38,6 +43,12 @@ vi.mock("@aws-sdk/client-s3", async (importOriginal) => ({
 }));
 vi.mock("./env.js", () => ({ env: settings }));
 vi.mock("./log.js", () => ({ log: { error: vi.fn() } }));
+vi.mock("../../../shared/localSamplePhotos.mjs", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../shared/localSamplePhotos.mjs")
+  >()),
+  readLocalSamplePhoto: vi.fn(),
+}));
 vi.mock("./payloadClient.js", () => ({
   fetchUser: vi.fn(),
   fetchStaffAccount: vi.fn(),
@@ -75,6 +86,7 @@ const user = {
 const servers: http.Server[] = [];
 beforeEach(() => {
   vi.resetAllMocks();
+  settings.NODE_ENV = "test";
   vi.mocked(fetchUser).mockResolvedValue(user);
   vi.mocked(fetchStaffAccount).mockResolvedValue({
     id: 1,
@@ -292,6 +304,47 @@ describe("profile photo upload", () => {
   });
 
   describe("public photo reads", () => {
+    it("serves registered local sample photos without touching R2", async () => {
+      const origin = await serve();
+      const key = localSamplePhotoKey(1);
+      const bytes = await prepareProfilePhoto(await image());
+      vi.mocked(fetchProfilePhoto).mockResolvedValue({
+        id: 3,
+        key,
+        owner: 1,
+        bytes: bytes.length,
+      });
+      vi.mocked(readLocalSamplePhoto).mockResolvedValue(bytes);
+      const response = await fetch(`${origin}/profile-photos/${key}?size=64`);
+      expect(response.status).toBe(200);
+      expect(
+        (await sharp(Buffer.from(await response.arrayBuffer())).metadata())
+          .width,
+      ).toBe(64);
+      expect(readLocalSamplePhoto).toHaveBeenCalledWith(key);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it("does not use local sample storage in production", async () => {
+      settings.NODE_ENV = "production";
+      const origin = await serve();
+      const key = localSamplePhotoKey(1);
+      vi.mocked(fetchProfilePhoto).mockResolvedValue({
+        id: 3,
+        key,
+        owner: 1,
+        bytes: 1,
+      });
+      const bytes = await prepareProfilePhoto(await image());
+      send.mockResolvedValue({
+        Body: { transformToByteArray: async () => bytes },
+        ContentLength: bytes.length,
+      });
+      expect((await fetch(`${origin}/profile-photos/${key}`)).status).toBe(200);
+      expect(readLocalSamplePhoto).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalled();
+    });
+
     it("serves the requested size or the original, including for existing photos", async () => {
       const origin = await serve();
       const key = `${"c".repeat(32)}.webp`;
