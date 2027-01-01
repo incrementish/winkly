@@ -7,6 +7,7 @@ import {
   localSamplePhotoKey,
   writeLocalSamplePhoto,
 } from '../../../../shared/localSamplePhotos.mjs'
+import { ensureSampleMember } from './localSampleMembers'
 import { assertConfiguredLocalSeedTarget } from './localSafety'
 
 const prefix = 'local-sample'
@@ -89,39 +90,7 @@ async function seed(payload: Payload, images: string[]) {
   const now = new Date()
   const members: number[] = []
   for (const [index, name] of names.entries()) {
-    const identity = `${prefix}:member:${index + 1}`
-    let member = (
-      await payload.find({
-        collection: 'users',
-        where: { identity: { equals: identity } },
-        depth: 0,
-        limit: 1,
-      })
-    ).docs[0]
-    if (!member) {
-      member = await payload.create({
-        collection: 'users',
-        data: {
-          identity,
-          provider: 'local-sample',
-          providerUserId: String(index + 1),
-          nickname: `LocalSample${index + 1}`,
-          nicknameKey: `localsample${index + 1}`,
-          displayName: `${name} (sample)`,
-          email: `member${index + 1}@example.test`,
-          avatar: ['male', 'female', 'other'][index % 3] as 'male' | 'female' | 'other',
-          picture: index % 4 === 0 ? null : `lorelei:sample${String(index + 1).padStart(4, '0')}`,
-          ...(index % 2 === 0 && {
-            bio: 'Local sample profile for testing the CMS.',
-            interests: ['Music', 'Travel'],
-            languages: ['English'],
-            cityRegion: 'Copenhagen',
-          }),
-        },
-      })
-    } else if (member.provider !== prefix || member.providerUserId !== String(index + 1)) {
-      throw new Error(`The sample identity ${identity} is already in use.`)
-    }
+    const member = await ensureSampleMember(payload, index, name)
     members.push(member.id)
     if (index % 2 === 0 && index < 8) {
       const expectedPicture =

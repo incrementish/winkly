@@ -71,6 +71,8 @@ The localized **Terms and privacy** global holds published terms, privacy text, 
 
 ## Local setup
 
+The admin panel displays timestamps in 24-hour time.
+
 1. From the **repo root**, start Postgres + Redis:
    ```
    docker compose up -d
@@ -121,7 +123,8 @@ An empty database is seeded with the prototype rooms. To add any missing prototy
 For local CMS testing, run `npm run seed:local-samples --workspace apps/admin`. This separate,
 repeatable command creates sample members, staff, galleries, reports and bans without changing
 other accounts. Guests are represented in reports because guest sessions are not stored accounts.
-Sample staff passwords are random and cannot be used to sign in. The command refuses production mode
+Sample member provider identities are fictional and cannot be used to sign in; sample staff
+passwords are random. The command refuses production mode
 and requires the root `.env` local database URL to match a loopback connection without URL options.
 It is not part of the production seed. Gallery samples are stored in the local database; sample
 profile photos are kept under the ignored `apps/web/local-images/cms-profile-photos/` directory

@@ -4,7 +4,7 @@ import { removeGalleryImages, removeReplacedGalleryImages } from './galleryImage
 export const StaffProfiles: CollectionConfig = {
   slug: 'staff-profiles',
   admin: {
-    group: 'Members & media',
+    group: 'Staff & access',
     defaultColumns: ['id', 'staff', 'galleryRevision', 'updatedAt'],
     description:
       'Staff galleries. Super-admins can preview and remove individual gallery images; storage cleanup is logged if R2 is unavailable.',

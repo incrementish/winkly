@@ -39,6 +39,7 @@ const dirname = path.dirname(filename)
 export default buildConfig({
   admin: {
     user: Admins.slug,
+    dateFormat: 'MMMM do yyyy, HH:mm',
     components: {
       beforeDashboard: ['/components/DashboardGuide#DashboardGuide'],
       beforeNavLinks: ['/components/ModerationInboxLink#ModerationInboxLink'],
