@@ -1,6 +1,5 @@
 import { Fragment, type ReactNode } from "react";
 import { useGridNavigation } from "../../../src/gridNavigation";
-import { ScrollArea } from "../../layout/ScrollArea/ScrollArea";
 
 export function RoomSection({
   title,
@@ -23,7 +22,7 @@ export function RoomSection({
 
   return (
     <section
-      className="rooms-section flex h-room-section flex-col overflow-hidden rounded-room-section border border-solid border-room-section-border border-t-3 border-t-room-accent bg-room-section-surface"
+      className="rooms-section flex flex-col overflow-hidden rounded-room-section border border-solid border-room-section-border border-t-3 border-t-room-accent bg-room-section-surface"
       aria-label={interactive ? title : undefined}
       data-room-theme={theme}
     >
@@ -36,9 +35,9 @@ export function RoomSection({
           {description}
         </p>
       </div>
-      <ScrollArea
+      <div
         ref={ref}
-        className="min-h-0 flex-1 overflow-y-auto"
+        className="min-h-0 flex-1"
         role={interactive ? "toolbar" : undefined}
         aria-label={title}
         aria-orientation={interactive ? "vertical" : undefined}
@@ -50,7 +49,7 @@ export function RoomSection({
         }}
       >
         {children}
-      </ScrollArea>
+      </div>
     </section>
   );
 }
